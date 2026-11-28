@@ -20,16 +20,14 @@ test("Ripple tab mounts RippleRings only for post-send waiting chrome", () => {
   assert.match(composeSrc, /shouldShowRippleSentWaiting|rippleSentWaiting/);
 });
 
-test("Ripple tab uses deep canvas mark pattern (not a photo scene)", () => {
-  assert.match(composeSrc, /mark=\{embeddedInTab \? "ripple" : undefined\}/);
-  assert.match(composeSrc, /scene=\{embeddedInTab \? "none"/);
-  const theme = readFileSync(path.join(here, "../theme.ts"), "utf8");
-  assert.match(theme, /rippleCanvas:\s*"#45B4FC"/);
-  const screen = readFileSync(path.join(here, "../components/Screen.tsx"), "utf8");
-  assert.match(screen, /mark === "ripple" \? colors\.rippleCanvas/);
-  assert.match(screen, /MarkPattern/);
-  assert.match(screen, /MARK_STEP_X = 150/);
-  assert.match(screen, /MARK_STEP_Y = 140/);
+test("Ripple tab uses the same Home lake scene (not deep ocean marks)", () => {
+  assert.match(composeSrc, /scene=\{embeddedInTab \? sceneFor\.home/);
+  assert.doesNotMatch(composeSrc, /mark=\{embeddedInTab \? "ripple"/);
+  assert.doesNotMatch(composeSrc, /mark="ripple"/);
+  // Hint under Upload is secondary slate again (readable on the lake wash).
+  assert.match(composeSrc, /tone="secondary"/);
+  const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
+  assert.match(home, /scene=\{sceneFor\.home\}/);
 });
 
 test("Home capture button wording unchanged in home.tsx", () => {

@@ -246,8 +246,8 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   if (rippleSentWaiting && embeddedInTab) {
     return (
       <Screen
-        scene="none"
-        mark="ripple"
+        // Same lake scene as Home — no deep ocean canvas / white marks.
+        scene={sceneFor.home}
         reserveBottom={tabClearance}
         style={styles.sentScreen}
       >
@@ -293,10 +293,10 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       onScroll={(event) => onScrollY(scrollYRef, event)}
       reserveBottom={embeddedInTab ? tabClearance : undefined}
       contentBottomPad={embeddedInTab ? undefined : 48}
-      // Ripple tab: calm canvas + ripple mark watermark — never the photo as backdrop.
+      // Ripple tab: same Home lake scene (not deep ocean + white marks). Compose
+      // outside the tab may still wash the chosen photo behind the form.
       photoUri={embeddedInTab ? null : (photo?.uri ?? null)}
-      scene={embeddedInTab ? "none" : sceneFor.composeFallback}
-      mark={embeddedInTab ? "ripple" : undefined}
+      scene={embeddedInTab ? sceneFor.home : sceneFor.composeFallback}
     >
       <TodaysTopicHeading />
       {/*
@@ -421,25 +421,14 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
           accessibilityHint={canSend ? "Uploads this moment to SameWave" : hint}
         />
         {!canSend && !sending ? (
-          <Txt
-            variant="quiet"
-            // On the Ripple canvas, secondary slate fails AA — use white.
-            tone={embeddedInTab ? "white" : "secondary"}
-            center
-            style={styles.missing}
-          >
+          <Txt variant="quiet" tone="secondary" center style={styles.missing}>
             {hint}
           </Txt>
         ) : null}
       </View>
 
       {problem ? (
-        <Txt
-          variant="quiet"
-          tone={embeddedInTab ? "white" : "ember"}
-          center
-          style={styles.problem}
-        >
+        <Txt variant="quiet" tone="ember" center style={styles.problem}>
           {problem}
         </Txt>
       ) : null}
