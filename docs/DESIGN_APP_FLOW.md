@@ -22,10 +22,14 @@ The flow starts on **User 1’s phone**.
 2. **Matching** — User 1 browses suggested similar moments.
 3. **Ripple** — “Press here to send a ripple.” User 1 sends a ripple on a suggested photo.
 
+**Notification (3 → 4)** — **Ripple notification sent to User 2’s phone**, triggered by step 3.
+
 **User 2’s phone (Wave tab) — steps 4–5 only**
 
 4. **Ripple notification** — User 2 gets a pending ripple notification.
 5. **Two-photo card** — User 2 sees the pair (music from both pics) and presses to make a wave.
+
+**Notification (5 → 6 / 7)** — **Wave-match notification sent to BOTH phones**, triggered by step 5, tied to steps 6 and 7.
 
 **Both phones — steps 6–7 on wave match**
 
@@ -78,7 +82,12 @@ A wave match plays `WaveCelebrationOverlay` (soft blue bloom + six drifting dots
 
 ## 4. Notifications
 
-A wave match **notifies both phones** and shows the splash to **both** users.
+Payloads below are **proposals**, not shipping contracts.
+
+| Notification | Trigger | Recipient | Payload (proposed) |
+| --- | --- | --- | --- |
+| **Ripple notification** | User 1 sends a ripple (step 3) | User 2 | Title/body text like “Someone sent you a ripple”; ripple id; deep link to the step 5 two-photo card. Whether to include a photo thumbnail is TBD. |
+| **Wave-match notification** | User 2 presses wave (step 5) | BOTH User 1 and User 2 | Title/body text like “It’s a wave!”; wave id; references to both photos; deep link to the step 7 splash. |
 
 ## 5. Open questions
 
@@ -87,12 +96,13 @@ A wave match **notifies both phones** and shows the splash to **both** users.
 3. **Whether the wave stays on the map** after a takedown.
 4. **Where a user requests a takedown**, and **who performs moderation removals**.
 5. **When an upload counts as “not attached”** — e.g. a draft that was never sent.
-6. **Push-rule clash** — today push is mutual-waves only, but the flow notifies at step 4 and for the match on both phones.
-7. **Waves caught definition clash** — the narrow rule (only waves on *my* ripples) vs steps 6–7 shown on both phones.
-8. **Step 7 splash timing** — immediate, or on every app start.
-9. **Missing map step** from the spoken flow.
-10. **Music** at steps 3 and 7.
-11. **Coincidences** — what each “same” compares (ripple sent times? signup? birth date?). Birth date and precise location may not be stored today, so adding them would need new data and Chris’s approval for any new DB column. Privacy of showing location.
+6. **Push-rule clash** — today push is mutual-waves only and Android only, and the app sends **no ripple push**. The flow wants a ripple push at step 3→4 and a wave-match push to both phones at step 5→6/7.
+7. **Does User 2 also get the wave-match notification** after pressing wave themselves, given they see the step 7 splash immediately?
+8. **Waves caught definition clash** — the narrow rule (only waves on *my* ripples) vs steps 6–7 shown on both phones.
+9. **Step 7 splash timing** — immediate, or on every app start.
+10. **Missing map step** from the spoken flow.
+11. **Music** at steps 3 and 7.
+12. **Coincidences** — what each “same” compares (ripple sent times? signup? birth date?). Birth date and precise location may not be stored today, so adding them would need new data and Chris’s approval for any new DB column. Privacy of showing location.
 
 ### Resolved (short notes)
 
