@@ -24,10 +24,23 @@ test("Ripple tab uses the same Home lake scene (not deep ocean marks)", () => {
   assert.match(composeSrc, /scene=\{embeddedInTab \? sceneFor\.home/);
   assert.doesNotMatch(composeSrc, /mark=\{embeddedInTab \? "ripple"/);
   assert.doesNotMatch(composeSrc, /mark="ripple"/);
-  // Hint under Upload is secondary slate again (readable on the lake wash).
   assert.match(composeSrc, /tone="secondary"/);
   const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
   assert.match(home, /scene=\{sceneFor\.home\}/);
+});
+
+test("Ripple top card leads with Send a ripple + WaveMark; Add a photo stays; helper gone", () => {
+  assert.match(composeSrc, /Send a ripple/);
+  assert.match(composeSrc, /SEND_RIPPLE_WAVE_MARK_W/);
+  assert.match(composeSrc, /<WaveMark\s+width=\{SEND_RIPPLE_WAVE_MARK_W\}\s*\/>/);
+  assert.match(composeSrc, /Add a photo/);
+  assert.doesNotMatch(
+    composeSrc,
+    /Camera or your library — feeling and topic can wait, or come first\./,
+  );
+  assert.doesNotMatch(composeSrc, /addHint/);
+  // Logo smaller than Match Offer a Wave (44).
+  assert.match(composeSrc, /SEND_RIPPLE_WAVE_MARK_W = 28/);
 });
 
 test("Home capture button wording unchanged in home.tsx", () => {

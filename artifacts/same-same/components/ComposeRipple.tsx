@@ -26,6 +26,7 @@ import { SoundRecorder } from "@/components/SoundRecorder";
 import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
+import { WaveMark } from "@/components/WaveMark";
 import { BackendError, errorKind } from "@/backend/types";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
@@ -58,6 +59,10 @@ import { colors, font, radius, space } from "@/theme";
 
 /** Fixed preview width (pt). Height comes from match-screen slotAspect. */
 const PREVIEW_WIDTH = 128;
+/**
+ * Full-colour WaveMark beside "Send a ripple" — smaller than Match Offer a Wave (44).
+ */
+const SEND_RIPPLE_WAVE_MARK_W = 28;
 
 function useDraft() {
   return useSyncExternalStore(subscribeDraft, getDraft, getDraft);
@@ -324,11 +329,16 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
           </>
         ) : (
           <View style={styles.addPhoto}>
-            <Txt variant="heading" style={styles.sectionBold}>
+            <View style={styles.sendHeadingRow} accessibilityRole="header">
+              <View style={styles.sendLogoMark} accessibilityElementsHidden>
+                <WaveMark width={SEND_RIPPLE_WAVE_MARK_W} />
+              </View>
+              <Txt variant="heading" style={styles.sectionBold}>
+                Send a ripple
+              </Txt>
+            </View>
+            <Txt variant="heading" style={styles.addPhotoLabel}>
               Add a photo
-            </Txt>
-            <Txt tone="secondary" center style={styles.addHint}>
-              Camera or your library — feeling and topic can wait, or come first.
             </Txt>
             {Platform.OS !== "web" ? (
               <Button label="Open camera" onPress={addPhotoCamera} style={styles.addBtn} />
@@ -449,7 +459,19 @@ const styles = StyleSheet.create({
   photo: { width: "100%", height: "100%" },
   photoActions: { marginTop: space.sm, alignItems: "center", gap: space.xs },
   addPhoto: { alignItems: "center", gap: space.sm, paddingVertical: space.md },
-  addHint: { maxWidth: 280, marginBottom: space.sm },
+  sendHeadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
+  },
+  sendLogoMark: {
+    width: SEND_RIPPLE_WAVE_MARK_W,
+    height: SEND_RIPPLE_WAVE_MARK_W,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addPhotoLabel: { fontFamily: font.bold, fontWeight: "700", marginTop: space.xs },
   addBtn: { alignSelf: "stretch" },
   section: { marginTop: space.xl, marginBottom: space.sm },
   sectionBold: { fontFamily: font.bold, fontWeight: "700" },
