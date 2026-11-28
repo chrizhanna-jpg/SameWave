@@ -82,14 +82,14 @@ export function WaveCelebrationOverlay({ active, reduced }: Props) {
           styles.bloom,
           {
             opacity: bloom.interpolate({
-              inputRange: [0, 0.35, 1],
-              outputRange: [0, 0.34, 0],
+              inputRange: [0, 0.3, 1],
+              outputRange: [0, 0.22, 0],
             }),
             transform: [
               {
                 scale: bloom.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [0.35, 1.55],
+                  outputRange: [0.28, 1.65],
                 }),
               },
             ],
@@ -114,7 +114,7 @@ export function WaveCelebrationOverlay({ active, reduced }: Props) {
                 marginTop: spec.y,
                 opacity: value.interpolate({
                   inputRange: [0, 0.15, 0.7, 1],
-                  outputRange: [0, 0.55, 0.28, 0],
+                  outputRange: [0, 0.72, 0.35, 0],
                 }),
                 transform: [
                   {
@@ -154,10 +154,10 @@ const styles = StyleSheet.create({
   },
   bloom: {
     position: "absolute",
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: colors.softAccent,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: colors.waterMid,
   },
   mote: {
     position: "absolute",
