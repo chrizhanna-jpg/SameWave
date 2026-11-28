@@ -69,6 +69,10 @@ A wave match plays `WaveCelebrationOverlay` (soft blue bloom + six drifting dots
 
 - **Send moment:** an animation at the moment of sending. Concepts TBD.
 - **Wave-match splash:** a more rewarding animation than the current `WaveCelebrationOverlay`. Concepts TBD.
+- **Country names with the two photos** (Chris, 28 Nov): show **both people’s country names as full names** (e.g. “United Kingdom”, not `GB`) alongside the paired photos. Candidate places (pick one — see Open questions):
+  1. the **wave-match splash** (step 7),
+  2. the **wave reveal** screen where the two photos are shown, or
+  3. a **tap-for-details** view opened from the pair.
 - **Shared coincidences** on the wave-match splash (part of making it more rewarding). Show coincidences between the two users as clean, highlighted, celebratory stats:
   - same day
   - same minute
@@ -101,6 +105,7 @@ Chris approved these on **28 Nov 2026** (his words: notification when ripples ar
 8. **Music** at steps 3 and 7.
 9. **Coincidences** — what each “same” compares (ripple sent times? signup? birth date?). Birth date and precise location may not be stored today, so adding them would need new data and Chris’s approval for any new DB column. Privacy of showing location.
 10. **iOS ripple / wave push** — Android ships first; APNs still TBD.
+11. **Country names on the wave pair** — which place shows them (wave-match splash vs wave reveal vs tap-for-details), and whether each name is the **photo’s capture country** (`photos.captureCountryCode`) or the **user’s home country** (`users.countryCode` / `photos.countryCode` at post). Capture comes from device GPS or EXIF reverse-geocode (else profile fallback); home is the country picker — **neither uses IP / VPN** (see agent location research, 28 Nov). Not built in the app yet.
 
 ### Resolved (short notes)
 
