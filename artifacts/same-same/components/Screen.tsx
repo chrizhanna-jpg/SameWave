@@ -66,8 +66,9 @@ interface Props {
 }
 
 const MARK_TILE = 44;
-const MARK_STEP_X = 92;
-const MARK_STEP_Y = 84;
+/** Thinned watermark grid (~150×140) so Frost panels stay quiet. */
+const MARK_STEP_X = 150;
+const MARK_STEP_Y = 140;
 
 /** Offset staggered grid of small low-opacity marks. */
 function MarkPattern({ kind }: { kind: "ripple" | "wave" }) {
@@ -217,17 +218,17 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     overflow: "hidden",
   },
-  /** Subtle tiled watermark — readable chrome stays on top. */
+  /** Subtle tiled watermark — ~7–8% so chrome stays quiet. */
   markTile: {
     position: "absolute",
     width: MARK_TILE,
     height: MARK_TILE,
-    opacity: 0.1,
+    opacity: 0.075,
     alignItems: "center",
     justifyContent: "center",
   },
-  /** Light tiles on rippleCanvas so the pattern stays visible. */
+  /** White tiles on rippleCanvas (same thin opacity). */
   markTileOnDeep: {
-    opacity: 0.16,
+    opacity: 0.08,
   },
 });

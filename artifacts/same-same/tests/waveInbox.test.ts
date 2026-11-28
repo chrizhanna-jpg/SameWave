@@ -76,7 +76,7 @@ test("waveFromCard keeps both mine and theirs uris from API-shaped https cards",
   assert.equal(wave!.theirs.uri, "/api/photos/photo-theirs/image");
   assert.equal(wave!.mine.emotion, "calm");
   assert.equal(wave!.theirs.theme, "coffee");
-  // Inbox PairMomentCard reads both sides for the matched pair thumbs.
+  // Inbox PairStackTile reads both sides for the stacked pair thumbs.
   assert.ok(wave!.mine.uri && wave!.theirs.uri);
 });
 
@@ -138,22 +138,25 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /Nothing to make a wave yet|Checking for moments/);
   assert.match(waves, /No Waves caught yet/);
   assert.doesNotMatch(waves, /Ripples received/);
-  assert.match(waves, /Matched their moment to yours/);
   assert.doesNotMatch(waves, /Moments people matched to yours/);
-  assert.match(waves, /They matched back/);
   assert.doesNotMatch(waves, /Moments where they matched back/);
-  assert.match(waves, /PairMomentCard/);
-  assert.match(waves, /pairThumbs|Matched photo pair/);
+  // Icon-style stacked pair tiles; no card captions / meta.
+  assert.match(waves, /PairStackTile/);
+  assert.match(waves, /Matched photo pair/);
+  assert.match(waves, /orderPair/);
   assert.match(waves, /inboxOfferTheirThumbSource/);
   assert.match(waves, /inboxOfferMyThumbSource/);
-  assert.match(waves, /label="Your photo"/);
-  assert.match(waves, /label="Their photo"/);
-  assert.match(waves, /mineUri|minePhotoId/);
-  assert.match(waves, /theirUri|theirPhotoId/);
-  assert.match(waves, /styles\.divider|colors\.line/);
+  assert.match(waves, /label="Earlier photo"/);
+  assert.match(waves, /label="Later photo"/);
+  assert.doesNotMatch(waves, /PhotoMetaChip/);
+  assert.doesNotMatch(waves, /Matched their moment to yours/);
+  assert.doesNotMatch(waves, /They matched back/);
   assert.match(waves, /Open their moment/);
   assert.doesNotMatch(waves, /\bInbox\b/);
   assert.doesNotMatch(waves, /Your Waves/);
+  // No top "Waves" title; even half/half sections.
+  assert.doesNotMatch(waves, /headingFrost|accessibilityLabel="Waves"/);
+  assert.match(waves, /styles\.half/);
   // Pending → Match decision (not WaveJoin shortcut).
   assert.match(waves, /pathname:\s*"\/match"/);
   assert.match(waves, /stage:\s*"wave"/);
@@ -169,15 +172,15 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /scene="none"/);
   assert.match(waves, /ripplesHeading|colors\.rippleHeading/);
   assert.match(waves, /wavesHeading|colors\.waveHeading/);
-  assert.match(waves, /headingFrost|readableFill/);
+  assert.match(waves, /readableFill/);
   assert.match(waves, /colors\.background/);
   assert.match(waves, /intensity=\{7[28]\}|intensity=\{68\}/);
-  // First section height-capped so Waves caught stays on-screen with long lists.
-  assert.match(waves, /makeWaveListMax|MAKE_WAVE_LIST_MAX/);
+  // Horizontal strips replace the old height-capped vertical list.
+  assert.doesNotMatch(waves, /makeWaveListMax|MAKE_WAVE_LIST_MAX/);
+  assert.match(waves, /horizontal/);
   assert.match(waves, /ScrollView/);
   assert.doesNotMatch(waves, /sceneFor\.home/);
   assert.doesNotMatch(waves, /tone="moon"/);
-  assert.doesNotMatch(waves, /tone="quiet"/);
 
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
   assert.match(match, /offerId/);
