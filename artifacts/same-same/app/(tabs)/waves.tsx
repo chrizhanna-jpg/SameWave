@@ -9,6 +9,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -39,6 +40,12 @@ import { colors, radius, space } from "@/theme";
 
 /** Floor for stacked square thumbs; PairRow onLayout grows them into empty row space. */
 const TILE_MIN = 76;
+/**
+ * Tablet-only ceiling — phones (≤430 logical width) stay uncapped. Gated by
+ * window width ≥768 so a fixed max never trims large phones (thumb ~178).
+ */
+const TILE_MAX_TABLET = 160;
+const TABLET_MIN_WIDTH = 768;
 const TILE_GAP = 0;
 /** Small inset so the stack does not kiss the row edges. */
 const ROW_INSET = space.xs;
@@ -321,6 +328,7 @@ function PairRow({
 }) {
   const [showHint, setShowHint] = useState(false);
   const [tileSize, setTileSize] = useState(TILE_MIN);
+  const { width: windowW } = useWindowDimensions();
   const layoutW = useRef(0);
   const contentW = useRef(0);
   const offsetX = useRef(0);
@@ -345,7 +353,10 @@ function PairRow({
       onLayout={(event) => {
         const h = event.nativeEvent.layout.height;
         // Two cover squares stacked — grow into the measured row so empty space collapses.
-        const next = Math.max(TILE_MIN, Math.floor((h - ROW_INSET * 2) / 2));
+        const fitted = Math.max(TILE_MIN, Math.floor((h - ROW_INSET * 2) / 2));
+        // Cap only on tablet-class windows; phones keep the uncapped fitted size.
+        const next =
+          windowW >= TABLET_MIN_WIDTH ? Math.min(TILE_MAX_TABLET, fitted) : fitted;
         setTileSize((prev) => (prev === next ? prev : next));
       }}
     >
