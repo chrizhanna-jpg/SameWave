@@ -44,7 +44,6 @@ import {
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
 import type { Candidate } from "@/core/types";
-import { clearYouWavedForPair, recordYouWaved } from "@/core/waveCaught";
 import { findWaveByPhotos } from "@/core/waves";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
@@ -517,13 +516,6 @@ export default function MatchScreen() {
         );
         return;
       }
-      // Chris pressed wave — record you-waved (mutual row replaces it when formed).
-      recordYouWaved({
-        myPhotoId,
-        theirPhotoId: current.id,
-        myUri: myUri ?? null,
-        theirUri: current.uri || null,
-      });
       finishedRef.current = true;
       finishMatchLook(myPhotoId, seenRef.current);
       let waveId: string | null = isPreviewOfferId(offerId)
@@ -549,18 +541,11 @@ export default function MatchScreen() {
       return;
     }
 
-    // Sample fixtures in the normal Match deck: local you-waved, no server write.
+    // Sample fixtures in the normal Match deck: advance only (no server offer).
+    // Chris waving on someone else's photo does not land in his Waves caught.
     if (isSample(current.id)) {
-      recordYouWaved({
-        myPhotoId,
-        theirPhotoId: current.id,
-        myUri: ripple?.localUri ?? myUri ?? null,
-        theirUri: current.uri || null,
-      });
-      markPostSendRippleOffered();
       setBusy(false);
-      finishedRef.current = true;
-      router.replace("/(tabs)/waves");
+      advance(current.id);
       return;
     }
 
@@ -580,15 +565,8 @@ export default function MatchScreen() {
     markPostSendRippleOffered();
     seenRef.current = [...new Set([...seenRef.current, current.id])];
     recordMatchSeen(myPhotoId, [current.id]);
-    recordYouWaved({
-      myPhotoId,
-      theirPhotoId: current.id,
-      myUri: ripple?.localUri ?? myUri ?? null,
-      theirUri: current.uri || null,
-    });
 
     if (result === "wave") {
-      clearYouWavedForPair(myPhotoId, current.id);
       finishedRef.current = true;
       finishMatchLook(myPhotoId, seenRef.current);
       let formed = findWaveByPhotos(waves, myPhotoId, current.id);

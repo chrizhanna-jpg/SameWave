@@ -39,10 +39,8 @@ import {
   armSampleTheyWavedInCaught,
   buildWavesCaught,
   installWaveCaughtDemoHooks,
-  listYouWaved,
   peekSampleTheyWavedInCaught,
   subscribeSampleTheyWavedInCaught,
-  subscribeYouWaved,
   waveCaughtLabel,
   type WaveCaughtItem,
 } from "@/core/waveCaught";
@@ -111,7 +109,6 @@ export default function WavesScreen() {
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
   const [theyInCaught, setTheyInCaught] = useState(() => peekSampleTheyWavedInCaught());
-  const [youWavedTick, setYouWavedTick] = useState(0);
 
   useEffect(() => {
     if (!testPhotosBuildEnabled()) {
@@ -127,16 +124,13 @@ export default function WavesScreen() {
   }, []);
 
   useEffect(() => {
-    return subscribeYouWaved(() => setYouWavedTick((n) => n + 1));
-  }, []);
-
-  useEffect(() => {
     if (uiShotsBuildEnabled() || testPhotosBuildEnabled()) {
       installWaveCaughtDemoHooks();
     }
   }, []);
 
-  // Sample demo: after a short beat, move pending "they waved" into Waves caught.
+  // Sample demo: shortly after start, they-waved rows land in Waves caught.
+  // Make a wave pairs stay so Chris can still Offer a Wave.
   useEffect(() => {
     if (!testPhotosBuildEnabled() || !useSampleData) return;
     if (peekSampleTheyWavedInCaught()) return;
@@ -157,8 +151,9 @@ export default function WavesScreen() {
   }, [offers, waves, useSampleData]);
 
   /**
-   * Incoming offers live in Waves caught (they waved). Sample starts with them
-   * still in Make a wave so Waves caught can open empty; after arm / live, move.
+   * Waves caught shows only "they waved on your ripple" (pending + mutual).
+   * Sample starts with caught empty; after arm, they_waved appears in caught.
+   * Make a wave always keeps the pending pairs for Offer a Wave / Pass.
    */
   const showTheyInCaught = useMemo(() => {
     if (!useSampleData) return true;
@@ -166,25 +161,22 @@ export default function WavesScreen() {
   }, [useSampleData, theyInCaught]);
 
   const ripplesReceived = useMemo(() => {
-    if (showTheyInCaught) return [] as Offer[];
     return padOffersForUiShot(pendingOffers);
-  }, [pendingOffers, showTheyInCaught]);
+  }, [pendingOffers]);
 
   const mutualWaves = useMemo(() => {
     return withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData });
   }, [waves, useSampleData]);
 
   const caughtItems = useMemo(() => {
-    void youWavedTick;
     const theyOffers = showTheyInCaught
       ? pendingOffers
       : pendingOffers.filter((o) => !isPreviewOfferId(o.id));
     return buildWavesCaught({
       waves: mutualWaves,
       pendingOffers: theyOffers,
-      youWaved: listYouWaved(),
     });
-  }, [mutualWaves, pendingOffers, showTheyInCaught, youWavedTick]);
+  }, [mutualWaves, pendingOffers, showTheyInCaught]);
 
   const loadingRipples = !offersKnown && sync === "syncing";
   const loadingWaves = !wavesKnown && sync === "syncing";
@@ -226,9 +218,7 @@ export default function WavesScreen() {
         myUri: item.myUri,
         theirUri: item.theirUri,
       });
-      return;
     }
-    // you_waved: waiting tile — no Match decision yet.
   };
 
   const makeWaveCount = ripplesReceived.length;
@@ -259,7 +249,7 @@ export default function WavesScreen() {
               Nothing to make a wave yet
             </Txt>
             <Txt variant="quiet" tone="primary" center style={styles.emptyBody}>
-              Moments you can still wave on land here.
+              When someone matches their moment to one of yours, it lands here.
             </Txt>
           </EmptyCard>
         ) : (
@@ -317,8 +307,8 @@ export default function WavesScreen() {
               No Waves caught yet
             </Txt>
             <Txt variant="quiet" tone="primary" center style={styles.emptyBody}>
-              When either of you waves, the pair stays here. The map of where
-              they happened is on the Map tab.
+              When someone waves on your ripple, their moment stays here. The
+              map of where they happened is on the Map tab.
             </Txt>
           </EmptyCard>
         ) : (

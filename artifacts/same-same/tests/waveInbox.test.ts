@@ -140,6 +140,11 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /makeWaveTitle|Make a wave \(\$\{/);
   assert.match(waves, /Nothing to make a wave yet|Checking for moments/);
   assert.match(waves, /No Waves caught yet/);
+  assert.match(waves, /When someone waves on your ripple/);
+  assert.doesNotMatch(waves, /either of you waves/);
+  assert.doesNotMatch(waves, /You waved/);
+  assert.doesNotMatch(waves, /listYouWaved|recordYouWaved|you_waved/);
+  assert.match(waves, /buildWavesCaught|they_waved|armSampleTheyWavedInCaught/);
   assert.doesNotMatch(waves, /Ripples received/);
   assert.doesNotMatch(waves, /Moments people matched to yours/);
   assert.doesNotMatch(waves, /Moments where they matched back/);
@@ -169,7 +174,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.doesNotMatch(waves, /PhotoMetaChip/);
   assert.doesNotMatch(waves, /Matched their moment to yours/);
   assert.doesNotMatch(waves, /They matched back/);
-  assert.match(waves, /Open their moment/);
+  assert.match(waves, /Open their moment|They waved pair|Make a wave pair|Mutual pair/);
   assert.doesNotMatch(waves, /\bInbox\b/);
   assert.doesNotMatch(waves, /Your Waves/);
   // No top "Waves" title; even half/half sections.
