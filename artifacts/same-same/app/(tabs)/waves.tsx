@@ -166,7 +166,7 @@ export default function WavesScreen() {
       style={styles.screen}
     >
       <View style={styles.half} accessibilityLabel={makeWaveTitle}>
-        <SectionHeading title={makeWaveTitle} titleStyle={styles.ripplesHeading} />
+        <SectionHeading title={makeWaveTitle} titleStyle={styles.ripplesHeading} showMark={false} />
 
         {loadingRipples ? (
           <EmptyCard>
@@ -226,7 +226,7 @@ export default function WavesScreen() {
       </View>
 
       <View style={styles.half} accessibilityLabel={wavesCaughtTitle}>
-        <SectionHeading title={wavesCaughtTitle} titleStyle={styles.wavesHeading} />
+        <SectionHeading title={wavesCaughtTitle} titleStyle={styles.wavesHeading} showMark />
 
         {loadingWaves ? (
           <EmptyCard>
@@ -277,9 +277,12 @@ export default function WavesScreen() {
 function SectionHeading({
   title,
   titleStyle,
+  showMark = false,
 }: {
   title: string;
   titleStyle: object;
+  /** WaveMark only beside Waves caught — Make a wave stays text-only. */
+  showMark?: boolean;
 }) {
   return (
     <Frost
@@ -289,10 +292,11 @@ function SectionHeading({
       contentStyle={[styles.sectionPad, styles.readableFill]}
     >
       <View style={styles.headingRow}>
-        {/* Full-colour logo wave — same asset as Match Offer a Wave button. */}
-        <View style={styles.logoMark} accessibilityElementsHidden>
-          <WaveMark width={HEADING_WAVE_MARK_W} />
-        </View>
+        {showMark ? (
+          <View style={styles.logoMark} accessibilityElementsHidden>
+            <WaveMark width={HEADING_WAVE_MARK_W} />
+          </View>
+        ) : null}
         <Txt variant="heading" style={[styles.sectionTitle, titleStyle]} accessibilityLabel={title}>
           {title}
         </Txt>
