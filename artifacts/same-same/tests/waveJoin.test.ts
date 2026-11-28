@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 import {
@@ -10,6 +13,8 @@ import {
   waveClipBelow,
 } from "../core/waveJoin";
 import { waveJoin } from "../theme";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("the wave join uses the brief warm-white stroke, not pale blue", () => {
   assert.equal(waveJoin.stroke, "rgba(247, 248, 247, 0.74)");
@@ -73,4 +78,15 @@ test("seam stroke and clips share mid-line maths on tall and standard phones", (
     const y0 = Number(stroke.split(" ")[2]);
     assert.ok(Math.abs(y0 - mid) < band, `stroke y0 ${y0} vs mid ${mid} band ${band}`);
   }
+});
+
+test("WaveJoin prefers SVG clip on web when a uri is set (MaskedView web stub is blank)", () => {
+  const src = readFileSync(join(root, "components/WaveJoin.tsx"), "utf8");
+  assert.match(src, /bottomUseSvg/);
+  assert.match(src, /topUseSvg/);
+  assert.match(src, /Platform\.OS === "web"/);
+  assert.match(src, /ClippedSvgPhoto/);
+  // Web path must not rely solely on MaskedView for uri-backed sides.
+  assert.match(src, /Platform\.OS === "web" \|\| !bottomNeedsPhoto/);
+  assert.match(src, /Platform\.OS === "web" \|\| !topNeedsPhoto/);
 });

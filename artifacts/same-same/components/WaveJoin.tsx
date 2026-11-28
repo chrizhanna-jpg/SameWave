@@ -92,13 +92,18 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
     );
   }
 
-  // SVG clip can't animate blurIn / static blur — MaskedView + Photo does.
+  // SVG clip can't animate blurIn / static blur — MaskedView + Photo does on
+  // native. On web, @react-native-masked-view's stub only mounts maskElement
+  // (white Path) and drops children, so prefer ClippedSvgPhoto whenever a
+  // string uri is available (skip soft blur-in on web).
   const bottomNeedsPhoto = Boolean(
     blurRadius || bottom.blurRadius || bottom.blurIn || bottom.ownPhotoId || !bottom.uri,
   );
   const topNeedsPhoto = Boolean(
     blurRadius || top.blurRadius || top.blurIn || top.ownPhotoId || !top.uri,
   );
+  const bottomUseSvg = Boolean(bottom.uri) && (Platform.OS === "web" || !bottomNeedsPhoto);
+  const topUseSvg = Boolean(top.uri) && (Platform.OS === "web" || !topNeedsPhoto);
 
   return (
     <View
@@ -111,13 +116,24 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
       }}
     >
       <View style={[styles.bottomBox, { height: bottomBox }]}>
-        {!bottomNeedsPhoto && bottom.uri ? (
+        {bottomUseSvg && bottom.uri ? (
           <ClippedSvgPhoto
             uri={bottom.uri}
             width={width}
             height={bottomBox}
             clipPathId={`wave-below-${reactId}`}
             clipD={below}
+            accessibilityLabel={bottom.accessibilityLabel}
+          />
+        ) : Platform.OS === "web" ? (
+          // MaskedView web stub paints only the white mask — show Photo unclipped.
+          <Photo
+            uri={bottom.uri}
+            ownPhotoId={bottom.ownPhotoId}
+            blurRadius={bottom.blurRadius ?? blurRadius}
+            blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
+            quiet={bottom.quiet}
+            style={styles.photo}
             accessibilityLabel={bottom.accessibilityLabel}
           />
         ) : (
@@ -136,13 +152,23 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
       </View>
 
       <View style={[styles.topBox, { height: topBox }]}>
-        {!topNeedsPhoto && top.uri ? (
+        {topUseSvg && top.uri ? (
           <ClippedSvgPhoto
             uri={top.uri}
             width={width}
             height={topBox}
             clipPathId={`wave-above-${reactId}`}
             clipD={above}
+            accessibilityLabel={top.accessibilityLabel}
+          />
+        ) : Platform.OS === "web" ? (
+          <Photo
+            uri={top.uri}
+            ownPhotoId={top.ownPhotoId}
+            blurRadius={top.blurRadius ?? blurRadius}
+            blurIn={top.blurRadius != null ? false : top.blurIn}
+            quiet={top.quiet}
+            style={styles.photo}
             accessibilityLabel={top.accessibilityLabel}
           />
         ) : (
