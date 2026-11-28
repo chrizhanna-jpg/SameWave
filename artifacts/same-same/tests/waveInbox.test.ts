@@ -147,7 +147,10 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // Subtle trailing scroll hint (fade + chevron) while more tiles remain.
   assert.match(waves, /scrollHint|SCROLL_HINT/);
   assert.match(waves, /contentFit="cover"/);
-  assert.match(waves, /gap: space\.md/);
+  assert.match(waves, /gap: space\.sm/);
+  // Pair thumbs size from PairRow onLayout (not a fixed 76px forever).
+  assert.match(waves, /PairTileSizeContext|TILE_MIN/);
+  assert.match(waves, /setTileSize/);
   assert.match(waves, /inboxOfferTheirThumbSource/);
   assert.match(waves, /inboxOfferMyThumbSource/);
   assert.match(waves, /label="Earlier photo"/);

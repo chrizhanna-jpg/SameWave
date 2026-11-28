@@ -38,13 +38,17 @@ import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, radius, space } from "@/theme";
 
-/** Icon-style stacked pair: two square thumbs, one above the other. */
-const TILE_W = 76;
+/** Floor for stacked square thumbs; real size comes from PairRow onLayout. */
+const TILE_MIN = 76;
 const TILE_GAP = 0;
+/** Small inset so the stack does not kiss the row edges. */
+const ROW_INSET = space.xs;
 const UI_SHOT_MAKE_WAVE_PAD = 20;
 /** Soft pale-blue edge fade when more tiles sit off-screen to the right. */
 const SCROLL_HINT_FADE_OPACITY = 0.28;
 const SCROLL_HINT_CHEVRON_OPACITY = 0.35;
+
+const PairTileSizeContext = React.createContext(TILE_MIN);
 
 /**
  * Waves tab: half Make a wave / half Waves caught. Each section is a
@@ -312,7 +316,11 @@ function EmptyCard({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Horizontal strip with a faint trailing fade + chevron while more content remains. */
+/**
+ * Horizontal strip sized from the flex row: thumbs grow so the stacked
+ * pair fills empty vertical space (minus a small inset). Trailing fade +
+ * chevron while more tiles remain.
+ */
 function PairRow({
   children,
   accessibilityLabel,
@@ -321,6 +329,7 @@ function PairRow({
   accessibilityLabel: string;
 }) {
   const [showHint, setShowHint] = useState(false);
+  const [tileSize, setTileSize] = useState(TILE_MIN);
   const layoutW = useRef(0);
   const contentW = useRef(0);
   const offsetX = useRef(0);
@@ -340,27 +349,37 @@ function PairRow({
   };
 
   return (
-    <View style={styles.rowWrap}>
-      <ScrollView
-        horizontal
-        style={styles.rowScroll}
-        contentContainerStyle={styles.rowContent}
-        showsHorizontalScrollIndicator={false}
-        nestedScrollEnabled
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        onLayout={(event) => {
-          layoutW.current = event.nativeEvent.layout.width;
-          refreshHint();
-        }}
-        onContentSizeChange={(w) => {
-          contentW.current = w;
-          refreshHint();
-        }}
-        accessibilityLabel={accessibilityLabel}
-      >
-        {children}
-      </ScrollView>
+    <View
+      style={styles.rowWrap}
+      onLayout={(event) => {
+        const h = event.nativeEvent.layout.height;
+        // Two square photos stacked; use the row height so empty space collapses.
+        const next = Math.max(TILE_MIN, Math.floor((h - ROW_INSET * 2) / 2));
+        setTileSize((prev) => (prev === next ? prev : next));
+      }}
+    >
+      <PairTileSizeContext.Provider value={tileSize}>
+        <ScrollView
+          horizontal
+          style={styles.rowScroll}
+          contentContainerStyle={styles.rowContent}
+          showsHorizontalScrollIndicator={false}
+          nestedScrollEnabled
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          onLayout={(event) => {
+            layoutW.current = event.nativeEvent.layout.width;
+            refreshHint();
+          }}
+          onContentSizeChange={(w) => {
+            contentW.current = w;
+            refreshHint();
+          }}
+          accessibilityLabel={accessibilityLabel}
+        >
+          {children}
+        </ScrollView>
+      </PairTileSizeContext.Provider>
       {showHint ? (
         <View style={styles.scrollHint} pointerEvents="none" accessibilityElementsHidden>
           <View style={styles.scrollFade} />
@@ -378,17 +397,20 @@ function PairThumb({
   photoId,
   bundled,
   label,
+  size,
 }: {
   uri: string | null | undefined;
   photoId: string;
   bundled: ImageSource | null;
   label: string;
+  size: number;
 }) {
+  const thumbStyle = [styles.momentThumb, { width: size, height: size }];
   if (bundled) {
     return (
       <Image
         source={bundled}
-        style={styles.momentThumb}
+        style={thumbStyle}
         contentFit="cover"
         accessibilityLabel={label}
       />
@@ -399,13 +421,13 @@ function PairThumb({
       uri={uri ?? null}
       ownPhotoId={uri ? undefined : photoId}
       quiet
-      style={styles.momentThumb}
+      style={thumbStyle}
       accessibilityLabel={label}
     />
   );
 }
 
-/** Small icon-style box: two photos stacked vertically, no captions. */
+/** Stacked photo pair box — size follows PairRow measurement. */
 function PairStackTile({
   top,
   bottom,
@@ -415,6 +437,7 @@ function PairStackTile({
   bottom: Thumb;
   onOpen: () => void;
 }) {
+  const size = React.useContext(PairTileSizeContext);
   return (
     <Pressable
       onPress={onOpen}
@@ -423,18 +446,20 @@ function PairStackTile({
       accessibilityHint="Opens the full-screen Wave layout"
       style={styles.tileHit}
     >
-      <View style={styles.tile} accessibilityLabel="Matched photo pair">
+      <View style={[styles.tile, { width: size }]} accessibilityLabel="Matched photo pair">
         <PairThumb
           uri={top.uri}
           photoId={top.photoId}
           bundled={top.bundled}
           label="Earlier photo"
+          size={size}
         />
         <PairThumb
           uri={bottom.uri}
           photoId={bottom.photoId}
           bundled={bottom.bundled}
           label="Later photo"
+          size={size}
         />
       </View>
     </Pressable>
@@ -446,12 +471,12 @@ const styles = StyleSheet.create({
   half: {
     flex: 1,
     minHeight: 0,
-    marginBottom: space.sm,
+    marginBottom: space.xs,
   },
-  sectionFrost: { marginBottom: space.sm, alignSelf: "stretch", flexShrink: 0 },
+  sectionFrost: { marginBottom: space.xs, alignSelf: "stretch", flexShrink: 0 },
   sectionPad: {
     paddingHorizontal: space.md,
-    paddingVertical: space.sm,
+    paddingVertical: space.xs,
   },
   headingRow: {
     flexDirection: "row",
@@ -463,19 +488,19 @@ const styles = StyleSheet.create({
   sectionTitle: { marginBottom: 0, flexShrink: 1 },
   ripplesHeading: { color: colors.rippleHeading },
   wavesHeading: { color: colors.waveHeading },
-  rowWrap: { flex: 1, alignSelf: "stretch" },
+  rowWrap: { flex: 1, alignSelf: "stretch", minHeight: 0 },
   rowScroll: { flex: 1, alignSelf: "stretch" },
   rowContent: {
-    paddingHorizontal: space.sm,
-    paddingBottom: space.sm,
+    paddingHorizontal: space.xs,
+    paddingVertical: ROW_INSET,
     alignItems: "center",
-    gap: space.md,
+    gap: space.sm,
   },
   scrollHint: {
     position: "absolute",
     right: 0,
     top: 0,
-    bottom: space.sm,
+    bottom: 0,
     width: 40,
     alignItems: "center",
     justifyContent: "center",
@@ -519,9 +544,8 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  /** Separate wave/ripple box: rounded border; thumbs fill cover. */
+  /** Separate wave/ripple box: rounded border; thumbs fill cover. Width set inline. */
   tile: {
-    width: TILE_W,
     borderRadius: radius.md,
     overflow: "hidden",
     backgroundColor: colors.surface,
@@ -530,8 +554,6 @@ const styles = StyleSheet.create({
     gap: TILE_GAP,
   },
   momentThumb: {
-    width: TILE_W,
-    height: TILE_W,
     backgroundColor: colors.surface,
   },
 });
