@@ -102,8 +102,16 @@ export function resetPreviewOfferResolution(): void {
   previewOfferVerdicts.clear();
 }
 
+/**
+ * UI_SHOTS may pad Make-a-wave rows as `${id}__padN` for scroll demos.
+ * Strip that suffix before preview/live offer lookup.
+ */
+export function stripUiShotOfferPad(id: string): string {
+  return id.replace(/__pad\d+$/, "");
+}
+
 export function isPreviewOfferId(id: string): boolean {
-  return id.startsWith(PREVIEW_OFFER_ID_PREFIX);
+  return stripUiShotOfferPad(id).startsWith(PREVIEW_OFFER_ID_PREFIX);
 }
 
 export function previewWaveIdForOffer(offerId: string): string | null {
@@ -350,12 +358,17 @@ export function findOfferIncludingPreview(
   offers: readonly Offer[],
   offerId: string,
 ): Offer | null {
-  const live = offers.find((o) => o.id === offerId);
+  const bareId = stripUiShotOfferPad(offerId);
+  const live =
+    offers.find((o) => o.id === offerId) ??
+    offers.find((o) => o.id === bareId);
   if (live) return live;
-  if (!isPreviewOfferId(offerId) || !testPhotosBuildEnabled()) return null;
-  if (previewOfferVerdicts.has(offerId)) return null;
+  if (!isPreviewOfferId(bareId) || !testPhotosBuildEnabled()) return null;
+  if (previewOfferVerdicts.has(bareId) || previewOfferVerdicts.has(offerId)) {
+    return null;
+  }
   if (!sampleDataWanted()) return null;
-  const spec = specFor(offerId);
+  const spec = specFor(bareId);
   return spec ? offerFromSpec(spec) : null;
 }
 

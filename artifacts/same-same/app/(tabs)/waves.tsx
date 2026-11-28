@@ -22,6 +22,7 @@ import { WaveMark } from "@/components/WaveMark";
 import {
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
+  stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
 import {
@@ -137,13 +138,15 @@ export default function WavesScreen() {
       openWave(mutual);
       return;
     }
+    // UI_SHOTS pads list ids (`__padN`); Match must resolve the bare offer id.
+    const offerId = stripUiShotOfferPad(offer.id);
     router.push({
       pathname: "/match",
       params: {
         photoId: offer.myPhotoId,
         from: "waves",
         stage: "wave",
-        offerId: offer.id,
+        offerId,
       },
     });
   };

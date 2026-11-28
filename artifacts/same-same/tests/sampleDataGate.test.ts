@@ -9,11 +9,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  findOfferIncludingPreview,
   isPreviewOfferId,
   PREVIEW_OFFER_SPECS,
   previewWaveAfterAccept,
   resetPreviewOfferResolution,
   resolvePreviewOffer,
+  stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "../core/sampleOffers";
 import {
@@ -200,4 +202,16 @@ test("preview offer ids never look like production echo / wave ids", () => {
     assert.ok(spec.minePhotoId.startsWith("test_sample_"));
     assert.ok(spec.theirPhotoId.startsWith("test_sample_"));
   }
+});
+
+test("UI_SHOTS __pad suffix strips for preview offer lookup", () => {
+  resetPreviewOfferResolution();
+  const bare = PREVIEW_OFFER_SPECS[0]!.id;
+  const padded = `${bare}__pad3`;
+  assert.equal(stripUiShotOfferPad(padded), bare);
+  assert.equal(isPreviewOfferId(padded), true);
+  if (!samplesOn) return;
+  const found = findOfferIncludingPreview([], padded);
+  assert.ok(found);
+  assert.equal(found!.id, bare);
 });

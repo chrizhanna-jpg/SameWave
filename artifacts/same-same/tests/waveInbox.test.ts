@@ -188,7 +188,8 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // Pending → Match decision (not WaveJoin shortcut).
   assert.match(waves, /pathname:\s*"\/match"/);
   assert.match(waves, /stage:\s*"wave"/);
-  assert.match(waves, /offerId:\s*offer\.id/);
+  assert.match(waves, /stripUiShotOfferPad/);
+  assert.match(waves, /offerId/);
   assert.match(waves, /from:\s*"waves"/);
   assert.doesNotMatch(waves, /PREVIEW_OFFER_WAVE_ID/);
   // Sample data toggle gates fixtures (never force-seed when live empty alone).

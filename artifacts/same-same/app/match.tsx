@@ -33,6 +33,7 @@ import {
   inboxOfferTheirThumbSource,
   isPreviewOfferId,
   previewWaveIdForOffer,
+  stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
 import {
@@ -86,8 +87,9 @@ export default function MatchScreen() {
     offerId?: string;
   }>();
   const photoId = typeof rawId === "string" ? rawId : Array.isArray(rawId) ? rawId[0] : "";
-  const offerId =
+  const offerIdRaw =
     typeof rawOfferId === "string" ? rawOfferId : Array.isArray(rawOfferId) ? rawOfferId[0] : "";
+  const offerId = offerIdRaw ? stripUiShotOfferPad(offerIdRaw) : "";
   const stage = parseMatchStage(rawStage);
   const fromWaves =
     (typeof rawFrom === "string" ? rawFrom : Array.isArray(rawFrom) ? rawFrom[0] : "") ===
