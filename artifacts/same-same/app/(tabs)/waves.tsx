@@ -22,6 +22,7 @@ import { WaveMark } from "@/components/WaveMark";
 import {
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
+  isPreviewOfferId,
   stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
@@ -34,6 +35,17 @@ import {
 } from "@/core/testPhotos";
 import type { Offer, Wave } from "@/core/types";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
+import {
+  armSampleTheyWavedInCaught,
+  buildWavesCaught,
+  installWaveCaughtDemoHooks,
+  listYouWaved,
+  peekSampleTheyWavedInCaught,
+  subscribeSampleTheyWavedInCaught,
+  subscribeYouWaved,
+  waveCaughtLabel,
+  type WaveCaughtItem,
+} from "@/core/waveCaught";
 import { findWaveByPhotos } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
@@ -98,6 +110,8 @@ export default function WavesScreen() {
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
+  const [theyInCaught, setTheyInCaught] = useState(() => peekSampleTheyWavedInCaught());
+  const [youWavedTick, setYouWavedTick] = useState(0);
 
   useEffect(() => {
     if (!testPhotosBuildEnabled()) {
@@ -108,22 +122,69 @@ export default function WavesScreen() {
     return subscribeSamplePhotosToggle(setUseSampleData);
   }, []);
 
+  useEffect(() => {
+    return subscribeSampleTheyWavedInCaught(() => setTheyInCaught(peekSampleTheyWavedInCaught()));
+  }, []);
+
+  useEffect(() => {
+    return subscribeYouWaved(() => setYouWavedTick((n) => n + 1));
+  }, []);
+
+  useEffect(() => {
+    if (uiShotsBuildEnabled() || testPhotosBuildEnabled()) {
+      installWaveCaughtDemoHooks();
+    }
+  }, []);
+
+  // Sample demo: after a short beat, move pending "they waved" into Waves caught.
+  useEffect(() => {
+    if (!testPhotosBuildEnabled() || !useSampleData) return;
+    if (peekSampleTheyWavedInCaught()) return;
+    const t = setTimeout(() => armSampleTheyWavedInCaught(true), 12_000);
+    return () => clearTimeout(t);
+  }, [useSampleData]);
+
   useFocusEffect(
     useCallback(() => {
       void syncNow({ force: true });
     }, [syncNow]),
   );
 
-  const ripplesReceived = useMemo(() => {
-    const pending = withOptionalSampleOffers(offers, { useSampleData }).filter(
+  const pendingOffers = useMemo(() => {
+    return withOptionalSampleOffers(offers, { useSampleData }).filter(
       (offer) => !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId),
     );
-    return padOffersForUiShot(pending);
   }, [offers, waves, useSampleData]);
+
+  /**
+   * Incoming offers live in Waves caught (they waved). Sample starts with them
+   * still in Make a wave so Waves caught can open empty; after arm / live, move.
+   */
+  const showTheyInCaught = useMemo(() => {
+    if (!useSampleData) return true;
+    return theyInCaught;
+  }, [useSampleData, theyInCaught]);
+
+  const ripplesReceived = useMemo(() => {
+    if (showTheyInCaught) return [] as Offer[];
+    return padOffersForUiShot(pendingOffers);
+  }, [pendingOffers, showTheyInCaught]);
 
   const mutualWaves = useMemo(() => {
     return withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData });
   }, [waves, useSampleData]);
+
+  const caughtItems = useMemo(() => {
+    void youWavedTick;
+    const theyOffers = showTheyInCaught
+      ? pendingOffers
+      : pendingOffers.filter((o) => !isPreviewOfferId(o.id));
+    return buildWavesCaught({
+      waves: mutualWaves,
+      pendingOffers: theyOffers,
+      youWaved: listYouWaved(),
+    });
+  }, [mutualWaves, pendingOffers, showTheyInCaught, youWavedTick]);
 
   const loadingRipples = !offersKnown && sync === "syncing";
   const loadingWaves = !wavesKnown && sync === "syncing";
@@ -151,8 +212,27 @@ export default function WavesScreen() {
     });
   };
 
+  const openCaught = (item: WaveCaughtItem) => {
+    if (item.kind === "mutual" && item.waveId) {
+      router.push({ pathname: "/wave/[id]", params: { id: item.waveId } });
+      return;
+    }
+    if (item.kind === "they_waved" && item.offerId) {
+      openOffer({
+        id: item.offerId,
+        myPhotoId: item.myPhotoId,
+        theirPhotoId: item.theirPhotoId,
+        createdAt: item.at,
+        myUri: item.myUri,
+        theirUri: item.theirUri,
+      });
+      return;
+    }
+    // you_waved: waiting tile — no Match decision yet.
+  };
+
   const makeWaveCount = ripplesReceived.length;
-  const wavesCaughtCount = mutualWaves.length;
+  const wavesCaughtCount = caughtItems.length;
   const makeWaveTitle = `Make a wave (${makeWaveCount})`;
   const wavesCaughtTitle = `Waves caught (${wavesCaughtCount})`;
 
@@ -179,7 +259,7 @@ export default function WavesScreen() {
               Nothing to make a wave yet
             </Txt>
             <Txt variant="quiet" tone="primary" center style={styles.emptyBody}>
-              When someone matches their moment to one of yours, it lands here.
+              Moments you can still wave on land here.
             </Txt>
           </EmptyCard>
         ) : (
@@ -216,6 +296,7 @@ export default function WavesScreen() {
                   top={top}
                   bottom={bottom}
                   onOpen={() => openOffer(offer)}
+                  kindLabel="Make a wave"
                 />
               );
             })}
@@ -230,38 +311,61 @@ export default function WavesScreen() {
           <EmptyCard>
             <ActivityIndicator color={colors.waterMid} />
           </EmptyCard>
-        ) : mutualWaves.length === 0 ? (
+        ) : caughtItems.length === 0 ? (
           <EmptyCard>
             <Txt tone="primary" center>
               No Waves caught yet
             </Txt>
             <Txt variant="quiet" tone="primary" center style={styles.emptyBody}>
-              When someone matches back, their moment stays here. The map of
-              where they happened is on the Map tab.
+              When either of you waves, the pair stays here. The map of where
+              they happened is on the Map tab.
             </Txt>
           </EmptyCard>
         ) : (
           <PairRow accessibilityLabel="Waves caught list">
-            {mutualWaves.map((wave) => {
+            {caughtItems.map((item) => {
+              const mySource =
+                item.kind === "they_waved"
+                  ? inboxOfferMyThumbSource({
+                      id: item.offerId ?? item.id,
+                      myPhotoId: item.myPhotoId,
+                      theirPhotoId: item.theirPhotoId,
+                      createdAt: item.at,
+                      myUri: item.myUri,
+                      theirUri: item.theirUri,
+                    })
+                  : null;
+              const theirSource =
+                item.kind === "they_waved"
+                  ? inboxOfferTheirThumbSource({
+                      id: item.offerId ?? item.id,
+                      myPhotoId: item.myPhotoId,
+                      theirPhotoId: item.theirPhotoId,
+                      createdAt: item.at,
+                      myUri: item.myUri,
+                      theirUri: item.theirUri,
+                    })
+                  : null;
               const mine: Thumb = {
-                uri: wave.mine.uri,
-                photoId: wave.mine.photoId,
-                bundled: null,
-                at: wave.mine.takenAt,
+                uri: item.myUri,
+                photoId: item.myPhotoId,
+                bundled: !item.myUri ? mySource : null,
+                at: item.at,
               };
               const theirs: Thumb = {
-                uri: wave.theirs.uri,
-                photoId: wave.theirs.photoId,
-                bundled: null,
-                at: wave.theirs.takenAt,
+                uri: item.theirUri,
+                photoId: item.theirPhotoId,
+                bundled: !item.theirUri ? theirSource : null,
+                at: item.at,
               };
               const [top, bottom] = orderPair(mine, theirs);
               return (
                 <PairStackTile
-                  key={wave.id}
+                  key={item.id}
                   top={top}
                   bottom={bottom}
-                  onOpen={() => openWave(wave)}
+                  onOpen={() => openCaught(item)}
+                  kindLabel={waveCaughtLabel(item.kind)}
                 />
               );
             })}
@@ -436,17 +540,19 @@ function PairStackTile({
   top,
   bottom,
   onOpen,
+  kindLabel,
 }: {
   top: Thumb;
   bottom: Thumb;
   onOpen: () => void;
+  kindLabel?: string;
 }) {
   const size = React.useContext(PairTileSizeContext);
   return (
     <Pressable
       onPress={onOpen}
       accessibilityRole="button"
-      accessibilityLabel="Open their moment"
+      accessibilityLabel={kindLabel ? `${kindLabel} pair` : "Open their moment"}
       accessibilityHint="Opens the full-screen Wave layout"
       style={styles.tileHit}
     >

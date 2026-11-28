@@ -55,6 +55,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
     return subscribeSamplePhotosToggle(setUseSampleData);
   }, []);
 
+  // Badge = actionable they-waved count (Make a wave, or Waves caught when moved).
   const badgeCount = withOptionalSampleOffers(offers, { useSampleData }).length;
 
   const onBarLayout = (event: LayoutChangeEvent) => {
