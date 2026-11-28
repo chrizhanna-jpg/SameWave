@@ -47,7 +47,18 @@ On every two-photo screen (ripple or wave), **the phone owner’s own photo is o
 - **Step 5 ✕:** moves to the next pending ripple notification (back to step 4) if User 2 has more than one. If none are left, the two-photo screen closes.
 - **No waves:** the ripple just stays — a resting state, not an error.
 
-## 2. Retention rules
+## 2. Core rules
+
+### GPS / capture location (required)
+
+Chris (28 Nov 23:37 UK): **“Location should always be known. The user must use photos that have GPS location. Its a must do for the app to work.”**
+
+- Every uploaded photo **must** carry GPS location so `photos.captureCountryCode` can be set from where the photo was taken (device GPS for in-app camera, or gallery EXIF GPS).
+- Photos **without** GPS (location permission denied, stripped EXIF, screenshots, etc.) **must not** upload. Do **not** fall back to the user’s home country for capture.
+- Home / profile country remains separate (`users.countryCode` / `photos.countryCode` at post) and is **not** a substitute for capture location.
+- **Open (wording only):** rejection message and permission-prompt copy — see Open questions (DESIGN QUESTION). The rule itself is decided.
+
+### Retention
 
 - Photo uploads **not attached** to any ripple or wave expire after **seven days**.
 - Photos in a **ripple** or a **wave** are **never deleted**.
@@ -69,7 +80,7 @@ A wave match plays `WaveCelebrationOverlay` (soft blue bloom + six drifting dots
 
 - **Send moment:** an animation at the moment of sending. Concepts TBD.
 - **Wave-match splash:** a more rewarding animation than the current `WaveCelebrationOverlay`. Concepts TBD.
-- **Country names on the wave-match splash** (Chris, 28 Nov 23:35 UK): on the **wave-match splash** (step 7), show **both people’s country names as full names** (e.g. “United Kingdom”, not `GB`). The country is **where the photo was taken** (`photos.captureCountryCode`), not the user’s home country. What to show when a photo has **no** capture country is still open (see Open questions) — do not invent a fallback.
+- **Country names on the wave-match splash** (Chris, 28 Nov 23:35 UK): on the **wave-match splash** (step 7), show **both people’s country names as full names** (e.g. “United Kingdom”, not `GB`). The country is **where the photo was taken** (`photos.captureCountryCode`), not the user’s home country. Every photo must have GPS so capture country is known (see Core rules).
 - **Shared coincidences** on the wave-match splash (part of making it more rewarding). Show coincidences between the two users as clean, highlighted, celebratory stats:
   - same day
   - same minute
@@ -102,7 +113,7 @@ Chris approved these on **28 Nov 2026** (his words: notification when ripples ar
 8. **Music** at steps 3 and 7.
 9. **Coincidences** — what each “same” compares (ripple sent times? signup? birth date?). Birth date and precise location may not be stored today, so adding them would need new data and Chris’s approval for any new DB column. Privacy of showing location.
 10. **iOS ripple / wave push** — Android ships first; APNs still TBD.
-11. **Missing capture country on splash** — when a photo has no `captureCountryCode`, what should that side show: hide the name, or show nothing for that side? **STOP — do not pick a fallback** (no home-country substitute, no “Somewhere”, no inventing copy) until Chris answers.
+11. **DESIGN QUESTION — GPS rejection / permission copy** — what exact wording (and UX) when a photo has no GPS, and what the location-permission prompt should say. Rule is decided (must have GPS); copy is not. Proposed interim (not final): *“This photo needs a location. Use a photo taken with GPS, or allow location when you take a photo in SameWave.”*
 
 ### Resolved (short notes)
 
@@ -112,3 +123,4 @@ Chris approved these on **28 Nov 2026** (his words: notification when ripples ar
 - **Ripple-arrival push** — approved 28 Nov: notify User 2 when a ripple arrives; pending count shows in Make a wave (Android first).
 - **Wave-match push to both phones** — approved 28 Nov: both User 1 and User 2 get the wave-match notification (including the person who just pressed wave).
 - **Country names on wave-match splash** — approved 28 Nov 23:35: show full country names on the **wave-match splash**; each name is **where the photo was taken** (`photos.captureCountryCode`). Capture comes from device GPS or EXIF reverse-geocode — **not IP / VPN**.
+- **GPS required on every photo** — approved 28 Nov 23:37: location must always be known; users must use photos with GPS. No home-country fallback for capture. Resolves the former “missing capture country on splash” question (photos without GPS never upload).
