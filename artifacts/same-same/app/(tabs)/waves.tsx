@@ -15,7 +15,6 @@ import {
 import { Frost } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { Photo } from "@/components/Photo";
-import { RippleMark } from "@/components/RippleMark";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
@@ -47,6 +46,11 @@ const UI_SHOT_MAKE_WAVE_PAD = 20;
 /** Soft pale-blue edge fade when more tiles sit off-screen to the right. */
 const SCROLL_HINT_FADE_OPACITY = 0.28;
 const SCROLL_HINT_CHEVRON_OPACITY = 0.35;
+/**
+ * Same glyph as Match "Offer a Wave" (`WaveMark` / samewave-glyph.png).
+ * Width chosen so glyph height ≈ heading cap (~18).
+ */
+const HEADING_WAVE_MARK_W = 36;
 
 const PairTileSizeContext = React.createContext(TILE_MIN);
 
@@ -155,11 +159,7 @@ export default function WavesScreen() {
       style={styles.screen}
     >
       <View style={styles.half} accessibilityLabel={makeWaveTitle}>
-        <SectionHeading
-          title={makeWaveTitle}
-          titleStyle={styles.ripplesHeading}
-          motif="ripple"
-        />
+        <SectionHeading title={makeWaveTitle} titleStyle={styles.ripplesHeading} />
 
         {loadingRipples ? (
           <EmptyCard>
@@ -219,11 +219,7 @@ export default function WavesScreen() {
       </View>
 
       <View style={styles.half} accessibilityLabel={wavesCaughtTitle}>
-        <SectionHeading
-          title={wavesCaughtTitle}
-          titleStyle={styles.wavesHeading}
-          motif="wave"
-        />
+        <SectionHeading title={wavesCaughtTitle} titleStyle={styles.wavesHeading} />
 
         {loadingWaves ? (
           <EmptyCard>
@@ -274,11 +270,9 @@ export default function WavesScreen() {
 function SectionHeading({
   title,
   titleStyle,
-  motif,
 }: {
   title: string;
   titleStyle: object;
-  motif: "ripple" | "wave";
 }) {
   return (
     <Frost
@@ -288,12 +282,9 @@ function SectionHeading({
       contentStyle={[styles.sectionPad, styles.readableFill]}
     >
       <View style={styles.headingRow}>
-        <View style={styles.motif} accessibilityElementsHidden>
-          {motif === "ripple" ? (
-            <RippleMark size={20} animated={false} color={colors.softAccent} />
-          ) : (
-            <WaveMark width={22} tintColor={colors.softAccent} />
-          )}
+        {/* Full-colour logo wave — same asset as Match Offer a Wave button. */}
+        <View style={styles.logoMark} accessibilityElementsHidden>
+          <WaveMark width={HEADING_WAVE_MARK_W} />
         </View>
         <Txt variant="heading" style={[styles.sectionTitle, titleStyle]} accessibilityLabel={title}>
           {title}
@@ -491,8 +482,12 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
     gap: space.sm,
   },
-  /** Faint softAccent line marks — ~18% so they never compete with photo pairs. */
-  motif: { opacity: 0.18, width: 22, alignItems: "center", justifyContent: "center" },
+  /** Cap-height logo beside the title — full colour like the wave button. */
+  logoMark: {
+    width: HEADING_WAVE_MARK_W,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   sectionTitle: { marginBottom: 0, flexShrink: 1 },
   ripplesHeading: { color: colors.rippleHeading },
   wavesHeading: { color: colors.waveHeading },

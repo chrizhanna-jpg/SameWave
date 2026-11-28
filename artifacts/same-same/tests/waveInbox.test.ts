@@ -168,6 +168,11 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // Section headings hug left, aligned with the first pair inset.
   assert.match(waves, /alignSelf:\s*"flex-start"/);
   assert.match(waves, /marginLeft:\s*ROW_INSET/);
+  // Same full-colour WaveMark glyph as Match "Offer a Wave" (not muted/tinted).
+  assert.match(waves, /HEADING_WAVE_MARK_W/);
+  assert.match(waves, /<WaveMark\s+width=\{HEADING_WAVE_MARK_W\}\s*\/>/);
+  assert.doesNotMatch(waves, /tintColor=\{colors\.softAccent\}/);
+  assert.doesNotMatch(waves, /RippleMark/);
   // Pending → Match decision (not WaveJoin shortcut).
   assert.match(waves, /pathname:\s*"\/match"/);
   assert.match(waves, /stage:\s*"wave"/);
