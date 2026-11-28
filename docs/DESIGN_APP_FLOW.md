@@ -69,10 +69,7 @@ A wave match plays `WaveCelebrationOverlay` (soft blue bloom + six drifting dots
 
 - **Send moment:** an animation at the moment of sending. Concepts TBD.
 - **Wave-match splash:** a more rewarding animation than the current `WaveCelebrationOverlay`. Concepts TBD.
-- **Country names with the two photos** (Chris, 28 Nov): show **both people’s country names as full names** (e.g. “United Kingdom”, not `GB`) alongside the paired photos. Candidate places (pick one — see Open questions):
-  1. the **wave-match splash** (step 7),
-  2. the **wave reveal** screen where the two photos are shown, or
-  3. a **tap-for-details** view opened from the pair.
+- **Country names on the wave-match splash** (Chris, 28 Nov 23:35 UK): on the **wave-match splash** (step 7), show **both people’s country names as full names** (e.g. “United Kingdom”, not `GB`). The country is **where the photo was taken** (`photos.captureCountryCode`), not the user’s home country. What to show when a photo has **no** capture country is still open (see Open questions) — do not invent a fallback.
 - **Shared coincidences** on the wave-match splash (part of making it more rewarding). Show coincidences between the two users as clean, highlighted, celebratory stats:
   - same day
   - same minute
@@ -105,7 +102,7 @@ Chris approved these on **28 Nov 2026** (his words: notification when ripples ar
 8. **Music** at steps 3 and 7.
 9. **Coincidences** — what each “same” compares (ripple sent times? signup? birth date?). Birth date and precise location may not be stored today, so adding them would need new data and Chris’s approval for any new DB column. Privacy of showing location.
 10. **iOS ripple / wave push** — Android ships first; APNs still TBD.
-11. **Country names on the wave pair** — which place shows them (wave-match splash vs wave reveal vs tap-for-details), and whether each name is the **photo’s capture country** (`photos.captureCountryCode`) or the **user’s home country** (`users.countryCode` / `photos.countryCode` at post). Capture comes from device GPS or EXIF reverse-geocode (else profile fallback); home is the country picker — **neither uses IP / VPN** (see agent location research, 28 Nov). Not built in the app yet.
+11. **Missing capture country on splash** — when a photo has no `captureCountryCode`, what should that side show: hide the name, or show nothing for that side? **STOP — do not pick a fallback** (no home-country substitute, no “Somewhere”, no inventing copy) until Chris answers.
 
 ### Resolved (short notes)
 
@@ -114,3 +111,4 @@ Chris approved these on **28 Nov 2026** (his words: notification when ripples ar
 - **Seven-day cleanup** — approved 28 Nov: unattached uploads expire after 7 days; photos in a ripple or wave are never deleted by that job.
 - **Ripple-arrival push** — approved 28 Nov: notify User 2 when a ripple arrives; pending count shows in Make a wave (Android first).
 - **Wave-match push to both phones** — approved 28 Nov: both User 1 and User 2 get the wave-match notification (including the person who just pressed wave).
+- **Country names on wave-match splash** — approved 28 Nov 23:35: show full country names on the **wave-match splash**; each name is **where the photo was taken** (`photos.captureCountryCode`). Capture comes from device GPS or EXIF reverse-geocode — **not IP / VPN**.
