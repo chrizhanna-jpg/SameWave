@@ -10,12 +10,12 @@ import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import * as AuthSession from "expo-auth-session";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
-import React, { useEffect, useState } from "react";
-import { Platform, StyleSheet, TextInput, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Keyboard, Platform, StyleSheet, TextInput, View } from "react-native";
 
 import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
-import { Screen } from "@/components/Screen";
+import { Screen, type ScreenScroll } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { isExpoGo } from "@/config/env";
 import { sceneFor } from "@/data/scenes";
@@ -74,6 +74,9 @@ export default function SignInScreen() {
   const [emailStep, setEmailStep] = useState<EmailStep>("email");
   const [emailFlow, setEmailFlow] = useState<EmailFlow>("signIn");
   const [showEmail, setShowEmail] = useState(false);
+  /** Android Expo Go ignores app.json adjustResize — pad the bottom-pinned card up. */
+  const [androidKeyboardPad, setAndroidKeyboardPad] = useState(0);
+  const scrollRef = useRef<ScreenScroll | null>(null);
   const inExpoGo = isExpoGo();
 
   // Android opens the sign-in page faster if the browser is already awake.
@@ -82,6 +85,24 @@ export default function SignInScreen() {
     void WebBrowser.warmUpAsync().catch(() => undefined);
     return () => {
       void WebBrowser.coolDownAsync().catch(() => undefined);
+    };
+  }, []);
+
+  // Expo Go Android: lift the flex-end card by the keyboard height and scroll it into view.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const show = Keyboard.addListener("keyboardDidShow", (event) => {
+      setAndroidKeyboardPad(event.endCoordinates.height);
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 99999, animated: true });
+      });
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      setAndroidKeyboardPad(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
     };
   }, []);
 
@@ -237,7 +258,16 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen scene={sceneFor.signIn} style={styles.screen} scroll contentBottomPad={24}>
+    <Screen
+      scene={sceneFor.signIn}
+      style={styles.screen}
+      scroll
+      scrollRef={scrollRef}
+      // Expo Go Android ignores adjustResize; keyboardDidShow pad lifts the
+      // flex-end card. keyboardAvoid (KAV padding) left off here to avoid a
+      // double-offset with that pad — Screen still gets iOS KAV by default.
+      contentBottomPad={androidKeyboardPad > 0 ? androidKeyboardPad : 24}
+    >
       <Frost kind="card" style={styles.formCard} contentStyle={styles.formPad}>
         <Txt variant="heading" center style={styles.heading}>
           Sign in to continue
@@ -282,6 +312,11 @@ export default function SignInScreen() {
                   style={styles.input}
                   editable={!busy}
                   accessibilityLabel="Email address"
+                  onFocus={() => {
+                    requestAnimationFrame(() => {
+                      scrollRef.current?.scrollTo({ y: 99999, animated: true });
+                    });
+                  }}
                 />
                 <Button
                   kind="soft"
@@ -307,6 +342,11 @@ export default function SignInScreen() {
                   style={styles.input}
                   editable={!busy}
                   accessibilityLabel="Email code"
+                  onFocus={() => {
+                    requestAnimationFrame(() => {
+                      scrollRef.current?.scrollTo({ y: 99999, animated: true });
+                    });
+                  }}
                 />
                 <Button
                   kind="soft"

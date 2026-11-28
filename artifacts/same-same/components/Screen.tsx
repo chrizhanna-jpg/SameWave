@@ -57,6 +57,12 @@ interface Props {
    * Use with scene="none" for Ripple / Waves tab backgrounds.
    */
   mark?: "ripple" | "wave";
+  /**
+   * Opt-in Android keyboard avoidance via KeyboardAvoidingView padding.
+   * Needed in Expo Go (which ignores app.json softwareKeyboardLayoutMode).
+   * Leave off for compose / other screens that already manage focus scroll.
+   */
+  keyboardAvoid?: boolean;
 }
 
 const MARK_TILE = 44;
@@ -122,6 +128,7 @@ export function Screen({
   photoUri,
   sceneWash = true,
   mark,
+  keyboardAvoid = false,
 }: Props) {
   const insets = useSafeAreaInsets();
   const padding: ViewStyle = bare
@@ -152,9 +159,9 @@ export function Screen({
       contentContainerStyle={[padding, column, center && styles.centerScroll, style]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      // Android: rely on adjustResize + this inset helper; avoid fighting a
-      // KeyboardAvoidingView padding jump on the compose field curtain.
-      automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
+      // Default: iOS only — Android compose relies on focus scroll, not KAV.
+      // keyboardAvoid: also inset on Android (Expo Go ignores adjustResize).
+      automaticallyAdjustKeyboardInsets={Platform.OS === "ios" || keyboardAvoid}
       showsVerticalScrollIndicator={false}
       onScroll={onScroll}
       scrollEventThrottle={16}
@@ -190,7 +197,9 @@ export function Screen({
       {mark ? <MarkPattern kind={mark} /> : null}
       <KeyboardAvoidingView
         style={styles.fill}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={
+          Platform.OS === "ios" || keyboardAvoid ? "padding" : undefined
+        }
         keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
       >
         {body}
