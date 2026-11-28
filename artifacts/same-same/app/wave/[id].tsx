@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -17,6 +18,7 @@ import { Icon } from "@/components/Icon";
 import { RippleRings } from "@/components/RippleRings";
 import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
+import { WaveCelebrationOverlay } from "@/components/WaveCelebrationOverlay";
 import { WaveJoin } from "@/components/WaveJoin";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { WaveSimilarityLine } from "@/components/WaveSimilarityLine";
@@ -232,18 +234,20 @@ export default function WaveScreen() {
     const splashAt = setTimeout(() => {
       setPhase("splash");
       void playEffect("chime");
+      // Soft celebration cue — light so it stays calm on every Wave reveal.
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
       splash.setValue(0);
       Animated.sequence([
         Animated.timing(splash, {
           toValue: 1,
-          duration: motion.waveSplash * 0.45,
+          duration: motion.waveSplash * 0.42,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: NATIVE_DRIVER,
         }),
         Animated.timing(splash, {
           toValue: 0,
-          duration: motion.waveSplash * 0.55,
-          easing: Easing.in(Easing.quad),
+          duration: motion.waveSplash * 0.68,
+          easing: Easing.inOut(Easing.quad),
           useNativeDriver: NATIVE_DRIVER,
         }),
       ]).start();
@@ -346,6 +350,10 @@ export default function WaveScreen() {
     return (
       <View style={[styles.root, styles.pulse]} accessibilityLabel="Wave arriving">
         <View style={styles.pulseStage}>
+          {/* SoftAccent under waterMid — two calm brand blues expanding together. */}
+          <View style={styles.pulseUnder} pointerEvents="none">
+            <RippleRings size={PULSE_RINGS} rings={3} color={colors.softAccent} />
+          </View>
           <RippleRings size={PULSE_RINGS} rings={4} color={colors.waterMid} />
         </View>
       </View>
@@ -429,6 +437,11 @@ export default function WaveScreen() {
           />
         </Pressable>
 
+        <WaveCelebrationOverlay
+          active={phase === "splash" || phase === "reveal"}
+          reduced={reduced}
+        />
+
         <Animated.View
           pointerEvents="none"
           style={[
@@ -439,7 +452,7 @@ export default function WaveScreen() {
                 {
                   scale: splash.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [0.9, 1.04],
+                    outputRange: [0.92, 1.03],
                   }),
                 },
               ],
@@ -647,6 +660,11 @@ const styles = StyleSheet.create({
     height: PULSE_RINGS,
     alignItems: "center",
     justifyContent: "center",
+  },
+  pulseUnder: {
+    position: "absolute",
+    left: 0,
+    top: 0,
   },
   missing: { alignItems: "center", justifyContent: "center", padding: space.xl },
   splash: {
