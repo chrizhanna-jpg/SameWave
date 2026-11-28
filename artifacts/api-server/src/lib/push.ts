@@ -1,5 +1,5 @@
 import { db, pushTokensTable } from "@workspace/db";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { logger } from "./logger";
 import {
   buildExpoPushMessages,
@@ -17,10 +17,12 @@ export {
 // Expo Push API endpoint. Accepts up to 100 messages per call.
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
+export type PushPlatform = "android" | "ios" | "web";
+
 /**
- * Look up every Expo push token registered for a user (they may have
- * more than one device) and fire a notification at all of them in a
- * single Expo Push API call.
+ * Look up Expo push tokens for a user and fire a notification.
+ * Optional `platforms` limits delivery (e.g. Android-only for ripple
+ * arrival while iOS push is not wired).
  *
  * Failures are logged but never thrown — push is a best-effort side
  * effect of the echo flow and must not break the underlying request.
@@ -28,14 +30,23 @@ const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 export async function sendPushToUser(
   userId: string,
   payload: PushPayload,
+  opts?: { platforms?: readonly PushPlatform[] },
 ): Promise<void> {
   if (!userId) return;
   let rows: { id: string; expoToken: string }[] = [];
   try {
+    const platformFilter =
+      opts?.platforms && opts.platforms.length > 0
+        ? inArray(pushTokensTable.platform, [...opts.platforms])
+        : undefined;
     rows = await db
       .select({ id: pushTokensTable.id, expoToken: pushTokensTable.expoToken })
       .from(pushTokensTable)
-      .where(eq(pushTokensTable.userId, userId));
+      .where(
+        platformFilter
+          ? and(eq(pushTokensTable.userId, userId), platformFilter)
+          : eq(pushTokensTable.userId, userId),
+      );
   } catch (err) {
     logger.error({ err, userId }, "push token lookup failed");
     return;

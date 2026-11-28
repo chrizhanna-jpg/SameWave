@@ -64,6 +64,13 @@ function OpenWaveFromPush() {
   useEffect(() => {
     if (!pushTarget) return;
 
+    // Ripple-arrival push → Make a wave section (not the mutual splash).
+    if (pushTarget.pendingInbox) {
+      clearPushTarget();
+      router.push("/(tabs)/waves");
+      return;
+    }
+
     if (pushTarget.waveId) {
       const id = pushTarget.waveId;
       const reveal = Boolean(pushTarget.reveal) && shouldRevealWave(id);

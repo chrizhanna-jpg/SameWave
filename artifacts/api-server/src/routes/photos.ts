@@ -90,7 +90,8 @@ const router: IRouter = Router();
 // little long.
 const MAX_AUDIO_BYTES = 1 * 1024 * 1024;
 const ALLOWED_AUDIO_MIME_PREFIXES = ["audio/"];
-// Free-tier retention — see `PHOTO_RETENTION_DAYS` (default 90). Pro: null expiresAt.
+// Free-tier retention — see `PHOTO_RETENTION_DAYS` (default 7). Pro: null expiresAt.
+// Echo-attached photos are skipped by purge even after expires_at.
 // Hide any photo flagged by ≥ this many distinct reports — pulled from the
 // candidate pool until a human reviews it (manual moderation phase 2).
 const REPORT_HIDE_THRESHOLD = 3;

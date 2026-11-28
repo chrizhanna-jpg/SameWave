@@ -161,24 +161,41 @@ export async function recordEchoOffer(input: {
   const row = upserted[0];
   if (!row) return { state: "skipped" };
 
-  // Only fire push when a pending offer becomes a mutual Wave.
-  // Pending offers do not notify. Re-voting the same direction is a no-op.
+  // Push on genuine edges only (idempotent re-votes must not re-notify).
   const becameMutual =
     !!before && before.state === "pending" && row.state === "mutual";
+  // Fresh pending: no row before, or we just created pending (not mutual).
+  const becamePending = !before && row.state === "pending";
   const recipientUserId =
     pair.lowPayload.userId === voterUserId
       ? pair.highPayload.userId
       : pair.lowPayload.userId;
   const echoId = row.id;
+  if (becamePending) {
+    // Chris (28 Nov): ripple-arrival push to User 2. Android only (no APNs yet).
+    // Opens Make a wave / Waves tab — not the mutual splash.
+    const pendingData = {
+      deepLink: "/(tabs)/waves",
+      echoId,
+      state: "pending" as const,
+      reveal: "0",
+      a: pair.lowId,
+      b: pair.highId,
+    };
+    void sendPushToUser(
+      recipientUserId,
+      {
+        title: PUSH_COPY.pending.title,
+        body: PUSH_COPY.pending.body,
+        categoryId: PUSH_COPY.pending.categoryId,
+        data: pendingData,
+      },
+      { platforms: ["android"] },
+    ).catch((err) => logger.error({ err }, "echo push (pending) failed"));
+  }
   if (becameMutual) {
-    // Both sides care: the responder (voterUserId) just tapped and the
-    // original offerer (recipientUserId) needs to know it stuck. Mutual
-    // taps deep-link straight into the side-by-side pair view (the
-    // celebration moment) so the user lands on the actual match
-    // instead of the inbox list. The pair endpoint requires mutual
-    // state, which we've just promoted to, so the link will resolve.
+    // Chris (28 Nov): wave-match push to BOTH phones.
     // Client routes waveId → full-screen Wave reveal (`/wave/[id]?reveal=1`).
-    // Keep photo ids for older clients that still resolve via echo-pair.
     const waveLink = `/wave/${encodeURIComponent(echoId)}?reveal=1`;
     const pairLink = `/echo-pair?a=${encodeURIComponent(
       pair.lowId,
@@ -208,7 +225,6 @@ export async function recordEchoOffer(input: {
       }),
     ]).catch((err) => logger.error({ err }, "echo push (mutual) failed"));
   }
-  // Pending offers do not send push — only real mutual Waves (Chris).
 
   return { state: row.state === "mutual" ? "mutual" : "pending", id: row.id };
 }

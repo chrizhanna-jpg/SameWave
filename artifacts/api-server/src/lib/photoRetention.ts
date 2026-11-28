@@ -1,10 +1,14 @@
-/** Default free-tier photo retention. Override with `PHOTO_RETENTION_DAYS`. */
-export const DEFAULT_PHOTO_RETENTION_DAYS = 90;
+/**
+ * Default free-tier photo retention (Chris, 28 Nov): 7 days for photos that
+ * are in neither a ripple nor a wave. Echo-attached photos are skipped by
+ * `purgeExpiredPhotos` even after `expires_at`. Override with
+ * `PHOTO_RETENTION_DAYS` (test Neon / local only until prod is signed off).
+ */
+export const DEFAULT_PHOTO_RETENTION_DAYS = 7;
 
 /**
- * How long free-user photos stay on the server before `expires_at` hides them.
- * Pro users use `expires_at = null` (indefinite). Lower this env var when scale
- * requires shorter retention — no app release needed.
+ * How long free-user photos stay on the server before `expires_at` marks them
+ * for purge. Pro users use `expires_at = null` (indefinite).
  */
 export function getPhotoRetentionDays(): number {
   const raw = process.env.PHOTO_RETENTION_DAYS?.trim();

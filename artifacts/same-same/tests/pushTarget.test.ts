@@ -13,6 +13,7 @@ test("mutual Wave payload with waveId routes to that Wave with reveal", () => {
   });
   assert.equal(target.waveId, "wave-123");
   assert.equal(target.reveal, true);
+  assert.equal(target.pendingInbox, false);
   assert.equal(target.photoA, null);
   assert.equal(target.photoB, null);
 });
@@ -21,16 +22,18 @@ test("echoId alone is accepted as waveId", () => {
   const target = targetFromNotificationData({ echoId: "echo-9", state: "mutual" });
   assert.equal(target.waveId, "echo-9");
   assert.equal(target.reveal, true);
+  assert.equal(target.pendingInbox, false);
 });
 
-test("pending offer with echoId does not request the Wave reveal", () => {
+test("pending offer opens Waves inbox, not the Wave reveal", () => {
   const target = targetFromNotificationData({
     echoId: "echo-pending",
     state: "pending",
-    deepLink: "/echoes",
+    deepLink: "/(tabs)/waves",
   });
   assert.equal(target.waveId, "echo-pending");
   assert.equal(target.reveal, false);
+  assert.equal(target.pendingInbox, true);
 });
 
 test("legacy echo-pair deep link still yields photo ids", () => {
@@ -42,6 +45,7 @@ test("legacy echo-pair deep link still yields photo ids", () => {
   assert.equal(target.photoB, "photo-b");
   assert.equal(target.waveId, null);
   assert.equal(target.reveal, true);
+  assert.equal(target.pendingInbox, false);
 });
 
 test("deepLink /wave/:id populates waveId", () => {
@@ -50,6 +54,7 @@ test("deepLink /wave/:id populates waveId", () => {
   });
   assert.equal(target.waveId, "abc/def");
   assert.equal(target.reveal, true);
+  assert.equal(target.pendingInbox, false);
 });
 
 test("empty / unknown data is inert", () => {
@@ -58,11 +63,13 @@ test("empty / unknown data is inert", () => {
     photoA: null,
     photoB: null,
     reveal: false,
+    pendingInbox: false,
   });
   assert.deepEqual(targetFromNotificationData({ hello: "world" }), {
     waveId: null,
     photoA: null,
     photoB: null,
     reveal: false,
+    pendingInbox: false,
   });
 });
