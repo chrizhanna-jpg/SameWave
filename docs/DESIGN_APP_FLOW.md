@@ -58,6 +58,14 @@ Chris (28 Nov 23:37 UK): **“Location should always be known. The user must use
 - Home / profile country remains separate (`users.countryCode` / `photos.countryCode` at post) and is **not** a substitute for capture location.
 - **Open (wording only):** rejection message and permission-prompt copy — see Open questions (DESIGN QUESTION). The rule itself is decided.
 
+### No AI-generated photos — only real moments
+
+Chris (28 Nov 23:39 UK): **“We also need to stop AI photos please. They are barred. Only real moments. Maybe need to include the word real in the Facebook and app store wording.”**
+
+- **No AI-generated photos.** SameWave is for **real moments** only — photographs of life on the same planet, not synthetic or fully AI-generated images.
+- Store / Facebook listing copy should use the word **real** (exact lines TBD — see Open questions).
+- **Open (enforcement):** how strictly to block AI at upload (metadata signals vs in-app camera only vs policy-only) — see Open questions (DESIGN QUESTION). The rule itself is decided; do **not** ship detection until Chris picks an approach.
+
 ### Retention
 
 - Photo uploads **not attached** to any ripple or wave expire after **seven days**.
@@ -114,6 +122,8 @@ Chris approved these on **28 Nov 2026** (his words: notification when ripples ar
 9. **Coincidences** — what each “same” compares (ripple sent times? signup? birth date?). Birth date and precise location may not be stored today, so adding them would need new data and Chris’s approval for any new DB column. Privacy of showing location.
 10. **iOS ripple / wave push** — Android ships first; APNs still TBD.
 11. **DESIGN QUESTION — GPS rejection / permission copy** — what exact wording (and UX) when a photo has no GPS, and what the location-permission prompt should say. Rule is decided (must have GPS); copy is not. Proposed interim (not final): *“This photo needs a location. Use a photo taken with GPS, or allow location when you take a photo in SameWave.”*
+12. **DESIGN QUESTION — AI-photo enforcement** — rule is decided (no AI; only real moments). How to enforce is open: C2PA / IPTC `trainedAlgorithmicMedia`, EXIF Software, missing Make/Model, GPS (already required), in-app-camera-only, and/or store wording only. Research + recommended approach recorded in the agent report for this question; **do not build until Chris chooses.**
+13. **DESIGN QUESTION — “real” in Play Store / Facebook wording** — Chris wants the word *real* in listing copy. Proposed lines in the agent report; pick or rewrite before changing store / Facebook text.
 
 ### Resolved (short notes)
 
@@ -124,3 +134,4 @@ Chris approved these on **28 Nov 2026** (his words: notification when ripples ar
 - **Wave-match push to both phones** — approved 28 Nov: both User 1 and User 2 get the wave-match notification (including the person who just pressed wave).
 - **Country names on wave-match splash** — approved 28 Nov 23:35: show full country names on the **wave-match splash**; each name is **where the photo was taken** (`photos.captureCountryCode`). Capture comes from device GPS or EXIF reverse-geocode — **not IP / VPN**.
 - **GPS required on every photo** — approved 28 Nov 23:37: location must always be known; users must use photos with GPS. No home-country fallback for capture. Resolves the former “missing capture country on splash” question (photos without GPS never upload).
+- **No AI-generated photos — only real moments** — approved 28 Nov 23:39: AI photos are barred; SameWave is for real moments only. Listing/Facebook copy should include the word *real*. Enforcement method and exact listing lines remain DESIGN QUESTIONS.
