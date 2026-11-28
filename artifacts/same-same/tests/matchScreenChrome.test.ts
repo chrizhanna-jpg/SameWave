@@ -25,6 +25,13 @@ test("match screen supports Ripples-received inbox decision via offerId", () => 
   assert.match(match, /Matches back to form a Wave/);
 });
 
+test("step 5 Pass advances to next pending offer else closes to Waves", () => {
+  assert.match(match, /withOptionalSampleOffers/);
+  assert.match(match, /Step 5/);
+  assert.match(match, /offerId:\s*next\.id/);
+  assert.match(match, /router\.replace\("\/\(tabs\)\/waves"\)/);
+});
+
 test("match screen loads quietly without Unavailable spinner copy", () => {
   assert.doesNotMatch(match, /Unavailable/);
   assert.match(match, /quiet:\s*true/);

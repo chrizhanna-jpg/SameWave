@@ -85,13 +85,8 @@ type Thumb = {
   at: string | null;
 };
 
-/** Earlier photo on top; if times missing, the person's own photo first. */
+/** You on top: phone owner's photo first on every Waves pair tile. */
 function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
-  const a = mine.at ? Date.parse(mine.at) : NaN;
-  const b = theirs.at ? Date.parse(theirs.at) : NaN;
-  if (Number.isFinite(a) && Number.isFinite(b) && a !== b) {
-    return a < b ? [mine, theirs] : [theirs, mine];
-  }
   return [mine, theirs];
 }
 
@@ -457,14 +452,14 @@ function PairStackTile({
           uri={top.uri}
           photoId={top.photoId}
           bundled={top.bundled}
-          label="Earlier photo"
+          label="Your photo"
           size={size}
         />
         <PairThumb
           uri={bottom.uri}
           photoId={bottom.photoId}
           bundled={bottom.bundled}
-          label="Later photo"
+          label="Their photo"
           size={size}
         />
       </View>

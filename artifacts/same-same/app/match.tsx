@@ -33,6 +33,7 @@ import {
   inboxOfferTheirThumbSource,
   isPreviewOfferId,
   previewWaveIdForOffer,
+  withOptionalSampleOffers,
 } from "@/core/sampleOffers";
 import {
   peekSamplePhotosToggle,
@@ -445,7 +446,7 @@ export default function MatchScreen() {
     setBusy(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
 
-    // Ripples received: Pass dismisses the pending offer and returns to Waves.
+    // Step 5 ✕: dismiss this pending ripple → next one, else close Match.
     if (inboxDecision && offerId) {
       try {
         await respondToOffer(offerId, "different");
@@ -456,7 +457,27 @@ export default function MatchScreen() {
       }
       setBusy(false);
       finishedRef.current = true;
-      router.replace("/(tabs)/waves");
+      const remaining = withOptionalSampleOffers(offers, {
+        useSampleData: useSamples === true,
+      }).filter(
+        (offer) =>
+          offer.id !== offerId &&
+          !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId),
+      );
+      const next = remaining[0];
+      if (next) {
+        router.replace({
+          pathname: "/match",
+          params: {
+            photoId: next.myPhotoId,
+            from: "waves",
+            stage: "wave",
+            offerId: next.id,
+          },
+        });
+      } else {
+        router.replace("/(tabs)/waves");
+      }
       return;
     }
 

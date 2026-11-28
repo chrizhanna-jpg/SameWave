@@ -159,8 +159,13 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.doesNotMatch(waves, /\bTILE_MAX\b/);
   assert.match(waves, /inboxOfferTheirThumbSource/);
   assert.match(waves, /inboxOfferMyThumbSource/);
-  assert.match(waves, /label="Earlier photo"/);
-  assert.match(waves, /label="Later photo"/);
+  // You on top: own photo first on every pair tile (not chrono order).
+  assert.match(waves, /You on top|phone owner's photo first/);
+  assert.match(waves, /return \[mine, theirs\]/);
+  assert.match(waves, /label="Your photo"/);
+  assert.match(waves, /label="Their photo"/);
+  assert.doesNotMatch(waves, /label="Earlier photo"/);
+  assert.doesNotMatch(waves, /label="Later photo"/);
   assert.doesNotMatch(waves, /PhotoMetaChip/);
   assert.doesNotMatch(waves, /Matched their moment to yours/);
   assert.doesNotMatch(waves, /They matched back/);
@@ -214,6 +219,12 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(match, /Matches back to form a Wave/);
   assert.match(match, /previewWaveIdForOffer/);
   assert.match(match, /Sample data/);
+  // Step 5 ✕: next pending ripple, else close to Waves.
+  assert.match(match, /withOptionalSampleOffers/);
+  assert.match(match, /Step 5/);
+  assert.match(match, /remaining\[0\]|const next = remaining/);
+  assert.match(match, /offerId:\s*next\.id/);
+  assert.match(match, /router\.replace\("\/\(tabs\)\/waves"\)/);
 
   // Mutual Waves: card tap → full-screen Wave only (no card buttons).
   assert.match(waves, /pathname:\s*"\/wave\/\[id\]"/);
