@@ -24,8 +24,9 @@ export type TestPhotoMeta = {
 };
 
 /**
- * Eight samples with varied times/places so pairing can hit every bonus case
- * plus a no-match pair.
+ * Fourteen samples — varied scenes so Make a wave / Match / map pins do not
+ * reuse the same JPEG. First eight keep the bonus time/place ladder; extras
+ * diversify preview offers and Match deck.
  *
  * Anchor: 2026-06-15T12:00:00+01:00 in London.
  */
@@ -117,6 +118,72 @@ export const TEST_PHOTO_META: readonly TestPhotoMeta[] = [
     lng: 139.6503,
     theme: "beach",
     emotion: "calm",
+  },
+  {
+    id: "test_sample_09",
+    file: "09-street-food.jpg",
+    takenAt: "2026-06-15T13:10:00+01:00",
+    countryCode: "NL",
+    continent: "europe",
+    lat: 52.3676,
+    lng: 4.9041,
+    theme: "cooking",
+    emotion: "joy",
+  },
+  {
+    id: "test_sample_10",
+    file: "10-city-bike.jpg",
+    takenAt: "2026-06-15T13:12:00+01:00",
+    countryCode: "NL",
+    continent: "europe",
+    lat: 52.37,
+    lng: 4.89,
+    theme: "city",
+    emotion: "hope",
+  },
+  {
+    id: "test_sample_11",
+    file: "11-dog-park.jpg",
+    takenAt: "2026-06-16T09:00:00-07:00",
+    countryCode: "US",
+    continent: "americas",
+    lat: 37.7749,
+    lng: -122.4194,
+    theme: "pets",
+    emotion: "joy",
+  },
+  {
+    id: "test_sample_12",
+    file: "12-night-neon.jpg",
+    takenAt: "2026-06-16T21:30:00+09:00",
+    countryCode: "JP",
+    continent: "asia",
+    lat: 35.6895,
+    lng: 139.6917,
+    theme: "city",
+    emotion: "wonder",
+  },
+  {
+    id: "test_sample_13",
+    file: "13-rain-street.jpg",
+    takenAt: "2026-06-18T16:00:00+00:00",
+    countryCode: "IE",
+    continent: "europe",
+    lat: 53.3498,
+    lng: -6.2603,
+    theme: "weather",
+    emotion: "calm",
+  },
+  {
+    id: "test_sample_14",
+    file: "14-market-stall.jpg",
+    takenAt: "2026-06-18T16:20:00+01:00",
+    countryCode: "GB",
+    continent: "europe",
+    lat: 51.52,
+    lng: -0.08,
+    theme: "dinner",
+    emotion: "gratitude",
   },
 ];
 

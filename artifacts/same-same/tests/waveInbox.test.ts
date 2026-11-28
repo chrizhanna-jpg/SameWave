@@ -94,6 +94,9 @@ test("preview sample offers are gated, multi-pair, and use fixture photo ids", (
     assert.ok(inboxOfferTheirThumbSource(seeded[0]!), "preview offer needs their moment thumb");
     assert.ok(findOfferIncludingPreview([], "preview-inbox-offer-1"));
     assert.deepEqual(withOptionalSampleOffers([], { useSampleData: false }), []);
+    // Every Make a wave side uses a unique fixture photo — no repeated JPEG.
+    const photoIds = PREVIEW_OFFER_SPECS.flatMap((s) => [s.minePhotoId, s.theirPhotoId]);
+    assert.equal(new Set(photoIds).size, photoIds.length);
   } else {
     assert.deepEqual(seeded, []);
   }

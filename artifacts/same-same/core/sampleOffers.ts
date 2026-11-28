@@ -31,7 +31,11 @@ type PreviewOfferSpec = {
   createdAt: string;
 };
 
-/** A few pending sample Ripples — bundled JPEGs only, never POSTed. */
+/**
+ * Pending sample Ripples — each side uses a distinct JPEG so Make a wave
+ * tiles do not repeat the same mountain across every pair. Bundled only;
+ * never POSTed.
+ */
 export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}1`,
@@ -47,26 +51,26 @@ export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}2`,
-    waveId: "test_wave_same_hour",
-    mineIdx: 0,
-    theirsIdx: 2,
-    minePhotoId: "test_sample_01",
-    theirPhotoId: "test_sample_03",
+    waveId: "test_wave_food_bike",
+    mineIdx: 8,
+    theirsIdx: 9,
+    minePhotoId: "test_sample_09",
+    theirPhotoId: "test_sample_10",
     theirEmotion: "hope",
-    theirTopic: "nature",
-    theirCountryCode: "FR",
+    theirTopic: "city",
+    theirCountryCode: "NL",
     createdAt: "2026-11-19T11:05:00.000Z",
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}3`,
-    waveId: "test_wave_same_day",
-    mineIdx: 0,
-    theirsIdx: 3,
-    minePhotoId: "test_sample_01",
-    theirPhotoId: "test_sample_04",
-    theirEmotion: "gratitude",
-    theirTopic: "countryside",
-    theirCountryCode: "DE",
+    waveId: "test_wave_dogs_neon",
+    mineIdx: 10,
+    theirsIdx: 11,
+    minePhotoId: "test_sample_11",
+    theirPhotoId: "test_sample_12",
+    theirEmotion: "wonder",
+    theirTopic: "city",
+    theirCountryCode: "JP",
     createdAt: "2026-11-18T18:20:00.000Z",
   },
 ];
@@ -112,7 +116,8 @@ function specFor(offerId: string): PreviewOfferSpec | null {
 
 /**
  * Wave to show under Waves after a sample match-back.
- * Lazy-loads the catalog so Node unit tests never pull React Native.
+ * Built from the offer spec (distinct photos per offer), not the shared
+ * bonus-ladder fixture table. Lazy-loads catalog URIs when available.
  */
 export function previewWaveAfterAccept(offerId?: string): Wave | null {
   if (!testPhotosBuildEnabled()) return null;
@@ -120,36 +125,63 @@ export function previewWaveAfterAccept(offerId?: string): Wave | null {
   if (previewOfferVerdicts.get(id) !== "accepted") return null;
   const spec = specFor(id);
   if (!spec) return null;
+
+  type Meta = {
+    id: string;
+    takenAt: string;
+    countryCode: string;
+    lat: number;
+    lng: number;
+    theme: string;
+    emotion: string;
+    file: string;
+  };
+
+  let mineMeta: Meta | null = null;
+  let theirsMeta: Meta | null = null;
+  let mineUri: string | null = null;
+  let theirsUri: string | null = null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const catalog = require("../assets/test-photos/catalog") as {
-      getSampleWaves: () => Wave[];
+      TEST_PHOTO_META: readonly Meta[];
+      getTestPhotoCandidates: () => { id: string; uri: string }[];
     };
-    return catalog.getSampleWaves().find((w) => w.id === spec.waveId) ?? null;
+    mineMeta = catalog.TEST_PHOTO_META.find((m) => m.id === spec.minePhotoId) ?? null;
+    theirsMeta = catalog.TEST_PHOTO_META.find((m) => m.id === spec.theirPhotoId) ?? null;
+    const cands = catalog.getTestPhotoCandidates();
+    mineUri = cands.find((c) => c.id === spec.minePhotoId)?.uri ?? null;
+    theirsUri = cands.find((c) => c.id === spec.theirPhotoId)?.uri ?? null;
   } catch {
-    return {
-      id: spec.waveId,
-      formedAt: spec.createdAt,
-      mine: {
-        photoId: spec.minePhotoId,
-        uri: null,
-        countryCode: "GB",
-        countrySource: "photo",
-        takenAt: spec.createdAt,
-        theme: "mountains",
-        emotion: "calm",
-      },
-      theirs: {
-        photoId: spec.theirPhotoId,
-        uri: null,
-        countryCode: spec.theirCountryCode,
-        countrySource: "photo",
-        takenAt: spec.createdAt,
-        theme: spec.theirTopic,
-        emotion: spec.theirEmotion,
-      },
-    };
+    /* node:test without RN catalog */
   }
+
+  return {
+    id: spec.waveId,
+    formedAt: spec.createdAt,
+    mine: {
+      photoId: spec.minePhotoId,
+      uri: mineUri,
+      countryCode: mineMeta?.countryCode ?? "GB",
+      countrySource: "photo",
+      takenAt: mineMeta?.takenAt ?? spec.createdAt,
+      lat: mineMeta?.lat,
+      lng: mineMeta?.lng,
+      theme: mineMeta?.theme ?? "mountains",
+      emotion: mineMeta?.emotion ?? "calm",
+    },
+    theirs: {
+      photoId: spec.theirPhotoId,
+      uri: theirsUri,
+      countryCode: spec.theirCountryCode,
+      countrySource: "photo",
+      takenAt: theirsMeta?.takenAt ?? spec.createdAt,
+      lat: theirsMeta?.lat,
+      lng: theirsMeta?.lng,
+      theme: spec.theirTopic,
+      emotion: spec.theirEmotion,
+    },
+  };
 }
 
 function bundledThumb(
@@ -185,6 +217,56 @@ const THUMB_SOURCES: ReadonlyArray<{ load: () => ImageSource; fallback: string }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     load: () => require("../assets/test-photos/04-sunlit-hills.jpg") as ImageSource,
     fallback: "test-photos://04-sunlit-hills.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/05-foggy-hills.jpg") as ImageSource,
+    fallback: "test-photos://05-foggy-hills.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/06-starry-mountain.jpg") as ImageSource,
+    fallback: "test-photos://06-starry-mountain.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/07-beach.jpg") as ImageSource,
+    fallback: "test-photos://07-beach.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/08-ocean-wave.jpg") as ImageSource,
+    fallback: "test-photos://08-ocean-wave.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/09-street-food.jpg") as ImageSource,
+    fallback: "test-photos://09-street-food.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/10-city-bike.jpg") as ImageSource,
+    fallback: "test-photos://10-city-bike.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/11-dog-park.jpg") as ImageSource,
+    fallback: "test-photos://11-dog-park.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/12-night-neon.jpg") as ImageSource,
+    fallback: "test-photos://12-night-neon.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/13-rain-street.jpg") as ImageSource,
+    fallback: "test-photos://13-rain-street.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/14-market-stall.jpg") as ImageSource,
+    fallback: "test-photos://14-market-stall.jpg",
   },
 ];
 

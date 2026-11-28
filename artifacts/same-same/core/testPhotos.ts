@@ -77,16 +77,21 @@ export function withOptionalTestPhotos(
   return [...samples.filter((c) => !liveIds.has(c.id)), ...live];
 }
 
+/**
+ * Preview Waves caught starts empty — sample Waves appear only after a local
+ * match-back (`previewWaveAfterAccept` → AppState) or an on-demand tool that
+ * writes into `live`. `loadSampleWaves()` remains for wave/[id] lookup and
+ * screenshot harnesses; it is no longer auto-appended here.
+ */
 export function withOptionalSampleWaves(
   live: readonly Wave[],
   opts: { useSamplePhotos: boolean },
 ): Wave[] {
-  if (!testPhotosBuildEnabled() || !opts.useSamplePhotos) {
+  void opts;
+  if (!testPhotosBuildEnabled()) {
     return [...live];
   }
-  const samples = loadSampleWaves();
-  const liveIds = new Set(live.map((w) => w.id));
-  return [...live, ...samples.filter((w) => !liveIds.has(w.id))];
+  return [...live];
 }
 
 /** In-memory mirror so Match can react without remount / re-send. */

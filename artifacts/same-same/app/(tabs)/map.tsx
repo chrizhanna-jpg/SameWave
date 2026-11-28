@@ -31,8 +31,8 @@ function countriesReachedFromWaves(waves: Wave[]): number {
 
 /**
  * Map tab: keepsake map of past Waves (moved from the Waves tab).
- * When EXPO_PUBLIC_TEST_PHOTOS=1, sample fixtures populate the map so preview
- * can show wave-path lines without a live mutual match.
+ * Preview sample Waves land here only after a local match-back (or live sync)
+ * — fixtures are not auto-seeded onto an empty map.
  */
 export default function MapScreen() {
   const router = useRouter();
@@ -46,9 +46,7 @@ export default function MapScreen() {
   const mapWaves = useMemo(
     () =>
       withOptionalSampleWaves(waves, {
-        // Preview map always includes fixtures when the build flag is on so
-        // Chris can see paths without flipping Account first. Match still
-        // requires the Account toggle.
+        // Pass-through: sample Waves are not auto-appended (empty start).
         useSamplePhotos: testPhotosBuildEnabled(),
       }),
     [waves],

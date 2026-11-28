@@ -102,18 +102,18 @@ test("sample Waves stay live-only when toggle is off (and when build flag is off
     withOptionalSampleWaves(live, { useSamplePhotos: false }),
     live,
   );
-  // Avoid requiring the RN asset catalog under node:test when the flag is on.
-  if (!samplesOn) {
-    assert.deepEqual(
-      withOptionalSampleWaves(live, { useSamplePhotos: true }),
-      live,
-    );
-  }
+  // Preview starts with an empty Waves caught — never auto-append fixture Waves.
+  assert.deepEqual(
+    withOptionalSampleWaves(live, { useSamplePhotos: true }),
+    live,
+  );
   const wavesScreen = readFileSync(
     path.join(root, "app/(tabs)/waves.tsx"),
     "utf8",
   );
   assert.match(wavesScreen, /withOptionalSampleWaves\(waves,\s*\{\s*useSamplePhotos:\s*useSampleData/);
+  const testPhotos = readFileSync(path.join(root, "core/testPhotos.ts"), "utf8");
+  assert.match(testPhotos, /Waves caught starts empty|no longer auto-appended/);
 });
 
 test("Match deck samples also require the Sample data toggle", () => {
