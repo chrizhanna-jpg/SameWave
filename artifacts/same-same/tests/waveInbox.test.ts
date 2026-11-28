@@ -148,8 +148,9 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /scrollHint|SCROLL_HINT/);
   assert.match(waves, /contentFit="cover"/);
   assert.match(waves, /gap: space\.sm/);
-  // Pair thumbs size from PairRow onLayout (not a fixed 76px forever).
+  // Pair thumbs size from PairRow onLayout, capped (not a fixed 76px / not full-half).
   assert.match(waves, /PairTileSizeContext|TILE_MIN/);
+  assert.match(waves, /TILE_MAX/);
   assert.match(waves, /setTileSize/);
   assert.match(waves, /inboxOfferTheirThumbSource/);
   assert.match(waves, /inboxOfferMyThumbSource/);
