@@ -284,9 +284,9 @@ function SectionHeading({
       <View style={styles.headingRow}>
         <View style={styles.motif} accessibilityElementsHidden>
           {motif === "ripple" ? (
-            <RippleMark size={22} animated={false} color={colors.softAccent} />
+            <RippleMark size={20} animated={false} color={colors.softAccent} />
           ) : (
-            <WaveMark width={28} style={styles.waveMotif} />
+            <WaveMark width={22} tintColor={colors.softAccent} />
           )}
         </View>
         <Txt variant="heading" style={[styles.sectionTitle, titleStyle]} accessibilityLabel={title}>
@@ -438,9 +438,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.sm,
   },
-  /** Faint brand motif — ~20% so it stays understated beside the title. */
-  motif: { opacity: 0.2, width: 28, alignItems: "center", justifyContent: "center" },
-  waveMotif: { opacity: 1 },
+  /** Faint softAccent line marks — ~18% so they never compete with photo pairs. */
+  motif: { opacity: 0.18, width: 22, alignItems: "center", justifyContent: "center" },
   sectionTitle: { marginBottom: 0, flexShrink: 1 },
   ripplesHeading: { color: colors.rippleHeading },
   wavesHeading: { color: colors.waveHeading },
