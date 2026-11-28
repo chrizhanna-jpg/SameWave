@@ -15,8 +15,9 @@ interface Props {
   /** Optional prefix, e.g. "You" / "Them" on the Discover sheet. */
   label?: string | null;
   /**
-   * When true (Match action row), single-line ellipsis so a long feeling·topic
-   * never overlaps the flanking SoftIconDisc buttons on a 360-wide phone.
+   * When true (Match action row), stay between SoftIconDisc buttons. Allows up
+   * to two lines so labels like "Happy · Coffee & tea" stay complete on ≤360
+   * phones instead of truncating to "Coffe…".
    */
   compact?: boolean;
 }
@@ -34,8 +35,8 @@ export function PhotoMetaChip({ emotion, topic, style, label, compact = false }:
         <Txt
           variant="quiet"
           center
-          numberOfLines={compact ? 1 : undefined}
-          ellipsizeMode={compact ? "tail" : undefined}
+          numberOfLines={compact ? 2 : undefined}
+          style={compact ? styles.compactText : undefined}
         >
           {text}
         </Txt>
@@ -50,7 +51,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     maxWidth: "100%",
-    paddingHorizontal: space.sm,
+    paddingHorizontal: space.xs,
   },
   scrim: {
     paddingHorizontal: space.md,
@@ -59,5 +60,10 @@ const styles = StyleSheet.create({
   scrimCompact: {
     maxWidth: "100%",
     paddingHorizontal: space.sm,
+  },
+  /** Slightly tighter quiet line so two wrapped lines fit the action row. */
+  compactText: {
+    fontSize: 11,
+    lineHeight: 14,
   },
 });
