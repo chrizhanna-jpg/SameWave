@@ -38,10 +38,8 @@ import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, radius, space } from "@/theme";
 
-/** Floor / ceiling for stacked square thumbs; PairRow onLayout picks between. */
+/** Floor for stacked square thumbs; PairRow onLayout grows them into empty row space. */
 const TILE_MIN = 76;
-/** Cap so pairs grow into empty space without becoming a full-half panel. */
-const TILE_MAX = 136;
 const TILE_GAP = 0;
 /** Small inset so the stack does not kiss the row edges. */
 const ROW_INSET = space.xs;
@@ -355,9 +353,8 @@ function PairRow({
       style={styles.rowWrap}
       onLayout={(event) => {
         const h = event.nativeEvent.layout.height;
-        // Grow thumbs into empty row space, capped so they stay below a full-half panel.
-        const fitted = Math.floor((h - ROW_INSET * 2) / 2);
-        const next = Math.min(TILE_MAX, Math.max(TILE_MIN, fitted));
+        // Two cover squares stacked — grow into the measured row so empty space collapses.
+        const next = Math.max(TILE_MIN, Math.floor((h - ROW_INSET * 2) / 2));
         setTileSize((prev) => (prev === next ? prev : next));
       }}
     >
