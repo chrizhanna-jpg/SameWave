@@ -1,10 +1,11 @@
 import { Image, type ImageSource } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -41,8 +42,9 @@ import { colors, radius, space } from "@/theme";
 const TILE_W = 76;
 const TILE_GAP = 0;
 const UI_SHOT_MAKE_WAVE_PAD = 20;
-/** Soft edge fade / chevron when more tiles sit off-screen to the right. */
-const SCROLL_HINT_OPACITY = 0.22;
+/** Soft pale-blue edge fade when more tiles sit off-screen to the right. */
+const SCROLL_HINT_FADE_OPACITY = 0.28;
+const SCROLL_HINT_CHEVRON_OPACITY = 0.35;
 
 /**
  * Waves tab: half Make a wave / half Waves caught. Each section is a
@@ -318,11 +320,23 @@ function PairRow({
   children: React.ReactNode;
   accessibilityLabel: string;
 }) {
-  const [showHint, setShowHint] = useState(true);
-  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-    const remaining = contentSize.width - (contentOffset.x + layoutMeasurement.width);
+  const [showHint, setShowHint] = useState(false);
+  const layoutW = useRef(0);
+  const contentW = useRef(0);
+  const offsetX = useRef(0);
+
+  const refreshHint = useCallback(() => {
+    if (layoutW.current <= 0 || contentW.current <= 0) {
+      setShowHint(false);
+      return;
+    }
+    const remaining = contentW.current - (offsetX.current + layoutW.current);
     setShowHint(remaining > 8);
+  }, []);
+
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offsetX.current = event.nativeEvent.contentOffset.x;
+    refreshHint();
   };
 
   return (
@@ -335,9 +349,13 @@ function PairRow({
         nestedScrollEnabled
         onScroll={onScroll}
         scrollEventThrottle={16}
-        onContentSizeChange={(w, _h) => {
-          // Hide hint when everything already fits.
-          setShowHint(w > 8);
+        onLayout={(event) => {
+          layoutW.current = event.nativeEvent.layout.width;
+          refreshHint();
+        }}
+        onContentSizeChange={(w) => {
+          contentW.current = w;
+          refreshHint();
         }}
         accessibilityLabel={accessibilityLabel}
       >
@@ -346,7 +364,9 @@ function PairRow({
       {showHint ? (
         <View style={styles.scrollHint} pointerEvents="none" accessibilityElementsHidden>
           <View style={styles.scrollFade} />
-          <Icon name="chevron" size={18} color={colors.waterSoft} />
+          <View style={styles.scrollChevron}>
+            <Icon name="chevron" size={16} color={colors.waterSoft} />
+          </View>
         </View>
       ) : null}
     </View>
@@ -456,14 +476,17 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     bottom: space.sm,
-    width: 36,
+    width: 40,
     alignItems: "center",
     justifyContent: "center",
   },
   scrollFade: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: colors.background,
-    opacity: SCROLL_HINT_OPACITY,
+    backgroundColor: colors.softAccent,
+    opacity: SCROLL_HINT_FADE_OPACITY,
+  },
+  scrollChevron: {
+    opacity: SCROLL_HINT_CHEVRON_OPACITY,
   },
   emptyCard: { marginHorizontal: space.sm },
   readableFill: {
@@ -476,14 +499,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   emptyBody: { maxWidth: 300 },
-  tileHit: { flexShrink: 0 },
+  /** Shadow on the hit target so overflow:hidden on the tile doesn't clip it. */
+  tileHit: {
+    flexShrink: 0,
+    borderRadius: radius.md,
+    ...Platform.select({
+      ios: {
+        shadowColor: colors.ink,
+        shadowOpacity: 0.1,
+        shadowRadius: 5,
+        shadowOffset: { width: 0, height: 2 },
+      },
+      android: { elevation: 2 },
+      default: {
+        shadowColor: colors.ink,
+        shadowOpacity: 0.1,
+        shadowRadius: 5,
+        shadowOffset: { width: 0, height: 2 },
+      },
+    }),
+  },
+  /** Separate wave/ripple box: rounded border; thumbs fill cover. */
   tile: {
     width: TILE_W,
     borderRadius: radius.md,
     overflow: "hidden",
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
+    borderColor: colors.waterSoft,
     gap: TILE_GAP,
   },
   momentThumb: {
