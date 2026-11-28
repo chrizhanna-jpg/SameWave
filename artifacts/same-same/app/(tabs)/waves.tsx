@@ -473,14 +473,22 @@ const styles = StyleSheet.create({
     minHeight: 0,
     marginBottom: space.xs,
   },
-  sectionFrost: { marginBottom: space.xs, alignSelf: "stretch", flexShrink: 0 },
+  /** Hug content, left-aligned to the same inset as the first pair box. */
+  sectionFrost: {
+    marginBottom: space.xs,
+    alignSelf: "flex-start",
+    marginLeft: ROW_INSET,
+    flexShrink: 0,
+    maxWidth: "100%",
+  },
   sectionPad: {
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.sm,
     paddingVertical: space.xs,
   },
   headingRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "flex-start",
     gap: space.sm,
   },
   /** Faint softAccent line marks — ~18% so they never compete with photo pairs. */

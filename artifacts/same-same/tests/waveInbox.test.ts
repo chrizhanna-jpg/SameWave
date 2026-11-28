@@ -165,6 +165,9 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // No top "Waves" title; even half/half sections.
   assert.doesNotMatch(waves, /headingFrost|accessibilityLabel="Waves"/);
   assert.match(waves, /styles\.half/);
+  // Section headings hug left, aligned with the first pair inset.
+  assert.match(waves, /alignSelf:\s*"flex-start"/);
+  assert.match(waves, /marginLeft:\s*ROW_INSET/);
   // Pending → Match decision (not WaveJoin shortcut).
   assert.match(waves, /pathname:\s*"\/match"/);
   assert.match(waves, /stage:\s*"wave"/);
