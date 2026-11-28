@@ -82,29 +82,30 @@ A wave match plays `WaveCelebrationOverlay` (soft blue bloom + six drifting dots
 
 ## 4. Notifications
 
-Payloads below are **proposals**, not shipping contracts.
+Chris approved these on **28 Nov 2026** (his words: notification when ripples arrive; counted in Make a wave; wave-match notification to both phones). Shipping on Android first (no APNs yet).
 
-| Notification | Trigger | Recipient | Payload (proposed) |
+| Notification | Trigger | Recipient | Payload (approved) |
 | --- | --- | --- | --- |
-| **Ripple notification** | User 1 sends a ripple (step 3) | User 2 | Title/body text like “Someone sent you a ripple”; ripple id; deep link to the step 5 two-photo card. Whether to include a photo thumbnail is TBD. |
-| **Wave-match notification** | User 2 presses wave (step 5) | BOTH User 1 and User 2 | Title/body text like “It’s a wave!”; wave id; references to both photos; deep link to the step 7 splash. |
+| **Ripple notification** | User 1 sends a ripple (step 3) | User 2 (Android) | Title/body like “Someone tapped Ripple”; echo id; `state: pending`; deep link to Waves / Make a wave (step 4–5). Pending ripples are counted in **Make a wave** on the Waves tab. Photo thumbnail TBD. |
+| **Wave-match notification** | User 2 presses wave (step 5) | BOTH User 1 and User 2 | Title/body like “Catch a Wave!”; wave id; both photo ids; deep link to the step 7 splash (`reveal=1`). User 2 also receives the push even though they just pressed wave. |
 
 ## 5. Open questions
 
-1. **Seven-day duration** for unattached uploads — proposed, pending sign-off.
-2. **What the other person sees** in a wave when one photo is removed.
-3. **Whether the wave stays on the map** after a takedown.
-4. **Where a user requests a takedown**, and **who performs moderation removals**.
-5. **When an upload counts as “not attached”** — e.g. a draft that was never sent.
-6. **Push-rule clash** — today push is mutual-waves only and Android only, and the app sends **no ripple push**. The flow wants a ripple push at step 3→4 and a wave-match push to both phones at step 5→6/7.
-7. **Does User 2 also get the wave-match notification** after pressing wave themselves, given they see the step 7 splash immediately?
-8. **Waves caught definition clash** — the narrow rule (only waves on *my* ripples) vs steps 6–7 shown on both phones.
-9. **Step 7 splash timing** — immediate, or on every app start.
-10. **Missing map step** from the spoken flow.
-11. **Music** at steps 3 and 7.
-12. **Coincidences** — what each “same” compares (ripple sent times? signup? birth date?). Birth date and precise location may not be stored today, so adding them would need new data and Chris’s approval for any new DB column. Privacy of showing location.
+1. **What the other person sees** in a wave when one photo is removed.
+2. **Whether the wave stays on the map** after a takedown.
+3. **Where a user requests a takedown**, and **who performs moderation removals**.
+4. **When an upload counts as “not attached”** — e.g. a draft that was never sent (server cleanup covers uploaded photos not in any echo).
+5. **Waves caught definition clash** — the narrow rule (only waves on *my* ripples) vs steps 6–7 shown on both phones.
+6. **Step 7 splash timing** — immediate, or on every app start.
+7. **Missing map step** from the spoken flow.
+8. **Music** at steps 3 and 7.
+9. **Coincidences** — what each “same” compares (ripple sent times? signup? birth date?). Birth date and precise location may not be stored today, so adding them would need new data and Chris’s approval for any new DB column. Privacy of showing location.
+10. **iOS ripple / wave push** — Android ships first; APNs still TBD.
 
 ### Resolved (short notes)
 
 - **✕ paths on steps 3 and 5** — step 3 ✕ → next suggested photo, nothing deleted; step 5 ✕ → next pending ripple notification, else close the two-photo screen.
 - **Wave photos are kept** — photos attached to a ripple or wave are never deleted (except owner takedown / moderation).
+- **Seven-day cleanup** — approved 28 Nov: unattached uploads expire after 7 days; photos in a ripple or wave are never deleted by that job.
+- **Ripple-arrival push** — approved 28 Nov: notify User 2 when a ripple arrives; pending count shows in Make a wave (Android first).
+- **Wave-match push to both phones** — approved 28 Nov: both User 1 and User 2 get the wave-match notification (including the person who just pressed wave).
