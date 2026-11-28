@@ -580,10 +580,17 @@ export default function MatchScreen() {
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
       <View style={[styles.root, { paddingTop: insets.top + space.md }]}>
+        <TodaysTopicHeading overDark />
         <Txt center tone="secondary" style={styles.missing}>
           That Ripple isn&apos;t on this device any more.
         </Txt>
-        <Pressable onPress={() => router.replace("/home")} style={styles.missingBtn}>
+        <Pressable
+          onPress={() => {
+            clearDraft();
+            router.replace("/home");
+          }}
+          style={styles.missingBtn}
+        >
           <Txt tone="moon">Back home</Txt>
         </Pressable>
       </View>

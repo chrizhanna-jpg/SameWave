@@ -38,6 +38,46 @@ let draft: RippleComposeDraft = {
   recording: null,
 };
 
+/** Survives web remounts during Home → capture → compose → Match. */
+const FLOW_SESSION_KEY = "sw.todaysTopicFlowTopicId";
+
+function readFlowSession(): string | null {
+  try {
+    if (typeof sessionStorage === "undefined") return null;
+    return sessionStorage.getItem(FLOW_SESSION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeFlowSession(topicId: string | null): void {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    if (topicId) sessionStorage.setItem(FLOW_SESSION_KEY, topicId);
+    else sessionStorage.removeItem(FLOW_SESSION_KEY);
+  } catch {
+    // Private mode / non-DOM — in-memory draft is enough.
+  }
+}
+
+/** Rehydrate the Home Today's topic gate after a web remount. */
+function hydrateTodaysTopicFlow(): void {
+  if (draft.todaysTopicFlow && draft.topic) return;
+  const stored = readFlowSession();
+  if (!stored) return;
+  const presetId = topicFor(stored)?.id ?? null;
+  if (!presetId) {
+    writeFlowSession(null);
+    return;
+  }
+  draft = {
+    ...draft,
+    topic: presetId,
+    topicLocked: true,
+    todaysTopicFlow: true,
+  };
+}
+
 const listeners = new Set<() => void>();
 
 function publish(): void {
@@ -58,6 +98,7 @@ export function subscribeDraft(listener: () => void): () => void {
  * "Maximum update depth exceeded" on the Ripple tab.
  */
 export function getDraft(): RippleComposeDraft {
+  hydrateTodaysTopicFlow();
   return draft;
 }
 
@@ -101,6 +142,7 @@ export function setDraftTopic(
     topicLocked,
     todaysTopicFlow,
   };
+  writeFlowSession(todaysTopicFlow && presetId ? presetId : null);
   publish();
 }
 
@@ -115,6 +157,7 @@ export function isDraftTopicLocked(): boolean {
 
 /** True only for the Home "Today's topic" button entry path. */
 export function isTodaysTopicFlow(): boolean {
+  hydrateTodaysTopicFlow();
   return draft.todaysTopicFlow && isDraftTopicLocked();
 }
 
@@ -165,16 +208,19 @@ export function getDraftRecording(): Recording | null {
  * reinforcing heading stays until that loop ends.
  */
 export function clearDraft(options?: { keepTodaysTopicFlow?: boolean }): void {
+  hydrateTodaysTopicFlow();
   const keep = options?.keepTodaysTopicFlow === true && draft.todaysTopicFlow && draft.topic !== null;
+  const topic = keep ? draft.topic : null;
   draft = {
     photo: null,
     emotion: null,
-    topic: keep ? draft.topic : null,
+    topic,
     topicLocked: keep,
     todaysTopicFlow: keep,
     song: null,
     songTouched: false,
     recording: null,
   };
+  writeFlowSession(keep && topic ? topic : null);
   publish();
 }

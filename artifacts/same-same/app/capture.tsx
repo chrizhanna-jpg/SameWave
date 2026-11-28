@@ -166,6 +166,7 @@ export default function CaptureScreen() {
     return (
       <Screen scene="softPeaks" style={styles.ask}>
         <Header icon="close" onPress={abandon} />
+        <TodaysTopicHeading />
         <Frost kind="card" style={styles.askCard} contentStyle={styles.askCentre}>
           <Txt variant="title" center>
             Take today&apos;s photo
