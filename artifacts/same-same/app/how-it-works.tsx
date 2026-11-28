@@ -13,11 +13,11 @@ import { space } from "@/theme";
 const STEPS = [
   {
     title: "Capture a moment",
-    body: "One photo of your day, an emotion, and a Topic. Or tap Today for the shared Daily topic.",
+    body: "One photo of your day, a moment. A feeling.",
   },
   {
     title: "Wait",
-    body: "Your Ripple travels quietly. People who share today's Daily topic are more likely to find each other the same day.",
+    body: "Your Ripple travels quietly. People who share Today's topic are more likely to find each other the same day.",
   },
   {
     title: "A Wave arrives",

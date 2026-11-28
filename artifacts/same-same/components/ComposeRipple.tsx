@@ -23,6 +23,7 @@ import { RippleRings } from "@/components/RippleRings";
 import { Screen, type ScreenScroll } from "@/components/Screen";
 import { SongPicker } from "@/components/SongPicker";
 import { SoundRecorder } from "@/components/SoundRecorder";
+import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
 import { BackendError, errorKind } from "@/backend/types";
@@ -222,7 +223,8 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         params: { photoId: uploaded.photoId },
       });
       // After Match is on the stack — never clear before replace (empty Ripple flash).
-      setTimeout(() => clearDraft(), 0);
+      // Keep Today's topic heading alive through Match when that button started us.
+      setTimeout(() => clearDraft({ keepTodaysTopicFlow: true }), 0);
     } catch (error) {
       setSending(false);
       const kind = errorKind(error);
@@ -250,6 +252,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         style={styles.sentScreen}
       >
         <View style={styles.sentBody} accessibilityLabel="Your Ripple is out there">
+          <TodaysTopicHeading />
           <Frost kind="card" style={styles.sentCard} contentStyle={styles.sentPad}>
             <RippleRings size={160} />
             <Txt variant="title" center style={styles.sentTitle}>
@@ -295,6 +298,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       scene={embeddedInTab ? "none" : sceneFor.composeFallback}
       mark={embeddedInTab ? "ripple" : undefined}
     >
+      <TodaysTopicHeading />
       {/*
         Stable order: photo (or Add a photo), then feeling / topic / sound.
         Feeling and topic stay available with no photo so selections survive

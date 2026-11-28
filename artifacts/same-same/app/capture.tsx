@@ -19,6 +19,7 @@ import { Frost } from "@/components/Frost";
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
+import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import {
   ZOOM_1X,
@@ -29,7 +30,7 @@ import {
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import { chooseFromLibrary, cropToWaveSlot } from "@/device/photos";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
-import { setDraftPhoto, setDraftTopic } from "@/state/draft";
+import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { colors, layout, radius, space } from "@/theme";
 
 /** Some phones never report that the camera is ready; after this long it is treated as ready. */
@@ -156,7 +157,7 @@ export default function CaptureScreen() {
   }
 
   const abandon = () => {
-    setDraftTopic(null);
+    clearDraft();
     if (router.canGoBack()) router.back();
     else router.replace("/home");
   };
@@ -204,6 +205,7 @@ export default function CaptureScreen() {
       <StatusBar style="light" />
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <Header icon="close" onPress={abandon} />
+        <TodaysTopicHeading overDark style={styles.topicBanner} />
       </View>
 
       <View style={styles.middle} onLayout={(event) => setRoom(event.nativeEvent.layout.height)}>
@@ -314,6 +316,7 @@ export default function CaptureScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: CAMERA_CHROME },
   header: { paddingHorizontal: space.lg },
+  topicBanner: { marginTop: space.xs, marginBottom: 0 },
   middle: { flex: 1, justifyContent: "center", alignItems: "center" },
   dim: {
     flex: 1,

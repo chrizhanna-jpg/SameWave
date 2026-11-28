@@ -17,6 +17,11 @@ export type RippleComposeDraft = {
   emotion: string | null;
   topic: string | null;
   topicLocked: boolean;
+  /**
+   * True only when Home's "Today's topic" button started this loop.
+   * Independent of a locked topic set any other way.
+   */
+  todaysTopicFlow: boolean;
   song: string | null;
   songTouched: boolean;
   recording: Recording | null;
@@ -27,6 +32,7 @@ let draft: RippleComposeDraft = {
   emotion: null,
   topic: null,
   topicLocked: false,
+  todaysTopicFlow: false,
   song: null,
   songTouched: false,
   recording: null,
@@ -68,16 +74,32 @@ export function getDraftPhoto(): ChosenPhoto | null {
 /**
  * Pre-select a Topic. Pass `{ locked: true }` for today's Daily flow so
  * compose hides the picker and always sends that topic.
+ * Pass `{ fromTodaysTopic: true }` only from Home's Today's topic button.
  */
-export function setDraftTopic(topicId: string | null, options?: { locked?: boolean }): void {
+export function setDraftTopic(
+  topicId: string | null,
+  options?: { locked?: boolean; fromTodaysTopic?: boolean },
+): void {
   // Reject anything that isn't a known preset Topic id.
   const presetId = topicId === null ? null : (topicFor(topicId)?.id ?? null);
   const topicLocked = presetId !== null && options?.locked === true;
-  if (draft.topic === presetId && draft.topicLocked === topicLocked) return;
+  const todaysTopicFlow = topicLocked
+    ? options?.fromTodaysTopic === true
+      ? true
+      : draft.todaysTopicFlow
+    : false;
+  if (
+    draft.topic === presetId &&
+    draft.topicLocked === topicLocked &&
+    draft.todaysTopicFlow === todaysTopicFlow
+  ) {
+    return;
+  }
   draft = {
     ...draft,
     topic: presetId,
     topicLocked,
+    todaysTopicFlow,
   };
   publish();
 }
@@ -89,6 +111,11 @@ export function getDraftTopic(): string | null {
 /** True when the Daily button started this Ripple — topic must not change. */
 export function isDraftTopicLocked(): boolean {
   return draft.topicLocked && draft.topic !== null;
+}
+
+/** True only for the Home "Today's topic" button entry path. */
+export function isTodaysTopicFlow(): boolean {
+  return draft.todaysTopicFlow && isDraftTopicLocked();
 }
 
 export function setDraftEmotion(emotion: string | null): void {
@@ -132,13 +159,19 @@ export function getDraftRecording(): Recording | null {
   return draft.recording;
 }
 
-/** After a successful send (or an explicit abandon of the whole draft). */
-export function clearDraft(): void {
+/**
+ * After a successful send (or an explicit abandon of the whole draft).
+ * Pass `{ keepTodaysTopicFlow: true }` when navigating to Match so the
+ * reinforcing heading stays until that loop ends.
+ */
+export function clearDraft(options?: { keepTodaysTopicFlow?: boolean }): void {
+  const keep = options?.keepTodaysTopicFlow === true && draft.todaysTopicFlow && draft.topic !== null;
   draft = {
     photo: null,
     emotion: null,
-    topic: null,
-    topicLocked: false,
+    topic: keep ? draft.topic : null,
+    topicLocked: keep,
+    todaysTopicFlow: keep,
     song: null,
     songTouched: false,
     recording: null,

@@ -109,7 +109,11 @@ export default function HomeScreen() {
 
   const beginCompose = async (topicId: string | null, locked = false) => {
     setProblem(null);
-    setDraftTopic(topicId, { locked: locked && topicId !== null });
+    setDraftTopic(topicId, {
+      locked: locked && topicId !== null,
+      // Only the Today's topic button sets the reinforcing heading gate.
+      fromTodaysTopic: locked && topicId !== null,
+    });
     if (Platform.OS === "web") {
       try {
         const photo = await chooseFromLibrary();

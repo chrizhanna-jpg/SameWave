@@ -6,6 +6,7 @@ import {
   getDraft,
   getDraftTopic,
   isDraftTopicLocked,
+  isTodaysTopicFlow,
   setDraftEmotion,
   setDraftSong,
   setDraftTopic,
@@ -18,6 +19,7 @@ describe("draft topic lock", () => {
     setDraftTopic("coffee", { locked: true });
     assert.equal(getDraftTopic(), "coffee");
     assert.equal(isDraftTopicLocked(), true);
+    assert.equal(isTodaysTopicFlow(), false);
 
     setDraftTopic("family");
     assert.equal(getDraftTopic(), "family");
@@ -33,6 +35,27 @@ describe("draft topic lock", () => {
     clearDraft();
     setDraftTopic(null, { locked: true });
     assert.equal(isDraftTopicLocked(), false);
+  });
+
+  it("Todays topic heading gate is only from Home Today's topic button", () => {
+    clearDraft();
+    setDraftTopic("coffee", { locked: true });
+    assert.equal(isTodaysTopicFlow(), false);
+
+    setDraftTopic("coffee", { locked: true, fromTodaysTopic: true });
+    assert.equal(isTodaysTopicFlow(), true);
+    assert.equal(isDraftTopicLocked(), true);
+
+    // Re-pin without the flag keeps the gate (compose keep-locked path).
+    setDraftTopic("coffee", { locked: true });
+    assert.equal(isTodaysTopicFlow(), true);
+
+    clearDraft({ keepTodaysTopicFlow: true });
+    assert.equal(isTodaysTopicFlow(), true);
+    assert.equal(getDraft().photo, null);
+
+    clearDraft();
+    assert.equal(isTodaysTopicFlow(), false);
   });
 });
 

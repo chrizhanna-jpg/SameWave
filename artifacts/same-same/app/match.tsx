@@ -19,6 +19,7 @@ import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { Scrim } from "@/components/Scrim";
+import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
@@ -46,6 +47,7 @@ import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { playRipple, playWave } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
+import { clearDraft } from "@/state/draft";
 import { colors, layout, motion, space } from "@/theme";
 
 /** Hide the light Android nav/root band while Match is full-bleed. */
@@ -326,6 +328,8 @@ export default function MatchScreen() {
       finishedRef.current = true;
       finishMatchLook(myPhotoId, seenRef.current);
     }
+    // End Home Today's topic reinforcing heading when leaving Match.
+    clearDraft();
     // Inbox tap opens Match with from=waves — SoftIconDisc X returns there.
     if (fromWaves) {
       router.replace("/(tabs)/waves");
@@ -599,6 +603,11 @@ export default function MatchScreen() {
       }}
     >
       <StatusBar style="light" />
+      <TodaysTopicHeading
+        overDark
+        insetTop
+        style={styles.topicBanner}
+      />
       <View style={styles.bleed} pointerEvents="none">
         <WaveJoin
           width={width}
@@ -779,6 +788,13 @@ export default function MatchScreen() {
 const styles = StyleSheet.create({
   // Black fill so any residual system-bar strip isn't baby-blue / white.
   root: { flex: 1, backgroundColor: MATCH_CHROME },
+  topicBanner: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    zIndex: 5,
+  },
   bleed: {
     ...StyleSheet.absoluteFill,
   },
