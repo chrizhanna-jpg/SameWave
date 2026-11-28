@@ -237,7 +237,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen scene={sceneFor.signIn} style={styles.screen} scroll contentBottomPad={48}>
+    <Screen scene={sceneFor.signIn} style={styles.screen} scroll contentBottomPad={24}>
       <Frost kind="card" style={styles.formCard} contentStyle={styles.formPad}>
         <Txt variant="heading" center style={styles.heading}>
           Sign in to continue
@@ -336,8 +336,9 @@ export default function SignInScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { justifyContent: "center" },
-  formCard: { marginBottom: space.lg },
+  /** Pin the card to the bottom; Screen already pads safe-area + keyboard. */
+  screen: { flexGrow: 1, justifyContent: "flex-end" },
+  formCard: { marginBottom: 0 },
   formPad: { paddingHorizontal: space.lg, paddingVertical: space.lg },
   heading: { marginBottom: space.lg },
   problem: { marginBottom: space.md },

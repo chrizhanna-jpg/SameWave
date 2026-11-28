@@ -25,8 +25,9 @@ export const sceneFor = {
   waves: "openSky" as SceneId,
   account: "quietShore" as SceneId,
   howItWorks: "softPeaks" as SceneId,
-  signIn: "mistLake" as SceneId,
-  starting: "mistLake" as SceneId,
+  /** Same no-boat lake as Home — boats mistLake was only for the old open screens. */
+  signIn: "mistLakeNoboat" as SceneId,
+  starting: "mistLakeNoboat" as SceneId,
   country: "softPeaks" as SceneId,
   composeFallback: "quietShore" as SceneId,
 };
