@@ -80,7 +80,7 @@ The wave-match splash (step 7) needs a **nicer, more rewarding animation** than 
 1. **Photo TTL for unattached uploads: 7 days proposed, awaiting Chris’s sign-off.** Applies only to uploads not attached to any ripple or wave.
 2. **Define exactly when an upload counts as “unattached”** — e.g. a draft that was never sent, or a sent-then-deleted ripple; phrased as **not attached to any ripple or wave**.
 3. ~~What a ripple shows after its photo is gone~~ — **RESOLVED** by Retention rule: a ripple’s photo is never removed (except Override paths).
-4. ~~Does a Wave keep its two photos after 7 days~~ — **RESOLVED:** yes, they stay (Wave photos come from ripples/waves and are not under the unattached 7-day TTL).
+4. ~~Does a Wave keep its two photos after 7 days~~ — **RESOLVED:** yes, they stay (a Wave’s photos are attached, so they are not under the unattached-upload seven-day limit).
 5. **Unanswered-ripple dead end** — accepted for now that ripples persist indefinitely (Branch B).
 6. **X / no-path flows** on steps 3 and 5 — what happens if the user dismisses waiting chrome or Match without Pass / Offer?
 7. **Push rule clash** — today push is mutual-waves only, but this flow implies pushes at steps **4** and **6**, and requires **both phones notified** at wave match (steps 6–7). Which wins?
