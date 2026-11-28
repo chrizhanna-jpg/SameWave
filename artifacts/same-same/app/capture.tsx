@@ -22,12 +22,17 @@ import { Screen } from "@/components/Screen";
 import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import {
+  PHOTO_GPS_REQUIRED_MESSAGE,
+  libraryMissingGps,
+} from "@/core/captureCountry";
+import {
   ZOOM_1X,
   ZOOM_2X,
   isZoomChipActive,
   zoomFromPinchScale,
 } from "@/core/cameraZoom";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
+import { countryHere } from "@/device/location";
 import { chooseFromLibrary, cropToWaveSlot } from "@/device/photos";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
@@ -96,6 +101,10 @@ export default function CaptureScreen() {
     try {
       const photo = await chooseFromLibrary();
       if (!photo) return;
+      if (libraryMissingGps(photo.coords)) {
+        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+        return;
+      }
       setDraftPhoto(photo);
       router.replace("/ripple");
     } catch {
@@ -108,6 +117,13 @@ export default function CaptureScreen() {
     setBusy(true);
     setProblem(null);
     try {
+      // GPS required — refuse the shot if location is denied or unavailable.
+      const located = await countryHere();
+      if (!located) {
+        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+        setBusy(false);
+        return;
+      }
       const shot = await camera.current.takePictureAsync({
         quality: 0.9,
         base64: false,

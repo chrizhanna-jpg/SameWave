@@ -9,6 +9,7 @@ import {
   TEST_PHOTO_META,
   bonusesForPair,
 } from "../assets/test-photos/fixtures";
+import { PREVIEW_OFFER_SPECS } from "../core/sampleOffers";
 import { testPhotosBuildEnabled } from "../core/testPhotos";
 
 test("fixture table covers fourteen sample photos with time and place", () => {
@@ -21,6 +22,19 @@ test("fixture table covers fourteen sample photos with time and place", () => {
     assert.ok(Number.isFinite(meta.lat) && Number.isFinite(meta.lng));
     assert.ok(!files.has(meta.file), `duplicate file ${meta.file}`);
     files.add(meta.file);
+  }
+});
+
+test("every preview sample offer side carries a capture country", () => {
+  const byId = new Map(TEST_PHOTO_META.map((meta) => [meta.id, meta]));
+  for (const spec of PREVIEW_OFFER_SPECS) {
+    const mine = byId.get(spec.minePhotoId);
+    const theirs = byId.get(spec.theirPhotoId);
+    assert.ok(mine, `missing mine fixture ${spec.minePhotoId}`);
+    assert.ok(theirs, `missing theirs fixture ${spec.theirPhotoId}`);
+    assert.equal(mine!.countryCode.length, 2, `${spec.id} mine capture country`);
+    assert.equal(theirs!.countryCode.length, 2, `${spec.id} theirs capture country`);
+    assert.equal(spec.theirCountryCode.length, 2, `${spec.id} theirCountryCode`);
   }
 });
 

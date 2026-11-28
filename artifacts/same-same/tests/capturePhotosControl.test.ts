@@ -17,4 +17,7 @@ test("Capture camera chrome offers a labelled Photos control beside the shutter"
   assert.match(capture, /router\.replace\("\/ripple"\)/);
   // Keep permission-denied fallback too.
   assert.match(capture, /Choose from your photos instead/);
+  // GPS required: refuse camera/library when location is missing.
+  assert.match(capture, /countryHere/);
+  assert.match(capture, /PHOTO_GPS_REQUIRED_MESSAGE|libraryMissingGps/);
 });

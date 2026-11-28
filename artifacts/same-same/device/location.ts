@@ -1,6 +1,7 @@
 /**
- * Which country a photo was taken in. Always optional: when the phone will
- * not say, the photo travels with the user's chosen country instead.
+ * Which country a photo was taken in. GPS is required for upload: when the
+ * phone will not say (permission denied / no fix), the caller must reject
+ * the photo — never substitute the user's home country for capture.
  */
 import * as Location from "expo-location";
 import { Platform } from "react-native";
@@ -32,8 +33,8 @@ export async function countryAt(coords: {
 
 /**
  * The country the phone is in now, for a photo taken with the camera.
- * Asks for location permission the first time; a "no" is respected and
- * simply means the chosen country is used.
+ * Asks for location permission the first time. A "no" (or no fix) returns
+ * null — callers must refuse the upload (GPS required).
  */
 export async function countryHere(): Promise<string | null> {
   if (Platform.OS === "web") return null;

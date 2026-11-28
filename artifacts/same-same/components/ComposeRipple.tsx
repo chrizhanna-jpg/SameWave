@@ -28,6 +28,11 @@ import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
 import { BackendError, errorKind } from "@/backend/types";
+import {
+  PHOTO_GPS_REQUIRED_MESSAGE,
+  isPhotoGpsRequiredError,
+  libraryMissingGps,
+} from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
 import {
@@ -196,6 +201,10 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     try {
       const chosen = await chooseFromLibrary();
       if (!chosen) return;
+      if (libraryMissingGps(chosen.coords)) {
+        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+        return;
+      }
       setDraftPhoto(chosen);
     } catch {
       setProblem("That photo couldn't be opened. Try another.");
@@ -232,6 +241,10 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       setTimeout(() => clearDraft({ keepTodaysTopicFlow: true }), 0);
     } catch (error) {
       setSending(false);
+      if (isPhotoGpsRequiredError(error)) {
+        setProblem(error.message);
+        return;
+      }
       const kind = errorKind(error);
       const status = error instanceof BackendError ? error.status : null;
       const serverMessage =

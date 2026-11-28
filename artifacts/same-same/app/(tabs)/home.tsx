@@ -11,6 +11,10 @@ import { Icon } from "@/components/Icon";
 import { RippleRings } from "@/components/RippleRings";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
+import {
+  PHOTO_GPS_REQUIRED_MESSAGE,
+  libraryMissingGps,
+} from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { homeWaitingCopy, shouldShowHomeWaiting } from "@/core/homeWaiting";
 import { sceneFor } from "@/data/scenes";
@@ -119,6 +123,11 @@ export default function HomeScreen() {
         const photo = await chooseFromLibrary();
         if (!photo) {
           setDraftTopic(null);
+          return;
+        }
+        if (libraryMissingGps(photo.coords)) {
+          setDraftTopic(null);
+          setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
           return;
         }
         setDraftPhoto(photo);

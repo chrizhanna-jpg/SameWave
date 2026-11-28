@@ -18,7 +18,7 @@ import { AppState as NativeAppState, Platform } from "react-native";
 import { createHttpBackend } from "@/backend/http";
 import { errorKind, type Backend } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
-import { resolveCaptureCountry } from "@/core/captureCountry";
+import { requireGpsCaptureCountry } from "@/core/captureCountry";
 import {
   mergeRipples,
   newRipple,
@@ -750,11 +750,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               .catch(() => null)
           : Promise.resolve(null),
       ]);
-      const { captureCountryCode, captureCountrySource } = resolveCaptureCountry({
+      // GPS required — never fall back to profile home for capture country.
+      const { captureCountryCode, captureCountrySource } = requireGpsCaptureCountry({
         photoSource: draft.photo.source,
         hasCoords: Boolean(draft.photo.coords),
         locatedCountryCode,
-        homeCountryCode: countryCode,
       });
       const localUri = await keepRipplePhoto(encoded);
       let sent;

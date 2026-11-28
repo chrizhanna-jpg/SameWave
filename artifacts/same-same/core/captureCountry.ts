@@ -2,9 +2,30 @@
  * Where a photo's capture country came from.
  * - gps: live device location at camera capture (`countryHere`)
  * - photo: gallery EXIF / picker coordinates (`countryAt`)
- * - fallback: profile home country when neither GPS nor photo coords resolve
+ * - fallback: legacy / approximate only — never for new uploads (GPS required)
  */
 export type CaptureCountrySource = "gps" | "photo" | "fallback";
+
+/**
+ * Proposed interim copy (DESIGN QUESTION — not final).
+ * Used when gallery EXIF has no GPS, screenshots, or camera location is denied/unavailable.
+ */
+export const PHOTO_GPS_REQUIRED_MESSAGE =
+  "This photo needs a location. Use a photo taken with GPS, or allow location when you take a photo in SameWave.";
+
+export class PhotoGpsRequiredError extends Error {
+  constructor(message = PHOTO_GPS_REQUIRED_MESSAGE) {
+    super(message);
+    this.name = "PhotoGpsRequiredError";
+  }
+}
+
+export function isPhotoGpsRequiredError(error: unknown): error is PhotoGpsRequiredError {
+  return (
+    error instanceof PhotoGpsRequiredError ||
+    (error instanceof Error && error.name === "PhotoGpsRequiredError")
+  );
+}
 
 export function isApproximateCountrySource(
   source: CaptureCountrySource | null | undefined,
@@ -13,9 +34,8 @@ export function isApproximateCountrySource(
 }
 
 /**
- * Resolve capture country + provenance for a Ripple about to upload.
- * Camera → gps when reverse-geocode succeeds; gallery with coords → photo;
- * otherwise the profile home country as fallback.
+ * Resolve capture country + provenance (includes home-country fallback for
+ * reading legacy data). New uploads must use `requireGpsCaptureCountry`.
  */
 export function resolveCaptureCountry(input: {
   photoSource: "camera" | "library" | string;
@@ -38,6 +58,31 @@ export function resolveCaptureCountry(input: {
     captureCountryCode: input.homeCountryCode,
     captureCountrySource: "fallback",
   };
+}
+
+/**
+ * Upload gate: every photo must resolve a capture country from GPS or EXIF.
+ * Never falls back to profile home country.
+ */
+export function requireGpsCaptureCountry(input: {
+  photoSource: "camera" | "library" | string;
+  hasCoords: boolean;
+  locatedCountryCode: string | null;
+}): { captureCountryCode: string; captureCountrySource: "gps" | "photo" } {
+  if (!input.locatedCountryCode) {
+    throw new PhotoGpsRequiredError();
+  }
+  const fromCamera = input.photoSource === "camera";
+  const fromPhoto = input.hasCoords && input.photoSource !== "camera";
+  return {
+    captureCountryCode: input.locatedCountryCode,
+    captureCountrySource: fromCamera ? "gps" : fromPhoto ? "photo" : "gps",
+  };
+}
+
+/** Library / gallery pick without EXIF GPS (screenshots, stripped metadata). */
+export function libraryMissingGps(coords: { latitude: number; longitude: number } | null): boolean {
+  return coords == null;
 }
 
 /** Normalise a stored / wire value; unknown strings become null. */
