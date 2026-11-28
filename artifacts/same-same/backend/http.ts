@@ -321,6 +321,10 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       await call("DELETE", `/photos/${id(photoId)}`, { repeatable: true });
     },
 
+    async deleteAccount() {
+      await call("DELETE", "/users/me", { timeoutMs: 45_000, repeatable: false });
+    },
+
     async reportPhoto(photoId, reason) {
       await call("POST", `/photos/${id(photoId)}/report`, { body: { reason }, repeatable: true });
     },

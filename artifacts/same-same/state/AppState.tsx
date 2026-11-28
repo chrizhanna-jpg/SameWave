@@ -190,6 +190,8 @@ export interface AppStateValue {
   finishMatchLook(myPhotoId: string, theirIds: readonly string[]): void;
   markWaveSeen(waveId: string): void;
   deletePhoto(photoId: string): Promise<void>;
+  /** Full account wipe on the server, then local clear. Caller signs out after. */
+  deleteAccount(): Promise<void>;
   reportWave(wave: Wave, reason: string): Promise<void>;
   /** True once the first Ripple has gone and the notification prompt has not been shown. */
   shouldAskForPushes: boolean;
@@ -968,6 +970,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [backend, commit, save],
   );
 
+  const deleteAccount = useCallback(async () => {
+    await backend.deleteAccount();
+    const localUris = dataRef.current.ripples.map((r) => r.localUri);
+    commit((current) => ({
+      ...current,
+      ripples: [],
+      waves: [],
+      offers: [],
+      wavesKnown: true,
+      offersKnown: true,
+      seenWaveIds: [],
+      revealedWaveIds: [],
+      hidden: { photoIds: [], waveIds: [] },
+      postSendWaiting: false,
+      postSendRippleOffered: false,
+    }));
+    save("ripples");
+    save("waves");
+    save("seen");
+    save("revealed");
+    save("hidden");
+    await Promise.all(localUris.map((uri) => removeRipplePhoto(uri ?? null)));
+  }, [backend, commit, save]);
+
   const reportWave = useCallback(
     async (wave: Wave, reason: string) => {
       await backend.reportPhoto(wave.theirs.photoId, reason);
@@ -1034,6 +1060,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       finishMatchLook,
       markWaveSeen,
       deletePhoto,
+      deleteAccount,
       reportWave,
       shouldAskForPushes: data.ready && !data.profile.pushAsked && sentThisSession,
       askForPushes,
@@ -1075,6 +1102,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       respondToOffer,
       markWaveSeen,
       deletePhoto,
+      deleteAccount,
       reportWave,
       askForPushes,
     ],

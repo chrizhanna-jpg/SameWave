@@ -31,6 +31,14 @@ import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
 
+/**
+ * Proposed interim confirm copy (DESIGN QUESTION — not final).
+ * Title + body shown before DELETE /api/users/me.
+ */
+export const DELETE_ACCOUNT_CONFIRM_TITLE = "Delete your account?";
+export const DELETE_ACCOUNT_CONFIRM_BODY =
+  "This permanently deletes your SameWave account, photos, Waves, and sign-in. You can’t undo this.";
+
 /** Preview-only Account row — Metro stubs the module when test photos are off. */
 function SamplePhotosAccountRow(props: {
   on: boolean;
@@ -67,6 +75,7 @@ export default function AccountScreen() {
     history,
     waves,
     deletePhoto,
+    deleteAccount,
     askForPushes,
     shouldAskForPushes,
     backend,
@@ -76,6 +85,7 @@ export default function AccountScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [testPushBusy, setTestPushBusy] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [samplePhotos, setSamplePhotos] = useState(false);
   const samplesAvailable = testPhotosBuildEnabled();
 
@@ -115,6 +125,29 @@ export default function AccountScreen() {
               );
             })
             .finally(() => setBusyId(null));
+        },
+      },
+    ]);
+  };
+
+  const onDeleteAccount = () => {
+    if (deleteBusy) return;
+    Alert.alert(DELETE_ACCOUNT_CONFIRM_TITLE, DELETE_ACCOUNT_CONFIRM_BODY, [
+      { text: "Keep account", style: "cancel" },
+      {
+        text: "Delete account",
+        style: "destructive",
+        onPress: () => {
+          setDeleteBusy(true);
+          void deleteAccount()
+            .then(() => session.signOut())
+            .catch(() => {
+              Alert.alert(
+                "Couldn't delete account",
+                "Try again in a moment. If this keeps happening, use Data deletion below or email samewaveripple@gmail.com.",
+              );
+            })
+            .finally(() => setDeleteBusy(false));
         },
       },
     ]);
@@ -414,6 +447,13 @@ export default function AccountScreen() {
           onPress={() => void session.signOut()}
           style={styles.signOut}
         />
+        <Button
+          kind="quiet"
+          label={deleteBusy ? "Deleting…" : "Delete account"}
+          onPress={onDeleteAccount}
+          disabled={deleteBusy}
+          style={styles.deleteAccount}
+        />
       </Frost>
     </Screen>
   );
@@ -469,4 +509,5 @@ const styles = StyleSheet.create({
   },
   copyright: { marginTop: space.sm },
   signOut: { marginTop: space.xl, marginBottom: space.sm },
+  deleteAccount: { marginBottom: space.lg },
 });

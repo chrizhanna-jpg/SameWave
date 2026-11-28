@@ -247,6 +247,12 @@ export function createSampleBackend(
       await save();
     },
 
+    async deleteAccount() {
+      const current = await load();
+      current.ripples = [];
+      await save();
+    },
+
     async reportPhoto() {},
 
     async findCandidates() {

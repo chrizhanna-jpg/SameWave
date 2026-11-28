@@ -118,6 +118,8 @@ export interface Backend {
 
   sendRipple(upload: RippleUpload): Promise<SentRipple>;
   deletePhoto(photoId: string): Promise<void>;
+  /** Play-required full account wipe (photos, echoes, push tokens, Clerk). */
+  deleteAccount(): Promise<void>;
   reportPhoto(photoId: string, reason: string): Promise<void>;
 
   /** Photos most like the one described, closest first. */
