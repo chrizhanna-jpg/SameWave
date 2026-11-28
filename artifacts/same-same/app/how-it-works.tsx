@@ -13,7 +13,7 @@ import { space } from "@/theme";
 const STEPS = [
   {
     title: "Capture a moment",
-    body: "One photo of your day, a moment. A feeling.",
+    body: "One photo of your day, a moment. A feeling. Or tap Today's topic to post a moment related to the daily topic.",
   },
   {
     title: "Wait",
