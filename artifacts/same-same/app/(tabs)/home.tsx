@@ -224,25 +224,26 @@ export default function HomeScreen() {
               <>
                 <Button
                   label="Capture a moment"
+                  tone="ink"
                   onPress={() => void beginCompose(null, false)}
-                  style={styles.actionGap}
+                  style={{ ...styles.actionGap, ...styles.captureMoment }}
                   accessibilityHint="Opens the camera, then the Ripple tab to upload"
                 />
-                <View
+                <Txt
+                  variant="quiet"
+                  tone="secondary"
+                  center
                   style={styles.todayTopic}
                   accessibilityLabel={`Today's topic: ${today.label}`}
                 >
-                  <Txt variant="quiet" tone="secondary" center>
-                    Today&apos;s topic
-                  </Txt>
-                  <Txt tone="moon" center style={styles.todayTopicLabel}>
+                  Today&apos;s topic:{" "}
+                  <Txt variant="quiet" tone="moon" style={styles.todayTopicLabel}>
                     {today.label}
                   </Txt>
-                </View>
+                </Txt>
                 <Button
                   kind="soft"
-                  tone="white"
-                  label="Capture this moment"
+                  label="Today's topic"
                   onPress={() => void beginCompose(today.id, true)}
                   style={{ ...styles.actionGap, ...styles.todayTopicCta }}
                   accessibilityHint="Starts a Ripple locked to today's topic"
@@ -326,24 +327,26 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   actionGap: { alignSelf: "stretch" },
-  /** Full topic above the soft CTA — wraps; never ellipsized on the button. */
+  /** BrandMark icon dominant blue (#28A0F8); ink text for AA. */
+  captureMoment: {
+    backgroundColor: colors.brandBlue,
+    borderColor: colors.brandBlue,
+  },
+  /** "Today's topic: <label>" — one run; topic colour wraps only if needed. */
   todayTopic: {
     alignSelf: "stretch",
-    alignItems: "center",
-    gap: space.xs,
     paddingHorizontal: space.sm,
     paddingTop: space.xs,
   },
   todayTopicLabel: {
-    alignSelf: "stretch",
     fontFamily: font.bold,
   },
   /**
-   * Today's topic CTA — saturated rippleCanvas (deep ocean) with white label
-   * (Button tone="white") for AA; wording unchanged.
+   * Today's topic CTA — lighter secondary vs Capture (brandBlue): softAccent
+   * fill with default primary ink for AA.
    */
   todayTopicCta: {
-    backgroundColor: colors.rippleCanvas,
-    borderColor: colors.rippleCanvas,
+    backgroundColor: colors.softAccent,
+    borderColor: colors.softAccent,
   },
 });

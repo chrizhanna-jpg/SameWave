@@ -30,7 +30,7 @@ interface Props {
    * Use "moon" (colors.waterMid) to highlight topic names on a soft button.
    */
   detailTone?: "secondary" | "primary" | "moon";
-  tone?: "secondary" | "primary" | "ember" | "haze" | "mist" | "white";
+  tone?: "secondary" | "primary" | "ember" | "haze" | "mist" | "white" | "ink";
   disabled?: boolean;
   busy?: boolean;
   style?: ViewStyle;
@@ -86,7 +86,9 @@ export function Button({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={tone === "white" ? colors.white : colors.textPrimary} />
+        <ActivityIndicator
+          color={tone === "white" ? colors.white : tone === "ink" ? colors.ink : colors.textPrimary}
+        />
       ) : detail ? (
         <View style={styles.row}>
           <Txt variant="button" tone={tone ?? "primary"} numberOfLines={1}>

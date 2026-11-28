@@ -23,13 +23,20 @@ export const colors = {
   /** Selected rows, soft fills, map glow — clearer tint of the logo blue. */
   waterPale: "#C7E8FE",
   waterSoft: "#9ED4FC",
-  /** Primary actions and active marks — the icon's top logo blue. */
+  /** Primary actions and active marks — lighter icon sky blue. */
   waterMid: "#45B4FC",
+  /**
+   * Dominant mid blue sampled from assets/images/icon.png (BrandMark).
+   * Home "Capture a moment" uses this fill with ink text for AA.
+   */
+  brandBlue: "#28A0F8",
+  /** Dark slate for text on brandBlue (AA ≥ 4.5). */
+  ink: "#2A3233",
   /** Quiet secondary marks — desaturated from the icon's deep blue (#1068E9). */
   waterMuted: "#6E8099",
   /**
-   * Soft filled secondary surfaces — light tint. Prefer rippleCanvas + white
-   * label for the Home Today's topic CTA (clear colour, AA on deep blue).
+   * Soft filled secondary surfaces — light tint. Home "Today's topic" CTA
+   * uses this (lighter than Capture a moment's brandBlue) with primary ink.
    */
   softAccent: "#B5DFFC",
   /**

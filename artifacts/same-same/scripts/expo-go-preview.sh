@@ -128,8 +128,8 @@ ok "bundle has the Ripple send screen"
 grep -q "Your Ripple is out there" "$BUNDLE_FILE" || fail "bundle is missing the Ripple-sent waiting copy"
 grep -q "Ripples and Waves arrive in a few days" "$BUNDLE_FILE" || fail "bundle is missing the photo-only waiting copy"
 ok "bundle has the waiting screen"
-grep -q "Today:" "$BUNDLE_FILE" || fail "bundle is missing the Daily topic button"
-ok "bundle has the Daily topic button"
+grep -q "Today's topic" "$BUNDLE_FILE" || fail "bundle is missing the Today's topic button"
+ok "bundle has the Today's topic button"
 rm -f "$BUNDLE_FILE"
 
 # 9. The public tunnel must serve the same manifest.
