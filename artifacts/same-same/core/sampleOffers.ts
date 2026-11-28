@@ -13,7 +13,8 @@ const PREVIEW_OFFER_ID_PREFIX = "preview-inbox-offer-";
 /** @deprecated prefer previewWaveIdForOffer — first fixture still maps here. */
 export const PREVIEW_OFFER_WAVE_ID = "test_wave_same_minute";
 export const PREVIEW_OFFER_MY_PHOTO_ID = "test_sample_01";
-export const PREVIEW_OFFER_THEIR_PHOTO_ID = "test_sample_02";
+/** Their side of offer-1 — second mountains fixture (same topic as mine). */
+export const PREVIEW_OFFER_THEIR_PHOTO_ID = "test_sample_06";
 
 type PreviewOfferResolution = "accepted" | "dismissed";
 
@@ -32,46 +33,70 @@ type PreviewOfferSpec = {
 };
 
 /**
- * Pending sample Ripples — each side uses a distinct JPEG so Make a wave
- * tiles do not repeat the same mountain across every pair. Bundled only;
- * never POSTed.
+ * Pending sample Ripples — each side a distinct JPEG; pairs share a topic so
+ * a correct match is obvious when hand-testing. Five pairs → multiple Passes
+ * at step 5 across a few walks. Bundled only; never POSTed.
  */
 export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}1`,
     waveId: "test_wave_same_minute",
     mineIdx: 0,
-    theirsIdx: 1,
+    theirsIdx: 5,
     minePhotoId: "test_sample_01",
-    theirPhotoId: "test_sample_02",
-    theirEmotion: "joy",
-    theirTopic: "coffee",
-    theirCountryCode: "GB",
+    theirPhotoId: "test_sample_06",
+    theirEmotion: "lonely",
+    theirTopic: "mountains",
+    theirCountryCode: "ES",
     createdAt: "2026-11-20T14:30:00.000Z",
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}2`,
-    waveId: "test_wave_food_bike",
-    mineIdx: 8,
-    theirsIdx: 9,
-    minePhotoId: "test_sample_09",
-    theirPhotoId: "test_sample_10",
-    theirEmotion: "hope",
-    theirTopic: "city",
-    theirCountryCode: "NL",
+    waveId: "test_wave_beaches",
+    mineIdx: 6,
+    theirsIdx: 7,
+    minePhotoId: "test_sample_07",
+    theirPhotoId: "test_sample_08",
+    theirEmotion: "calm",
+    theirTopic: "beach",
+    theirCountryCode: "JP",
     createdAt: "2026-11-19T11:05:00.000Z",
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}3`,
-    waveId: "test_wave_dogs_neon",
-    mineIdx: 10,
+    waveId: "test_wave_weather",
+    mineIdx: 4,
+    theirsIdx: 12,
+    minePhotoId: "test_sample_05",
+    theirPhotoId: "test_sample_13",
+    theirEmotion: "calm",
+    theirTopic: "weather",
+    theirCountryCode: "IE",
+    createdAt: "2026-11-18T18:20:00.000Z",
+  },
+  {
+    id: `${PREVIEW_OFFER_ID_PREFIX}4`,
+    waveId: "test_wave_city_neon",
+    mineIdx: 9,
     theirsIdx: 11,
-    minePhotoId: "test_sample_11",
+    minePhotoId: "test_sample_10",
     theirPhotoId: "test_sample_12",
     theirEmotion: "wonder",
     theirTopic: "city",
     theirCountryCode: "JP",
-    createdAt: "2026-11-18T18:20:00.000Z",
+    createdAt: "2026-11-17T09:00:00.000Z",
+  },
+  {
+    id: `${PREVIEW_OFFER_ID_PREFIX}5`,
+    waveId: "test_wave_food_market",
+    mineIdx: 8,
+    theirsIdx: 13,
+    minePhotoId: "test_sample_09",
+    theirPhotoId: "test_sample_14",
+    theirEmotion: "gratitude",
+    theirTopic: "dinner",
+    theirCountryCode: "GB",
+    createdAt: "2026-11-16T16:40:00.000Z",
   },
 ];
 

@@ -47,7 +47,7 @@ test("sample offers seed multi pending Ripples only when gated on", () => {
     assert.deepEqual(seeded, []);
     return;
   }
-  assert.equal(seeded.length, 3);
+  assert.equal(seeded.length, PREVIEW_OFFER_SPECS.length);
   for (const offer of seeded) {
     assert.ok(isPreviewOfferId(offer.id));
     assert.ok(offer.myPhotoId.startsWith("test_sample_"));
@@ -71,7 +71,7 @@ test("sample offers seed multi pending Ripples only when gated on", () => {
     },
   ];
   const mixed = withOptionalSampleOffers(live, { useSampleData: true });
-  assert.equal(mixed.length, 4);
+  assert.equal(mixed.length, PREVIEW_OFFER_SPECS.length + live.length);
   assert.equal(mixed[mixed.length - 1]!.id, "live-1");
 });
 
