@@ -24,10 +24,12 @@ test("Ripple tab uses deep canvas mark pattern (not a photo scene)", () => {
   assert.match(composeSrc, /mark=\{embeddedInTab \? "ripple" : undefined\}/);
   assert.match(composeSrc, /scene=\{embeddedInTab \? "none"/);
   const theme = readFileSync(path.join(here, "../theme.ts"), "utf8");
-  assert.match(theme, /rippleCanvas:\s*"#1068E9"/);
+  assert.match(theme, /rippleCanvas:\s*"#45B4FC"/);
   const screen = readFileSync(path.join(here, "../components/Screen.tsx"), "utf8");
   assert.match(screen, /mark === "ripple" \? colors\.rippleCanvas/);
   assert.match(screen, /MarkPattern/);
+  assert.match(screen, /MARK_STEP_X = 150/);
+  assert.match(screen, /MARK_STEP_Y = 140/);
 });
 
 test("Home capture button wording unchanged in home.tsx", () => {

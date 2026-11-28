@@ -411,16 +411,19 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       {/* Outside the frost card so a hairline never strikes through the label. */}
       <View style={styles.send}>
         <Button
+          kind={canSend || sending || sent ? "main" : "soft"}
+          tone={canSend || sending || sent ? "ink" : "secondary"}
           label={sending || sent ? "Uploading…" : "Upload moment"}
           onPress={() => void send()}
           busy={sending && !sent}
           disabled={!canSend}
+          style={!canSend && !sending ? styles.sendDisabled : styles.sendReady}
           accessibilityHint={canSend ? "Uploads this moment to SameWave" : hint}
         />
         {!canSend && !sending ? (
           <Txt
             variant="quiet"
-            // On the deep Ripple canvas, secondary slate fails AA — use white.
+            // On the Ripple canvas, secondary slate fails AA — use white.
             tone={embeddedInTab ? "white" : "secondary"}
             center
             style={styles.missing}
@@ -445,9 +448,9 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: space.sm, marginBottom: space.md },
+  card: { marginTop: space.sm, marginBottom: space.md, borderRadius: radius.lg },
   cardPad: { paddingHorizontal: space.lg, paddingBottom: space.lg },
-  photoCard: { marginTop: space.sm, marginBottom: space.md },
+  photoCard: { marginTop: space.sm, marginBottom: space.md, borderRadius: radius.lg },
   photoCardPad: { padding: space.md, alignItems: "center" },
   photoWrap: {
     borderRadius: radius.md,
@@ -476,6 +479,16 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     marginBottom: space.sm,
     paddingHorizontal: space.lg,
+  },
+  /** Inactive Upload — pale fill, grey label, still readable (not opacity-dimmed). */
+  sendDisabled: {
+    backgroundColor: colors.waterPale,
+    borderColor: colors.line,
+    opacity: 1,
+  },
+  sendReady: {
+    backgroundColor: colors.brandBlue,
+    borderColor: colors.brandBlue,
   },
   missing: { marginTop: space.sm },
   problem: { marginTop: space.md, marginBottom: space.lg, paddingHorizontal: space.lg },

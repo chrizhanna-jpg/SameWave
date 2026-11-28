@@ -3,6 +3,8 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,9 +12,12 @@ import {
 } from "react-native";
 
 import { Frost } from "@/components/Frost";
+import { Icon } from "@/components/Icon";
 import { Photo } from "@/components/Photo";
+import { RippleMark } from "@/components/RippleMark";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
+import { WaveMark } from "@/components/WaveMark";
 import {
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
@@ -33,9 +38,11 @@ import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, radius, space } from "@/theme";
 
 /** Icon-style stacked pair: two square thumbs, one above the other. */
-const TILE_W = 72;
-const TILE_GAP = 2;
+const TILE_W = 76;
+const TILE_GAP = 0;
 const UI_SHOT_MAKE_WAVE_PAD = 20;
+/** Soft edge fade / chevron when more tiles sit off-screen to the right. */
+const SCROLL_HINT_OPACITY = 0.22;
 
 /**
  * Waves tab: half Make a wave / half Waves caught. Each section is a
@@ -142,56 +149,30 @@ export default function WavesScreen() {
       style={styles.screen}
     >
       <View style={styles.half} accessibilityLabel={makeWaveTitle}>
-        <Frost
-          kind="card"
-          intensity={68}
-          style={styles.sectionFrost}
-          contentStyle={[styles.sectionPad, styles.readableFill]}
-        >
-          <Txt
-            variant="heading"
-            style={[styles.sectionTitle, styles.ripplesHeading]}
-            accessibilityLabel={makeWaveTitle}
-          >
-            {makeWaveTitle}
-          </Txt>
-        </Frost>
+        <SectionHeading
+          title={makeWaveTitle}
+          titleStyle={styles.ripplesHeading}
+          motif="ripple"
+        />
 
         {loadingRipples ? (
-          <Frost
-            kind="card"
-            intensity={72}
-            style={styles.emptyCard}
-            contentStyle={[styles.emptyPad, styles.readableFill]}
-          >
+          <EmptyCard>
             <ActivityIndicator color={colors.waterMid} />
             <Txt tone="secondary" center style={styles.emptyBody}>
               Checking for moments…
             </Txt>
-          </Frost>
+          </EmptyCard>
         ) : ripplesReceived.length === 0 ? (
-          <Frost
-            kind="card"
-            intensity={72}
-            style={styles.emptyCard}
-            contentStyle={[styles.emptyPad, styles.readableFill]}
-          >
+          <EmptyCard>
             <Txt tone="primary" center>
               Nothing to make a wave yet
             </Txt>
             <Txt variant="quiet" tone="primary" center style={styles.emptyBody}>
               When someone matches their moment to one of yours, it lands here.
             </Txt>
-          </Frost>
+          </EmptyCard>
         ) : (
-          <ScrollView
-            horizontal
-            style={styles.rowScroll}
-            contentContainerStyle={styles.rowContent}
-            showsHorizontalScrollIndicator={false}
-            nestedScrollEnabled
-            accessibilityLabel="Make a wave list"
-          >
+          <PairRow accessibilityLabel="Make a wave list">
             {ripplesReceived.map((offer) => {
               const mySource = inboxOfferMyThumbSource(offer);
               const theirSource = inboxOfferTheirThumbSource(offer);
@@ -217,7 +198,6 @@ export default function WavesScreen() {
                 bundled: !theirUri ? theirSource : null,
                 at: offer.createdAt,
               };
-              // Same offer time → own photo on top (flow order).
               const [top, bottom] = orderPair(mine, theirs);
               return (
                 <PairStackTile
@@ -228,42 +208,23 @@ export default function WavesScreen() {
                 />
               );
             })}
-          </ScrollView>
+          </PairRow>
         )}
       </View>
 
       <View style={styles.half} accessibilityLabel={wavesCaughtTitle}>
-        <Frost
-          kind="card"
-          intensity={68}
-          style={styles.sectionFrost}
-          contentStyle={[styles.sectionPad, styles.readableFill]}
-        >
-          <Txt
-            variant="heading"
-            style={[styles.sectionTitle, styles.wavesHeading]}
-            accessibilityLabel={wavesCaughtTitle}
-          >
-            {wavesCaughtTitle}
-          </Txt>
-        </Frost>
+        <SectionHeading
+          title={wavesCaughtTitle}
+          titleStyle={styles.wavesHeading}
+          motif="wave"
+        />
 
         {loadingWaves ? (
-          <Frost
-            kind="card"
-            intensity={72}
-            style={styles.emptyCard}
-            contentStyle={[styles.emptyPad, styles.readableFill]}
-          >
+          <EmptyCard>
             <ActivityIndicator color={colors.waterMid} />
-          </Frost>
+          </EmptyCard>
         ) : mutualWaves.length === 0 ? (
-          <Frost
-            kind="card"
-            intensity={72}
-            style={styles.emptyCard}
-            contentStyle={[styles.emptyPad, styles.readableFill]}
-          >
+          <EmptyCard>
             <Txt tone="primary" center>
               No Waves caught yet
             </Txt>
@@ -271,16 +232,9 @@ export default function WavesScreen() {
               When someone matches back, their moment stays here. The map of
               where they happened is on the Map tab.
             </Txt>
-          </Frost>
+          </EmptyCard>
         ) : (
-          <ScrollView
-            horizontal
-            style={styles.rowScroll}
-            contentContainerStyle={styles.rowContent}
-            showsHorizontalScrollIndicator={false}
-            nestedScrollEnabled
-            accessibilityLabel="Waves caught list"
-          >
+          <PairRow accessibilityLabel="Waves caught list">
             {mutualWaves.map((wave) => {
               const mine: Thumb = {
                 uri: wave.mine.uri,
@@ -304,10 +258,98 @@ export default function WavesScreen() {
                 />
               );
             })}
-          </ScrollView>
+          </PairRow>
         )}
       </View>
     </Screen>
+  );
+}
+
+function SectionHeading({
+  title,
+  titleStyle,
+  motif,
+}: {
+  title: string;
+  titleStyle: object;
+  motif: "ripple" | "wave";
+}) {
+  return (
+    <Frost
+      kind="card"
+      intensity={68}
+      style={styles.sectionFrost}
+      contentStyle={[styles.sectionPad, styles.readableFill]}
+    >
+      <View style={styles.headingRow}>
+        <View style={styles.motif} accessibilityElementsHidden>
+          {motif === "ripple" ? (
+            <RippleMark size={22} animated={false} color={colors.softAccent} />
+          ) : (
+            <WaveMark width={28} style={styles.waveMotif} />
+          )}
+        </View>
+        <Txt variant="heading" style={[styles.sectionTitle, titleStyle]} accessibilityLabel={title}>
+          {title}
+        </Txt>
+      </View>
+    </Frost>
+  );
+}
+
+function EmptyCard({ children }: { children: React.ReactNode }) {
+  return (
+    <Frost
+      kind="card"
+      intensity={72}
+      style={styles.emptyCard}
+      contentStyle={[styles.emptyPad, styles.readableFill]}
+    >
+      {children}
+    </Frost>
+  );
+}
+
+/** Horizontal strip with a faint trailing fade + chevron while more content remains. */
+function PairRow({
+  children,
+  accessibilityLabel,
+}: {
+  children: React.ReactNode;
+  accessibilityLabel: string;
+}) {
+  const [showHint, setShowHint] = useState(true);
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const remaining = contentSize.width - (contentOffset.x + layoutMeasurement.width);
+    setShowHint(remaining > 8);
+  };
+
+  return (
+    <View style={styles.rowWrap}>
+      <ScrollView
+        horizontal
+        style={styles.rowScroll}
+        contentContainerStyle={styles.rowContent}
+        showsHorizontalScrollIndicator={false}
+        nestedScrollEnabled
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        onContentSizeChange={(w, _h) => {
+          // Hide hint when everything already fits.
+          setShowHint(w > 8);
+        }}
+        accessibilityLabel={accessibilityLabel}
+      >
+        {children}
+      </ScrollView>
+      {showHint ? (
+        <View style={styles.scrollHint} pointerEvents="none" accessibilityElementsHidden>
+          <View style={styles.scrollFade} />
+          <Icon name="chevron" size={18} color={colors.waterSoft} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -381,7 +423,6 @@ function PairStackTile({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: "flex-start" },
-  /** Even split: heading + horizontal strip share each half. */
   half: {
     flex: 1,
     minHeight: 0,
@@ -392,15 +433,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
   },
-  sectionTitle: { marginBottom: 0 },
+  headingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  /** Faint brand motif — ~20% so it stays understated beside the title. */
+  motif: { opacity: 0.2, width: 28, alignItems: "center", justifyContent: "center" },
+  waveMotif: { opacity: 1 },
+  sectionTitle: { marginBottom: 0, flexShrink: 1 },
   ripplesHeading: { color: colors.rippleHeading },
   wavesHeading: { color: colors.waveHeading },
+  rowWrap: { flex: 1, alignSelf: "stretch" },
   rowScroll: { flex: 1, alignSelf: "stretch" },
   rowContent: {
     paddingHorizontal: space.sm,
     paddingBottom: space.sm,
     alignItems: "center",
-    gap: space.sm,
+    gap: space.md,
+  },
+  scrollHint: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: space.sm,
+    width: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scrollFade: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.background,
+    opacity: SCROLL_HINT_OPACITY,
   },
   emptyCard: { marginHorizontal: space.sm },
   readableFill: {

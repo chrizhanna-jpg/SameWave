@@ -65,8 +65,8 @@ interface Props {
   keyboardAvoid?: boolean;
 }
 
-const MARK_TILE = 44;
-/** Thinned watermark grid (~150×140) so Frost panels stay quiet. */
+const MARK_TILE = 48;
+/** Thinned watermark grid (~150×140) — about half as dense as before. */
 const MARK_STEP_X = 150;
 const MARK_STEP_Y = 140;
 
