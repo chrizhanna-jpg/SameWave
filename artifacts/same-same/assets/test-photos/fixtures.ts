@@ -293,6 +293,7 @@ export function sampleWavesForMap(): Wave[] {
         photoId: mine.id,
         uri: null, // filled by catalog when loading for UI
         countryCode: mine.countryCode,
+        captureCountryCode: mine.countryCode,
         countrySource: "photo",
         takenAt: mine.takenAt,
         lat: mine.lat,
@@ -304,6 +305,7 @@ export function sampleWavesForMap(): Wave[] {
         photoId: theirs.id,
         uri: null,
         countryCode: theirs.countryCode,
+        captureCountryCode: theirs.countryCode,
         countrySource: "photo",
         takenAt: theirs.takenAt,
         lat: theirs.lat,

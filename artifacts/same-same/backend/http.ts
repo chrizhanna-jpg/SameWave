@@ -81,6 +81,8 @@ function waveSide(raw: unknown): WaveSide | null {
     photoId,
     uri: sideImageUri(side.uri),
     countryCode: capture ?? home,
+    // Splash uses capture only; home must not fill in when capture is missing.
+    captureCountryCode: capture,
     // Server null/missing provenance → approximate fallback (incl. legacy rows).
     countrySource: fromServer ?? "fallback",
     takenAt: isoOrNull(side.capturedAt) ?? isoOrNull(side.createdAt),

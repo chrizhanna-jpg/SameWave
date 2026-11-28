@@ -189,13 +189,16 @@ export function previewWaveAfterAccept(offerId?: string): Wave | null {
     /* node:test without RN catalog */
   }
 
+  const mineCapture = mineMeta?.countryCode ?? "GB";
+  const theirsCapture = theirsMeta?.countryCode ?? spec.theirCountryCode;
   return {
     id: spec.waveId,
     formedAt: spec.createdAt,
     mine: {
       photoId: spec.minePhotoId,
       uri: mineUri,
-      countryCode: mineMeta?.countryCode ?? "GB",
+      countryCode: mineCapture,
+      captureCountryCode: mineCapture,
       countrySource: "photo",
       takenAt: mineMeta?.takenAt ?? spec.createdAt,
       lat: mineMeta?.lat,
@@ -206,7 +209,8 @@ export function previewWaveAfterAccept(offerId?: string): Wave | null {
     theirs: {
       photoId: spec.theirPhotoId,
       uri: theirsUri,
-      countryCode: spec.theirCountryCode,
+      countryCode: theirsCapture,
+      captureCountryCode: theirsCapture,
       countrySource: "photo",
       takenAt: theirsMeta?.takenAt ?? spec.createdAt,
       lat: theirsMeta?.lat,

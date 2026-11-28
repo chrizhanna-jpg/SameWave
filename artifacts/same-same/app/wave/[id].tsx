@@ -26,6 +26,7 @@ import type { WaveDetail } from "@/backend/types";
 import { describeGap, matchBonuses } from "@/core/bonuses";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
+import { waveSplashCountryPair } from "@/core/waveSplashCountry";
 import { flagFor, nameFor } from "@/data/countries";
 import { NATIVE_DRIVER, useReducedMotion } from "@/device/motion";
 import {
@@ -119,6 +120,17 @@ export default function WaveScreen() {
             { takenAt: wave.theirs.takenAt, countryCode: wave.theirs.countryCode },
           )
         : null,
+    [wave],
+  );
+
+  const splashCountries = useMemo(
+    () =>
+      wave
+        ? waveSplashCountryPair({
+            mineCaptureCountryCode: wave.mine.captureCountryCode,
+            theirsCaptureCountryCode: wave.theirs.captureCountryCode,
+          })
+        : { mine: null, theirs: null },
     [wave],
   );
 
@@ -463,6 +475,21 @@ export default function WaveScreen() {
             <Txt variant="hero" tone="white" center overPhoto>
               Wave
             </Txt>
+            {/* Capture countries only (Chris 28 Nov). Missing → hide that side; no home fallback. */}
+            {splashCountries.mine || splashCountries.theirs ? (
+              <View style={styles.splashCountries} accessibilityLabel="Photo countries">
+                {splashCountries.mine ? (
+                  <Txt variant="quiet" tone="white" center overPhoto>
+                    {splashCountries.mine}
+                  </Txt>
+                ) : null}
+                {splashCountries.theirs ? (
+                  <Txt variant="quiet" tone="white" center overPhoto>
+                    {splashCountries.theirs}
+                  </Txt>
+                ) : null}
+              </View>
+            ) : null}
           </Scrim>
         </Animated.View>
 
@@ -671,6 +698,12 @@ const styles = StyleSheet.create({
     position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
     alignItems: "center",
     justifyContent: "center",
+  },
+  splashCountries: {
+    marginTop: space.md,
+    gap: space.xs,
+    paddingHorizontal: space.lg,
+    maxWidth: "100%",
   },
   chrome: {
     position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
