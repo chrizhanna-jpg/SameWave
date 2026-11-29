@@ -255,13 +255,6 @@ export default function MatchScreen() {
     return () => clearPassFindingTimer();
   }, [clearPassFindingTimer]);
 
-  // If the next photo never soft-reveals, drop the hold so Match is not stuck.
-  useEffect(() => {
-    if (!passOutgoing || !candidate || candidate.id === passOutgoing.id) return;
-    const timer = setTimeout(() => finishPassMorph(), 8_000);
-    return () => clearTimeout(timer);
-  }, [passOutgoing, candidate, finishPassMorph]);
-
   const ownIds = useMemo(() => ripples.map((r) => r.photoId), [ripples]);
   const offeredIds = ripple?.reach.offeredIds;
   const excludeBase = useMemo(
@@ -725,6 +718,13 @@ export default function MatchScreen() {
     passOutgoing && !holdingSame && candidate && candidate.id !== passOutgoing.id
       ? bottomSideFor(passOutgoing, { holdBlur: true })
       : null;
+
+  // If the next photo never soft-reveals, drop the hold so Match is not stuck.
+  useEffect(() => {
+    if (!passOutgoing || !candidate || candidate.id === passOutgoing.id) return;
+    const timer = setTimeout(() => finishPassMorph(), 8_000);
+    return () => clearTimeout(timer);
+  }, [passOutgoing, candidate, finishPassMorph]);
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
       <View style={[styles.root, { paddingTop: insets.top + space.md }]}>
