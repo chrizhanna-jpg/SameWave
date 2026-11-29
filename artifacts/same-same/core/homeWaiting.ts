@@ -4,7 +4,7 @@
  * Chris (29 Nov): the two-button splash ("Your Ripple is out there" +
  * Upload a new moment / Send more ripples) is the only waiting chrome —
  * on the Ripple tab after upload or Match offer. Home never shows the old
- * one-button "Send another" / "Ripples and Waves arrive in a few days" UI.
+ * one-button waiting card.
  *
  * Waiting is only for the send that just happened (`postSendWaiting`),
  * until the user dismisses it. A travelling Ripple alone must not keep
