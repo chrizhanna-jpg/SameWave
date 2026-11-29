@@ -26,6 +26,8 @@ const EMOTION_MUSIC_OVERRIDES: Readonly<Record<string, string>> = Object.freeze(
   fun: "joy",
   // Feeling Relaxing defaults to the existing Relaxed music vibe.
   relaxing: "relaxed",
+  // Feeling Rest defaults to the existing Content music vibe.
+  rest: "content",
 });
 
 /** emotion id → vibe id in data/vibes.ts */

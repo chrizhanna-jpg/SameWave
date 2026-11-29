@@ -75,6 +75,7 @@ const SERVER_EMOTIONS = new Set([
   "awe",
   "calm",
   "relaxing",
+  "rest",
   "tired",
   "sad",
   "lonely",
@@ -93,20 +94,22 @@ test("every picker emotion is persisted as photos.emotion", () => {
   }
   assert.deepEqual([...SERVER_EMOTIONS].sort(), [...EMOTION_IDS].sort());
   assert.equal(new Set(EMOTION_IDS).size, EMOTION_IDS.length);
-  // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired + Relaxing
-  assert.ok(EMOTIONS.length >= 21 && EMOTIONS.length <= 25);
+  // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired + Relaxing + Rest
+  assert.ok(EMOTIONS.length >= 21 && EMOTIONS.length <= 26);
   assert.ok(EMOTIONS.some((e) => e.label === "Calm" && e.id === "calm"));
   assert.ok(EMOTIONS.some((e) => e.label === "Grateful" && e.id === "gratitude"));
   assert.ok(EMOTIONS.some((e) => e.label === "Surprised" && e.id === "wonder"));
   assert.ok(EMOTIONS.some((e) => e.label === "Wonder" && e.id === "awe"));
   assert.ok(EMOTIONS.some((e) => e.label === "Tired" && e.id === "tired"));
   assert.ok(EMOTIONS.some((e) => e.label === "Relaxing" && e.id === "relaxing"));
-  // Wonder sits immediately after Surprised; Relaxing sits between Calm and Tired.
+  assert.ok(EMOTIONS.some((e) => e.label === "Rest" && e.id === "rest"));
+  // Wonder sits immediately after Surprised; Calm → Relaxing → Rest → Tired.
   const wonderIdx = EMOTIONS.findIndex((e) => e.id === "wonder");
   assert.equal(EMOTIONS[wonderIdx + 1]?.id, "awe");
   const calmIdx = EMOTIONS.findIndex((e) => e.id === "calm");
   assert.equal(EMOTIONS[calmIdx + 1]?.id, "relaxing");
-  assert.equal(EMOTIONS[calmIdx + 2]?.id, "tired");
+  assert.equal(EMOTIONS[calmIdx + 2]?.id, "rest");
+  assert.equal(EMOTIONS[calmIdx + 3]?.id, "tired");
 });
 
 test("music-only vibe ids are not treated as Feeling ids", () => {
@@ -134,6 +137,9 @@ test("every emotion maps to a library mood that exists in vibes", () => {
   // Feeling Relaxing defaults to the Relaxed music vibe.
   assert.equal(defaultMusicForEmotion("relaxing"), "relaxed");
   assert.equal(EMOTION_TO_MUSIC.relaxing, "relaxed");
+  // Feeling Rest defaults to the Content music vibe.
+  assert.equal(defaultMusicForEmotion("rest"), "content");
+  assert.equal(EMOTION_TO_MUSIC.rest, "content");
 });
 
 test("related emotions score partially, exact emotions score fully", () => {
