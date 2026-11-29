@@ -172,7 +172,8 @@ export function WorldMap({
     const fitY = box.height / map.height;
     // WORLD_ASPECT > phone aspect, so fitX usually governs. Keep a tiny floor.
     const fitWorld = Math.min(fitX, fitY);
-    return Math.max(0.2, Math.min(MIN_SCALE, fitWorld));
+    // Leave a small visual margin so every continent can be framed at once.
+    return Math.max(0.16, Math.min(MIN_SCALE, fitWorld * 0.92));
   }, [map, box]);
 
   const scale = useRef(new Animated.Value(1)).current;

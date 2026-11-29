@@ -232,7 +232,7 @@ export default function WavesScreen() {
         <SectionHeading
           titleMain="Make a wave"
           titleMeta={`(${makeWaveCount} ${rippleWord} received)`}
-          fit={{ minimumFontScale: 0.64 }}
+          fit={{ minimumFontScale: 0.5 }}
           tone={{ mainColor: colors.textPrimary, metaColor: colors.rippleHeading }}
           showMark={false}
           onHelp={() => setSectionHelp("make")}
