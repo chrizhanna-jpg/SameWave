@@ -181,6 +181,8 @@ export interface AppStateValue {
   markPostSendRippleOffered(): void;
   /** Leave Home waiting / tap Send another — clear until the next send. */
   dismissPostSendWaiting(): void;
+  /** Home blur: clear photo-only wait; keep Ripple-sent rings confirmation. */
+  dismissHomePhotoWaiting(): void;
   /** Clears waiting only if a Ripple was offered (Ripple-tab confirmation). */
   dismissRippleSentWaiting(): void;
   syncNow(options?: { force?: boolean }): Promise<void>;
@@ -814,6 +816,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setPostSendRippleOffered(false);
   }, []);
 
+  /** Home blur: clear photo-only wait; never wipe Ripple-sent rings confirmation. */
+  const dismissHomePhotoWaiting = useCallback(() => {
+    setPostSendRippleOffered((offered) => {
+      if (offered) return true;
+      setPostSendWaiting(false);
+      return false;
+    });
+  }, []);
+
   const dismissRippleSentWaiting = useCallback(() => {
     setPostSendRippleOffered((offered) => {
       if (!offered) return false;
@@ -1054,6 +1065,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       postSendRippleOffered,
       markPostSendRippleOffered,
       dismissPostSendWaiting,
+      dismissHomePhotoWaiting,
       dismissRippleSentWaiting,
       syncNow,
       recordMatchSeen,
@@ -1079,6 +1091,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       postSendRippleOffered,
       markPostSendRippleOffered,
       dismissPostSendWaiting,
+      dismissHomePhotoWaiting,
       dismissRippleSentWaiting,
       data.wavesKnown,
       data.offers,

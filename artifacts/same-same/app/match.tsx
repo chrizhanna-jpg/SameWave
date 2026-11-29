@@ -541,11 +541,16 @@ export default function MatchScreen() {
       return;
     }
 
-    // Sample fixtures in the normal Match deck: advance only (no server offer).
-    // Chris waving on someone else's photo does not land in his Waves caught.
+    // Sample fixtures: no server offer (won't land in Waves caught), but Offer
+    // still counts as a Ripple send for the Ripple-tab rings confirmation.
     if (isSample(current.id)) {
+      markPostSendRippleOffered();
+      seenRef.current = [...new Set([...seenRef.current, current.id])];
+      recordMatchSeen(myPhotoId, [current.id]);
+      finishedRef.current = true;
+      finishMatchLook(myPhotoId, seenRef.current);
       setBusy(false);
-      advance(current.id);
+      router.replace("/(tabs)/ripple");
       return;
     }
 
@@ -561,14 +566,15 @@ export default function MatchScreen() {
       );
       return;
     }
-    // Offer = send a Ripple — Ripple tab shows "Your Ripple is out there".
+    // Offer = send a Ripple — leave Match for Ripple-tab "Your Ripple is out there"
+    // + RippleRings (design: rings after send; send-moment splash still TBD).
     markPostSendRippleOffered();
     seenRef.current = [...new Set([...seenRef.current, current.id])];
     recordMatchSeen(myPhotoId, [current.id]);
+    finishedRef.current = true;
+    finishMatchLook(myPhotoId, seenRef.current);
 
     if (result === "wave") {
-      finishedRef.current = true;
-      finishMatchLook(myPhotoId, seenRef.current);
       let formed = findWaveByPhotos(waves, myPhotoId, current.id);
       try {
         await syncNow({ force: true });
@@ -587,7 +593,7 @@ export default function MatchScreen() {
     }
 
     setBusy(false);
-    advance(current.id);
+    router.replace("/(tabs)/ripple");
   };
 
   const candidate = load === "ready" ? deck[index] ?? null : null;

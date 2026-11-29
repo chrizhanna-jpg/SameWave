@@ -51,6 +51,7 @@ export default function HomeScreen() {
     postSendWaiting,
     postSendRippleOffered,
     dismissPostSendWaiting,
+    dismissHomePhotoWaiting,
   } = useAppState();
   const [sendingAnother, setSendingAnother] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -106,13 +107,14 @@ export default function HomeScreen() {
       tryPlay();
       return () => {
         cancelled = true;
-        // Leaving Home dismisses post-send waiting so re-entry shows send buttons.
+        // Leaving Home clears photo-only wait so re-entry shows send buttons.
+        // Do not wipe Ripple-sent rings confirmation (Ripple tab owns that).
         dismissTimer.current = setTimeout(() => {
-          dismissPostSendWaiting();
+          dismissHomePhotoWaiting();
           dismissTimer.current = null;
         }, 100);
       };
-    }, [splashReady, dismissPostSendWaiting]),
+    }, [splashReady, dismissHomePhotoWaiting]),
   );
 
   const beginCompose = async (topicId: string | null, locked = false) => {

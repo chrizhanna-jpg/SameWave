@@ -124,6 +124,35 @@ test("Ripple tab mounts RippleRings for Ripple-sent waiting", () => {
 test("Match lands on Ripple tab after offering a Ripple", () => {
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
   assert.match(match, /router\.replace\("\/\(tabs\)\/ripple"\)/);
-  assert.match(match, /postSendRippleOffered/);
-  assert.match(match, /Offer = send a Ripple — Ripple tab shows/);
+  assert.match(match, /markPostSendRippleOffered/);
+  assert.match(match, /Offer = send a Ripple — leave Match for Ripple-tab/);
+  // Offer must leave Match immediately — not advance the deck and hide rings.
+  const onMatchStart = match.indexOf("const onMatch = async");
+  assert.ok(onMatchStart >= 0);
+  const onMatchBody = match.slice(onMatchStart, onMatchStart + 4500);
+  const sampleBranch = onMatchBody.indexOf("if (isSample(current.id))");
+  const sampleBlock = onMatchBody.slice(sampleBranch, sampleBranch + 500);
+  assert.match(sampleBlock, /markPostSendRippleOffered/);
+  assert.match(sampleBlock, /router\.replace\("\/\(tabs\)\/ripple"\)/);
+  assert.doesNotMatch(sampleBlock, /advance\(current\.id\)/);
+  // After a real offer (non-wave), replace to Ripple — do not advance.
+  const afterWave = onMatchBody.indexOf('if (result === "wave")');
+  assert.ok(afterWave >= 0);
+  const afterWaveTail = onMatchBody.slice(afterWave);
+  const endOfOnMatch = afterWaveTail.indexOf("\n  };");
+  const waitingTail = afterWaveTail.slice(0, endOfOnMatch);
+  assert.match(waitingTail, /router\.replace\("\/\(tabs\)\/ripple"\)/);
+  assert.doesNotMatch(waitingTail, /advance\(current\.id\)/);
+});
+
+test("Home blur preserves Ripple-sent waiting flags", () => {
+  const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
+  assert.match(home, /dismissHomePhotoWaiting/);
+  assert.doesNotMatch(
+    home,
+    /dismissTimer\.current = setTimeout\(\(\) => \{\s*dismissPostSendWaiting\(\)/,
+  );
+  const state = readFileSync(path.join(here, "../state/AppState.tsx"), "utf8");
+  assert.match(state, /dismissHomePhotoWaiting/);
+  assert.match(state, /never wipe Ripple-sent|keep Ripple-sent/);
 });
