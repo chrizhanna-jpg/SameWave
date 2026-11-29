@@ -319,6 +319,21 @@ export default function AccountScreen() {
 
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
         <Pressable
+          onPress={() => router.push("/topic-review")}
+          accessibilityRole="button"
+          accessibilityLabel="Review topic suggestions"
+          style={styles.row}
+        >
+          <View style={styles.fill}>
+            <Txt variant="quiet" tone="secondary">
+              Maintenance
+            </Txt>
+            <Txt>Topic suggestions</Txt>
+          </View>
+          <Txt tone="secondary">Review</Txt>
+        </Pressable>
+
+        <Pressable
           onPress={() => router.push("/change-country")}
           accessibilityRole="button"
           accessibilityLabel="Change country"

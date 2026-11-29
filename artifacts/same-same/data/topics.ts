@@ -4,13 +4,27 @@
  * and short descriptions. Ids reuse challenge/theme ids the server
  * already scores when a close match exists.
  *
- * Preset-only: typing never saves free text — it only filters this list.
+ * Typing filters this list. "Something else" lets people leave a free-text
+ * suggestion (`s:…`) that queues for review and never matches photos until
+ * a maintenance role promotes it into the official list.
+ *
  * Prefer broad everyday Topics so matching stays dense.
  *
  * Approved by Chris — edit this file only when intentionally changing the list.
  */
 
 import { closestPresets } from "./typeahead";
+
+/** Session cache of maintenance-promoted Topics (filled by topicSuggestions). */
+let promotedExtras: Topic[] = [];
+
+export function setPromotedTopicsCache(topics: readonly Topic[]): void {
+  promotedExtras = [...topics];
+}
+
+export function peekPromotedTopics(): readonly Topic[] {
+  return promotedExtras;
+}
 
 export interface Topic {
   id: string;
@@ -19,6 +33,36 @@ export interface Topic {
   description: string;
   /** Extra words that surface this Topic in the type-ahead. */
   aliases: readonly string[];
+}
+
+/** Last row in the Topic dropdown — expands in place to free-text. */
+export const SOMETHING_ELSE_ID = "__something_else__";
+export const SOMETHING_ELSE_LABEL = "Something else";
+
+/** Free-text suggestion id prefix — never an official matching theme. */
+export const TOPIC_SUGGESTION_PREFIX = "s:";
+
+export function isTopicSuggestion(id: string | null | undefined): boolean {
+  return Boolean(id && id.startsWith(TOPIC_SUGGESTION_PREFIX));
+}
+
+export function encodeTopicSuggestion(label: string): string {
+  const cleaned = label.trim().replace(/\s+/g, " ").slice(0, 60);
+  return `${TOPIC_SUGGESTION_PREFIX}${cleaned}`;
+}
+
+export function topicSuggestionLabel(id: string | null | undefined): string | null {
+  if (!isTopicSuggestion(id)) return null;
+  const label = id!.slice(TOPIC_SUGGESTION_PREFIX.length).trim();
+  return label || null;
+}
+
+export function topicDisplayLabel(id: string | null | undefined): string | null {
+  if (!id) return null;
+  if (id === SOMETHING_ELSE_ID) return SOMETHING_ELSE_LABEL;
+  const suggestion = topicSuggestionLabel(id);
+  if (suggestion) return suggestion;
+  return topicFor(id)?.label ?? null;
 }
 
 export const SUGGESTION_LIMIT = 6;
@@ -161,19 +205,28 @@ export const TOPICS: readonly Topic[] = [
   { id: "time", label: "Time", description: "Clocks, watches, and the time of day you noticed", aliases: ["clock", "clocks", "watch", "watches", "watchs", "wristwatch", "timepiece", "alarm clock", "wall clock", "pocket watch"] },
 ];
 
+/** Hardcoded presets plus topics promoted on this device. */
+export function allOfficialTopics(): readonly Topic[] {
+  const promoted = peekPromotedTopics();
+  if (promoted.length === 0) return TOPICS;
+  const seen = new Set(TOPICS.map((t) => t.id));
+  const extras = promoted.filter((t) => !seen.has(t.id));
+  return extras.length === 0 ? TOPICS : [...TOPICS, ...extras];
+}
+
 export function topicFor(id: string | null | undefined): Topic | null {
-  if (!id) return null;
-  return TOPICS.find((t) => t.id === id) ?? null;
+  if (!id || isTopicSuggestion(id) || id === SOMETHING_ELSE_ID) return null;
+  return allOfficialTopics().find((t) => t.id === id) ?? null;
 }
 
 /**
- * Type-ahead for Topics. Empty query → no suggestions (compose shows the
- * input alone). Otherwise match label, id, aliases, and description — then
- * keep the top few. Always presets only; never invents a custom Topic. When
- * nothing scores a direct hit, returns the closest presets.
+ * Type-ahead for Topics. Empty query → home & garden browse list.
+ * Typing filters official Topics (including promoted). Never invents a
+ * custom Topic id — use Something else for free text.
  */
 export function filterTopics(query: string, limit = SUGGESTION_LIMIT): Topic[] {
   const q = query.trim().toLowerCase();
+  const catalog = allOfficialTopics();
   // Empty query → home & garden browse list (not family/friends starters).
   if (!q) {
     const browse = POPULAR_TOPICS.map((id) => topicFor(id)).filter(
@@ -181,7 +234,7 @@ export function filterTopics(query: string, limit = SUGGESTION_LIMIT): Topic[] {
     );
     return limit > 0 ? browse.slice(0, limit) : browse;
   }
-  const scored = TOPICS.map((topic) => {
+  const scored = catalog.map((topic) => {
     const label = topic.label.toLowerCase();
     const id = topic.id.toLowerCase();
     const description = topic.description.toLowerCase();
@@ -202,16 +255,21 @@ export function filterTopics(query: string, limit = SUGGESTION_LIMIT): Topic[] {
   scored.sort((a, b) => b.score - a.score || a.topic.label.localeCompare(b.topic.label));
   if (scored.length > 0) return scored.slice(0, limit).map((row) => row.topic);
   return closestPresets(
-    TOPICS,
+    catalog,
     q,
     (topic) => [topic.label, topic.id, topic.description, ...topic.aliases],
     limit,
   );
 }
 
-/** Same Topic → 1, otherwise 0 (Topics are presets, not a graded family). */
+/**
+ * Same official Topic → 1, otherwise 0.
+ * Free-text suggestions never match (affinity 0) even if the wording matches.
+ */
 export function topicAffinity(a: string | null | undefined, b: string | null | undefined): number {
   if (!a || !b) return 0;
+  if (isTopicSuggestion(a) || isTopicSuggestion(b)) return 0;
+  if (!topicFor(a) || !topicFor(b)) return 0;
   return a === b ? 1 : 0;
 }
 

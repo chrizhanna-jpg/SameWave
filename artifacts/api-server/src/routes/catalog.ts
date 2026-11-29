@@ -39,7 +39,12 @@ const PRESET_THEME_IDS = new Set<string>([
 
 /** Normalized lookup key — must mirror the client's normalizeCatalogWord. */
 function normalizeWord(raw: string): string {
-  return stripThemePrefixes(raw);
+  const trimmed = raw.trim();
+  // Something else free-text is stored as theme `s:Label` — strip the marker.
+  const withoutSuggestion = trimmed.toLowerCase().startsWith("s:")
+    ? trimmed.slice(2)
+    : trimmed;
+  return stripThemePrefixes(withoutSuggestion);
 }
 
 /** True when a submitted word is already served by the hardcoded presets. */

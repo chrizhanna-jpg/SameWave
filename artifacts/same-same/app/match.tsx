@@ -54,6 +54,7 @@ import type { Candidate } from "@/core/types";
 import { findWaveByPhotos } from "@/core/waves";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
+import { isTopicSuggestion } from "@/data/topics";
 import { playRipple, playWaveSwoosh } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { clearDraft } from "@/state/draft";
@@ -324,12 +325,13 @@ export default function MatchScreen() {
     try {
       const emotion = ripple.emotion ?? null;
       const musicGenre = ripple.vibe ?? null;
-      const topic = ripple.topic ?? ripple.theme ?? null;
+      const rawTopic = ripple.topic ?? ripple.theme ?? null;
+      const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
       const looked: string[] = [];
       let ranked: Candidate[] = [];
       for (let page = 0; page < MATCH.maxPages && ranked.length === 0; page++) {
         const pageRows = await backend.findCandidates({
-          theme: topic ?? ripple.theme,
+          theme: topic ?? "",
           tags: ripple.tags,
           subjects: ripple.subjects,
           emotion,
@@ -443,9 +445,10 @@ export default function MatchScreen() {
         try {
           const emotion = ripple?.emotion ?? null;
           const musicGenre = ripple?.vibe ?? null;
-          const topic = ripple?.topic ?? ripple?.theme ?? null;
+          const rawTopic = ripple?.topic ?? ripple?.theme ?? null;
+          const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
           const pageRows = await backend.findCandidates({
-            theme: topic ?? ripple?.theme ?? "",
+            theme: topic ?? "",
             tags: ripple?.tags ?? [],
             subjects: ripple?.subjects ?? [],
             emotion,

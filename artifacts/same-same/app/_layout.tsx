@@ -211,6 +211,7 @@ function Routes() {
           />
           <Stack.Screen name="wave/[id]" />
           <Stack.Screen name="account" />
+          <Stack.Screen name="topic-review" />
           <Stack.Screen name="change-country" />
           <Stack.Screen name="echo-pair" />
         </Stack.Protected>

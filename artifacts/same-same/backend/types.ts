@@ -57,8 +57,13 @@ export interface RippleUpload {
    * Drives Wave playback clips; never used as the Feeling chip.
    */
   song: string | null;
-  /** Topic id from data/topics.ts → theme on the server. */
+  /** Official Topic id from data/topics.ts → theme on the server. */
   topic: string | null;
+  /**
+   * Free-text Something else suggestion. Never used for photo matching;
+   * queued for maintenance review (stored as theme `s:…` on the server).
+   */
+  topicSuggestion?: string | null;
   recording: { base64: string; mime: string } | null;
   /** The photo on this device. Test backends may read it; the HTTP API uploads the file. */
   localUri: string;

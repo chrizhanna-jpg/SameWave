@@ -5,10 +5,11 @@
  * When the Daily topic button starts the flow, the topic is locked for the
  * whole capture → compose → send path.
  *
- * Feeling and Topic are preset ids only — free-text type-ahead never lands here.
+ * Feeling ids are presets only. Topics may be an official preset id or a
+ * free-text suggestion (`s:…`) from Something else — suggestions never match.
  */
 import { emotionFor } from "@/data/emotions";
-import { topicFor } from "@/data/topics";
+import { isTopicSuggestion, topicFor } from "@/data/topics";
 import type { ChosenPhoto } from "@/device/photos";
 import type { Recording } from "@/components/SoundRecorder";
 
@@ -121,16 +122,22 @@ export function setDraftTopic(
   topicId: string | null,
   options?: { locked?: boolean; fromTodaysTopic?: boolean },
 ): void {
-  // Reject anything that isn't a known preset Topic id.
-  const presetId = topicId === null ? null : (topicFor(topicId)?.id ?? null);
-  const topicLocked = presetId !== null && options?.locked === true;
+  // Official preset, free-text suggestion (`s:…`), or clear.
+  const nextId =
+    topicId === null
+      ? null
+      : isTopicSuggestion(topicId)
+        ? topicId
+        : (topicFor(topicId)?.id ?? null);
+  // Daily lock only applies to official Topics.
+  const topicLocked = nextId !== null && !isTopicSuggestion(nextId) && options?.locked === true;
   const todaysTopicFlow = topicLocked
     ? options?.fromTodaysTopic === true
       ? true
       : draft.todaysTopicFlow
     : false;
   if (
-    draft.topic === presetId &&
+    draft.topic === nextId &&
     draft.topicLocked === topicLocked &&
     draft.todaysTopicFlow === todaysTopicFlow
   ) {
@@ -138,11 +145,11 @@ export function setDraftTopic(
   }
   draft = {
     ...draft,
-    topic: presetId,
+    topic: nextId,
     topicLocked,
     todaysTopicFlow,
   };
-  writeFlowSession(todaysTopicFlow && presetId ? presetId : null);
+  writeFlowSession(todaysTopicFlow && nextId && !isTopicSuggestion(nextId) ? nextId : null);
   publish();
 }
 

@@ -290,6 +290,8 @@ router.post("/photos", async (req, res) => {
       customAudioBase64?: unknown;
       customAudioMime?: unknown;
       theme?: unknown;
+      /** Free-text Something else — stored as theme `s:…`, never used for matching. */
+      topicSuggestion?: unknown;
       tags?: unknown;
       subjects?: unknown;
       shapes?: unknown;
@@ -411,6 +413,15 @@ router.post("/photos", async (req, res) => {
     let shapes = userLabels.shapes;
     let subjects = userLabels.subjects;
     const { suggestedTheme, suggestedTags } = userLabels;
+
+    // Something else free-text: queue as theme `s:…` and never treat as an
+    // official matching theme (candidate SQL zeros suggestion themes).
+    const topicSuggestionRaw =
+      typeof body.topicSuggestion === "string" ? body.topicSuggestion.trim() : "";
+    if (topicSuggestionRaw && !theme) {
+      const cleaned = topicSuggestionRaw.replace(/\s+/g, " ").slice(0, 60);
+      if (cleaned) theme = `s:${cleaned}`;
+    }
 
     const labelMode = getPhotoLabelMode();
     if (labelMode === "openai" || labelMode === "hybrid") {
@@ -730,9 +741,12 @@ router.get("/photos/candidates", async (req, res) => {
       return;
     }
 
-    const theme = normalizeChallengeTheme(
-      typeof req.query.theme === "string" ? req.query.theme : "",
-    );
+    // Free-text Something else themes (`s:…`) never participate in matching.
+    const rawThemeQuery =
+      typeof req.query.theme === "string" ? req.query.theme.trim() : "";
+    const theme = rawThemeQuery.toLowerCase().startsWith("s:")
+      ? ""
+      : normalizeChallengeTheme(rawThemeQuery);
     const themeExactVariants =
       theme.length > 0 ? themeExactMatchVariants(theme) : [];
     const themeAdjacent =
@@ -753,6 +767,7 @@ router.get("/photos/candidates", async (req, res) => {
         : sql`ARRAY[]::text[]`;
     const normPhotoTheme = sql.raw(`(
       CASE
+        WHEN lower(trim(p.theme)) LIKE 's:%' THEN ''
         WHEN lower(trim(p.theme)) LIKE 'your %' THEN trim(substring(lower(trim(p.theme)) from 6))
         WHEN lower(trim(p.theme)) LIKE 'an %' THEN trim(substring(lower(trim(p.theme)) from 4))
         WHEN lower(trim(p.theme)) LIKE 'a %' THEN trim(substring(lower(trim(p.theme)) from 3))

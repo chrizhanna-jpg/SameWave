@@ -45,7 +45,7 @@ import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { sceneFor } from "@/data/scenes";
 import { defaultMusicForEmotion } from "@/data/emotionMusic";
-import { topicFor } from "@/data/topics";
+import { topicDisplayLabel, topicFor } from "@/data/topics";
 import { chooseFromLibrary } from "@/device/photos";
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
@@ -126,7 +126,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
 
   const topicLocked = isDraftTopicLocked();
   const lockedTopicId = topicLocked ? draft.topic : null;
-  const lockedLabel = topicFor(lockedTopicId)?.label ?? "Today's topic";
+  const lockedLabel = topicDisplayLabel(lockedTopicId) ?? "Today's topic";
 
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);

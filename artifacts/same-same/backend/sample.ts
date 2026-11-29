@@ -235,7 +235,11 @@ export function createSampleBackend(
       await save();
       return {
         photoId,
-        theme: upload.topic ?? "sample",
+        theme: upload.topic
+          ? upload.topic
+          : upload.topicSuggestion
+            ? `s:${upload.topicSuggestion.trim().replace(/\s+/g, " ").slice(0, 60)}`
+            : "sample",
         tags: upload.topic ? [upload.topic] : [],
         subjects: [],
       };

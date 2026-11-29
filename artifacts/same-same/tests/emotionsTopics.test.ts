@@ -15,12 +15,18 @@ import {
   SUGGESTION_LIMIT as EMOTION_SUGGESTION_LIMIT,
 } from "../data/emotions";
 import {
+  encodeTopicSuggestion,
   filterTopics,
+  isTopicSuggestion,
   POPULAR_TOPICS,
+  setPromotedTopicsCache,
+  SOMETHING_ELSE_ID,
   SUGGESTION_LIMIT as TOPIC_SUGGESTION_LIMIT,
   TOPICS,
   topicAffinity,
+  topicDisplayLabel,
   topicFor,
+  topicSuggestionLabel,
 } from "../data/topics";
 import { VIBES } from "../data/vibes";
 
@@ -231,6 +237,41 @@ test("type-ahead never invents a custom Feeling or Topic", () => {
   // Free-text query strings are never themselves a saved id.
   assert.equal(topicFor(nonsense), null);
   assert.equal(emotionFor(nonsense), null);
+});
+
+test("Something else free-text never matches and is not an official Topic", () => {
+  const suggestion = encodeTopicSuggestion("Midnight scrapbooking");
+  assert.ok(suggestion.startsWith("s:"));
+  assert.equal(isTopicSuggestion(suggestion), true);
+  assert.equal(topicSuggestionLabel(suggestion), "Midnight scrapbooking");
+  assert.equal(topicDisplayLabel(suggestion), "Midnight scrapbooking");
+  assert.equal(topicFor(suggestion), null);
+  assert.equal(topicFor(SOMETHING_ELSE_ID), null);
+  assert.equal(topicAffinity(suggestion, suggestion), 0);
+  assert.equal(topicAffinity(suggestion, "pets"), 0);
+  assert.equal(topicAffinity("pets", suggestion), 0);
+  // Official same-id still matches.
+  assert.equal(topicAffinity("pets", "pets"), 1);
+});
+
+test("promoted Topics join the official list and then match", () => {
+  setPromotedTopicsCache([]);
+  assert.equal(topicFor("midnightscrapbooking"), null);
+  setPromotedTopicsCache([
+    {
+      id: "midnightscrapbooking",
+      label: "Midnight scrapbooking",
+      description: "Community topic — promoted from Something else",
+      aliases: [],
+    },
+  ]);
+  try {
+    assert.equal(topicFor("midnightscrapbooking")?.label, "Midnight scrapbooking");
+    assert.equal(topicAffinity("midnightscrapbooking", "midnightscrapbooking"), 1);
+    assert.ok(filterTopics("midnight").some((t) => t.id === "midnightscrapbooking"));
+  } finally {
+    setPromotedTopicsCache([]);
+  }
 });
 
 test("same emotion and Topic outranks emotion alone, which outranks Topic alone", () => {

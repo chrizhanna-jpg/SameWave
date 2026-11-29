@@ -67,7 +67,13 @@ import {
   writeJson,
 } from "@/device/storage";
 import { emotionFor } from "@/data/emotions";
-import { topicFor } from "@/data/topics";
+import {
+  encodeTopicSuggestion,
+  isTopicSuggestion,
+  topicFor,
+  topicSuggestionLabel,
+} from "@/data/topics";
+import { enqueueTopicSuggestion, loadPromotedTopics } from "@/core/topicSuggestions";
 import { withTimeout } from "@/lib/timeout";
 import { useSession } from "@/state/session";
 
@@ -356,11 +362,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const looked: string[] = [];
       let targets: Candidate[] = [];
       for (let page = 0; page < MATCH.maxPages && targets.length === 0; page++) {
-        const topic = ripple.topic ?? ripple.theme ?? null;
+        const rawTopic = ripple.topic ?? ripple.theme ?? null;
+        // Suggestions never drive theme matching.
+        const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
         const emotion = ripple.emotion ?? null;
         const musicGenre = ripple.vibe ?? null;
         const candidates = await backend.findCandidates({
-          theme: topic ?? ripple.theme,
+          theme: topic ?? "",
           tags: ripple.tags,
           subjects: ripple.subjects,
           emotion,
@@ -524,6 +532,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             readJson<string[]>(accountKey(accountId, "revealed"), []),
             readJson<Hidden>(accountKey(accountId, "hidden"), { photoIds: [], waveIds: [] }),
             readJson<Wave[] | null>(accountKey(accountId, "waves"), null),
+            // Warm promoted Topics into the picker before compose mounts.
+            loadPromotedTopics().catch(() => []),
           ]);
         let profile: Profile = { ...freshProfile(), ...(savedProfile ?? {}) };
         let ripples = Array.isArray(savedRipples) ? savedRipples : [];
@@ -739,11 +749,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const sendRipple = useCallback(
     async (draft: RippleDraft): Promise<Ripple> => {
-      // Preset-only: never upload a free-text Feeling or Topic.
+      // Feeling is preset-only. Topic may be official or a Something else suggestion.
       const emotion = emotionFor(draft.emotion)?.id ?? null;
-      const topic = topicFor(draft.topic)?.id ?? null;
-      if (!emotion || !topic) {
+      const officialTopic = topicFor(draft.topic)?.id ?? null;
+      const suggestionLabel = isTopicSuggestion(draft.topic)
+        ? topicSuggestionLabel(draft.topic)
+        : null;
+      if (!emotion || (!officialTopic && !suggestionLabel)) {
         throw new Error("Choose a Feeling and a Topic from the list before uploading.");
+      }
+      if (suggestionLabel) {
+        await enqueueTopicSuggestion(suggestionLabel).catch(() => undefined);
       }
       const forAccount = dataRef.current.accountId;
       const countryCode = dataRef.current.profile.countryCode;
@@ -778,7 +794,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           capturedAt: draft.photo.takenAt,
           emotion,
           song: draft.song,
-          topic,
+          // Official theme only — suggestions travel as topicSuggestion so they
+          // never score in candidate matching.
+          topic: officialTopic,
+          topicSuggestion: suggestionLabel,
           recording,
           localUri: localUri ?? draft.photo.uri,
         });
@@ -786,6 +805,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         await removeRipplePhoto(localUri);
         throw error;
       }
+      const localTopic =
+        officialTopic ??
+        (suggestionLabel ? encodeTopicSuggestion(suggestionLabel) : null);
       const ripple = newRipple({
         photoId: sent.photoId,
         sentAt: new Date().toISOString(),
@@ -793,10 +815,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         countryCode: captureCountryCode ?? countryCode,
         captureCountrySource,
         emotion,
-        topic,
+        topic: localTopic,
         vibe: draft.song ?? emotion,
         hasRecording: recording !== null,
-        theme: topic ?? sent.theme,
+        // Matching theme is official only; suggestions keep empty server theme.
+        theme: officialTopic ?? "",
         tags: sent.tags,
         subjects: sent.subjects,
       });

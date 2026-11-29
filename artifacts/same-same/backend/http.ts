@@ -298,6 +298,9 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
           ...(upload.emotion ? { emotion: upload.emotion } : {}),
           ...(upload.song ? { musicGenre: upload.song } : {}),
           ...(upload.topic ? { theme: upload.topic } : {}),
+          ...(upload.topicSuggestion
+            ? { topicSuggestion: upload.topicSuggestion }
+            : {}),
           ...(upload.recording
             ? {
                 customAudioBase64: upload.recording.base64,
