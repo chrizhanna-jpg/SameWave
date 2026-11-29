@@ -66,12 +66,17 @@ test("TypeAheadList always uses keyboardShouldPersistTaps for Feeling short list
   );
 });
 
-test("Topic empty browse keeps Something else in the visible keyboard-fit panel", () => {
+test("Topic list stays closed on focus with empty query (no typing)", () => {
   const src = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
+  assert.match(
+    src,
+    /searching\s*=\s*!locked\s*&&\s*open\s*&&\s*!customMode\s*&&\s*trimmedQuery\.length\s*>\s*0/,
+  );
+  assert.match(src, /const trimmedQuery = query\.trim\(\)/);
+  // Something else remains last when the list is open (typing).
   assert.match(src, /const presetSlots = Math\.max\(1,\s*maxRows\s*-\s*1\)/);
-  assert.match(src, /filterTopics\("", presetSlots\)/);
+  assert.match(src, /filterTopics\(trimmedQuery,\s*presetSlots\)/);
   assert.match(src, /SOMETHING_ELSE_ID/);
-  // Something else is appended after the capped preset rows.
   assert.match(
     src,
     /rows\.map\(\(t\) => \(\{\s*id:\s*t\.id,\s*label:\s*t\.label\s*\}\)\)[\s\S]*SOMETHING_ELSE_ID/,

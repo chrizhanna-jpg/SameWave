@@ -51,11 +51,13 @@ test("empty Topic filter returns every popular home/garden id with labels", () =
   assert.equal(topicFor("cocktails")?.label, "Cocktails");
 });
 
-test("TopicPicker empty browse reserves the last visible row for Something else", () => {
+test("TopicPicker reserves the last visible row for Something else when typing", () => {
   const picker = readFileSync(path.join(here, "../components/TopicPicker.tsx"), "utf8");
   assert.match(picker, /SOMETHING_ELSE_ID/);
   assert.match(picker, /presetSlots/);
-  assert.match(picker, /filterTopics\("", presetSlots\)/);
+  assert.match(picker, /filterTopics\(trimmedQuery,\s*presetSlots\)/);
+  // Focus alone must not open the list.
+  assert.match(picker, /trimmedQuery\.length\s*>\s*0/);
   // Must not dump the entire popular catalog into a keyboard-height panel.
   assert.doesNotMatch(picker, /filterTopics\("", POPULAR_TOPICS\.length\)/);
   const list = readFileSync(path.join(here, "../components/TypeAheadList.tsx"), "utf8");

@@ -98,8 +98,10 @@ export function TopicPicker({
     };
   }, []);
 
-  // List only while explicitly open (and not in the Something else panel).
-  const searching = !locked && open && !customMode;
+  // List only while typing — focus alone with an empty query must not hang
+  // the dropdown open (Chris: stays open on focus with no typing).
+  const trimmedQuery = query.trim();
+  const searching = !locked && open && !customMode && trimmedQuery.length > 0;
   const { maxRows } = useTypeAheadFit({
     active: searching,
     scrollRef,
@@ -109,20 +111,16 @@ export function TopicPicker({
 
   const matches = useMemo(() => {
     if (!searching) return [];
-    const trimmed = query.trim();
     // Reserve the last visible row for Something else so it is never only
-    // below the fold under the keyboard (empty browse used to dump the full
-    // POPULAR_TOPICS list into a maxRows-tall panel).
+    // below the fold under the keyboard.
     const presetSlots = Math.max(1, maxRows - 1);
-    const rows = trimmed
-      ? filterTopics(trimmed, presetSlots)
-      : filterTopics("", presetSlots);
+    const rows = filterTopics(trimmedQuery, presetSlots);
     // Something else is always last in the dropdown.
     return [
       ...rows.map((t) => ({ id: t.id, label: t.label })),
       { id: SOMETHING_ELSE_ID, label: SOMETHING_ELSE_LABEL },
     ];
-  }, [searching, query, maxRows]);
+  }, [searching, trimmedQuery, maxRows]);
 
   const listMaxHeight = typeAheadListHeight(Math.min(matches.length, Math.max(maxRows, 1)));
 
@@ -203,6 +201,8 @@ export function TopicPicker({
               clearTimeout(blurTimer.current);
               blurTimer.current = null;
             }
+            // Keep `open` true for typing, but the list stays hidden until
+            // trimmedQuery is non-empty (see `searching`).
             setOpen(true);
             onSearchFocusChange?.(true);
           }}
