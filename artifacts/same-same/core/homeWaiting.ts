@@ -3,10 +3,10 @@
  *
  * Chris (29 Nov): the two-button splash ("Your Ripple is out there" +
  * Upload a new moment / Send more ripples) is the only waiting chrome —
- * on the Ripple tab after upload or Match offer. Home never shows the old
- * one-button waiting card.
+ * on the Ripple tab after a Match Offer a Ripple (not after photo upload).
+ * Upload opens Match first. Home never shows the old one-button waiting card.
  *
- * Waiting is only for the send that just happened (`postSendWaiting`),
+ * Waiting is only for the offer that just happened (`postSendWaiting`),
  * until the user dismisses it. A travelling Ripple alone must not keep
  * that chrome on re-entry.
  */
@@ -23,8 +23,8 @@ export function shouldShowHomeWaiting(_opts: {
 
 /**
  * Ripple tab (and any shared splash host): rings + two-button confirmation
- * after upload or Offer a Ripple. `rippleOffered` is accepted for callers
- * but no longer required — upload already arms the offered flag.
+ * after Offer a Ripple on Match. `rippleOffered` is accepted for callers
+ * but the gate is travelling + postSendWaiting (armed in markPostSendRippleOffered).
  */
 export function shouldShowRippleSentWaiting(opts: {
   hasTravellingRipple: boolean;

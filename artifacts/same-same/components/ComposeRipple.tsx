@@ -255,12 +255,16 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         song: draft.song,
         recording: draft.recording,
       });
-      // Stay on the Ripple tab for "Your Ripple is out there" — do not open Match
-      // (that was replace→Match→close→/home). Match stays behind "Send more ripples".
+      // Upload → Match first. Splash ("Your Ripple is out there") arms only after
+      // Offer a Ripple on Match. Close/empty Match returns to /ripple (not /home)
+      // via sentThisSession / travelling — see match.tsx close().
       setSent(true);
       setSending(false);
-      router.replace("/ripple");
-      // Clear draft after the confirmation is on screen (keep Today's topic heading).
+      router.replace({
+        pathname: "/match",
+        params: { photoId: uploaded.photoId },
+      });
+      // After Match is on the stack — keep Today's topic heading through Match.
       setTimeout(() => clearDraft({ keepTodaysTopicFlow: true }), 0);
     } catch (error) {
       setSending(false);

@@ -127,9 +127,14 @@ export default function MatchScreen() {
     markPostSendRippleOffered,
     postSendRippleOffered,
     postSendWaiting,
+    sentThisSession,
+    travelling,
     respondToOffer,
     countryCode,
   } = useAppState();
+  /** After upload or offer, Match close/empty returns to Ripple — never Home. */
+  const preferRippleOverHome =
+    postSendRippleOffered || postSendWaiting || sentThisSession || travelling !== null;
   const inboxOffer = useMemo(
     () => (offerId ? findOfferIncludingPreview(offers, offerId) : null),
     [offerId, offers],
@@ -402,10 +407,11 @@ export default function MatchScreen() {
       router.replace("/waves");
       return;
     }
-    // After upload / Offer a Ripple: Ripple-tab confirmation — never /home.
-    // (Upload used replace→Match, so canGoBack is false and the old fallback
-    // was router.replace("/home") — Chris's "sends me home" bug.)
-    if (postSendRippleOffered || postSendWaiting) {
+    // After upload / Offer a Ripple: return to Ripple — never /home.
+    // (replace→Match leaves no back stack; the old fallback was /home —
+    // Chris's "sends me home" bug.) Splash only shows when postSendWaiting
+    // was armed by Offer a Ripple; otherwise Ripple compose is empty.
+    if (preferRippleOverHome) {
       router.replace("/ripple");
       return;
     }
@@ -416,8 +422,7 @@ export default function MatchScreen() {
     myPhotoId,
     router,
     fromWaves,
-    postSendRippleOffered,
-    postSendWaiting,
+    preferRippleOverHome,
   ]);
 
   const advance = useCallback(
@@ -761,12 +766,12 @@ export default function MatchScreen() {
           onPress={() => {
             clearDraft();
             // Prefer Ripple after a just-sent upload — never dump to Home.
-            router.replace(postSendWaiting || postSendRippleOffered ? "/ripple" : "/home");
+            router.replace(preferRippleOverHome ? "/ripple" : "/home");
           }}
           style={styles.missingBtn}
         >
           <Txt tone="moon">
-            {postSendWaiting || postSendRippleOffered ? "Back to Ripple" : "Back home"}
+            {preferRippleOverHome ? "Back to Ripple" : "Back home"}
           </Txt>
         </Pressable>
       </View>
@@ -864,9 +869,7 @@ export default function MatchScreen() {
                 {empty ? (
                   <Button
                     kind="soft"
-                    label={
-                      postSendRippleOffered || postSendWaiting ? "Done" : "Back home"
-                    }
+                    label={preferRippleOverHome ? "Done" : "Back home"}
                     onPress={() => void close()}
                     style={styles.emptyDone}
                   />

@@ -118,13 +118,14 @@ test("Home has no one-button waiting; redirects waiting to Ripple", () => {
   assert.match(home, /postSendWaiting/);
 });
 
-test("Match lands on Ripple tab after offering a Ripple", () => {
+test("Match lands on Ripple tab after offering a Ripple; close never dumps to Home after upload", () => {
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
   assert.match(match, /router\.replace\("\/ripple"\)/);
   assert.match(match, /markPostSendRippleOffered/);
   assert.match(match, /Offer = send a Ripple — leave Match for Ripple-tab/);
   // Close after upload/offer must not fall through to /home.
-  assert.match(match, /postSendRippleOffered \|\| postSendWaiting/);
+  assert.match(match, /preferRippleOverHome/);
+  assert.match(match, /sentThisSession/);
   assert.match(match, /Chris's "sends me home" bug/);
   // Offer must leave Match immediately — not advance the deck and hide rings.
   const onMatchStart = match.indexOf("const onMatch = async");

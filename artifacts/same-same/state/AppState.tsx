@@ -168,16 +168,22 @@ export interface AppStateValue {
   /** Uploads the photo. Throws a BackendError when it does not reach the server. */
   sendRipple(draft: RippleDraft): Promise<Ripple>;
   /**
-   * True until Home/Ripple dismiss the post-send waiting UI after an upload.
+   * True until Ripple dismisses the post-send waiting UI after a Match offer.
    * Independent of `travelling` so re-entering Home shows buttons.
+   * Armed on Match offer — not on photo upload (upload opens Match first).
    */
   postSendWaiting: boolean;
   /**
    * True once the user has offered a Ripple on Match (or background reach
-   * has) during this post-upload wait. Gates "Your Ripple is out there".
+   * has). Gates "Your Ripple is out there" with `postSendWaiting`.
    */
   postSendRippleOffered: boolean;
-  /** Match / background reach: user actually sent a Ripple offer. */
+  /**
+   * True after any successful upload this JS session. Match close/empty uses
+   * this so we return to Ripple (not Home) even before a Ripple was offered.
+   */
+  sentThisSession: boolean;
+  /** Match / background reach: user offered a Ripple — arm splash flags. */
   markPostSendRippleOffered(): void;
   /** Leave Home waiting / tap Send another — clear until the next send. */
   dismissPostSendWaiting(): void;
@@ -799,10 +805,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         save("ripples");
         setNow(Date.now());
         setSentThisSession(true);
-        // Ripple-tab confirmation ("Your Ripple is out there") after upload.
-        // Match is optional via "Send more ripples" — do not send the user to Home.
-        setPostSendRippleOffered(true);
-        setPostSendWaiting(true);
+        // Upload opens Match next — do not arm "Your Ripple is out there" yet.
+        // Splash flags arm in markPostSendRippleOffered when they Offer a Ripple.
         void syncNow({ force: true });
       }
       return ripple;
@@ -810,7 +814,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [backend, commit, save, syncNow],
   );
 
-  const markPostSendRippleOffered = useCallback(() => setPostSendRippleOffered(true), []);
+  const markPostSendRippleOffered = useCallback(() => {
+    setPostSendRippleOffered(true);
+    setPostSendWaiting(true);
+  }, []);
 
   const dismissPostSendWaiting = useCallback(() => {
     setPostSendWaiting(false);
@@ -1064,6 +1071,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       sendRipple,
       postSendWaiting,
       postSendRippleOffered,
+      sentThisSession,
       markPostSendRippleOffered,
       dismissPostSendWaiting,
       dismissHomePhotoWaiting,
