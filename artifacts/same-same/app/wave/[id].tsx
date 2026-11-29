@@ -93,7 +93,7 @@ export default function WaveScreen() {
 
   const [phase, setPhase] = useState<Phase>(wantsPulse ? "pulse" : "build");
   const [details, setDetails] = useState(false);
-  const [chrome, setChrome] = useState(true);
+  const [chrome, setChrome] = useState(false);
   const [detail, setDetail] = useState<WaveDetail | null>(null);
   const [playing, setPlaying] = useState<"mine" | "theirs" | null>(null);
   const [reporting, setReporting] = useState(false);
@@ -162,14 +162,19 @@ export default function WaveScreen() {
     }).start();
     if (chromeTimer.current) clearTimeout(chromeTimer.current);
     chromeTimer.current = setTimeout(() => {
-      Animated.timing(chromeOpacity, {
-        toValue: 0,
-        duration: motion.slow,
-        useNativeDriver: NATIVE_DRIVER,
-      }).start(({ finished }) => {
-        if (finished) setChrome(false);
-      });
+      hideChrome();
     }, motion.chromeHide);
+  };
+
+  const hideChrome = () => {
+    if (chromeTimer.current) clearTimeout(chromeTimer.current);
+    Animated.timing(chromeOpacity, {
+      toValue: 0,
+      duration: motion.slow,
+      useNativeDriver: NATIVE_DRIVER,
+    }).start(({ finished }) => {
+      if (finished) setChrome(false);
+    });
   };
 
   const finish = () => {
@@ -427,8 +432,12 @@ export default function WaveScreen() {
       finish();
       return;
     }
+    if (details) {
+      setDetails(false);
+      return;
+    }
     if (!chrome) showChrome();
-    else setDetails((d) => !d);
+    else hideChrome();
   };
 
   return (
@@ -505,26 +514,8 @@ export default function WaveScreen() {
           </Scrim>
         </Animated.View>
 
-        {/* Always-visible Match-style close — not part of the fading chrome. */}
-        <View
-          style={[styles.closeChrome, { paddingTop: insets.top + space.sm }]}
-          pointerEvents="box-none"
-        >
-          <Pressable
-            onPress={closeToWaves}
-            hitSlop={layout.hitSlop}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            accessibilityHint="Returns to the Waves inbox"
-          >
-            <SoftIconDisc size={CLOSE_SIZE}>
-              <Icon name="close" color={colors.slate} />
-            </SoftIconDisc>
-          </Pressable>
-        </View>
-
         <Animated.View
-          pointerEvents={chrome && !details ? "box-none" : "none"}
+          pointerEvents={chrome && !details ? "auto" : "none"}
           style={[
             styles.chrome,
             {
@@ -534,18 +525,39 @@ export default function WaveScreen() {
             },
           ]}
         >
-          <View style={styles.topRow} />
+          <View style={styles.topRow}>
+            <Pressable
+              onPress={closeToWaves}
+              hitSlop={layout.hitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              accessibilityHint="Returns to the Waves inbox"
+            >
+              <SoftIconDisc size={CLOSE_SIZE}>
+                <Icon name="close" color={colors.slate} />
+              </SoftIconDisc>
+            </Pressable>
+          </View>
 
           <Animated.View style={{ opacity: headline }}>
-            <WaveSimilarityLine headline={bonuses?.headline} surface="photo" />
-            <Scrim kind="light" style={styles.hint}>
-              <View style={styles.up}>
-                <Icon name="chevron" size={16} color={colors.textSecondary} />
-              </View>
-              <Txt variant="quiet" tone="primary" center>
-                Discover
-              </Txt>
-            </Scrim>
+            <Pressable
+              onPress={() => setDetails(true)}
+              hitSlop={layout.hitSlop}
+              accessibilityRole="button"
+              accessibilityLabel="Discover"
+              accessibilityHint="Opens Wave details"
+              style={styles.discoverTap}
+            >
+              <WaveSimilarityLine headline={bonuses?.headline} surface="photo" />
+              <Scrim kind="light" style={styles.hint}>
+                <View style={styles.up}>
+                  <Icon name="chevron" size={16} color={colors.textSecondary} />
+                </View>
+                <Txt variant="quiet" tone="primary" center>
+                  Discover
+                </Txt>
+              </Scrim>
+            </Pressable>
           </Animated.View>
         </Animated.View>
 
@@ -733,21 +745,25 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: space.lg,
   },
-  closeChrome: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    paddingHorizontal: space.lg,
-    zIndex: 4,
+  topRow: {
+    minHeight: layout.iconButtonSize,
+    marginHorizontal: -space.sm,
+    alignItems: "flex-start",
+    justifyContent: "flex-start",
   },
-  topRow: { minHeight: layout.iconButtonSize, marginHorizontal: -space.sm },
   sheetHeadline: { marginTop: space.xs, marginBottom: space.md },
   hint: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
     alignSelf: "center",
+  },
+  discoverTap: {
+    alignSelf: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: space.sm,
   },
   up: { transform: [{ rotate: "-90deg" }] },
   panel: {

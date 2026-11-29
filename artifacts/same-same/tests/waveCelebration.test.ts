@@ -28,3 +28,15 @@ test("celebration overlay uses brand blues and respects reduced motion", () => {
   assert.match(overlay, /PARTICLE_SPECS/);
   assert.match(overlay, /Understated/);
 });
+
+test("Wave photo chrome is hidden by default and X + Discover appear together on tap", () => {
+  const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(wave, /const \[chrome,\s*setChrome\] = useState\(false\)/);
+  assert.match(wave, /if \(!chrome\) showChrome\(\)/);
+  assert.match(wave, /else hideChrome\(\)/);
+  assert.match(wave, /pointerEvents=\{chrome && !details \? "auto" : "none"\}/);
+  assert.match(wave, /accessibilityLabel="Close"/);
+  assert.match(wave, /accessibilityLabel="Discover"/);
+  assert.match(wave, /onPress=\{\(\) => setDetails\(true\)\}/);
+  assert.match(wave, /discoverTap/);
+});

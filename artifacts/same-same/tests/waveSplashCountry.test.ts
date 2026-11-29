@@ -64,7 +64,7 @@ test("wave splash screen uses captureCountryCode helper (source check)", () => {
   // Splash block must not fall back to home / Somewhere — Discover sheet still may.
   const splashBlock = wave.slice(
     wave.indexOf("styles.splash"),
-    wave.indexOf("closeChrome"),
+    wave.indexOf("styles.chrome"),
   );
   assert.doesNotMatch(splashBlock, /Somewhere/);
   assert.doesNotMatch(splashBlock, /countryCode:\s*wave\.(mine|theirs)\.countryCode/);
