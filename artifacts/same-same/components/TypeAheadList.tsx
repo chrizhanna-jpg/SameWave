@@ -46,24 +46,19 @@ export function TypeAheadList({ items, selectedId, onPick, maxHeight }: Props) {
     );
   });
 
-  if (needsScroll) {
-    return (
-      <ScrollView
-        style={[styles.list, { maxHeight }]}
-        contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
-        nestedScrollEnabled
-        accessibilityRole="list"
-      >
-        {rows}
-      </ScrollView>
-    );
-  }
-
+  // Always a ScrollView so Feeling (short lists) and Topic browse share the
+  // same keyboardShouldPersistTaps path — a plain View lets the first tap
+  // dismiss the keyboard instead of selecting a row.
   return (
-    <View style={styles.list} accessibilityRole="list">
+    <ScrollView
+      style={[styles.list, needsScroll ? { maxHeight } : null]}
+      contentContainerStyle={styles.listContent}
+      keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
+      accessibilityRole="list"
+    >
       {rows}
-    </View>
+    </ScrollView>
   );
 }
 

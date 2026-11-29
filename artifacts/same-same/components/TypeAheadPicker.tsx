@@ -156,7 +156,11 @@ export function TypeAheadPicker({
       <Pressable
         onPress={() => {
           if (locked) return;
-          wantFocus.current = true;
+          // Opening the Feeling (or shared) dropdown must clear any other
+          // field's keyboard (Topic / Something else). Do not auto-focus the
+          // search box — that would bring the keyboard straight back.
+          Keyboard.dismiss();
+          wantFocus.current = false;
           setOpen(true);
           setQuery("");
         }}

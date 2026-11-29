@@ -1,0 +1,67 @@
+/**
+ * Opening Feeling / Topic from a collapsed value must dismiss the keyboard
+ * and must not auto-focus the search field (that would pop the keyboard back).
+ * Topic Something else must not be collapsed by a stale search-field blur.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..");
+
+function slicePressableOpen(src: string, label: string): string {
+  const marker = src.indexOf(label);
+  assert.ok(marker >= 0, `missing ${label}`);
+  // Walk back to the nearest onPress for the collapsed chip.
+  const press = src.lastIndexOf("onPress={() => {", marker);
+  assert.ok(press >= 0, `missing onPress before ${label}`);
+  return src.slice(press, marker);
+}
+
+test("TypeAheadPicker (Feeling) dismisses keyboard on open without auto-focus", () => {
+  const src = readFileSync(path.join(root, "components/TypeAheadPicker.tsx"), "utf8");
+  const open = slicePressableOpen(src, "Tap to change.");
+  assert.match(open, /Keyboard\.dismiss\(\)/);
+  assert.match(open, /wantFocus\.current\s*=\s*false/);
+  assert.doesNotMatch(open, /wantFocus\.current\s*=\s*true/);
+  // EmotionPicker is the Feeling entry — still shared TypeAheadPicker.
+  const emotion = readFileSync(path.join(root, "components/EmotionPicker.tsx"), "utf8");
+  assert.match(emotion, /TypeAheadPicker/);
+  assert.match(emotion, /This feels/);
+});
+
+test("TopicPicker dismisses keyboard on open without auto-focus", () => {
+  const src = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
+  const open = slicePressableOpen(src, "Tap to change.");
+  assert.match(open, /Keyboard\.dismiss\(\)/);
+  assert.match(open, /wantFocus\.current\s*=\s*false/);
+  assert.doesNotMatch(open, /wantFocus\.current\s*=\s*true/);
+});
+
+test("TopicPicker blur collapse reads customModeRef so Something else stays open", () => {
+  const src = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
+  assert.match(src, /customModeRef/);
+  assert.match(src, /customModeRef\.current\s*=\s*customMode/);
+  assert.match(src, /if\s*\(\s*!customModeRef\.current\s*\)\s*collapse\(\)/);
+  // Stale `if (!customMode) collapse()` must not remain on the search blur path.
+  const blurIdx = src.indexOf("onBlur={() => {\n            onSearchFocusChange?.(false)");
+  assert.ok(blurIdx >= 0, "search-field onBlur");
+  const blurBlock = src.slice(blurIdx, blurIdx + 700);
+  assert.match(blurBlock, /customModeRef\.current/);
+  assert.doesNotMatch(blurBlock, /if\s*\(\s*!customMode\s*\)\s*collapse\(\)/);
+  // Something else pick sets the ref before state so a same-turn blur is safe.
+  assert.match(src, /customModeRef\.current\s*=\s*true;\s*setCustomMode\(true\)/);
+});
+
+test("TypeAheadList always uses keyboardShouldPersistTaps for Feeling short lists", () => {
+  const src = readFileSync(path.join(root, "components/TypeAheadList.tsx"), "utf8");
+  assert.match(src, /keyboardShouldPersistTaps="handled"/);
+  // No plain View list branch that drops persist-taps for short Feeling results.
+  assert.doesNotMatch(
+    src,
+    /return\s*\(\s*<View\s+style=\{styles\.list\}\s+accessibilityRole="list">/,
+  );
+});

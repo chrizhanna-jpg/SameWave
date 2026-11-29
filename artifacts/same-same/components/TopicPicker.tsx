@@ -68,11 +68,15 @@ export function TopicPicker({
   const customInputRef = useRef<FocusableInput | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wantFocus = useRef(false);
+  /** Blur timers must read live customMode — the TextInput onBlur closure is stale. */
+  const customModeRef = useRef(customMode);
+  customModeRef.current = customMode;
 
   useEffect(() => {
     if (locked) {
       setOpen(false);
       setCustomMode(false);
+      customModeRef.current = false;
     }
   }, [locked]);
 
@@ -122,6 +126,7 @@ export function TopicPicker({
   const collapse = useCallback(() => {
     setOpen(false);
     setQuery("");
+    customModeRef.current = false;
     setCustomMode(false);
     setCustomText("");
     Keyboard.dismiss();
@@ -139,7 +144,11 @@ export function TopicPicker({
       <Pressable
         onPress={() => {
           if (locked) return;
-          wantFocus.current = true;
+          // Same as Feeling: opening the dropdown clears any other keyboard
+          // without immediately re-focusing this search field.
+          Keyboard.dismiss();
+          wantFocus.current = false;
+          customModeRef.current = false;
           setOpen(true);
           setQuery("");
           setCustomMode(false);
@@ -198,9 +207,11 @@ export function TopicPicker({
             onSearchFocusChange?.(false);
             if (blurTimer.current) clearTimeout(blurTimer.current);
             // Delay so a list tap can fire onPick before we collapse.
+            // Read customModeRef — stale `customMode` from this closure would
+            // collapse Something else right after it opens (search unmount blur).
             blurTimer.current = setTimeout(() => {
               blurTimer.current = null;
-              if (!customMode) collapse();
+              if (!customModeRef.current) collapse();
             }, 180);
           }}
         />
@@ -244,6 +255,7 @@ export function TopicPicker({
                   clearTimeout(blurTimer.current);
                   blurTimer.current = null;
                 }
+                customModeRef.current = false;
                 setCustomMode(false);
                 setCustomText("");
                 wantFocus.current = true;
@@ -277,6 +289,9 @@ export function TopicPicker({
               blurTimer.current = null;
             }
             if (id === SOMETHING_ELSE_ID) {
+              // Set the ref before state so a search-field blur scheduled in
+              // this same turn does not collapse the Something else panel.
+              customModeRef.current = true;
               setCustomMode(true);
               setOpen(true);
               setCustomText(isTopicSuggestion(value) ? topicDisplayLabel(value) ?? "" : "");
