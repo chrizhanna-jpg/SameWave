@@ -44,7 +44,7 @@ import {
 import { findWaveByPhotos } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
-import { colors, layout, radius, space } from "@/theme";
+import { colors, font, layout, radius, space } from "@/theme";
 
 /** Chris (29 Nov): short section help on the Waves tab. */
 export const MAKE_A_WAVE_HELP_TITLE = "Make a wave";
@@ -422,7 +422,11 @@ function SectionHeading({
             <WaveMark width={HEADING_WAVE_MARK_W} />
           </View>
         ) : null}
-        <Txt variant="heading" style={[styles.sectionTitle, titleStyle]} accessibilityLabel={title}>
+        <Txt
+          variant="heading"
+          style={[styles.sectionTitle, styles.sectionTitleRippleType, titleStyle]}
+          accessibilityLabel={title}
+        >
           {title}
         </Txt>
         <Pressable
@@ -639,6 +643,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sectionTitle: { marginBottom: 0, flexShrink: 1 },
+  /** Match Ripple tab "Send a ripple" title typography. */
+  sectionTitleRippleType: { fontFamily: font.bold, fontWeight: "700" },
   /** Compact ? beside the section title — hitSlop keeps the tap target easy. */
   sectionHelpHit: {
     width: 28,

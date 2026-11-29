@@ -192,6 +192,10 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /showMark/);
   assert.match(waves, /showMark=\{false\}/);
   assert.match(waves, /<WaveMark\s+width=\{HEADING_WAVE_MARK_W\}\s*\/>/);
+  // Waves titles match Ripple title typography (bold heading).
+  assert.match(waves, /sectionTitleRippleType/);
+  assert.match(waves, /fontFamily:\s*font\.bold/);
+  assert.match(waves, /fontWeight:\s*"700"/);
   assert.doesNotMatch(waves, /tintColor=\{colors\.softAccent\}/);
   assert.doesNotMatch(waves, /RippleMark/);
   // Section help beside both headings (empty + populated).
