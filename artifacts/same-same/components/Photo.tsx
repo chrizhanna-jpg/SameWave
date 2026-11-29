@@ -67,14 +67,18 @@ export function Photo({
   accessibilityLabel,
 }: Props) {
   const { backend } = useAppState();
-  const sourceIdentity =
+  // Always fold the live uri into identity so a newly taken file cannot keep
+  // painting under a stale recyclingKey (wave id / photoId unchanged).
+  const baseIdentity =
     recyclingKey ||
     ownPhotoId ||
-    (typeof uri === "string" && uri ? uri : null) ||
     (typeof localSource === "number" ? `asset:${localSource}` : null) ||
     (localSource && typeof localSource === "object" && "uri" in localSource
       ? String((localSource as { uri?: string }).uri ?? "local")
-      : "photo");
+      : null) ||
+    "photo";
+  const sourceIdentity =
+    typeof uri === "string" && uri.length > 0 ? `${baseIdentity}|${uri}` : baseIdentity;
   const [remote, setRemote] = useState<ExpoImageSource | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);

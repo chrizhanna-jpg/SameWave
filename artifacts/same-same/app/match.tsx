@@ -618,15 +618,22 @@ export default function MatchScreen() {
         }
         if (formed) {
           // Pin the mutual Wave before any later stale listWaves can drop it.
+          // Only overlay Match top uri when it is this Wave's mine photo.
           rememberWave({
             ...formed,
             mine: {
               ...formed.mine,
-              uri: myUri || formed.mine.uri,
+              uri:
+                myPhotoId && formed.mine.photoId === myPhotoId && myUri
+                  ? myUri
+                  : formed.mine.uri,
             },
             theirs: {
               ...formed.theirs,
-              uri: current.uri || formed.theirs.uri,
+              uri:
+                current.id && formed.theirs.photoId === current.id && current.uri
+                  ? current.uri
+                  : formed.theirs.uri,
             },
           });
         }
@@ -687,11 +694,17 @@ export default function MatchScreen() {
           ...formed,
           mine: {
             ...formed.mine,
-            uri: myUri || formed.mine.uri,
+            uri:
+              myPhotoId && formed.mine.photoId === myPhotoId && myUri
+                ? myUri
+                : formed.mine.uri,
           },
           theirs: {
             ...formed.theirs,
-            uri: current.uri || formed.theirs.uri,
+            uri:
+              current.id && formed.theirs.photoId === current.id && current.uri
+                ? current.uri
+                : formed.theirs.uri,
           },
         });
       }
