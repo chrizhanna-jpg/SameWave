@@ -92,7 +92,8 @@ test("mergeWaves preserves local file URI when remote returns https for the same
 
 test("AppState sync merges Waves instead of replacing the list", () => {
   const src = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
-  assert.match(src, /mergeWaves\(current\.waves,\s*cached\)/);
+  assert.match(src, /mergeIncomingWaves\(current\.waves,\s*cached\)/);
+  assert.match(src, /mergeWaves\(local,\s*remote/);
   assert.match(src, /rememberWave/);
   assert.match(src, /upsertWave\(current\.waves/);
   assert.doesNotMatch(
@@ -101,25 +102,51 @@ test("AppState sync merges Waves instead of replacing the list", () => {
   );
 });
 
+test("mergeWaves does not keep a local file URI when photoIds diverge", () => {
+  // Local still points at a newly taken capture file under a different photo id.
+  const local = wave("w", "2026-11-29T12:00:00.000Z", "m", "t", "file:///new-capture.jpg");
+  const remote = wave("w", "2026-11-29T12:00:00.000Z", "other", "t", "https://cdn/other.jpg");
+  const merged = mergeWaves([local], [remote]);
+  assert.equal(merged[0]?.mine.photoId, "other");
+  assert.equal(merged[0]?.mine.uri, "https://cdn/other.jpg");
+});
+
+test("visibleWaves overlays local Ripple URI only by matching photoId", () => {
+  const src = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
+  assert.match(src, /localByPhoto\.get\(wave\.mine\.photoId\)/);
+  assert.match(src, /Never fall back to "latest ripple"/);
+  assert.doesNotMatch(src, /ripples\[0\]\.localUri/);
+});
+
 test("Match remembers a formed Wave before navigating to the ceremony", () => {
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
   assert.match(match, /rememberWave/);
   assert.match(match, /result === "wave"/);
 });
 
-test("Wave ceremony remounts WaveJoin and prefers the local Ripple URI", () => {
+test("Wave ceremony remounts WaveJoin and binds top uri to matching mine photoId", () => {
   const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(waveScreen, /key=\{wave\.id\}/);
-  assert.match(waveScreen, /mineRipple\?\.localUri\s*\|\|\s*wave\.mine\.uri/);
+  assert.match(waveScreen, /mineRipple\?\.photoId\s*===\s*wave\.mine\.photoId/);
   assert.match(waveScreen, /recyclingKey:\s*`wave-mine:/);
+  // Uri is part of the recycling key so a new capture remounts the top slot.
+  assert.match(waveScreen, /wave-mine:\$\{wave\.id\}:\$\{wave\.mine\.photoId\}:\$\{/);
 });
 
-test("Photo clears recycled bitmaps via recyclingKey / sourceIdentity", () => {
+test("Photo clears recycled bitmaps via recyclingKey / sourceIdentity including uri", () => {
   const photo = readFileSync(path.join(root, "components/Photo.tsx"), "utf8");
   assert.match(photo, /recyclingKey/);
   assert.match(photo, /sourceIdentity/);
   assert.match(photo, /recyclingKey=\{sourceIdentity\}/);
   assert.match(photo, /key=\{sourceIdentity\}/);
+  // A newly taken file uri must change identity even when photoId is unchanged.
+  assert.match(photo, /\$\{baseIdentity\}\|\$\{uri\}/);
+});
+
+test("Match rememberWave refuses to pin an unrelated top uri onto a Wave", () => {
+  const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  assert.match(match, /formed\.mine\.photoId\s*===\s*myPhotoId/);
+  assert.match(match, /formed\.theirs\.photoId\s*===\s*current\.id/);
 });
 
 test("Map tab syncs on focus so newly caught Waves paint without visiting Waves first", () => {

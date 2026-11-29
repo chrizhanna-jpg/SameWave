@@ -360,6 +360,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const syncing = useRef<Promise<void> | null>(null);
   const lastSyncAt = useRef(0);
+  /** rememberWave / view timestamps — mergeWaves keeps these through stale listWaves. */
+  const rememberedWaveAtRef = useRef<Map<string, number>>(new Map());
+
+  const mergeIncomingWaves = useCallback((local: Wave[], remote: Wave[]) => {
+    const protectIds = new Set<string>([
+      ...dataRef.current.seenWaveIds,
+      ...dataRef.current.revealedWaveIds,
+      ...rememberedWaveAtRef.current.keys(),
+    ]);
+    return mergeWaves(local, remote, Date.now(), {
+      protectIds,
+      rememberedAtById: rememberedWaveAtRef.current,
+    });
+  }, []);
 
   /** Looks once for a match for the latest Ripple, if it is time to. */
   const reach = useCallback(
@@ -456,7 +470,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (!stillCurrent()) return;
         commit((current) => ({
           ...current,
-          waves: mergeWaves(current.waves, cached),
+          waves: mergeIncomingWaves(current.waves, cached),
           wavesKnown: true,
         }));
         save("waves");
@@ -476,7 +490,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setNow(Date.now());
     }
-  }, [backend, commit, reach, save]);
+  }, [backend, commit, mergeIncomingWaves, reach, save]);
 
   const syncNow = useCallback(
     async (options?: { force?: boolean }) => {
@@ -706,17 +720,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const visibleWaves = useMemo(() => {
     const hiddenWaves = new Set(data.hidden.waveIds);
     const hiddenPhotos = new Set(data.hidden.photoIds);
-    const localByPhoto = new Map(
-      data.ripples
-        .filter((r) => r.localUri)
-        .map((r) => [r.photoId, r.localUri as string]),
-    );
+    // Strict photoId → localUri. Never fall back to "latest ripple" for another Wave.
+    const localByPhoto = new Map<string, string>();
+    for (const ripple of data.ripples) {
+      if (ripple.localUri && ripple.photoId) {
+        localByPhoto.set(ripple.photoId, ripple.localUri);
+      }
+    }
     return sortWaves(
       data.waves
         .filter((w) => !hiddenWaves.has(w.id) && !hiddenPhotos.has(w.mine.photoId))
         .map((wave) => {
           const local = localByPhoto.get(wave.mine.photoId);
-          if (!local) return wave;
+          if (!local || local === wave.mine.uri) return wave;
+          // Only overlay when this Wave's mine photo id owns that file.
           const uri = preferWaveUri(local, wave.mine.uri);
           if (uri === wave.mine.uri) return wave;
           return { ...wave, mine: { ...wave.mine, uri } };
@@ -934,18 +951,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const rememberWave = useCallback(
     (wave: Wave) => {
       if (!wave?.id || !wave.mine?.photoId || !wave.theirs?.photoId) return;
-      // Prefer the on-device Ripple file for "mine" so ceremony/list never
-      // briefly paint a previous wave's cached network bitmap.
-          const ripple = dataRef.current.ripples.find((r) => r.photoId === wave.mine.photoId);
-      const enriched: Wave = ripple?.localUri
-        ? {
-            ...wave,
-            mine: {
-              ...wave.mine,
-              uri: preferWaveUri(ripple.localUri, wave.mine.uri),
-            },
-          }
-        : wave;
+      rememberedWaveAtRef.current.set(wave.id, Date.now());
+      // Prefer the on-device Ripple file for "mine" only when photo ids match —
+      // never attach the latest capture to an unrelated Wave.
+      const ripple = dataRef.current.ripples.find((r) => r.photoId === wave.mine.photoId);
+      const mineUri =
+        ripple?.localUri && ripple.photoId === wave.mine.photoId
+          ? preferWaveUri(ripple.localUri, wave.mine.uri)
+          : wave.mine.uri;
+      const enriched: Wave = {
+        ...wave,
+        // Anchor grace from "now" when the server omitted mutualAt.
+        formedAt: wave.formedAt ?? new Date().toISOString(),
+        mine: { ...wave.mine, uri: mineUri },
+      };
       commit((current) => ({
         ...current,
         waves: upsertWave(current.waves, enriched),
@@ -996,7 +1015,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           const cached = await withCachedPhotos(waves);
           commit((current) => ({
             ...current,
-            waves: mergeWaves(current.waves, cached),
+            waves: mergeIncomingWaves(current.waves, cached),
             wavesKnown: true,
           }));
           save("waves");
@@ -1005,11 +1024,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [backend, commit, save],
+    [backend, commit, mergeIncomingWaves, save],
   );
 
   const markWaveSeen = useCallback(
     (waveId: string) => {
+      if (!waveId) return;
+      rememberedWaveAtRef.current.set(waveId, Date.now());
       if (dataRef.current.seenWaveIds.includes(waveId)) return;
       commit((current) => ({ ...current, seenWaveIds: [...current.seenWaveIds, waveId] }));
       save("seen");
@@ -1020,6 +1041,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const markWaveRevealed = useCallback(
     (waveId: string) => {
       if (!waveId) return;
+      rememberedWaveAtRef.current.set(waveId, Date.now());
       if (dataRef.current.revealedWaveIds.includes(waveId)) return;
       commit((current) => ({
         ...current,

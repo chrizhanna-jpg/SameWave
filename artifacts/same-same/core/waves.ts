@@ -16,6 +16,12 @@ function time(value: string | null): number | null {
  */
 export const LOCAL_WAVE_GRACE_MS = 10 * 60 * 1000;
 
+/**
+ * After the user opens / views a Wave, keep it through stale listWaves() for
+ * much longer so "appear then vanish when I looked at it" cannot recur.
+ */
+export const PROTECTED_WAVE_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** Stable key for the two photos in a Wave, order-independent. */
 export function wavePhotoPairKey(wave: Pick<Wave, "mine" | "theirs">): string {
   const a = wave.mine.photoId;
@@ -36,9 +42,12 @@ export function preferWaveUri(a: string | null | undefined, b: string | null | u
 
 function mergeWaveSide(local: WaveSide | undefined, remote: WaveSide): WaveSide {
   if (!local) return remote;
+  // Only keep a local file URI when it belongs to the same photo — never let a
+  // newly taken capture stick onto an unrelated Wave's mine/theirs slot.
+  const samePhoto = local.photoId === remote.photoId;
   return {
     ...remote,
-    uri: preferWaveUri(local.uri, remote.uri),
+    uri: samePhoto ? preferWaveUri(local.uri, remote.uri) : remote.uri,
     captureCountryCode: remote.captureCountryCode ?? local.captureCountryCode,
     countrySource: remote.countrySource ?? local.countrySource,
     countryCode: remote.countryCode ?? local.countryCode,
@@ -76,18 +85,31 @@ export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
   return sortWaves([...rest, next]);
 }
 
+export type MergeWavesOptions = {
+  /**
+   * Wave ids the user has opened / we just remembered. Stale listWaves() must
+   * not drop these on view (Chris: appear in Waves caught then vanish when opened).
+   */
+  protectIds?: ReadonlySet<string>;
+  /** Optional remember timestamps (ms) — extends grace from rememberWave time. */
+  rememberedAtById?: ReadonlyMap<string, number>;
+};
+
 /**
  * Merge a server Waves list into local state. Remote rows win identity; local
- * file URIs and recently formed local-only rows are kept so a stale
+ * file URIs and recently formed / viewed local-only rows are kept so a stale
  * `listWaves()` cannot wipe a Wave that just appeared in Waves caught / map.
  */
 export function mergeWaves(
   local: readonly Wave[],
   remote: readonly Wave[],
   nowMs: number = Date.now(),
+  options?: MergeWavesOptions,
 ): Wave[] {
   const byId = new Map<string, Wave>();
   const pairToId = new Map<string, string>();
+  const protectIds = options?.protectIds ?? new Set<string>();
+  const rememberedAt = options?.rememberedAtById;
 
   for (const wave of local) {
     byId.set(wave.id, wave);
@@ -115,9 +137,13 @@ export function mergeWaves(
 
   for (const [id, wave] of [...byId.entries()]) {
     if (remoteIds.has(id) || remotePairs.has(wavePhotoPairKey(wave))) continue;
+    const remembered = rememberedAt?.get(id);
     const formed = time(wave.formedAt);
-    const age = formed === null ? 0 : nowMs - formed;
-    if (age > LOCAL_WAVE_GRACE_MS) byId.delete(id);
+    const anchor = remembered ?? formed ?? nowMs;
+    const age = nowMs - anchor;
+    const protectedKeep = protectIds.has(id) && age <= PROTECTED_WAVE_KEEP_MS;
+    const recentKeep = age <= LOCAL_WAVE_GRACE_MS;
+    if (!protectedKeep && !recentKeep) byId.delete(id);
   }
 
   return sortWaves([...byId.values()]);
