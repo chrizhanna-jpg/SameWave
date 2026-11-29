@@ -7,6 +7,7 @@
  *   • Wonder (id awe) — separate from Surprised (id wonder); default song is
  *     the existing Wonder music vibe
  *   • Tired — worn out / low energy; default song is the existing Tired vibe
+ *   • Relaxing — unwinding / at ease; default song is the existing Relaxed vibe
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -32,15 +33,16 @@ export interface Emotion {
 
 /**
  * Happy · Overjoyed · Love · Caring · Connected · Passionate · Hopeful ·
- * Grateful† · Strength · Surprised · Wonder† · Calm† · Tired† · Sad · Lonely ·
- * Loss · Hurt · Shame · Scared · Anger · Frustrated · Disgust
+ * Grateful† · Strength · Surprised · Wonder† · Calm† · Relaxing† · Tired† ·
+ * Sad · Lonely · Loss · Hurt · Shame · Scared · Anger · Frustrated · Disgust
  *
  * † Additions beyond Chris's draft.
  *
  * Id notes where the label and feeling id differ:
  *   Happy → joy, Connected → romance, Passionate → passion,
  *   Hopeful → hope, Grateful → gratitude, Strength → pride,
- *   Surprised → wonder, Wonder → awe, Loss → grief, Hurt → heartbroken,
+ *   Surprised → wonder, Wonder → awe, Relaxing → relaxing (song → relaxed),
+ *   Loss → grief, Hurt → heartbroken,
  *   Shame → longing (closest allowed self-conscious unease),
  *   Frustrated → stress, Disgust → fear (aversion; Scared already takes scared).
  */
@@ -133,14 +135,21 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "calm",
     label: "Calm",
     description: "Peaceful, unhurried, settled",
-    related: ["caring", "romance", "hope", "gratitude", "lonely", "awe", "tired"],
-    aliases: ["peaceful", "relaxed", "serene", "quiet", "still", "settled"],
+    related: ["caring", "romance", "hope", "gratitude", "lonely", "awe", "tired", "relaxing"],
+    aliases: ["peaceful", "serene", "quiet", "still", "settled"],
+  },
+  {
+    id: "relaxing",
+    label: "Relaxing",
+    description: "Unwinding, at ease, letting go",
+    related: ["calm", "tired", "gratitude", "caring", "romance", "hope"],
+    aliases: ["relaxed", "unwind", "chill", "easygoing", "laid back", "restful"],
   },
   {
     id: "tired",
     label: "Tired",
     description: "Worn out, low on energy",
-    related: ["calm", "stress", "sad", "lonely"],
+    related: ["calm", "stress", "sad", "lonely", "relaxing"],
     aliases: ["sleepy", "exhausted", "worn out", "weary", "drained", "fatigued"],
   },
   {
