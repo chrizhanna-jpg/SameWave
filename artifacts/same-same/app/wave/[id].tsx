@@ -513,52 +513,54 @@ export default function WaveScreen() {
           </Scrim>
         </Animated.View>
 
-        <Animated.View
-          pointerEvents={chrome && !details ? "auto" : "none"}
-          style={[
-            styles.chrome,
-            {
-              paddingTop: insets.top + space.sm,
-              paddingBottom: insets.bottom + space.lg,
-              opacity: chromeOpacity,
-            },
-          ]}
-        >
-          <View style={styles.topRow}>
-            <Pressable
-              onPress={closeToWaves}
-              hitSlop={layout.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              accessibilityHint="Returns to the Waves inbox"
-            >
-              <SoftIconDisc size={CLOSE_SIZE}>
-                <Icon name="close" color={colors.slate} />
-              </SoftIconDisc>
-            </Pressable>
-          </View>
+        {chrome ? (
+          <Animated.View
+            pointerEvents={!details ? "auto" : "none"}
+            style={[
+              styles.chrome,
+              {
+                paddingTop: insets.top + space.sm,
+                paddingBottom: insets.bottom + space.lg,
+                opacity: chromeOpacity,
+              },
+            ]}
+          >
+            <View style={styles.topRow}>
+              <Pressable
+                onPress={closeToWaves}
+                hitSlop={layout.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                accessibilityHint="Returns to the Waves inbox"
+              >
+                <SoftIconDisc size={CLOSE_SIZE}>
+                  <Icon name="close" color={colors.slate} />
+                </SoftIconDisc>
+              </Pressable>
+            </View>
 
-          <Animated.View style={{ opacity: headline }}>
-            <Pressable
-              onPress={() => setDetails(true)}
-              hitSlop={layout.hitSlop}
-              accessibilityRole="button"
-              accessibilityLabel="Discover"
-              accessibilityHint="Opens Wave details"
-              style={styles.discoverTap}
-            >
-              <WaveSimilarityLine headline={bonuses?.headline} surface="photo" />
-              <Scrim kind="light" style={styles.hint}>
-                <View style={styles.up}>
-                  <Icon name="chevron" size={16} color={colors.textSecondary} />
-                </View>
-                <Txt variant="quiet" tone="primary" center>
-                  Discover
-                </Txt>
-              </Scrim>
-            </Pressable>
+            <Animated.View style={{ opacity: headline }}>
+              <Pressable
+                onPress={() => setDetails(true)}
+                hitSlop={layout.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="Discover"
+                accessibilityHint="Opens Wave details"
+                style={styles.discoverTap}
+              >
+                <WaveSimilarityLine headline={bonuses?.headline} surface="photo" />
+                <Scrim kind="light" style={styles.hint}>
+                  <View style={styles.up}>
+                    <Icon name="chevron" size={16} color={colors.textSecondary} />
+                  </View>
+                  <Txt variant="quiet" tone="primary" center>
+                    Discover
+                  </Txt>
+                </Scrim>
+              </Pressable>
+            </Animated.View>
           </Animated.View>
-        </Animated.View>
+        ) : null}
 
         <Animated.View
           pointerEvents={details ? "auto" : "none"}

@@ -42,7 +42,8 @@ test("Wave photo chrome is hidden by default and X + Discover appear together on
     wave.indexOf("timers.current = [splashAt, revealAt, headlineAt, musicAt]"),
   );
   assert.doesNotMatch(headlineBlock, /showChrome\(\)/);
-  assert.match(wave, /pointerEvents=\{chrome && !details \? "auto" : "none"\}/);
+  assert.match(wave, /\{chrome \? \(/);
+  assert.match(wave, /pointerEvents=\{!details \? "auto" : "none"\}/);
   assert.match(wave, /accessibilityLabel="Close"/);
   assert.match(wave, /accessibilityLabel="Discover"/);
   assert.match(wave, /onPress=\{\(\) => setDetails\(true\)\}/);
