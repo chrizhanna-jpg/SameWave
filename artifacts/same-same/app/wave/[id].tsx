@@ -27,6 +27,11 @@ import type { WaveDetail } from "@/backend/types";
 import { describeGap, matchBonuses } from "@/core/bonuses";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
+import {
+  ceremonyAutoplayClips,
+  nextCeremonyClipIndex,
+  type CeremonyClip,
+} from "@/core/waveCeremonyMusic";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { waveSplashCountryPair } from "@/core/waveSplashCountry";
 import { flagFor } from "@/data/countries";
@@ -41,6 +46,9 @@ import {
 } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { colors, layout, motion, space } from "@/theme";
+
+/** Top photograph on the ceremony is `wave.mine` (WaveJoin top slot). */
+const CEREMONY_TOP_SIDE = "mine" as const;
 
 type Phase = "pulse" | "build" | "splash" | "reveal" | "done";
 
@@ -129,6 +137,10 @@ export default function WaveScreen() {
   detailRef.current = detail;
   const ripplesRef = useRef(ripples);
   ripplesRef.current = ripples;
+  /** Discover sheet play/stop — stops the autoplay chain from fighting manual control. */
+  const manualClipOverrideRef = useRef(false);
+  const autoplayClipsRef = useRef<CeremonyClip[]>([]);
+  const autoplayIndexRef = useRef(0);
 
   const bonuses = useMemo(
     () =>
@@ -298,32 +310,70 @@ export default function WaveScreen() {
       ]).start();
     }, Math.min(motion.waveBuildUp, 1600));
 
-    // After the chime: autoplay the original rippler's song/recording (mine when
-    // this device owns that Ripple; otherwise theirs). Gentle fade-in; no Match music.
+    // After the chime: play top photo's song fully, then the other (no overlap).
+    // playClip is single-active; onEnd advances the queue. Manual Discover play
+    // sets manualClipOverrideRef so autoplay does not restart under the user.
     const musicAt = setTimeout(() => {
       if (!wave) return;
+      manualClipOverrideRef.current = false;
       const liveDetail =
         detailRef.current ??
         (isSampleWave(wave.id) ? sampleWaveDetail(wave) : null);
-      const mineOwned = ripplesRef.current.some((r) => r.photoId === wave.mine.photoId);
-      const preferMine = mineOwned || reveal === "1";
-      const order: Array<"mine" | "theirs"> = preferMine ? ["mine", "theirs"] : ["theirs", "mine"];
-      for (const side of order) {
+      const clipFor = (side: "mine" | "theirs"): ClipSource | null => {
         const recording =
           side === "mine" ? liveDetail?.mine.recordingUri : liveDetail?.theirs.recordingUri;
         const vibe = side === "mine" ? liveDetail?.mine.vibe : liveDetail?.theirs.vibe;
         const photoId = side === "mine" ? wave.mine.photoId : wave.theirs.photoId;
-        const source: ClipSource | null = recording
-          ? recording
-          : clipSourceFor(vibe ?? null, photoId);
-        if (source == null) continue;
-        setPlaying(side);
-        void playClip(source, () => setPlaying(null), {
-          fadeInMs: 1200,
-          onError: () => setPlaying(null),
-        });
-        break;
-      }
+        return recording ? recording : clipSourceFor(vibe ?? null, photoId);
+      };
+      const clips = ceremonyAutoplayClips({
+        topSide: CEREMONY_TOP_SIDE,
+        mine: clipFor("mine"),
+        theirs: clipFor("theirs"),
+      });
+      autoplayClipsRef.current = clips;
+      autoplayIndexRef.current = 0;
+      const playAt = (index: number) => {
+        if (manualClipOverrideRef.current) return;
+        const clip = clips[index];
+        if (!clip) {
+          setPlaying(null);
+          return;
+        }
+        autoplayIndexRef.current = index;
+        setPlaying(clip.side);
+        void playClip(
+          clip.source,
+          () => {
+            if (manualClipOverrideRef.current) {
+              setPlaying(null);
+              return;
+            }
+            const next = nextCeremonyClipIndex(clips, index);
+            if (next == null) {
+              setPlaying(null);
+              return;
+            }
+            playAt(next);
+          },
+          {
+            fadeInMs: index === 0 ? 1200 : 400,
+            onError: () => {
+              if (manualClipOverrideRef.current) {
+                setPlaying(null);
+                return;
+              }
+              const next = nextCeremonyClipIndex(clips, index);
+              if (next == null) {
+                setPlaying(null);
+                return;
+              }
+              playAt(next);
+            },
+          },
+        );
+      };
+      playAt(0);
     }, Math.min(motion.waveBuildUp, 1600) + motion.waveSplash + 200);
 
     const revealAt = setTimeout(() => {
@@ -422,6 +472,8 @@ export default function WaveScreen() {
 
   const playSide = (side: "mine" | "theirs", source: ClipSource | null) => {
     if (source == null) return;
+    // Manual Discover control wins over the ceremony autoplay queue.
+    manualClipOverrideRef.current = true;
     if (playing === side) {
       stopClip();
       setPlaying(null);
@@ -476,11 +528,18 @@ export default function WaveScreen() {
             height={height}
             blurRadius={blur}
             top={{
-              // Prefer the on-device Ripple file so a previous wave's cached
-              // network bitmap cannot flash into the ceremony top slot.
-              uri: mineRipple?.localUri || wave.mine.uri,
+              // Prefer the on-device Ripple file only when photoId matches —
+              // never paint a newly taken unrelated capture into this Wave.
+              uri:
+                mineRipple?.photoId === wave.mine.photoId && mineRipple.localUri
+                  ? mineRipple.localUri
+                  : wave.mine.uri,
               ownPhotoId: wave.mine.photoId,
-              recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}`,
+              recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}:${
+                mineRipple?.photoId === wave.mine.photoId && mineRipple.localUri
+                  ? mineRipple.localUri
+                  : wave.mine.uri ?? ""
+              }`,
               blurIn: true,
               quiet: true,
               accessibilityLabel: "Your photo",
@@ -488,7 +547,7 @@ export default function WaveScreen() {
             bottom={{
               uri: wave.theirs.uri,
               ownPhotoId: wave.theirs.photoId,
-              recyclingKey: `wave-theirs:${wave.id}:${wave.theirs.photoId}`,
+              recyclingKey: `wave-theirs:${wave.id}:${wave.theirs.photoId}:${wave.theirs.uri ?? ""}`,
               blurIn: true,
               quiet: true,
               accessibilityLabel: "Their photo",
