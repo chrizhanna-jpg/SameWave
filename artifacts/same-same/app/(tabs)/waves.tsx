@@ -106,6 +106,11 @@ type HeadingFit = {
   minimumFontScale?: number;
 };
 
+type HeadingTone = {
+  mainColor?: string;
+  metaColor?: string;
+};
+
 /** You on top: phone owner's photo first on every Waves pair tile. */
 function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
   return [mine, theirs];
@@ -225,9 +230,10 @@ export default function WavesScreen() {
     >
       <View style={styles.half} accessibilityLabel={makeWaveTitle}>
         <SectionHeading
-          title={makeWaveTitle}
-          titleStyle={[styles.ripplesHeading, styles.ripplesHeadingTight]}
-          fit={{ minimumFontScale: 0.68 }}
+          titleMain="Make a wave"
+          titleMeta={`(${makeWaveCount} ${rippleWord} received)`}
+          fit={{ minimumFontScale: 0.64 }}
+          tone={{ mainColor: colors.textPrimary, metaColor: colors.rippleHeading }}
           showMark={false}
           onHelp={() => setSectionHelp("make")}
           helpAccessibilityLabel="About Make a wave"
@@ -293,9 +299,10 @@ export default function WavesScreen() {
 
       <View style={styles.half} accessibilityLabel={wavesCaughtTitle}>
         <SectionHeading
-          title={wavesCaughtTitle}
-          titleStyle={styles.wavesHeading}
+          titleMain="Waves caught"
+          titleMeta={`(${wavesCaughtCount})`}
           fit={{ minimumFontScale: 0.8 }}
+          tone={{ mainColor: colors.textPrimary, metaColor: colors.waveHeading }}
           showMark
           onHelp={() => setSectionHelp("caught")}
           helpAccessibilityLabel="About Waves caught"
@@ -402,16 +409,18 @@ export default function WavesScreen() {
 }
 
 function SectionHeading({
-  title,
-  titleStyle,
+  titleMain,
+  titleMeta,
   fit,
+  tone,
   showMark = false,
   onHelp,
   helpAccessibilityLabel,
 }: {
-  title: string;
-  titleStyle: object | object[];
+  titleMain: string;
+  titleMeta: string;
   fit?: HeadingFit;
+  tone?: HeadingTone;
   /** WaveMark only beside Waves caught — Make a wave stays text-only. */
   showMark?: boolean;
   onHelp: () => void;
@@ -432,14 +441,33 @@ function SectionHeading({
         ) : null}
         <Txt
           variant="heading"
-          style={[styles.sectionTitle, styles.sectionTitleRippleType, titleStyle]}
-          accessibilityLabel={title}
+          style={[styles.sectionTitle, styles.sectionTitleRippleType, styles.headingFillWidth]}
+          accessibilityLabel={`${titleMain} ${titleMeta}`.trim()}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={fit?.minimumFontScale ?? 0.86}
           ellipsizeMode="clip"
         >
-          {title}
+          <Txt
+            variant="heading"
+            style={[
+              styles.sectionTitleRippleType,
+              styles.headingMain,
+              tone?.mainColor ? { color: tone.mainColor } : null,
+            ]}
+          >
+            {titleMain}{" "}
+          </Txt>
+          <Txt
+            variant="heading"
+            style={[
+              styles.sectionTitleRippleType,
+              styles.headingMeta,
+              tone?.metaColor ? { color: tone.metaColor } : null,
+            ]}
+          >
+            {titleMeta}
+          </Txt>
         </Txt>
         <Pressable
           onPress={onHelp}
@@ -655,13 +683,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sectionTitle: { marginBottom: 0, flexShrink: 1, flexGrow: 1, minWidth: 0 },
+  headingFillWidth: { width: "100%" },
   /** Match Ripple tab "Send a ripple" title typography. */
   sectionTitleRippleType: {
     fontFamily: font.bold,
     fontWeight: "700",
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 20,
+    lineHeight: 24,
     letterSpacing: 0,
+  },
+  headingMain: {
+    color: colors.textPrimary,
+  },
+  headingMeta: {
+    color: colors.rippleHeading,
   },
   /** Compact ? beside the section title — hitSlop keeps the tap target easy. */
   sectionHelpHit: {
@@ -691,9 +726,6 @@ const styles = StyleSheet.create({
   helpTitle: { marginBottom: 0 },
   helpBody: { marginBottom: space.sm },
   helpClose: { alignSelf: "stretch", marginTop: space.sm },
-  ripplesHeading: { color: colors.rippleHeading },
-  ripplesHeadingTight: { letterSpacing: -0.2 },
-  wavesHeading: { color: colors.waveHeading },
   rowWrap: { flex: 1, alignSelf: "stretch", minHeight: 0 },
   rowScroll: { flex: 1, alignSelf: "stretch" },
   rowContent: {

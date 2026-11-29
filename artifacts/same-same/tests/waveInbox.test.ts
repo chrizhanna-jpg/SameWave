@@ -221,8 +221,10 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // Calm canvas: tiled wave mark pattern (no photo scene); Frost panels kept for AA.
   assert.match(waves, /mark="wave"/);
   assert.match(waves, /scene="none"/);
-  assert.match(waves, /ripplesHeading|colors\.rippleHeading/);
-  assert.match(waves, /wavesHeading|colors\.waveHeading/);
+  assert.match(waves, /titleMain="Make a wave"/);
+  assert.match(waves, /titleMain="Waves caught"/);
+  assert.match(waves, /mainColor:\s*colors\.textPrimary/);
+  assert.match(waves, /metaColor:\s*colors\.(rippleHeading|waveHeading)/);
   assert.match(waves, /readableFill/);
   assert.match(waves, /colors\.background/);
   assert.match(waves, /intensity=\{7[28]\}|intensity=\{68\}/);
