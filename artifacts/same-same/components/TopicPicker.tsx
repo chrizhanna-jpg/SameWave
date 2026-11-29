@@ -43,6 +43,11 @@ type MeasurableHost = {
 /**
  * Type-ahead Topic picker with official presets plus a last-row
  * "Something else" that expands in place into a free-text field.
+ *
+ * The dropdown only stays open while `open` is true (focus / tap-to-edit).
+ * Empty-query browse + Something else always produce matches, so we must
+ * not treat "no selection" as permanently searching — that left the list
+ * stuck open.
  */
 export function TopicPicker({
   value,
@@ -55,7 +60,7 @@ export function TopicPicker({
   const selectedLabel = topicDisplayLabel(value);
   const selected = Boolean(value && selectedLabel);
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(!selected);
+  const [open, setOpen] = useState(false);
   const [customMode, setCustomMode] = useState(false);
   const [customText, setCustomText] = useState("");
   const fieldRef = useRef<MeasurableHost | null>(null);
@@ -72,11 +77,11 @@ export function TopicPicker({
   }, [locked]);
 
   useEffect(() => {
-    if (!open || locked || !wantFocus.current) return;
+    if (!open || locked || customMode || !wantFocus.current) return;
     wantFocus.current = false;
     const t = setTimeout(() => inputRef.current?.focus?.(), 40);
     return () => clearTimeout(t);
-  }, [open, locked]);
+  }, [open, locked, customMode]);
 
   useEffect(() => {
     if (!customMode || locked) return;
@@ -90,16 +95,17 @@ export function TopicPicker({
     };
   }, []);
 
-  const searching = !locked && (selected ? open : true);
+  // List only while explicitly open (and not in the Something else panel).
+  const searching = !locked && open && !customMode;
   const { maxRows } = useTypeAheadFit({
-    active: searching && !customMode,
+    active: searching,
     scrollRef,
     fieldRef,
     scrollYRef,
   });
 
   const matches = useMemo(() => {
-    if (!searching || customMode) return [];
+    if (!searching) return [];
     const trimmed = query.trim();
     const rows = trimmed
       ? filterTopics(trimmed, Math.max(1, maxRows - 1))
@@ -109,26 +115,26 @@ export function TopicPicker({
       ...rows.map((t) => ({ id: t.id, label: t.label })),
       { id: SOMETHING_ELSE_ID, label: SOMETHING_ELSE_LABEL },
     ];
-  }, [searching, customMode, query, maxRows]);
+  }, [searching, query, maxRows]);
 
   const listMaxHeight = typeAheadListHeight(Math.min(matches.length, Math.max(maxRows, 1)));
 
-  const collapse = () => {
+  const collapse = useCallback(() => {
     setOpen(false);
     setQuery("");
     setCustomMode(false);
     setCustomText("");
     Keyboard.dismiss();
-  };
+  }, []);
 
   const commitCustom = useCallback(() => {
     const cleaned = customText.trim().replace(/\s+/g, " ");
     if (!cleaned) return;
     onChange(encodeTopicSuggestion(cleaned));
     collapse();
-  }, [customText, onChange]);
+  }, [collapse, customText, onChange]);
 
-  if (selected && selectedLabel && (!open || locked)) {
+  if (selected && selectedLabel && (!open || locked) && !customMode) {
     return (
       <Pressable
         onPress={() => {
@@ -168,7 +174,10 @@ export function TopicPicker({
             inputRef.current = node;
           }}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(text) => {
+            setQuery(text);
+            if (!open) setOpen(true);
+          }}
           placeholder="Type a topic"
           placeholderTextColor={colors.textQuiet}
           autoCorrect={false}
@@ -182,14 +191,16 @@ export function TopicPicker({
               clearTimeout(blurTimer.current);
               blurTimer.current = null;
             }
+            setOpen(true);
             onSearchFocusChange?.(true);
           }}
           onBlur={() => {
             onSearchFocusChange?.(false);
             if (blurTimer.current) clearTimeout(blurTimer.current);
+            // Delay so a list tap can fire onPick before we collapse.
             blurTimer.current = setTimeout(() => {
               blurTimer.current = null;
-              if (selected && !customMode) collapse();
+              if (!customMode) collapse();
             }, 180);
           }}
         />
@@ -215,10 +226,24 @@ export function TopicPicker({
             accessibilityLabel="Describe your topic"
             onSubmitEditing={commitCustom}
             returnKeyType="done"
+            onFocus={() => {
+              if (blurTimer.current) {
+                clearTimeout(blurTimer.current);
+                blurTimer.current = null;
+              }
+              onSearchFocusChange?.(true);
+            }}
+            onBlur={() => {
+              onSearchFocusChange?.(false);
+            }}
           />
           <View style={styles.customActions}>
             <Pressable
               onPress={() => {
+                if (blurTimer.current) {
+                  clearTimeout(blurTimer.current);
+                  blurTimer.current = null;
+                }
                 setCustomMode(false);
                 setCustomText("");
                 wantFocus.current = true;
@@ -253,6 +278,7 @@ export function TopicPicker({
             }
             if (id === SOMETHING_ELSE_ID) {
               setCustomMode(true);
+              setOpen(true);
               setCustomText(isTopicSuggestion(value) ? topicDisplayLabel(value) ?? "" : "");
               onSearchFocusChange?.(true);
               return;
