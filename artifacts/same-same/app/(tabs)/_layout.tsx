@@ -19,6 +19,9 @@ export default function TabsLayout() {
     <TabBarHeightProvider>
       <Tabs
         tabBar={(props) => <TabBar {...props} />}
+        // Required with `anchor: home` so Back / replace to a non-home tab
+        // (e.g. Ripple splash after send) does not snap to Home.
+        backBehavior="initialRoute"
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: "transparent" },

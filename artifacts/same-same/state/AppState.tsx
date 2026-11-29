@@ -799,8 +799,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         save("ripples");
         setNow(Date.now());
         setSentThisSession(true);
-        // Upload only — Ripple-sent copy waits until Match offer (or reach).
-        setPostSendRippleOffered(false);
+        // Ripple-tab confirmation ("Your Ripple is out there") after upload.
+        // Match is optional via "Send more ripples" — do not send the user to Home.
+        setPostSendRippleOffered(true);
         setPostSendWaiting(true);
         void syncNow({ force: true });
       }

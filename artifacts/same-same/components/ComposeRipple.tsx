@@ -66,6 +66,9 @@ import {
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, radius, space } from "@/theme";
 
+/** Survives Strict Mode remount so splash dismiss is not fired spuriously. */
+let rippleSentBlurTimer: ReturnType<typeof setTimeout> | null = null;
+
 /** Fixed preview width (pt). Height comes from match-screen slotAspect. */
 const PREVIEW_WIDTH = 128;
 /**
@@ -148,17 +151,24 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
 
   useFocusEffect(
     useCallback(() => {
+      // Module-level timer: React Strict Mode remounts lose instance refs and
+      // would otherwise fire dismiss after Offer/upload landed on the splash.
+      if (rippleSentBlurTimer) {
+        clearTimeout(rippleSentBlurTimer);
+        rippleSentBlurTimer = null;
+      }
       if (dismissTimer.current) {
         clearTimeout(dismissTimer.current);
         dismissTimer.current = null;
       }
       return () => {
         // Leaving Ripple after a sent confirmation clears it; do not clear
-        // photo-only postSendWaiting when navigating Compose → Match.
-        dismissTimer.current = setTimeout(() => {
+        // when only remounting, or when opening Match via "Send more ripples".
+        rippleSentBlurTimer = setTimeout(() => {
           dismissRippleSentWaiting();
-          dismissTimer.current = null;
+          rippleSentBlurTimer = null;
         }, 100);
+        dismissTimer.current = rippleSentBlurTimer;
       };
     }, [dismissRippleSentWaiting]),
   );
@@ -238,15 +248,12 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         song: draft.song,
         recording: draft.recording,
       });
-      // Keep draft + "Uploading…" painted until Match is on screen — clearing
-      // first flashed an empty Ripple tab under the old rippleSend delay.
+      // Stay on the Ripple tab for "Your Ripple is out there" — do not open Match
+      // (that was replace→Match→close→/home). Match stays behind "Send more ripples".
       setSent(true);
-      router.replace({
-        pathname: "/match",
-        params: { photoId: uploaded.photoId },
-      });
-      // After Match is on the stack — never clear before replace (empty Ripple flash).
-      // Keep Today's topic heading alive through Match when that button started us.
+      setSending(false);
+      router.replace("/ripple");
+      // Clear draft after the confirmation is on screen (keep Today's topic heading).
       setTimeout(() => clearDraft({ keepTodaysTopicFlow: true }), 0);
     } catch (error) {
       setSending(false);

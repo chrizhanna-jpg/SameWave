@@ -84,14 +84,16 @@ test("shared TypeAheadPicker collapses to the selected label only", () => {
   assert.match(picker, /matches\.length > 0/);
 });
 
-test("upload navigates to match before clearing draft (no empty Ripple flash)", () => {
-  assert.match(composeSrc, /router\.replace\(\{/);
-  assert.match(composeSrc, /pathname:\s*"\/match"/);
-  assert.match(composeSrc, /clearDraft\(/);
-  // Must not clear before replace, and must not wait on the old RippleRings delay.
+test("upload stays on Ripple confirmation — does not replace to Match or Home", () => {
   const sendStart = composeSrc.indexOf("const send = async");
-  const sendBody = composeSrc.slice(sendStart, sendStart + 1200);
-  assert.ok(sendBody.indexOf("router.replace") < sendBody.indexOf("clearDraft"));
+  const sendBody = composeSrc.slice(sendStart, sendStart + 1400);
+  // Splash on Ripple tab; Match is only via "Send more ripples".
+  assert.match(sendBody, /router\.replace\("\/ripple"\)/);
+  assert.doesNotMatch(sendBody, /pathname:\s*"\/match"/);
+  assert.doesNotMatch(sendBody, /replace\("\/home"\)/);
+  assert.ok(sendBody.indexOf('router.replace("/ripple")') < sendBody.indexOf("clearDraft"));
   assert.doesNotMatch(sendBody, /motion\.rippleSend/);
   assert.match(sendBody, /setTimeout\(\(\) => clearDraft\(\{\s*keepTodaysTopicFlow:\s*true\s*\}\)/);
+  assert.match(composeSrc, /Send more ripples/);
+  assert.match(composeSrc, /pathname:\s*"\/match"/); // still used by Send more ripples
 });

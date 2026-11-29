@@ -125,9 +125,12 @@ test("Ripple tab mounts RippleRings for Ripple-sent waiting", () => {
 
 test("Match lands on Ripple tab after offering a Ripple", () => {
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
-  assert.match(match, /router\.replace\("\/\(tabs\)\/ripple"\)/);
+  assert.match(match, /router\.replace\("\/ripple"\)/);
   assert.match(match, /markPostSendRippleOffered/);
   assert.match(match, /Offer = send a Ripple — leave Match for Ripple-tab/);
+  // Close after upload/offer must not fall through to /home.
+  assert.match(match, /postSendRippleOffered \|\| postSendWaiting/);
+  assert.match(match, /Chris's "sends me home" bug/);
   // Offer must leave Match immediately — not advance the deck and hide rings.
   const onMatchStart = match.indexOf("const onMatch = async");
   assert.ok(onMatchStart >= 0);
@@ -135,7 +138,7 @@ test("Match lands on Ripple tab after offering a Ripple", () => {
   const sampleBranch = onMatchBody.indexOf("if (isSample(current.id))");
   const sampleBlock = onMatchBody.slice(sampleBranch, sampleBranch + 500);
   assert.match(sampleBlock, /markPostSendRippleOffered/);
-  assert.match(sampleBlock, /router\.replace\("\/\(tabs\)\/ripple"\)/);
+  assert.match(sampleBlock, /router\.replace\("\/ripple"\)/);
   assert.doesNotMatch(sampleBlock, /advance\(current\.id\)/);
   // After a real offer (non-wave), replace to Ripple — do not advance.
   const afterWave = onMatchBody.indexOf('if (result === "wave")');
@@ -143,8 +146,14 @@ test("Match lands on Ripple tab after offering a Ripple", () => {
   const afterWaveTail = onMatchBody.slice(afterWave);
   const endOfOnMatch = afterWaveTail.indexOf("\n  };");
   const waitingTail = afterWaveTail.slice(0, endOfOnMatch);
-  assert.match(waitingTail, /router\.replace\("\/\(tabs\)\/ripple"\)/);
+  assert.match(waitingTail, /router\.replace\("\/ripple"\)/);
   assert.doesNotMatch(waitingTail, /advance\(current\.id\)/);
+});
+
+test("tabs backBehavior keeps Ripple splash from snapping to Home", () => {
+  const tabs = readFileSync(path.join(here, "../app/(tabs)/_layout.tsx"), "utf8");
+  assert.match(tabs, /backBehavior="initialRoute"/);
+  assert.match(tabs, /anchor:\s*"home"/);
 });
 
 test("Home blur preserves Ripple-sent waiting flags", () => {

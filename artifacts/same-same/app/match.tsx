@@ -126,6 +126,7 @@ export default function MatchScreen() {
     finishMatchLook,
     markPostSendRippleOffered,
     postSendRippleOffered,
+    postSendWaiting,
     respondToOffer,
     countryCode,
   } = useAppState();
@@ -398,17 +399,26 @@ export default function MatchScreen() {
     clearDraft();
     // Inbox tap opens Match with from=waves — SoftIconDisc X returns there.
     if (fromWaves) {
-      router.replace("/(tabs)/waves");
+      router.replace("/waves");
       return;
     }
-    // After offering a Ripple, land on the Ripple tab for "Your Ripple is out there".
-    if (postSendRippleOffered) {
-      router.replace("/(tabs)/ripple");
+    // After upload / Offer a Ripple: Ripple-tab confirmation — never /home.
+    // (Upload used replace→Match, so canGoBack is false and the old fallback
+    // was router.replace("/home") — Chris's "sends me home" bug.)
+    if (postSendRippleOffered || postSendWaiting) {
+      router.replace("/ripple");
       return;
     }
     if (router.canGoBack()) router.back();
     else router.replace("/home");
-  }, [finishMatchLook, myPhotoId, router, fromWaves, postSendRippleOffered]);
+  }, [
+    finishMatchLook,
+    myPhotoId,
+    router,
+    fromWaves,
+    postSendRippleOffered,
+    postSendWaiting,
+  ]);
 
   const advance = useCallback(
     (fromId: string) => {
@@ -616,7 +626,7 @@ export default function MatchScreen() {
       finishedRef.current = true;
       finishMatchLook(myPhotoId, seenRef.current);
       setBusy(false);
-      router.replace("/(tabs)/ripple");
+      router.replace("/ripple");
       return;
     }
 
@@ -632,8 +642,7 @@ export default function MatchScreen() {
       );
       return;
     }
-    // Offer = send a Ripple — leave Match for Ripple-tab "Your Ripple is out there"
-    // + RippleRings (design: rings after send; send-moment splash still TBD).
+    // Offer = send a Ripple — leave Match for Ripple-tab "Your Ripple is out there".
     markPostSendRippleOffered();
     seenRef.current = [...new Set([...seenRef.current, current.id])];
     recordMatchSeen(myPhotoId, [current.id]);
@@ -653,13 +662,13 @@ export default function MatchScreen() {
       if (formed) {
         router.replace({ pathname: "/wave/[id]", params: { id: formed.id } });
       } else {
-        router.replace("/(tabs)/ripple");
+        router.replace("/ripple");
       }
       return;
     }
 
     setBusy(false);
-    router.replace("/(tabs)/ripple");
+    router.replace("/ripple");
   };
 
   const candidate = load === "ready" ? deck[index] ?? null : null;
@@ -751,11 +760,14 @@ export default function MatchScreen() {
         <Pressable
           onPress={() => {
             clearDraft();
-            router.replace("/home");
+            // Prefer Ripple after a just-sent upload — never dump to Home.
+            router.replace(postSendWaiting || postSendRippleOffered ? "/ripple" : "/home");
           }}
           style={styles.missingBtn}
         >
-          <Txt tone="moon">Back home</Txt>
+          <Txt tone="moon">
+            {postSendWaiting || postSendRippleOffered ? "Back to Ripple" : "Back home"}
+          </Txt>
         </Pressable>
       </View>
     );
@@ -852,7 +864,9 @@ export default function MatchScreen() {
                 {empty ? (
                   <Button
                     kind="soft"
-                    label={postSendRippleOffered ? "Done" : "Back home"}
+                    label={
+                      postSendRippleOffered || postSendWaiting ? "Done" : "Back home"
+                    }
                     onPress={() => void close()}
                     style={styles.emptyDone}
                   />

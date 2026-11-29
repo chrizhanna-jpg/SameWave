@@ -5,10 +5,10 @@
  * that state is persisted and would show on every entry. Waiting UI
  * is only for the send that just happened, until the user dismisses it.
  *
- * Upload ("Upload moment") alone is not a Ripple send. "Your Ripple is out
- * there" only after the user offers a Ripple on Match — that chrome lives on
- * the Ripple tab. Home may still show photo-only arrival waiting (not the
- * Ripple-sent moment).
+ * After Upload moment succeeds, the Ripple tab shows "Your Ripple is out
+ * there" (rings + Upload a new moment / Send more ripples). Match is opened
+ * from "Send more ripples" or by offering on a later Match visit. Home must
+ * not steal that confirmation (rippleOffered keeps Home on normal chrome).
  */
 
 export function shouldShowHomeWaiting(opts: {
