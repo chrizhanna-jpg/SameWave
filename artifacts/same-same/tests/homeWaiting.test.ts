@@ -12,18 +12,15 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-test("waiting only right after a send while a Ripple is travelling", () => {
+test("Home never shows post-send waiting (two-button splash lives on Ripple)", () => {
   assert.equal(
     shouldShowHomeWaiting({
       hasTravellingRipple: true,
       postSendWaiting: true,
       sendingAnother: false,
     }),
-    true,
+    false,
   );
-});
-
-test("Home never shows Ripple-sent chrome (that lives on the Ripple tab)", () => {
   assert.equal(
     shouldShowHomeWaiting({
       hasTravellingRipple: true,
@@ -33,9 +30,25 @@ test("Home never shows Ripple-sent chrome (that lives on the Ripple tab)", () =>
     }),
     false,
   );
+  assert.equal(
+    shouldShowHomeWaiting({
+      hasTravellingRipple: true,
+      postSendWaiting: true,
+      sendingAnother: true,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowHomeWaiting({
+      hasTravellingRipple: false,
+      postSendWaiting: true,
+      sendingAnother: false,
+    }),
+    false,
+  );
 });
 
-test("Ripple tab shows Ripple-sent waiting after Match offer", () => {
+test("Ripple splash after upload or Match offer (offered flag optional)", () => {
   assert.equal(
     shouldShowRippleSentWaiting({
       hasTravellingRipple: true,
@@ -50,77 +63,59 @@ test("Ripple tab shows Ripple-sent waiting after Match offer", () => {
       postSendWaiting: true,
       rippleOffered: false,
     }),
-    false,
+    true,
   );
-});
-
-test("normal Home when a Ripple is still travelling but post-send was dismissed", () => {
   assert.equal(
-    shouldShowHomeWaiting({
+    shouldShowRippleSentWaiting({
       hasTravellingRipple: true,
       postSendWaiting: false,
-      sendingAnother: false,
+      rippleOffered: true,
     }),
     false,
   );
-});
-
-test("cold start / re-entry with a travelling Ripple shows send buttons", () => {
   assert.equal(
-    shouldShowHomeWaiting({
-      hasTravellingRipple: true,
-      postSendWaiting: false,
-      sendingAnother: false,
-    }),
-    false,
-  );
-});
-
-test("Send another hides waiting even while post-send is pending", () => {
-  assert.equal(
-    shouldShowHomeWaiting({
-      hasTravellingRipple: true,
-      postSendWaiting: true,
-      sendingAnother: true,
-    }),
-    false,
-  );
-});
-
-test("no travelling Ripple never shows waiting", () => {
-  assert.equal(
-    shouldShowHomeWaiting({
+    shouldShowRippleSentWaiting({
       hasTravellingRipple: false,
       postSendWaiting: true,
-      sendingAnother: false,
     }),
     false,
   );
 });
 
-test("photo-only upload uses arrival waiting copy, not Ripple-sent confirmation", () => {
-  const copy = homeWaitingCopy({ rippleOffered: false });
-  assert.equal(copy.title, "Ripples and Waves arrive in a few days.");
-  assert.match(copy.tagline, /shares your moment/);
-  assert.equal(copy.caption, null);
-  assert.doesNotMatch(copy.title, /out there/i);
+test("waiting copy is always the two-button Ripple-sent confirmation", () => {
+  const beforeOffer = homeWaitingCopy({ rippleOffered: false });
+  const afterOffer = homeWaitingCopy({ rippleOffered: true });
+  assert.equal(beforeOffer.title, "Your Ripple is out there");
+  assert.equal(afterOffer.title, "Your Ripple is out there");
+  assert.equal(beforeOffer.caption, "Waves usually arrive within a few days.");
+  assert.equal(afterOffer.caption, "Waves usually arrive within a few days.");
+  assert.doesNotMatch(beforeOffer.title, /few days/i);
 });
 
-test("after offering a Ripple, copy is Ripple-sent confirmation", () => {
-  const copy = homeWaitingCopy({ rippleOffered: true });
-  assert.equal(copy.title, "Your Ripple is out there");
-  assert.equal(copy.caption, "Waves usually arrive within a few days.");
-});
-
-test("Ripple tab mounts RippleRings for Ripple-sent waiting", () => {
+test("Ripple tab mounts shared two-button splash", () => {
   const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
+  const splash = readFileSync(path.join(here, "../components/RippleSentSplash.tsx"), "utf8");
   assert.match(compose, /shouldShowRippleSentWaiting/);
-  assert.match(compose, /<RippleRings\s+size=\{160\}\s*\/>/);
-  assert.match(compose, /Your Ripple is out there/);
-  assert.match(compose, /Upload a new moment/);
-  assert.match(compose, /Send more ripples/);
+  assert.match(compose, /<RippleSentSplash/);
+  assert.match(compose, /openMatchForMoreRipples/);
+  assert.match(compose, /router\.replace\(\{\s*pathname:\s*"\/match"/);
+  assert.match(compose, /router\.replace\("\/match"\)/);
   assert.doesNotMatch(compose, /label="Send another"/);
   assert.match(compose, /dismissPostSendWaiting/);
+  assert.match(splash, /<RippleRings\s+size=\{160\}\s*\/>/);
+  assert.match(splash, /Your Ripple is out there/);
+  assert.match(splash, /Upload a new moment/);
+  assert.match(splash, /Send more ripples/);
+});
+
+test("Home has no one-button waiting; redirects waiting to Ripple", () => {
+  const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
+  assert.doesNotMatch(home, /label="Send another"/);
+  assert.doesNotMatch(home, /Ripples and Waves arrive/);
+  assert.doesNotMatch(home, /shouldShowHomeWaiting/);
+  assert.doesNotMatch(home, /RippleRings/);
+  assert.match(home, /router\.replace\("\/ripple"\)/);
+  assert.match(home, /postSendWaiting/);
 });
 
 test("Match lands on Ripple tab after offering a Ripple", () => {

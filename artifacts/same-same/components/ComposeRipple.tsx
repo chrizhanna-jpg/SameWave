@@ -19,7 +19,7 @@ import { Button } from "@/components/Button";
 import { EmotionPicker } from "@/components/EmotionPicker";
 import { Frost } from "@/components/Frost";
 import { Photo } from "@/components/Photo";
-import { RippleRings } from "@/components/RippleRings";
+import { RippleSentSplash } from "@/components/RippleSentSplash";
 import { Screen, type ScreenScroll } from "@/components/Screen";
 import { SongPicker } from "@/components/SongPicker";
 import { SoundRecorder } from "@/components/SoundRecorder";
@@ -39,10 +39,7 @@ import {
 } from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
-import {
-  homeWaitingCopy,
-  shouldShowRippleSentWaiting,
-} from "@/core/homeWaiting";
+import { shouldShowRippleSentWaiting } from "@/core/homeWaiting";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
@@ -114,6 +111,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const {
     sendRipple,
     travelling,
+    ripples,
     postSendWaiting,
     postSendRippleOffered,
     dismissPostSendWaiting,
@@ -147,7 +145,16 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       postSendWaiting,
       rippleOffered: postSendRippleOffered,
     });
-  const waitingCopy = homeWaitingCopy({ rippleOffered: true });
+
+  const openMatchForMoreRipples = () => {
+    const photoId = travelling?.photoId ?? ripples[0]?.photoId ?? null;
+    dismissPostSendWaiting();
+    if (photoId) {
+      router.replace({ pathname: "/match", params: { photoId } });
+      return;
+    }
+    router.replace("/match");
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -285,50 +292,17 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         reserveBottom={tabClearance}
         style={styles.sentScreen}
       >
-        <View style={styles.sentBody} accessibilityLabel="Your Ripple is out there">
-          <TodaysTopicHeading />
-          <Frost kind="card" style={styles.sentCard} contentStyle={styles.sentPad}>
-            <RippleRings size={160} />
-            <Txt variant="title" center style={styles.sentTitle}>
-              {waitingCopy.title}
-            </Txt>
-            <Txt tone="secondary" center style={styles.sentTagline}>
-              {waitingCopy.tagline}
-            </Txt>
-            {waitingCopy.caption ? (
-              <Txt variant="quiet" tone="quiet" center style={styles.sentCaption}>
-                {waitingCopy.caption}
-              </Txt>
-            ) : null}
-          </Frost>
-          <Frost kind="card" style={styles.sentActions} contentStyle={styles.sentActionsPad}>
-            <Button
-              kind="soft"
-              label="Upload a new moment"
-              onPress={() => {
-                dismissPostSendWaiting();
-                clearDraft();
-                setSending(false);
-                setSent(false);
-                setProblem(null);
-              }}
-              accessibilityHint="Clears this confirmation so you can upload a new moment"
-            />
-            <Button
-              kind="soft"
-              label="Send more ripples"
-              onPress={() => {
-                const photoId = travelling?.photoId;
-                dismissPostSendWaiting();
-                if (photoId) {
-                  router.replace({ pathname: "/match", params: { photoId } });
-                }
-              }}
-              accessibilityHint="Opens matching so you can send more Ripples"
-              style={styles.sentSecondBtn}
-            />
-          </Frost>
-        </View>
+        <RippleSentSplash
+          showTodaysTopicHeading
+          onUploadNewMoment={() => {
+            dismissPostSendWaiting();
+            clearDraft();
+            setSending(false);
+            setSent(false);
+            setProblem(null);
+          }}
+          onSendMoreRipples={openMatchForMoreRipples}
+        />
       </Screen>
     );
   }
@@ -573,27 +547,4 @@ const styles = StyleSheet.create({
   missing: { marginTop: space.sm },
   problem: { marginTop: space.md, marginBottom: space.lg, paddingHorizontal: space.lg },
   sentScreen: { flex: 1 },
-  sentBody: {
-    flex: 1,
-    justifyContent: "center",
-    gap: space.md,
-    paddingBottom: space.lg,
-  },
-  sentCard: { alignSelf: "stretch" },
-  sentPad: {
-    alignItems: "center",
-    paddingHorizontal: space.lg,
-    paddingVertical: space.xl,
-    gap: space.sm,
-  },
-  sentTitle: { marginTop: space.md, fontFamily: font.bold },
-  sentTagline: { maxWidth: 300 },
-  sentCaption: { marginTop: space.xs },
-  sentActions: { alignSelf: "stretch" },
-  sentActionsPad: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    gap: space.sm,
-  },
-  sentSecondBtn: { marginTop: 0 },
 });

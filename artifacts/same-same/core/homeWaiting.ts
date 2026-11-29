@@ -1,54 +1,50 @@
 /**
  * Post-send confirmation copy and gates.
  *
- * A travelling Ripple alone must not keep the UI on "Send another" —
- * that state is persisted and would show on every entry. Waiting UI
- * is only for the send that just happened, until the user dismisses it.
+ * Chris (29 Nov): the two-button splash ("Your Ripple is out there" +
+ * Upload a new moment / Send more ripples) is the only waiting chrome —
+ * on the Ripple tab after upload or Match offer. Home never shows the old
+ * one-button "Send another" / "Ripples and Waves arrive in a few days" UI.
  *
- * After Upload moment succeeds, the Ripple tab shows "Your Ripple is out
- * there" (rings + Upload a new moment / Send more ripples). Match is opened
- * from "Send more ripples" or by offering on a later Match visit. Home must
- * not steal that confirmation (rippleOffered keeps Home on normal chrome).
+ * Waiting is only for the send that just happened (`postSendWaiting`),
+ * until the user dismisses it. A travelling Ripple alone must not keep
+ * that chrome on re-entry.
  */
 
-export function shouldShowHomeWaiting(opts: {
+/** Home never hosts post-send waiting — always normal brand + capture CTAs. */
+export function shouldShowHomeWaiting(_opts: {
   hasTravellingRipple: boolean;
   postSendWaiting: boolean;
   sendingAnother: boolean;
-  /** When true, Ripple-sent chrome is on the Ripple tab — Home stays normal. */
   rippleOffered?: boolean;
 }): boolean {
-  if (opts.rippleOffered) return false;
-  return opts.hasTravellingRipple && opts.postSendWaiting && !opts.sendingAnother;
+  return false;
 }
 
-/** Ripple tab: show "Your Ripple is out there" + RippleRings after Match offer. */
+/**
+ * Ripple tab (and any shared splash host): rings + two-button confirmation
+ * after upload or Offer a Ripple. `rippleOffered` is accepted for callers
+ * but no longer required — upload already arms the offered flag.
+ */
 export function shouldShowRippleSentWaiting(opts: {
   hasTravellingRipple: boolean;
   postSendWaiting: boolean;
-  rippleOffered: boolean;
+  rippleOffered?: boolean;
 }): boolean {
-  return opts.hasTravellingRipple && opts.postSendWaiting && opts.rippleOffered;
+  return opts.hasTravellingRipple && opts.postSendWaiting;
 }
 
 export type HomeWaitingCopy = {
   title: string;
   tagline: string;
-  /** Omitted for photo-only — the title already carries the arrival line. */
   caption: string | null;
 };
 
-export function homeWaitingCopy(opts: { rippleOffered: boolean }): HomeWaitingCopy {
-  if (opts.rippleOffered) {
-    return {
-      title: "Your Ripple is out there",
-      tagline: "We'll tell you when someone shares your moment.",
-      caption: "Waves usually arrive within a few days.",
-    };
-  }
+/** Always the two-button splash copy (legacy one-button arrival copy removed). */
+export function homeWaitingCopy(_opts?: { rippleOffered?: boolean }): HomeWaitingCopy {
   return {
-    title: "Ripples and Waves arrive in a few days.",
+    title: "Your Ripple is out there",
     tagline: "We'll tell you when someone shares your moment.",
-    caption: null,
+    caption: "Waves usually arrive within a few days.",
   };
 }

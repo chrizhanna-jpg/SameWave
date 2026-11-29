@@ -15,9 +15,12 @@ test("compose heading is What's the topic? and Upload moment stays", () => {
   assert.doesNotMatch(composeSrc, /missing\.push\("a moment"\)/);
 });
 
-test("Ripple tab mounts RippleRings only for post-send waiting chrome", () => {
-  assert.match(composeSrc, /RippleRings/);
+test("Ripple tab mounts shared RippleSentSplash for post-send waiting chrome", () => {
+  assert.match(composeSrc, /RippleSentSplash/);
   assert.match(composeSrc, /shouldShowRippleSentWaiting|rippleSentWaiting/);
+  const splash = readFileSync(path.join(here, "../components/RippleSentSplash.tsx"), "utf8");
+  assert.match(splash, /RippleRings/);
+  assert.match(splash, /Send more ripples/);
 });
 
 test("Ripple tab uses the same Home lake scene (not deep ocean marks)", () => {
@@ -94,6 +97,6 @@ test("upload stays on Ripple confirmation — does not replace to Match or Home"
   assert.ok(sendBody.indexOf('router.replace("/ripple")') < sendBody.indexOf("clearDraft"));
   assert.doesNotMatch(sendBody, /motion\.rippleSend/);
   assert.match(sendBody, /setTimeout\(\(\) => clearDraft\(\{\s*keepTodaysTopicFlow:\s*true\s*\}\)/);
-  assert.match(composeSrc, /Send more ripples/);
+  assert.match(composeSrc, /onSendMoreRipples|openMatchForMoreRipples/);
   assert.match(composeSrc, /pathname:\s*"\/match"/); // still used by Send more ripples
 });
