@@ -11,6 +11,20 @@ import {
   resolveChallengeThemeId,
   stripThemePrefixes,
 } from "../lib/challengeTheme";
+import { rejectIfNotModerator, requestAuthId } from "../lib/moderator";
+import {
+  moderatorUsernameFromRequest,
+  recordModerationAudit,
+} from "../lib/moderationAuth";
+
+function actorLabel(req: Request): string {
+  return (
+    moderatorUsernameFromRequest(req) ||
+    requestAuthId(req) ||
+    (req.header("x-admin-token") ? "admin-token" : null) ||
+    "moderator"
+  );
+}
 
 const router: IRouter = Router();
 
@@ -326,6 +340,159 @@ router.post("/catalog/dismiss", async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, "catalog dismiss failed");
+    res.status(500).json({ error: "dismiss failed" });
+  }
+});
+
+/**
+ * Topic-suggestion maintenance (Something else → official Topic).
+ * Moderators only (MODERATOR_USER_IDS or X-Admin-Token).
+ * Defaults emoji/musicRef so promote does not need the old admin form fields.
+ */
+const TOPIC_PROMOTE_EMOJI = "✨";
+const TOPIC_PROMOTE_MUSIC = "calm";
+
+// ---- POST /api/catalog/topic-suggestions/promote --------------------------
+// MODERATOR. Body: { label, title?, mergeIntoWord? }.
+// Promote inserts/upserts a theme_catalog row; mergeIntoWord only dismisses.
+router.post("/catalog/topic-suggestions/promote", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const actor = actorLabel(req);
+    const body = (req.body ?? {}) as {
+      label?: unknown;
+      title?: unknown;
+      mergeIntoWord?: unknown;
+    };
+    const label =
+      typeof body.label === "string" ? body.label.trim().replace(/\s+/g, " ") : "";
+    if (!label || label.length > 60) {
+      res.status(400).json({ error: "label required" });
+      return;
+    }
+    const word = normalizeWord(label);
+    if (!word || word.length > 64) {
+      res.status(400).json({ error: "label required" });
+      return;
+    }
+    const mergeInto =
+      typeof body.mergeIntoWord === "string"
+        ? normalizeWord(body.mergeIntoWord)
+        : "";
+
+    // Merge / leave-as-covered: hide from review without creating a new topic.
+    if (mergeInto) {
+      await db
+        .insert(submittedWordDismissedTable)
+        .values({ kind: "theme", word })
+        .onConflictDoNothing({
+          target: [
+            submittedWordDismissedTable.kind,
+            submittedWordDismissedTable.word,
+          ],
+        });
+      recordModerationAudit({
+        username: actor,
+        action: "merge",
+        label,
+        detail: `mergeInto=${mergeInto}`,
+      });
+      res.json({ ok: true, action: "merged", word, mergeInto });
+      return;
+    }
+
+    const title =
+      typeof body.title === "string" && body.title.trim().length > 0
+        ? body.title.trim().slice(0, 80)
+        : label.slice(0, 80);
+
+    const [row] = await db
+      .insert(themeCatalogTable)
+      .values({
+        word,
+        kind: "theme",
+        title,
+        emoji: TOPIC_PROMOTE_EMOJI,
+        musicRef: TOPIC_PROMOTE_MUSIC,
+      })
+      .onConflictDoUpdate({
+        target: [themeCatalogTable.kind, themeCatalogTable.word],
+        set: {
+          title,
+          emoji: TOPIC_PROMOTE_EMOJI,
+          musicRef: TOPIC_PROMOTE_MUSIC,
+          approvedAt: sql`now()`,
+        },
+      })
+      .returning({
+        id: themeCatalogTable.id,
+        word: themeCatalogTable.word,
+        kind: themeCatalogTable.kind,
+        title: themeCatalogTable.title,
+      });
+
+    await db
+      .delete(submittedWordDismissedTable)
+      .where(
+        and(
+          eq(submittedWordDismissedTable.kind, "theme"),
+          eq(submittedWordDismissedTable.word, word),
+        ),
+      );
+
+    recordModerationAudit({
+      username: actor,
+      action: "promote",
+      label: title,
+      detail: `word=${word}`,
+    });
+    res.json({
+      ok: true,
+      action: "promoted",
+      entry: row,
+      topic: {
+        id: word.replace(/[^a-z0-9]+/g, "").slice(0, 32) || word.slice(0, 32),
+        label: title,
+      },
+    });
+  } catch (err) {
+    req.log.error({ err }, "topic suggestion promote failed");
+    res.status(500).json({ error: "promote failed" });
+  }
+});
+
+// ---- POST /api/catalog/topic-suggestions/dismiss --------------------------
+// MODERATOR. Body: { label }. Leave / dismiss without promoting.
+router.post("/catalog/topic-suggestions/dismiss", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const actor = actorLabel(req);
+    const body = (req.body ?? {}) as { label?: unknown };
+    const label =
+      typeof body.label === "string" ? body.label.trim().replace(/\s+/g, " ") : "";
+    const word = normalizeWord(label);
+    if (!word || word.length > 64) {
+      res.status(400).json({ error: "label required" });
+      return;
+    }
+    await db
+      .insert(submittedWordDismissedTable)
+      .values({ kind: "theme", word })
+      .onConflictDoNothing({
+        target: [
+          submittedWordDismissedTable.kind,
+          submittedWordDismissedTable.word,
+        ],
+      });
+    recordModerationAudit({
+      username: actor,
+      action: "dismiss",
+      label,
+      detail: `word=${word}`,
+    });
+    res.json({ ok: true, action: "dismissed", word });
+  } catch (err) {
+    req.log.error({ err }, "topic suggestion dismiss failed");
     res.status(500).json({ error: "dismiss failed" });
   }
 });

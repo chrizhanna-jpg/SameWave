@@ -1,0 +1,454 @@
+/**
+ * Web moderation screen — individual moderator login required.
+ *
+ * URL: https://samewave.onrender.com/moderation
+ * Auth: username + password from MODERATOR_ACCOUNTS (httpOnly session cookie).
+ * Shared admin-token links are not an access model for this page.
+ */
+import type { Request, Response } from "express";
+import { Router, type IRouter } from "express";
+import {
+  clearModeratorSessionCookie,
+  createModeratorSessionToken,
+  listModerationAudit,
+  moderationAuthConfigured,
+  readModeratorSession,
+  recordModerationAudit,
+  setModeratorSessionCookie,
+  verifyModeratorPassword,
+} from "../lib/moderationAuth";
+
+const router: IRouter = Router();
+
+const PAGE = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>SameWave moderation</title>
+  <style>
+    :root {
+      --ink: #14201a; --muted: #5a6b62; --line: #d5ddd7; --soft: #eef3ef;
+      --ok: #1f6b45; --warn: #8a4b12; --danger: #8b1e1e; --accent: #1d4f8c;
+      --bg1: #d8ebe3; --bg2: #c5d9ef;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, var(--bg2), transparent 60%),
+        radial-gradient(900px 500px at 100% 0%, var(--bg1), transparent 55%),
+        linear-gradient(180deg, #f4f7f5 0%, #e7eee9 100%);
+    }
+    header { padding: 28px 20px 12px; max-width: 1100px; margin: 0 auto; }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.03em; }
+    .sub { margin: 8px 0 0; color: var(--muted); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; }
+    main { max-width: 1100px; margin: 0 auto; padding: 12px 20px 64px; display: grid; gap: 16px; }
+    .gate, .panel { background: #ffffffcc; backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+    .gate { max-width: 420px; }
+    label { display: block; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    input { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 16px; background: #fff; color: var(--ink); margin-bottom: 12px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    button { appearance: none; border: 0; border-radius: 999px; padding: 10px 16px; font: 600 14px ui-sans-serif, system-ui, sans-serif; cursor: pointer; background: var(--accent); color: #fff; }
+    button.soft { background: var(--soft); color: var(--ink); }
+    button.danger { background: #f3e0e0; color: var(--danger); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; color: var(--muted); }
+    .status.err { color: var(--danger); } .status.ok { color: var(--ok); }
+    .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 16px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    h2 { margin: 0 0 12px; font-size: 22px; letter-spacing: -0.02em; }
+    .meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--soft); font-size: 12px; }
+    .pill.suggest { background: #fff4df; color: var(--warn); }
+    .pill.new { background: #1d4f8c; color: #fff; font-weight: 700; letter-spacing: 0.04em; }
+    .card-list { display: grid; gap: 10px; }
+    .item { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: #fff; }
+    .item.newish { border-color: #1d4f8c55; box-shadow: inset 3px 0 0 #1d4f8c; }
+    .item strong { font-size: 16px; }
+    .item .hint { color: var(--muted); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; margin-top: 4px; }
+    .hidden { display: none !important; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .panel.new-posts { border-color: #1d4f8c44; }
+    .filter-row button.active { background: var(--ink); color: #fff; }
+    tr.fresh td { background: #eef5ff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SameWave moderation</h1>
+    <p class="sub">Individual moderator login required. Near-real-time activity (8s poll). Country-level only — no GPS. Every promote / leave is audited.</p>
+  </header>
+  <main>
+    <section id="gate" class="gate">
+      <label for="username">Moderator username</label>
+      <input id="username" type="text" autocomplete="username" />
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" />
+      <div class="row">
+        <button id="login" type="button">Sign in</button>
+        <span id="gateStatus" class="status"></span>
+      </div>
+      <p class="sub" style="margin-top:14px">Each moderator has their own account. There is no shared link or shared password.</p>
+    </section>
+
+    <section id="dash" class="hidden">
+      <div class="meta">
+        <span id="liveStatus" class="status">Connecting…</span>
+        <div class="row">
+          <span id="who" class="status"></span>
+          <button id="refresh" class="soft" type="button">Refresh now</button>
+          <button id="logout" class="danger" type="button">Sign out</button>
+        </div>
+      </div>
+
+      <section class="panel new-posts">
+        <div class="meta" style="margin-bottom:8px">
+          <h2 style="margin:0">New posts</h2>
+          <div class="row filter-row">
+            <button type="button" class="soft active" data-filter="new" id="filterNew">New (30m)</button>
+            <button type="button" class="soft" data-filter="hour" id="filterHour">Last hour</button>
+            <button type="button" class="soft" data-filter="all" id="filterAll">All recent</button>
+          </div>
+        </div>
+        <p class="sub" id="newPostsMeta">Fresh uploads appear here first — recent-first with a clear New cue.</p>
+        <div id="newPosts" class="card-list"></div>
+      </section>
+
+      <div class="grid">
+        <section class="panel">
+          <h2>Topic suggestions</h2>
+          <p class="sub" id="suggestMeta">Something else free-text waiting for promote / leave.</p>
+          <div id="suggestions" class="card-list"></div>
+          <h2 style="margin-top:22px">Audit log</h2>
+          <div style="overflow:auto">
+            <table>
+              <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Topic</th></tr></thead>
+              <tbody id="audit"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Active users</h2>
+          <p class="sub">Who has posted in the last 7 days (home country).</p>
+          <div style="overflow:auto">
+            <table>
+              <thead><tr><th>User</th><th>Home</th><th>Last post</th><th>Posts</th></tr></thead>
+              <tbody id="users"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <script>
+    const gate = document.getElementById("gate");
+    const dash = document.getElementById("dash");
+    const gateStatus = document.getElementById("gateStatus");
+    const liveStatus = document.getElementById("liveStatus");
+    const who = document.getElementById("who");
+    const suggestionsEl = document.getElementById("suggestions");
+    const newPostsEl = document.getElementById("newPosts");
+    const newPostsMeta = document.getElementById("newPostsMeta");
+    const usersEl = document.getElementById("users");
+    const auditEl = document.getElementById("audit");
+    const suggestMeta = document.getElementById("suggestMeta");
+    let timer = null;
+    let busy = false;
+    let me = null;
+    let postFilter = "new";
+    let latestPosts = [];
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function when(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return esc(iso);
+      return d.toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
+    }
+    function country(code) { return code ? esc(String(code).toUpperCase()) : "—"; }
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        credentials: "same-origin",
+        ...options,
+        headers: { Accept: "application/json", "Content-Type": "application/json", ...(options.headers || {}) },
+      });
+      let body = {};
+      try { body = await res.json(); } catch {}
+      if (!res.ok) {
+        const err = new Error(body.error || ("HTTP " + res.status));
+        err.status = res.status;
+        throw err;
+      }
+      return body;
+    }
+
+    async function login() {
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      gateStatus.textContent = "Signing in…";
+      gateStatus.className = "status";
+      try {
+        const body = await api("/api/moderation/login", {
+          method: "POST",
+          body: JSON.stringify({ username, password }),
+        });
+        me = body.username;
+        document.getElementById("password").value = "";
+        showDash();
+        await refresh();
+      } catch (e) {
+        gateStatus.textContent = e.message || "Sign-in failed";
+        gateStatus.className = "status err";
+      }
+    }
+
+    async function logout() {
+      try { await api("/api/moderation/logout", { method: "POST", body: "{}" }); } catch {}
+      if (timer) clearInterval(timer);
+      timer = null;
+      me = null;
+      dash.classList.add("hidden");
+      gate.classList.remove("hidden");
+      gateStatus.textContent = "Signed out.";
+      gateStatus.className = "status";
+    }
+
+    function showDash() {
+      gate.classList.add("hidden");
+      dash.classList.remove("hidden");
+      who.textContent = me ? ("Signed in as " + me) : "";
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => { if (!busy) refresh().catch(() => {}); }, 8000);
+    }
+
+    async function promote(label) {
+      busy = true;
+      try {
+        await api("/api/catalog/topic-suggestions/promote", { method: "POST", body: JSON.stringify({ label }) });
+        await refresh();
+      } catch (e) {
+        liveStatus.textContent = e.message || "Promote failed";
+        liveStatus.className = "status err";
+      } finally { busy = false; }
+    }
+
+    async function leave(label) {
+      busy = true;
+      try {
+        await api("/api/catalog/topic-suggestions/dismiss", { method: "POST", body: JSON.stringify({ label }) });
+        await refresh();
+      } catch (e) {
+        liveStatus.textContent = e.message || "Leave failed";
+        liveStatus.className = "status err";
+      } finally { busy = false; }
+    }
+
+    function renderSuggestions(rows) {
+      if (!rows.length) {
+        suggestionsEl.innerHTML = '<div class="item"><strong>Queue clear</strong><div class="hint">No pending Something else suggestions.</div></div>';
+        suggestMeta.textContent = "No pending suggestions.";
+        return;
+      }
+      suggestMeta.textContent = rows.length + " pending · newest activity first";
+      suggestionsEl.innerHTML = rows.map((r) => {
+        const label = esc(r.label || r.sample || r.word);
+        const raw = JSON.stringify(r.label || r.sample || r.word);
+        return '<div class="item"><strong>' + label + '</strong>'
+          + '<div class="hint">' + esc(r.count) + ' send' + (r.count === 1 ? '' : 's')
+          + (r.lastAt ? ' · last ' + when(r.lastAt) : '')
+          + (r.homeCountries && r.homeCountries.length ? ' · homes ' + esc(r.homeCountries.join(", ")) : '')
+          + '</div><div class="row">'
+          + '<button type="button" data-promote=' + raw + '>Promote</button>'
+          + '<button type="button" class="soft" data-leave=' + raw + '>Leave</button>'
+          + '</div></div>';
+      }).join("");
+      suggestionsEl.querySelectorAll("[data-promote]").forEach((btn) => {
+        btn.addEventListener("click", () => promote(JSON.parse(btn.getAttribute("data-promote"))));
+      });
+      suggestionsEl.querySelectorAll("[data-leave]").forEach((btn) => {
+        btn.addEventListener("click", () => leave(JSON.parse(btn.getAttribute("data-leave"))));
+      });
+    }
+
+    function ageMs(iso) {
+      const t = new Date(iso).getTime();
+      return Number.isNaN(t) ? Infinity : Date.now() - t;
+    }
+    function ageLabel(iso) {
+      const ms = ageMs(iso);
+      if (!Number.isFinite(ms)) return "";
+      const m = Math.floor(ms / 60000);
+      if (m < 1) return "just now";
+      if (m < 60) return m + "m ago";
+      const h = Math.floor(m / 60);
+      if (h < 24) return h + "h ago";
+      return Math.floor(h / 24) + "d ago";
+    }
+    function isFresh(iso, windowMs) {
+      return ageMs(iso) <= windowMs;
+    }
+    function renderNewPosts() {
+      const windowMs = postFilter === "new" ? 30 * 60 * 1000
+        : postFilter === "hour" ? 60 * 60 * 1000
+        : Infinity;
+      const rows = (latestPosts || []).filter((p) => isFresh(p.createdAt, windowMs));
+      const freshCount = (latestPosts || []).filter((p) => isFresh(p.createdAt, 30 * 60 * 1000)).length;
+      newPostsMeta.textContent = freshCount
+        ? (freshCount + " post" + (freshCount === 1 ? "" : "s") + " in the last 30 minutes · showing " + (postFilter === "new" ? "New (30m)" : postFilter === "hour" ? "Last hour" : "All recent"))
+        : "No posts in the last 30 minutes — widen the filter or wait for the next poll.";
+      if (!rows.length) {
+        newPostsEl.innerHTML = '<div class="item"><strong>No posts in this window</strong><div class="hint">Try Last hour or All recent.</div></div>';
+        return;
+      }
+      newPostsEl.innerHTML = rows.map((p) => {
+        const theme = p.theme || "";
+        const isSuggest = /^s:/i.test(theme);
+        const topic = isSuggest ? theme.slice(2) : (theme || "Untitled moment");
+        const fresh = isFresh(p.createdAt, 30 * 60 * 1000);
+        const where = [
+          p.homeCountry ? ("home " + country(p.homeCountry)) : null,
+          p.captureCountry ? ("capture " + country(p.captureCountry)) : null,
+        ].filter(Boolean).join(" · ") || "—";
+        return '<div class="item' + (fresh ? " newish" : "") + '">'
+          + (fresh ? '<span class="pill new">NEW</span> ' : "")
+          + "<strong>" + esc(topic) + "</strong>"
+          + (isSuggest ? ' <span class="pill suggest">Something else</span>' : "")
+          + '<div class="hint">' + esc(ageLabel(p.createdAt)) + " · " + when(p.createdAt)
+          + ' · <span class="mono">' + esc(p.userLabel) + "</span> · " + where
+          + (p.emotion ? " · " + esc(p.emotion) : "")
+          + "</div></div>";
+      }).join("");
+    }
+
+    function renderUsers(users) {
+      usersEl.innerHTML = (users || []).map((u) =>
+        "<tr><td class='mono'>" + esc(u.userLabel) + "</td><td>" + country(u.homeCountry)
+        + "</td><td>" + when(u.lastPostAt) + "</td><td>" + esc(u.postCount) + "</td></tr>"
+      ).join("") || '<tr><td colspan="4">No active users in window.</td></tr>';
+    }
+
+    function renderAudit(rows) {
+      auditEl.innerHTML = (rows || []).map((a) =>
+        "<tr><td>" + when(a.at) + "</td><td>" + esc(a.username)
+        + "</td><td>" + esc(a.action) + "</td><td>" + esc(a.label || a.detail || "—") + "</td></tr>"
+      ).join("") || '<tr><td colspan="4">No actions yet this process.</td></tr>';
+    }
+
+    async function refresh() {
+      liveStatus.textContent = "Refreshing…";
+      liveStatus.className = "status";
+      const [activity, suggestions, audit] = await Promise.all([
+        api("/api/admin/activity"),
+        api("/api/admin/topic-suggestions"),
+        api("/api/moderation/audit"),
+      ]);
+      latestPosts = activity.posts || [];
+      renderNewPosts();
+      renderUsers(activity.users || []);
+      renderSuggestions(suggestions.suggestions || []);
+      renderAudit(audit.entries || []);
+      liveStatus.textContent = "Updated " + when(activity.fetchedAt || new Date().toISOString()) + " · auto-refresh 8s";
+      liveStatus.className = "status ok";
+    }
+
+    document.getElementById("login").addEventListener("click", () => login());
+    document.getElementById("logout").addEventListener("click", () => logout());
+    document.getElementById("refresh").addEventListener("click", () => refresh().catch((e) => {
+      if (e.status === 401 || e.status === 403) logout();
+      liveStatus.textContent = e.message || "Refresh failed";
+      liveStatus.className = "status err";
+    }));
+    document.getElementById("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+    document.querySelectorAll("[data-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        postFilter = btn.getAttribute("data-filter") || "new";
+        document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderNewPosts();
+      });
+    });
+
+    api("/api/moderation/me").then((body) => {
+      if (body && body.username) {
+        me = body.username;
+        showDash();
+        return refresh();
+      }
+    }).catch(() => {});
+  </script>
+</body>
+</html>`;
+
+export function sendModerationPage(_req: Request, res: Response): void {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  res.type("html").send(PAGE);
+}
+
+// HTML shell is public; data APIs require an authenticated moderator session.
+router.get("/moderation", sendModerationPage);
+
+router.get("/moderation/me", (req, res) => {
+  const session = readModeratorSession(req);
+  if (!session) {
+    res.status(401).json({ error: "authentication required" });
+    return;
+  }
+  res.json({ username: session.username, configured: moderationAuthConfigured() });
+});
+
+router.post("/moderation/login", (req, res) => {
+  if (!moderationAuthConfigured()) {
+    res.status(503).json({
+      error:
+        "moderator logins are not configured (set MODERATOR_ACCOUNTS and MODERATION_SESSION_SECRET)",
+    });
+    return;
+  }
+  const body = (req.body ?? {}) as { username?: unknown; password?: unknown };
+  const username = typeof body.username === "string" ? body.username : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const account = verifyModeratorPassword(username, password);
+  if (!account) {
+    res.status(401).json({ error: "invalid username or password" });
+    return;
+  }
+  const token = createModeratorSessionToken(account.username);
+  if (!token) {
+    res.status(503).json({ error: "session secret missing" });
+    return;
+  }
+  setModeratorSessionCookie(res, token);
+  recordModerationAudit({ username: account.username, action: "login" });
+  res.json({ ok: true, username: account.username });
+});
+
+router.post("/moderation/logout", (req, res) => {
+  const session = readModeratorSession(req);
+  if (session) {
+    recordModerationAudit({ username: session.username, action: "logout" });
+  }
+  clearModeratorSessionCookie(res);
+  res.json({ ok: true });
+});
+
+router.get("/moderation/audit", (req, res) => {
+  const session = readModeratorSession(req);
+  if (!session) {
+    res.status(401).json({ error: "authentication required" });
+    return;
+  }
+  res.set("Cache-Control", "private, no-store");
+  res.json({ entries: listModerationAudit(80), fetchedAt: new Date().toISOString() });
+});
+
+export default router;

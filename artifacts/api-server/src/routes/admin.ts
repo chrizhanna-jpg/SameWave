@@ -1,24 +1,15 @@
-import { Router, type IRouter, type Request, type Response } from "express";
+import { Router, type IRouter } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { imageTelemetryTotals } from "./telemetry";
+import { rejectIfNotModerator } from "../lib/moderator";
 
 const router: IRouter = Router();
 
-function rejectIfNotAdmin(req: Request, res: Response): boolean {
-  const adminToken = process.env.BACKFILL_ADMIN_TOKEN;
-  const provided = req.header("x-admin-token");
-  if (!adminToken || !provided || provided !== adminToken) {
-    res.status(403).json({ error: "forbidden" });
-    return true;
-  }
-  return false;
-}
-
 // ---- GET /api/admin/stats -------------------------------------------------
-// Platform totals for the hidden mobile admin screen (owner token).
+// Platform totals. Moderator session (or allowlisted / break-glass paths).
 router.get("/admin/stats", async (req, res) => {
-  if (rejectIfNotAdmin(req, res)) return;
+  if (await rejectIfNotModerator(req, res)) return;
   try {
     const userRows = await db.execute(sql`
       SELECT
@@ -112,6 +103,160 @@ router.get("/admin/stats", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "admin stats failed");
     res.status(500).json({ error: "admin stats failed" });
+  }
+});
+
+function shortUserLabel(userId: string): string {
+  const id = String(userId || "");
+  if (id.length <= 10) return id;
+  return `${id.slice(0, 6)}…${id.slice(-4)}`;
+}
+
+// ---- GET /api/admin/activity ----------------------------------------------
+// Near-real-time posts + active users (country-level only). Moderators only.
+router.get("/admin/activity", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const postRows = await db.execute(sql`
+      SELECT
+        p.id AS photo_id,
+        p.user_id AS user_id,
+        p.theme AS theme,
+        p.emotion AS emotion,
+        p.created_at AS created_at,
+        p.country_code AS post_country,
+        p.capture_country_code AS capture_country,
+        u.country_code AS home_country
+      FROM photos p
+      JOIN users u ON u.id = p.user_id
+      WHERE p.status = 'active'
+        AND p.id NOT LIKE 'stock_%'
+        AND p.id NOT LIKE 'atlas_global_seed_%'
+        AND p.user_id NOT LIKE 'stock_%'
+        AND p.user_id NOT LIKE 'atlas_global_seed_%'
+      ORDER BY p.created_at DESC
+      LIMIT 60
+    `);
+
+    const userRows = await db.execute(sql`
+      SELECT
+        u.id AS user_id,
+        u.country_code AS home_country,
+        max(p.created_at) AS last_post_at,
+        count(*)::int AS post_count
+      FROM photos p
+      JOIN users u ON u.id = p.user_id
+      WHERE p.status = 'active'
+        AND p.created_at > now() - interval '7 days'
+        AND p.id NOT LIKE 'stock_%'
+        AND p.id NOT LIKE 'atlas_global_seed_%'
+        AND p.user_id NOT LIKE 'stock_%'
+        AND p.user_id NOT LIKE 'atlas_global_seed_%'
+      GROUP BY u.id, u.country_code
+      ORDER BY last_post_at DESC
+      LIMIT 40
+    `);
+
+    const posts = postRows.rows.map((raw) => {
+      const r = raw as Record<string, unknown>;
+      return {
+        photoId: String(r.photo_id ?? ""),
+        userLabel: shortUserLabel(String(r.user_id ?? "")),
+        theme: String(r.theme ?? ""),
+        emotion: r.emotion ? String(r.emotion) : null,
+        createdAt:
+          r.created_at instanceof Date
+            ? r.created_at.toISOString()
+            : String(r.created_at ?? ""),
+        homeCountry: r.home_country ? String(r.home_country) : null,
+        captureCountry: r.capture_country ? String(r.capture_country) : null,
+        postCountry: r.post_country ? String(r.post_country) : null,
+      };
+    });
+
+    const users = userRows.rows.map((raw) => {
+      const r = raw as Record<string, unknown>;
+      return {
+        userLabel: shortUserLabel(String(r.user_id ?? "")),
+        homeCountry: r.home_country ? String(r.home_country) : null,
+        lastPostAt:
+          r.last_post_at instanceof Date
+            ? r.last_post_at.toISOString()
+            : String(r.last_post_at ?? ""),
+        postCount: Number(r.post_count ?? 0),
+      };
+    });
+
+    res.set("Cache-Control", "private, no-store");
+    res.json({ posts, users, fetchedAt: new Date().toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "admin activity failed");
+    res.status(500).json({ error: "activity failed" });
+  }
+});
+
+// ---- GET /api/admin/topic-suggestions -------------------------------------
+// Aggregated Something else themes (`s:…`) not yet approved/dismissed.
+router.get("/admin/topic-suggestions", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const rows = await db.execute(sql`
+      SELECT
+        p.theme AS theme,
+        count(*)::int AS count,
+        max(p.created_at) AS last_at,
+        array_remove(array_agg(DISTINCT u.country_code), NULL) AS home_countries
+      FROM photos p
+      JOIN users u ON u.id = p.user_id
+      WHERE p.status = 'active'
+        AND lower(trim(p.theme)) LIKE 's:%'
+        AND p.id NOT LIKE 'stock_%'
+        AND p.id NOT LIKE 'atlas_global_seed_%'
+      GROUP BY p.theme
+      ORDER BY last_at DESC
+      LIMIT 100
+    `);
+
+    const approved = await db.execute(sql`
+      SELECT word FROM theme_catalog WHERE kind = 'theme'
+    `);
+    const dismissed = await db.execute(sql`
+      SELECT word FROM submitted_word_dismissed WHERE kind = 'theme'
+    `);
+    const excluded = new Set<string>([
+      ...approved.rows.map((r) => String((r as Record<string, unknown>).word ?? "")),
+      ...dismissed.rows.map((r) => String((r as Record<string, unknown>).word ?? "")),
+    ]);
+
+    const suggestions = rows.rows
+      .map((raw) => {
+        const r = raw as Record<string, unknown>;
+        const theme = String(r.theme ?? "").trim();
+        const label = theme.toLowerCase().startsWith("s:")
+          ? theme.slice(2).trim()
+          : theme;
+        const word = label.toLowerCase();
+        return {
+          theme,
+          label,
+          word,
+          count: Number(r.count ?? 0),
+          lastAt:
+            r.last_at instanceof Date
+              ? r.last_at.toISOString()
+              : String(r.last_at ?? ""),
+          homeCountries: Array.isArray(r.home_countries)
+            ? (r.home_countries as unknown[]).map(String).filter(Boolean)
+            : [],
+        };
+      })
+      .filter((s) => s.label && !excluded.has(s.word));
+
+    res.set("Cache-Control", "private, no-store");
+    res.json({ suggestions, fetchedAt: new Date().toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "admin topic suggestions failed");
+    res.status(500).json({ error: "topic suggestions failed" });
   }
 });
 

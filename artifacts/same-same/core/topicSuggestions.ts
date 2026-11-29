@@ -3,12 +3,20 @@
  *
  * Free-text "Something else" entries are queued here (and on the server as
  * theme `s:…` when upload reaches the API). They never participate in
- * matching until promoted. Promoted topics merge into the client Topic list
- * for this device; a full admin catalog approve remains available when an
- * admin token is configured.
+ * matching until promoted.
+ *
+ * Promote / merge / leave are moderators-only: requireTopicModerator() plus
+ * POST /api/catalog/topic-suggestions/* which re-checks on the server.
+ * UI_SHOTS builds may promote locally without the network.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { apiOrigin } from "@/config/env";
+import {
+  moderatorRequestHeaders,
+  requireTopicModerator,
+} from "@/core/moderator";
+import { uiShotsBuildEnabled } from "@/core/uiShots";
 import {
   TOPIC_SUGGESTION_PREFIX,
   setPromotedTopicsCache,
@@ -95,29 +103,85 @@ export async function enqueueTopicSuggestion(rawLabel: string): Promise<TopicSug
   return row;
 }
 
-export async function dismissTopicSuggestion(id: string): Promise<void> {
+async function removeFromQueue(id: string): Promise<void> {
   const rows = await loadTopicSuggestionQueue();
   queueCache = rows.filter((r) => r.id !== id);
   await writeJson(QUEUE_KEY, queueCache);
   publish();
 }
 
+type ModeratorCallOptions = {
+  getToken?: (opts?: { fresh?: boolean }) => Promise<string | null>;
+};
+
+async function postModeratorCatalog(
+  path: "/catalog/topic-suggestions/promote" | "/catalog/topic-suggestions/dismiss",
+  body: Record<string, unknown>,
+  options?: ModeratorCallOptions,
+): Promise<Record<string, unknown>> {
+  const bearer = options?.getToken ? await options.getToken() : null;
+  const origin = apiOrigin().replace(/\/+$/, "");
+  const headers = await moderatorRequestHeaders(bearer);
+  const response = await fetch(`${origin}/api${path}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  let payload: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = await response.json();
+    if (parsed && typeof parsed === "object") payload = parsed as Record<string, unknown>;
+  } catch {
+    /* empty */
+  }
+  if (response.status === 403) {
+    throw new Error("Only moderators can review topic suggestions");
+  }
+  if (!response.ok) {
+    const message =
+      typeof payload.error === "string" ? payload.error : `HTTP ${response.status}`;
+    throw new Error(message);
+  }
+  return payload;
+}
+
 /**
- * Promote a suggestion into the official-on-device Topic list and remove it
- * from the queue. Merging into an existing official id is handled by the
- * caller passing `mergeInto`.
+ * Promote is intentionally unavailable in the app UI.
+ * Chris (29 Nov): use the web moderation screen. This function still
+ * refuses unless a moderator session can satisfy the server check — and
+ * the Account review controls are removed so regular users have no path.
  */
 export async function promoteTopicSuggestion(
   id: string,
-  options?: { mergeInto?: Topic | null; title?: string },
+  options?: {
+    mergeInto?: Topic | null;
+    title?: string;
+    getToken?: (opts?: { fresh?: boolean }) => Promise<string | null>;
+  },
 ): Promise<Topic | null> {
+  if (!uiShotsBuildEnabled()) {
+    await requireTopicModerator({ getToken: options?.getToken });
+  }
+
   const rows = await loadTopicSuggestionQueue();
   const row = rows.find((r) => r.id === id);
   const label = options?.title?.trim() || row?.label || topicSuggestionLabel(id) || "";
   if (!label) return null;
 
+  if (!uiShotsBuildEnabled()) {
+    await postModeratorCatalog(
+      "/catalog/topic-suggestions/promote",
+      {
+        label,
+        ...(options?.title ? { title: options.title } : {}),
+        ...(options?.mergeInto ? { mergeIntoWord: options.mergeInto.id } : {}),
+      },
+      { getToken: options?.getToken },
+    );
+  }
+
   if (options?.mergeInto) {
-    await dismissTopicSuggestion(id);
+    await removeFromQueue(id);
     return options.mergeInto;
   }
 
@@ -138,7 +202,29 @@ export async function promoteTopicSuggestion(
     setPromotedTopicsCache(promoted);
     await writeJson(PROMOTED_KEY, promoted);
   }
-  await dismissTopicSuggestion(id);
+  await removeFromQueue(id);
   publish();
   return topic;
+}
+
+/** Leave / dismiss a suggestion. Moderators only. */
+export async function dismissTopicSuggestion(
+  id: string,
+  options?: ModeratorCallOptions & { label?: string },
+): Promise<void> {
+  await requireTopicModerator({ getToken: options?.getToken });
+
+  const rows = await loadTopicSuggestionQueue();
+  const row = rows.find((r) => r.id === id);
+  const label = options?.label?.trim() || row?.label || topicSuggestionLabel(id) || "";
+
+  if (!uiShotsBuildEnabled() && label) {
+    await postModeratorCatalog(
+      "/catalog/topic-suggestions/dismiss",
+      { label },
+      { getToken: options?.getToken },
+    );
+  }
+
+  await removeFromQueue(id);
 }

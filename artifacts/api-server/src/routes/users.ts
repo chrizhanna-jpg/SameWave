@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import { deleteUserAccount } from "../lib/deleteAccount";
+import { isModeratorAuthId } from "../lib/moderator";
 import { resolveUserFromRequest } from "../lib/users";
 
 const router: IRouter = Router();
@@ -19,7 +20,11 @@ router.get("/users/me", async (req, res) => {
       .from(usersTable)
       .where(eq(usersTable.id, user.id))
       .limit(1);
-    res.json({ countryCode: rows[0]?.countryCode ?? null });
+    res.json({
+      countryCode: rows[0]?.countryCode ?? null,
+      // Topic-suggestion promote/merge/leave — Clerk id must be in MODERATOR_USER_IDS.
+      isModerator: isModeratorAuthId(user.authId),
+    });
   } catch (err) {
     console.error("[GET /api/users/me]", err);
     res.status(500).json({ error: "failed to load profile" });
