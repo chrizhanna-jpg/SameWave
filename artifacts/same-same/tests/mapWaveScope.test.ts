@@ -38,3 +38,12 @@ test("Map thread color distinguishes my Waves vs others", () => {
   assert.match(worldMap, /ownedByMe: mineWaveIdSet\.has\(wave\.id\)/);
   assert.match(worldMap, /stroke=\{line\.ownedByMe \? colors\.waveMineLine : colors\.waveOtherLine\}/);
 });
+
+test("Map can zoom out to full-world fit while preserving existing gesture model", () => {
+  assert.match(worldMap, /const minScale = useMemo/);
+  assert.match(worldMap, /const fitX = box\.width \/ map\.width/);
+  assert.match(worldMap, /const fitY = box\.height \/ map\.height/);
+  assert.match(worldMap, /return Math\.max\(0\.2, Math\.min\(MIN_SCALE, fitWorld\)\)/);
+  assert.match(worldMap, /\{ minScale, maxScale: MAX_SCALE \}/);
+  assert.match(worldMap, /minScale,\s*maxScale:\s*5/);
+});

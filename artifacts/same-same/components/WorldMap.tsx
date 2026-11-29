@@ -162,6 +162,19 @@ export function WorldMap({
     };
   }, [box]);
 
+  /**
+   * Allow pinch-zooming out far enough to frame the whole world on tall screens.
+   * We keep the existing zoom-in ceiling/gesture model unchanged.
+   */
+  const minScale = useMemo(() => {
+    if (!map || !box) return MIN_SCALE;
+    const fitX = box.width / map.width;
+    const fitY = box.height / map.height;
+    // WORLD_ASPECT > phone aspect, so fitX usually governs. Keep a tiny floor.
+    const fitWorld = Math.min(fitX, fitY);
+    return Math.max(0.2, Math.min(MIN_SCALE, fitWorld));
+  }, [map, box]);
+
   const scale = useRef(new Animated.Value(1)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
@@ -306,7 +319,7 @@ export function WorldMap({
         maxX: points[0]!.x + 20,
         maxY: points[0]!.y + 20,
       };
-      const floor = Math.max(live.current.scale * minScaleBump, MIN_SCALE);
+      const floor = Math.max(live.current.scale * minScaleBump, minScale);
       const next = frameTransform(bounds, box, {
         padding: 56,
         minScale: Math.min(MAX_SCALE, floor),
@@ -315,7 +328,7 @@ export function WorldMap({
       const clamped = clampPan(next.scale, next.x, next.y);
       commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
     },
-    [map, box, clampPan, commitView],
+    [map, box, clampPan, commitView, minScale],
   );
 
   // Frame the first view on the local wave cluster (Europe when home is GB).
@@ -346,7 +359,7 @@ export function WorldMap({
     if (bounds) {
       next = frameTransform(bounds, box, {
         padding: 48,
-        minScale: MIN_SCALE,
+        minScale,
         maxScale: 5,
       });
     } else {
@@ -360,7 +373,7 @@ export function WorldMap({
     }
     const clamped = clampPan(next.scale, next.x, next.y);
     commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
-  }, [map, box, waves, waveInputs, homeCountry, clampPan, commitView]);
+  }, [map, box, waves, waveInputs, homeCountry, clampPan, commitView, minScale]);
 
   const onPinchGestureEvent = useCallback(
     (event: PinchGestureHandlerGestureEvent) => {
@@ -369,7 +382,7 @@ export function WorldMap({
         live.current,
         pinchPrev.current,
         { pinchScale, focalX, focalY, numberOfPointers },
-        { minScale: MIN_SCALE, maxScale: MAX_SCALE },
+        { minScale, maxScale: MAX_SCALE },
       );
       if (!stepped.applied) return;
       pinchPrev.current = stepped.prev;
@@ -377,7 +390,7 @@ export function WorldMap({
       // Animated only — no React setState (avoids SVG/cluster flicker).
       applyLiveTransform({ scale: stepped.live.scale, x: pan.x, y: pan.y });
     },
-    [clampPan, applyLiveTransform],
+    [clampPan, applyLiveTransform, minScale],
   );
 
   const onPinchStateChange = useCallback(
