@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
+  Modal,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 
+import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { Photo } from "@/components/Photo";
@@ -119,6 +120,7 @@ export default function WavesScreen() {
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
   const [theyInCaught, setTheyInCaught] = useState(() => peekSampleTheyWavedInCaught());
+  const [sectionHelp, setSectionHelp] = useState<"make" | "caught" | null>(null);
 
   useEffect(() => {
     if (!testPhotosBuildEnabled()) {
@@ -236,16 +238,18 @@ export default function WavesScreen() {
   const makeWaveTitle = `Make a wave (${makeWaveCount})`;
   const wavesCaughtTitle = `Waves caught (${wavesCaughtCount})`;
 
-  const showMakeAWaveHelp = () => {
-    Alert.alert(MAKE_A_WAVE_HELP_TITLE, MAKE_A_WAVE_HELP_BODY, [
-      { text: WAVES_SECTION_HELP_CLOSE, style: "cancel" },
-    ]);
-  };
-  const showWavesCaughtHelp = () => {
-    Alert.alert(WAVES_CAUGHT_HELP_TITLE, WAVES_CAUGHT_HELP_BODY, [
-      { text: WAVES_SECTION_HELP_CLOSE, style: "cancel" },
-    ]);
-  };
+  const helpTitle =
+    sectionHelp === "make"
+      ? MAKE_A_WAVE_HELP_TITLE
+      : sectionHelp === "caught"
+        ? WAVES_CAUGHT_HELP_TITLE
+        : "";
+  const helpBody =
+    sectionHelp === "make"
+      ? MAKE_A_WAVE_HELP_BODY
+      : sectionHelp === "caught"
+        ? WAVES_CAUGHT_HELP_BODY
+        : "";
 
   return (
     <Screen
@@ -259,7 +263,7 @@ export default function WavesScreen() {
           title={makeWaveTitle}
           titleStyle={styles.ripplesHeading}
           showMark={false}
-          onHelp={showMakeAWaveHelp}
+          onHelp={() => setSectionHelp("make")}
           helpAccessibilityLabel="About Make a wave"
         />
 
@@ -326,7 +330,7 @@ export default function WavesScreen() {
           title={wavesCaughtTitle}
           titleStyle={styles.wavesHeading}
           showMark
-          onHelp={showWavesCaughtHelp}
+          onHelp={() => setSectionHelp("caught")}
           helpAccessibilityLabel="About Waves caught"
         />
 
@@ -395,6 +399,38 @@ export default function WavesScreen() {
           </PairRow>
         )}
       </View>
+
+      <Modal
+        visible={sectionHelp !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSectionHelp(null)}
+      >
+        <View style={styles.helpScrim}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setSectionHelp(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss help"
+          />
+          <View style={styles.helpCardWrap} accessibilityViewIsModal>
+            <Frost kind="card" intensity={80} contentStyle={styles.helpPad}>
+              <Txt variant="heading" style={styles.helpTitle}>
+                {helpTitle}
+              </Txt>
+              <Txt tone="secondary" style={styles.helpBody}>
+                {helpBody}
+              </Txt>
+              <Button
+                kind="soft"
+                label={WAVES_SECTION_HELP_CLOSE}
+                onPress={() => setSectionHelp(null)}
+                style={styles.helpClose}
+              />
+            </Frost>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -652,6 +688,26 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexShrink: 0,
   },
+  helpScrim: {
+    flex: 1,
+    backgroundColor: colors.overlayDark,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: space.lg,
+  },
+  helpCardWrap: {
+    width: "100%",
+    maxWidth: 360,
+  },
+  helpPad: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.lg,
+    gap: space.sm,
+    backgroundColor: colors.background,
+  },
+  helpTitle: { marginBottom: 0 },
+  helpBody: { marginBottom: space.sm },
+  helpClose: { alignSelf: "stretch", marginTop: space.sm },
   ripplesHeading: { color: colors.rippleHeading },
   wavesHeading: { color: colors.waveHeading },
   rowWrap: { flex: 1, alignSelf: "stretch", minHeight: 0 },

@@ -25,14 +25,14 @@ test("Make a wave and Waves caught help copy matches Chris wording", () => {
   assert.match(wavesSrc, /WAVES_SECTION_HELP_CLOSE = "Close"/);
 });
 
-test("each Waves section heading has an accessible help button", () => {
+test("each Waves section heading has an accessible help button and modal", () => {
   assert.match(wavesSrc, /helpAccessibilityLabel="About Make a wave"/);
   assert.match(wavesSrc, /helpAccessibilityLabel="About Waves caught"/);
   assert.match(wavesSrc, /accessibilityLabel=\{helpAccessibilityLabel\}/);
-  assert.match(wavesSrc, /onHelp=\{showMakeAWaveHelp\}/);
-  assert.match(wavesSrc, /onHelp=\{showWavesCaughtHelp\}/);
-  assert.match(wavesSrc, /Alert\.alert\(MAKE_A_WAVE_HELP_TITLE/);
-  assert.match(wavesSrc, /Alert\.alert\(WAVES_CAUGHT_HELP_TITLE/);
+  assert.match(wavesSrc, /setSectionHelp\("make"\)/);
+  assert.match(wavesSrc, /setSectionHelp\("caught"\)/);
+  assert.match(wavesSrc, /<Modal/);
+  assert.match(wavesSrc, /label=\{WAVES_SECTION_HELP_CLOSE\}/);
   assert.match(wavesSrc, /name="help"/);
   // Help lives on SectionHeading — still present for empty states.
   assert.match(wavesSrc, /function SectionHeading/);
