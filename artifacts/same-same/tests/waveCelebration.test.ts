@@ -17,7 +17,8 @@ test("Wave ceremony mounts the calm celebration overlay and light haptic", () =>
   assert.match(wave, /SPLASH_WAVE_MARK_WIDTH/);
   assert.match(wave, /splashWordRow/);
   assert.match(wave, /<WaveMark width=\{SPLASH_WAVE_MARK_WIDTH\}[^>]*\/>/);
-  assert.match(wave, /tintColor=\{colors\.white\}/);
+  assert.match(wave, /tintColor=\{colors\.waveHeading\}/);
+  assert.match(wave, /splashMarkHalo/);
 });
 
 test("celebration overlay uses brand blues and respects reduced motion", () => {
@@ -33,6 +34,7 @@ test("celebration overlay uses brand blues and respects reduced motion", () => {
 test("Wave photo chrome is hidden by default and X + Discover appear together on tap", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(wave, /const \[chrome,\s*setChrome\] = useState\(false\)/);
+  assert.match(wave, /const chromeOpacity = useRef\(new Animated\.Value\(0\)\)\.current/);
   assert.match(wave, /if \(!chrome\) showChrome\(\)/);
   assert.match(wave, /else hideChrome\(\)/);
   const headlineBlock = wave.slice(

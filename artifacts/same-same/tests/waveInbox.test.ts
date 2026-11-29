@@ -198,7 +198,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /fontWeight:\s*"700"/);
   assert.match(waves, /numberOfLines=\{1\}/);
   assert.match(waves, /adjustsFontSizeToFit/);
-  assert.match(waves, /minimumFontScale=\{0\.86\}/);
+  assert.match(waves, /minimumFontScale=\{fit\?\.minimumFontScale \?\? 0\.86\}/);
   assert.doesNotMatch(waves, /tintColor=\{colors\.softAccent\}/);
   assert.doesNotMatch(waves, /RippleMark/);
   // Section help beside both headings (empty + populated).

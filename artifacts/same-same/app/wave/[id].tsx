@@ -103,7 +103,7 @@ export default function WaveScreen() {
   const splash = useRef(new Animated.Value(0)).current;
   const sharpen = useRef(new Animated.Value(0)).current;
   const headline = useRef(new Animated.Value(0)).current;
-  const chromeOpacity = useRef(new Animated.Value(1)).current;
+  const chromeOpacity = useRef(new Animated.Value(0)).current;
   const panel = useRef(new Animated.Value(0)).current;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const chromeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -488,8 +488,8 @@ export default function WaveScreen() {
         >
           <Scrim>
             <View style={styles.splashWordRow} accessibilityRole="header">
-              <View style={styles.splashMark} accessibilityElementsHidden>
-                <WaveMark width={SPLASH_WAVE_MARK_WIDTH} tintColor={colors.white} />
+              <View style={[styles.splashMark, styles.splashMarkHalo]} accessibilityElementsHidden>
+                <WaveMark width={SPLASH_WAVE_MARK_WIDTH} tintColor={colors.waveHeading} />
               </View>
               <Txt variant="hero" tone="white" center overPhoto>
                 Wave
@@ -732,6 +732,12 @@ const styles = StyleSheet.create({
     width: SPLASH_WAVE_MARK_WIDTH,
     alignItems: "center",
     justifyContent: "center",
+  },
+  splashMarkHalo: {
+    borderRadius: 999,
+    backgroundColor: "rgba(12, 21, 33, 0.64)",
+    paddingHorizontal: space.xs,
+    paddingVertical: 2,
   },
   splashCountries: {
     marginTop: space.md,

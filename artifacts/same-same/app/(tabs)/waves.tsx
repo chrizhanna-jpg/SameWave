@@ -102,6 +102,10 @@ type Thumb = {
   at: string | null;
 };
 
+type HeadingFit = {
+  minimumFontScale?: number;
+};
+
 /** You on top: phone owner's photo first on every Waves pair tile. */
 function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
   return [mine, theirs];
@@ -222,7 +226,8 @@ export default function WavesScreen() {
       <View style={styles.half} accessibilityLabel={makeWaveTitle}>
         <SectionHeading
           title={makeWaveTitle}
-          titleStyle={styles.ripplesHeading}
+          titleStyle={[styles.ripplesHeading, styles.ripplesHeadingTight]}
+          fit={{ minimumFontScale: 0.68 }}
           showMark={false}
           onHelp={() => setSectionHelp("make")}
           helpAccessibilityLabel="About Make a wave"
@@ -290,6 +295,7 @@ export default function WavesScreen() {
         <SectionHeading
           title={wavesCaughtTitle}
           titleStyle={styles.wavesHeading}
+          fit={{ minimumFontScale: 0.8 }}
           showMark
           onHelp={() => setSectionHelp("caught")}
           helpAccessibilityLabel="About Waves caught"
@@ -398,12 +404,14 @@ export default function WavesScreen() {
 function SectionHeading({
   title,
   titleStyle,
+  fit,
   showMark = false,
   onHelp,
   helpAccessibilityLabel,
 }: {
   title: string;
-  titleStyle: object;
+  titleStyle: object | object[];
+  fit?: HeadingFit;
   /** WaveMark only beside Waves caught — Make a wave stays text-only. */
   showMark?: boolean;
   onHelp: () => void;
@@ -428,7 +436,7 @@ function SectionHeading({
           accessibilityLabel={title}
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.86}
+          minimumFontScale={fit?.minimumFontScale ?? 0.86}
           ellipsizeMode="clip"
         >
           {title}
@@ -631,7 +639,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   sectionPad: {
-    paddingHorizontal: space.xs,
+    paddingHorizontal: 6,
     paddingVertical: space.xs,
   },
   headingRow: {
@@ -651,14 +659,14 @@ const styles = StyleSheet.create({
   sectionTitleRippleType: {
     fontFamily: font.bold,
     fontWeight: "700",
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 15,
+    lineHeight: 20,
     letterSpacing: 0,
   },
   /** Compact ? beside the section title — hitSlop keeps the tap target easy. */
   sectionHelpHit: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
@@ -684,6 +692,7 @@ const styles = StyleSheet.create({
   helpBody: { marginBottom: space.sm },
   helpClose: { alignSelf: "stretch", marginTop: space.sm },
   ripplesHeading: { color: colors.rippleHeading },
+  ripplesHeadingTight: { letterSpacing: -0.2 },
   wavesHeading: { color: colors.waveHeading },
   rowWrap: { flex: 1, alignSelf: "stretch", minHeight: 0 },
   rowScroll: { flex: 1, alignSelf: "stretch" },
