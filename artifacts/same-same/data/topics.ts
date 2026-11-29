@@ -130,6 +130,8 @@ export const TOPICS: readonly Topic[] = [
   { id: "eveninglamp", label: "Evening lamp", description: "Warm indoor light after dark", aliases: ["lamp light", "cosy lamp", "night lamp"] },
   // Chris (29 Nov): Lamp as a free Topic (and Daily pool after the house/garden head).
   { id: "lamp", label: "Lamp", description: "A lamp at home — desk, table, bedside, or floor", aliases: ["lamps", "lampshade", "desk lamp", "table lamp", "bedside lamp", "floor lamp", "shade"] },
+  // Chris (29 Nov): one Topic for time — clocks, watches, and similar.
+  { id: "time", label: "Time", description: "Clocks, watches, and the time of day you noticed", aliases: ["clock", "clocks", "watch", "watches", "watchs", "wristwatch", "timepiece", "alarm clock", "wall clock", "pocket watch"] },
 ];
 
 export function topicFor(id: string | null | undefined): Topic | null {
