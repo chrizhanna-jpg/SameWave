@@ -28,7 +28,7 @@ import {
   waveClipAbove,
   waveClipBelow,
 } from "@/core/waveJoin";
-import { waveJoin } from "@/theme";
+import { colors, waveJoin } from "@/theme";
 
 interface PhotoSide {
   uri: string | null;
@@ -105,7 +105,7 @@ export function WaveJoin({
   if (width <= 0 || height <= 0) {
     return (
       <View
-        style={[styles.root, styles.fill, { backgroundColor: "#000000" }]}
+        style={[styles.root, styles.fill, { backgroundColor: colors.surface }]}
         onLayout={(event) => {
           const { width: w, height: h } = event.nativeEvent.layout;
           if (w < 1 || h < 1) return;
@@ -140,7 +140,7 @@ export function WaveJoin({
 
   return (
     <View
-      style={[styles.root, styles.fill, { backgroundColor: "#000000" }]}
+      style={[styles.root, styles.fill, { backgroundColor: colors.surface }]}
       pointerEvents="box-none"
       onLayout={(event) => {
         const { width: w, height: h } = event.nativeEvent.layout;
@@ -197,7 +197,7 @@ export function WaveJoin({
             localSource={bottom.localSource}
             ownPhotoId={bottom.ownPhotoId}
             blurRadius={bottom.blurRadius ?? blurRadius}
-            blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
+            blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
             blurInHoldMs={bottom.blurInHoldMs}
             quiet={bottom.quiet}
             onSoftReady={bottom.onSoftReady}
@@ -211,7 +211,7 @@ export function WaveJoin({
               localSource={bottom.localSource}
               ownPhotoId={bottom.ownPhotoId}
               blurRadius={bottom.blurRadius ?? blurRadius}
-              blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
+              blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
               blurInHoldMs={bottom.blurInHoldMs}
               quiet={bottom.quiet}
               onSoftReady={bottom.onSoftReady}
@@ -238,7 +238,7 @@ export function WaveJoin({
             localSource={top.localSource}
             ownPhotoId={top.ownPhotoId}
             blurRadius={top.blurRadius ?? blurRadius}
-            blurIn={top.blurRadius != null ? false : top.blurIn}
+            blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
             quiet={top.quiet}
             style={styles.photo}
             accessibilityLabel={top.accessibilityLabel}
@@ -250,7 +250,7 @@ export function WaveJoin({
               localSource={top.localSource}
               ownPhotoId={top.ownPhotoId}
               blurRadius={top.blurRadius ?? blurRadius}
-              blurIn={top.blurRadius != null ? false : top.blurIn}
+              blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
               quiet={top.quiet}
               style={styles.photo}
               accessibilityLabel={top.accessibilityLabel}

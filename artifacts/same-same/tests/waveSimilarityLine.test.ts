@@ -49,6 +49,17 @@ test("Photo blurIn reveals only after soft load — transition 0, quiet placehol
   assert.match(photoSrc, /quiet/);
   assert.match(photoSrc, /waitingForRemote/);
   assert.match(photoSrc, /setRevealed\(true\)/);
+  assert.match(photoSrc, /colors\.surfaceTranslucent/);
+  assert.doesNotMatch(photoSrc, /backgroundColor:\s*"#000000"/);
+});
+
+test("Wave pair uses own-photo fallback + blurIn for both sides", () => {
+  const waveSrc = readFileSync(join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(waveSrc, /top=\{\{[\s\S]*ownPhotoId:\s*wave\.mine\.photoId/);
+  assert.match(waveSrc, /bottom=\{\{[\s\S]*ownPhotoId:\s*wave\.theirs\.photoId/);
+  assert.match(waveSrc, /top=\{\{[\s\S]*blurIn:\s*true/);
+  assert.match(waveSrc, /bottom=\{\{[\s\S]*blurIn:\s*true/);
+  assert.match(waveSrc, /quiet:\s*true/);
 });
 
 test("SoftIconDisc shares one fill constant without elevation hexagon", () => {

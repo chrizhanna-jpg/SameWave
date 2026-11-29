@@ -47,6 +47,8 @@ test("WaveJoin paints bottomOutgoing under the incoming bottom photo", () => {
   assert.match(join, /bottomOutgoingOpacity/);
   assert.match(join, /outgoingLayer/);
   assert.match(join, /onSoftReady/);
+  assert.match(join, /colors\.surface/);
+  assert.match(join, /\(bottom\.blurRadius \?\? blurRadius \?\? 0\) > 0 \? false : bottom\.blurIn/);
 });
 
 test("Photo reports onSoftReady when blurIn soft frame reveals", () => {

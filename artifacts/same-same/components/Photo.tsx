@@ -30,7 +30,7 @@ interface Props {
   blurInHoldMs?: number;
   /**
    * Match / full-bleed: never show the "Unavailable" label. Loading and hard
-   * failure both keep a quiet dark placeholder (blurred surface, no copy).
+ * failure both keep a quiet soft placeholder (blurred surface, no copy).
    */
   quiet?: boolean;
   /** Called when the image cannot be shown (broken local file / server 404). */
@@ -218,7 +218,7 @@ export function Photo({
           </Txt>
         </View>
       ) : (
-        // Loading remote, or quiet failure — dark placeholder only.
+        // Loading remote, or quiet failure — soft placeholder only (never black).
         <View
           style={styles.placeholder}
           accessibilityLabel={failed ? "Photo unavailable" : undefined}
@@ -230,7 +230,7 @@ export function Photo({
 
 const styles = StyleSheet.create({
   box: { overflow: "hidden", backgroundColor: colors.surface },
-  boxQuiet: { backgroundColor: "#000000" },
+  boxQuiet: { backgroundColor: colors.surface },
   missing: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
@@ -240,6 +240,6 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "#000000",
+    backgroundColor: colors.surfaceTranslucent,
   },
 });

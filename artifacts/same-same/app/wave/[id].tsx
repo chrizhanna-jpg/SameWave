@@ -442,10 +442,15 @@ export default function WaveScreen() {
             top={{
               uri: wave.mine.uri,
               ownPhotoId: wave.mine.photoId,
+              blurIn: true,
+              quiet: true,
               accessibilityLabel: "Your photo",
             }}
             bottom={{
               uri: wave.theirs.uri,
+              ownPhotoId: wave.theirs.photoId,
+              blurIn: true,
+              quiet: true,
               accessibilityLabel: "Their photo",
             }}
           />
