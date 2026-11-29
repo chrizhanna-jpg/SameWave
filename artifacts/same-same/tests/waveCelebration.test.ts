@@ -41,6 +41,24 @@ test("Wave splash wordmark uses full-colour glyph and blue/green outline", () =>
   assert.match(waveMark, /samewave-glyph\.png/);
 });
 
+test("splash icon asset is samewave-glyph.png, untinted like Match wave button", () => {
+  const waveMark = readFileSync(path.join(root, "components/WaveMark.tsx"), "utf8");
+  const wordmark = readFileSync(path.join(root, "components/WaveSplashWordmark.tsx"), "utf8");
+  const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  // Single asset path for the logo wave.
+  assert.match(waveMark, /require\("\.\.\/assets\/images\/samewave-glyph\.png"\)/);
+  // Splash mounts WaveMark with no tintColor (full multi-colour PNG).
+  assert.match(wordmark, /<WaveMark width=\{MARK_WIDTH\} \/>/);
+  assert.doesNotMatch(wordmark, /tintColor/);
+  // Match Offer-a-Wave button — same component, also untinted.
+  assert.match(match, /<WaveMark width=\{44\} \/>/);
+  assert.doesNotMatch(match.slice(match.indexOf("<WaveMark width={44}"), match.indexOf("<WaveMark width={44}") + 80), /tintColor/);
+  // Ceremony no longer passes the old blue silhouette tint.
+  assert.doesNotMatch(waveScreen, /tintColor=\{colors\.waveHeading\}/);
+  assert.match(waveScreen, /WaveSplashWordmark/);
+});
+
 test("celebration overlay uses brand blues and respects reduced motion", () => {
   const overlay = readFileSync(path.join(root, "components/WaveCelebrationOverlay.tsx"), "utf8");
   assert.match(overlay, /colors\.softAccent/);
