@@ -229,6 +229,7 @@ function Routes() {
         {/* Preview-only UI shot routes (TEST_PHOTOS / UI_SHOTS builds). */}
         <Stack.Screen name="ripple-mark-shot" />
         <Stack.Screen name="match-blur-shot" />
+        <Stack.Screen name="map-lines-shot" />
         <Stack.Screen name="waves-list-shot" />
         <Stack.Screen name="wave-sheet-shot" />
         <Stack.Screen name="picker-collapse-shot" />

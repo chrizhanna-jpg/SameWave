@@ -100,6 +100,8 @@ const THREAD_STROKE_PX = 2;
 
 interface Props {
   waves: readonly Wave[];
+  /** Wave ids that belong to the signed-in user (for line colour in All waves). */
+  mineWaveIds?: readonly string[];
   /** The map opens centred here when there are no wave pins yet. */
   homeCountry: string | null;
   /** Waves whose threads should draw themselves like a travelling ripple. */
@@ -117,6 +119,7 @@ interface Props {
  */
 export function WorldMap({
   waves,
+  mineWaveIds,
   homeCountry,
   drawingIds = [],
   onOpenWave,
@@ -220,6 +223,8 @@ export function WorldMap({
     [applyLiveTransform],
   );
 
+  const mineWaveIdSet = useMemo(() => new Set(mineWaveIds ?? waves.map((w) => w.id)), [mineWaveIds, waves]);
+
   const waveInputs = useMemo(
     () =>
       waves.map((wave) => {
@@ -228,6 +233,7 @@ export function WorldMap({
         const theirsApprox = sideApproximate(wave.theirs, null);
         return {
           id: wave.id,
+          ownedByMe: mineWaveIdSet.has(wave.id),
           mine: wave.mine.countryCode,
           theirs: wave.theirs.countryCode,
           mineLonLat:
@@ -242,7 +248,7 @@ export function WorldMap({
           theirsApproximate: theirsApprox,
         };
       }),
-    [waves, ripples],
+    [waves, ripples, mineWaveIdSet],
   );
 
   // Quantise scale so clusters rebuild ~10× per zoom step, not every pan frame.
@@ -768,7 +774,7 @@ function Thread({
       <Path
         d={line.d}
         fill="none"
-        stroke={colors.waterMid}
+        stroke={line.ownedByMe ? colors.waveMineLine : colors.waveOtherLine}
         strokeOpacity={0.001}
         strokeWidth={LINE_TOUCH_SCREEN}
         strokeLinecap="round"
@@ -778,13 +784,13 @@ function Thread({
         cx={line.tip.x}
         cy={line.tip.y}
         r={MIDPOINT_HIT_SCREEN}
-        fill={colors.waterMid}
+        fill={line.ownedByMe ? colors.waveMineLine : colors.waveOtherLine}
         fillOpacity={0.001}
       />
       <Path
         d={line.d}
         fill="none"
-        stroke={colors.waterMid}
+        stroke={line.ownedByMe ? colors.waveMineLine : colors.waveOtherLine}
         strokeOpacity={0.78}
         strokeWidth={THREAD_STROKE_PX}
         strokeLinecap="round"

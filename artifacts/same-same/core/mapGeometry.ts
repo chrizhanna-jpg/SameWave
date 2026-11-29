@@ -29,6 +29,8 @@ export interface MapWaveInput {
   /** Profile-home fallback — pin is approximate (no precise city). */
   mineApproximate?: boolean;
   theirsApproximate?: boolean;
+  /** True when the signed-in user is involved in this Wave. */
+  ownedByMe?: boolean;
 }
 
 /** Endpoint marker for a Wave photo on the map. */
@@ -45,6 +47,7 @@ export interface MapMarker {
 
 export interface MapLine {
   waveId: string;
+  ownedByMe: boolean;
   kind: "arc" | "straight";
   /** SVG path data. */
   d: string;
@@ -412,7 +415,7 @@ export function buildMapGeometry(
 
     if (geoChord < straightBelow) {
       const shape = straightPath(a, b, minLine);
-      if (shape) lines.push({ waveId: wave.id, kind: "straight", ...shape });
+      if (shape) lines.push({ waveId: wave.id, ownedByMe: wave.ownedByMe !== false, kind: "straight", ...shape });
       continue;
     }
 
@@ -430,7 +433,7 @@ export function buildMapGeometry(
     if (!shape) {
       shape = arcPath(a, b, bow, minLine);
     }
-    if (shape) lines.push({ waveId: wave.id, kind: "arc", ...shape });
+    if (shape) lines.push({ waveId: wave.id, ownedByMe: wave.ownedByMe !== false, kind: "arc", ...shape });
   }
 
   return { lines, markers };
@@ -808,6 +811,7 @@ export function attachLinesToClusters(
     if (!shape) continue;
     const next: MapLine = {
       waveId: line.waveId,
+      ownedByMe: line.ownedByMe,
       kind: chord < straightBelow ? "straight" : "arc",
       ...shape,
     };

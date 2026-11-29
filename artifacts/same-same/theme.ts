@@ -52,6 +52,10 @@ export const colors = {
    * Map land fill — soft moss so continents read against linen water.
    */
   mapLand: "#D5E0C8",
+  /** Map threads: signed-in user's Waves stand out in warm amber. */
+  waveMineLine: "#D4A53A",
+  /** Map threads: other users' Waves in cool forest teal. */
+  waveOtherLine: "#2F7F7A",
 
   /** Text — Soft bark / Driftwood / Fern quiet. */
   slate: "#3C3934",

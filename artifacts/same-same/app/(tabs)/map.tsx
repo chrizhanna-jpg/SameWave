@@ -9,7 +9,7 @@ import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { WorldMap } from "@/components/WorldMap";
-import { testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
+import { loadSampleWaves, testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
 import type { Wave } from "@/core/types";
 import { COUNTRIES, normalizeCountryCode } from "@/data/countries";
 import { useAppState } from "@/state/AppState";
@@ -18,6 +18,67 @@ import { colors, layout, space } from "@/theme";
 
 const TOTAL_COUNTRIES = COUNTRIES.length;
 const COUNTRY_CODES = new Set(COUNTRIES.map((c) => c.code));
+type WaveScope = "mine" | "all";
+
+/** Preview-only extra Waves so All waves can visibly show "others" on the map. */
+const PREVIEW_GLOBAL_WAVES: readonly Wave[] = [
+  {
+    id: "preview-global-wave-eu-1",
+    formedAt: "2026-11-20T12:00:00.000Z",
+    mine: {
+      photoId: "preview-global-mine-1",
+      uri: null,
+      countryCode: "FR",
+      captureCountryCode: "FR",
+      countrySource: "photo",
+      takenAt: "2026-11-20T11:00:00.000Z",
+      lat: 48.8566,
+      lng: 2.3522,
+      theme: "city",
+      emotion: "wonder",
+    },
+    theirs: {
+      photoId: "preview-global-theirs-1",
+      uri: null,
+      countryCode: "DE",
+      captureCountryCode: "DE",
+      countrySource: "photo",
+      takenAt: "2026-11-20T11:10:00.000Z",
+      lat: 52.52,
+      lng: 13.405,
+      theme: "city",
+      emotion: "calm",
+    },
+  },
+  {
+    id: "preview-global-wave-eu-2",
+    formedAt: "2026-11-19T15:00:00.000Z",
+    mine: {
+      photoId: "preview-global-mine-2",
+      uri: null,
+      countryCode: "ES",
+      captureCountryCode: "ES",
+      countrySource: "photo",
+      takenAt: "2026-11-19T14:20:00.000Z",
+      lat: 40.4168,
+      lng: -3.7038,
+      theme: "travel",
+      emotion: "joy",
+    },
+    theirs: {
+      photoId: "preview-global-theirs-2",
+      uri: null,
+      countryCode: "IT",
+      captureCountryCode: "IT",
+      countrySource: "photo",
+      takenAt: "2026-11-19T14:35:00.000Z",
+      lat: 41.9028,
+      lng: 12.4964,
+      theme: "travel",
+      emotion: "wonder",
+    },
+  },
+];
 
 /** Distinct countries a Wave arrived from (their side), known in the app set. */
 function countriesReachedFromWaves(waves: Wave[]): number {
@@ -38,19 +99,41 @@ export default function MapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { waves, wavesKnown, countryCode, sync } = useAppState();
+  const [scope, setScope] = useState<WaveScope>("mine");
   const [drawingIds, setDrawingIds] = useState<string[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const drawn = useRef(new Set<string>());
   const firstPass = useRef(true);
 
-  const mapWaves = useMemo(
+  const mineWaves = useMemo(
     () =>
       withOptionalSampleWaves(waves, {
-        // Pass-through: sample Waves are not auto-appended (empty start).
+        // Pass-through for live account waves; no auto-seed.
         useSamplePhotos: testPhotosBuildEnabled(),
       }),
     [waves],
   );
+
+  const allWaves = useMemo(() => {
+    const out = [...mineWaves];
+    if (!testPhotosBuildEnabled()) return out;
+    const seen = new Set(out.map((w) => w.id));
+    for (const wave of loadSampleWaves()) {
+      if (seen.has(wave.id)) continue;
+      seen.add(wave.id);
+      out.push(wave);
+    }
+    for (const wave of PREVIEW_GLOBAL_WAVES) {
+      if (seen.has(wave.id)) continue;
+      seen.add(wave.id);
+      out.push(wave);
+    }
+    return out;
+  }, [mineWaves]);
+
+  const mapWaves = scope === "all" ? allWaves : mineWaves;
+  const waveCount = mapWaves.length;
+  const mineWaveIds = useMemo(() => mineWaves.map((w) => w.id), [mineWaves]);
 
   const countriesReached = useMemo(
     () => countriesReachedFromWaves(mapWaves),
@@ -72,21 +155,9 @@ export default function MapScreen() {
     return () => clearTimeout(timer);
   }, [mapWaves]);
 
-  const empty = wavesKnown && mapWaves.length === 0;
+  const empty = wavesKnown && waveCount === 0;
   const unreachable = !wavesKnown && (sync === "offline" || sync === "failed");
-
-  const emptyCopy = useMemo(
-    () =>
-      empty
-        ? {
-            title: "No Waves yet",
-            body: "When a Ripple finds a match, it lands here on the map as a Wave.",
-          }
-        : unreachable
-          ? { title: "Can't reach SameWave right now", body: null }
-          : null,
-    [empty, unreachable],
-  );
+  const countLabel = waveCount === 1 ? "1 Wave" : `${waveCount} Waves`;
 
   const tabClearance = useTabBarClearance(space.md);
 
@@ -115,11 +186,31 @@ export default function MapScreen() {
           style={styles.countBar}
           contentStyle={styles.countPad}
         >
+          <View style={styles.scopeRow}>
+            <SegmentButton
+              label="My waves"
+              active={scope === "mine"}
+              onPress={() => setScope("mine")}
+            />
+            <SegmentButton
+              label="All waves"
+              active={scope === "all"}
+              onPress={() => setScope("all")}
+            />
+          </View>
           <Txt
             variant="quiet"
             tone="secondary"
-            center
+            accessibilityLabel={countLabel}
+            style={styles.waveCount}
+          >
+            {countLabel}
+          </Txt>
+          <Txt
+            variant="quiet"
+            tone="secondary"
             accessibilityLabel={`${countriesReached} of ${TOTAL_COUNTRIES} countries`}
+            style={styles.countryCount}
           >
             {countriesReached} of {TOTAL_COUNTRIES} countries
           </Txt>
@@ -127,22 +218,24 @@ export default function MapScreen() {
         <View style={styles.map}>
           <WorldMap
             waves={mapWaves}
+            mineWaveIds={mineWaveIds}
             homeCountry={countryCode}
             drawingIds={drawingIds}
             onOpenWave={openWave}
             onOpenPhoto={openPhoto}
           />
         </View>
-        {emptyCopy ? (
+        {unreachable ? (
           <Frost kind="card" style={styles.wordsCard} contentStyle={styles.words}>
             <Txt tone="secondary" center>
-              {emptyCopy.title}
+              Can't reach SameWave right now
             </Txt>
-            {emptyCopy.body ? (
-              <Txt variant="quiet" tone="quiet" center style={styles.body}>
-                {emptyCopy.body}
-              </Txt>
-            ) : null}
+          </Frost>
+        ) : empty ? (
+          <Frost kind="card" style={styles.wordsCard} contentStyle={styles.words}>
+            <Txt variant="quiet" tone="quiet" center style={styles.body}>
+              Move between My waves and All waves to explore the map.
+            </Txt>
           </Frost>
         ) : (
           <View style={styles.wordsSpacer} />
@@ -169,6 +262,30 @@ export default function MapScreen() {
   );
 }
 
+function SegmentButton({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[styles.scopeBtn, active ? styles.scopeBtnActive : null]}
+    >
+      <Txt tone={active ? "primary" : "secondary"} center style={styles.scopeText}>
+        {label}
+      </Txt>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   countBar: {
@@ -180,7 +297,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     justifyContent: "center",
+    gap: space.xs,
   },
+  scopeRow: {
+    flexDirection: "row",
+    gap: space.sm,
+  },
+  scopeBtn: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: layout.iconButtonSize / 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    justifyContent: "center",
+    paddingHorizontal: space.sm,
+  },
+  scopeBtnActive: {
+    borderColor: colors.waterSoft,
+    backgroundColor: colors.softAccent,
+  },
+  scopeText: {
+    fontSize: 13,
+  },
+  waveCount: { marginTop: 2 },
+  countryCount: { opacity: 0.92 },
   map: { flex: 1 },
   wordsCard: { marginHorizontal: space.md, marginBottom: space.sm },
   words: {
