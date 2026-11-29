@@ -15,6 +15,16 @@ config.resolver.nodeModulesPaths = [
 config.resolver.unstable_enableSymlinks = true;
 config.resolver.unstable_enablePackageExports = true;
 
+// Never bundle Node-only repro / maintenance scripts into Expo Go (Chris overnight:
+// scripts/wave-loop-trace-repro.mjs with node:assert broke Android bundling).
+const priorBlockList = config.resolver.blockList;
+const reproScriptBlock = /[\\/]scripts[\\/].*repro.*\.(mjs|cjs|js)$/;
+config.resolver.blockList = priorBlockList
+  ? Array.isArray(priorBlockList)
+    ? [...priorBlockList, reproScriptBlock]
+    : [priorBlockList, reproScriptBlock]
+  : [reproScriptBlock];
+
 /**
  * Hard gate for sample Match / Waves-map fixtures.
  * Metro still resolves `require()` inside `if (EXPO_PUBLIC_TEST_PHOTOS === "1")`
