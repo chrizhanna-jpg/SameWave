@@ -52,6 +52,7 @@ import type { Wave } from "@/core/types";
 import { waveListPlace, waveListWhen } from "@/core/waveListMeta";
 import { centroidLonLatForCountry } from "@/data/countryCentroids";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
+import { coordsHere, countryFromLocale } from "@/device/location";
 import { useReducedMotion } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
 import { colors, motion, space, type as typeStyle } from "@/theme";
@@ -103,7 +104,7 @@ interface Props {
   waves: readonly Wave[];
   /** Wave ids that belong to the signed-in user (for line colour in All waves). */
   mineWaveIds?: readonly string[];
-  /** The map opens centred here when there are no wave pins yet. */
+  /** Fallback centre when device GPS is unavailable (home / base country). */
   homeCountry: string | null;
   /** Waves whose threads should draw themselves like a travelling ripple. */
   drawingIds?: readonly string[];
@@ -113,10 +114,14 @@ interface Props {
   onOpenPhoto: (waveId: string, photoId: string) => void;
 }
 
+/** Opening zoom around the user (or home country) — regional, not world, not a pin cluster. */
+const OPEN_USER_SCALE = 2.4;
+
 /**
- * Keepsake map: fills the tab, frames the first view on wave pins, pinch-zoom
- * and pan. Pins stay screen-fixed; overlapping ones merge into a count badge
- * at their true geographic spot and split apart as you zoom in.
+ * Keepsake map: fills the tab, opens centred on the user's location (GPS, else
+ * home country), then pinch-zoom and pan. Pins stay screen-fixed; overlapping
+ * ones merge into a count badge at their true geographic spot and split apart
+ * as you zoom in. Opening does not frame wave clusters (e.g. North America demo).
  */
 export function WorldMap({
   waves,
@@ -354,6 +359,46 @@ export function WorldMap({
     return { scale: next.scale, x: clamped.x, y: clamped.y, minScale };
   }, [map, box, minScale, clampPan, commitView]);
 
+  /** Centre the viewport on a map point at a fixed regional scale. */
+  const centerOnPoint = useCallback(
+    (point: Point, preferredScale = OPEN_USER_SCALE) => {
+      if (!map || !box) return null;
+      const s = Math.max(minScale, Math.min(MAX_SCALE, preferredScale));
+      const next = {
+        scale: s,
+        x: box.width / 2 - point.x * s,
+        y: box.height / 2 - point.y * s,
+      };
+      const clamped = clampPan(next.scale, next.x, next.y);
+      commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
+      return { scale: next.scale, x: clamped.x, y: clamped.y };
+    },
+    [map, box, minScale, clampPan, commitView],
+  );
+
+  /**
+   * Opening frame: device GPS → home/base country → locale region → world.
+   * Never frames wave pin clusters (preview North America demos must not pull focus).
+   */
+  const fitUserLocationView = useCallback(async () => {
+    if (!map || !box) return null;
+    const coords = await coordsHere();
+    if (coords) {
+      const point = map.projectLonLat([coords.longitude, coords.latitude]);
+      if (point) return centerOnPoint(point);
+    }
+    const fallbackCode = homeCountry ?? countryFromLocale();
+    if (fallbackCode) {
+      const home = map.project(fallbackCode);
+      if (home) return centerOnPoint(home);
+    }
+    return fitWorldView();
+  }, [map, box, homeCountry, centerOnPoint, fitWorldView]);
+
+  /**
+   * Preview/test helper only — frames the densest pin cluster (old opening behaviour).
+   * Not used for the Map tab's first paint.
+   */
   const fitRegionView = useCallback(() => {
     if (!map || !box) return null;
     const seed = buildClusteredView(
@@ -380,19 +425,15 @@ export function WorldMap({
         minScale,
         maxScale: 5,
       });
+    } else if (home) {
+      return centerOnPoint(home, 2.2);
     } else {
-      const centreX = home ? home.x : map.width / 2;
-      const centreY = home ? home.y : map.height / 2;
-      next = {
-        scale: 2.2,
-        x: box.width / 2 - centreX * 2.2,
-        y: box.height / 2 - centreY * 2.2,
-      };
+      return fitWorldView();
     }
     const clamped = clampPan(next.scale, next.x, next.y);
     commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
     return { scale: next.scale, x: clamped.x, y: clamped.y };
-  }, [map, box, waveInputs, homeCountry, minScale, clampPan, commitView]);
+  }, [map, box, waveInputs, homeCountry, minScale, clampPan, commitView, centerOnPoint, fitWorldView]);
 
   // Frame once for this map box size. Do NOT re-frame when My/All scope changes —
   // that was resetting pinch zoom-out back onto a regional Americas cluster.
@@ -401,8 +442,8 @@ export function WorldMap({
     const key = `${map.width}x${map.height}`;
     if (framedFor.current === key) return;
     framedFor.current = key;
-    fitRegionView();
-  }, [map, box, fitRegionView]);
+    void fitUserLocationView();
+  }, [map, box, fitUserLocationView]);
 
   // Preview/UI-shot capture helper: force whole-world / region framing from Playwright.
   useEffect(() => {
@@ -417,12 +458,13 @@ export function WorldMap({
     host.__SAMEWAVE_MAP__ = {
       fitWorld: () => fitWorldView(),
       fitRegion: () => fitRegionView(),
+      fitUser: () => fitUserLocationView(),
       getView: () => ({ ...live.current, minScale }),
     };
     return () => {
       delete host.__SAMEWAVE_MAP__;
     };
-  }, [fitWorldView, fitRegionView, minScale]);
+  }, [fitWorldView, fitRegionView, fitUserLocationView, minScale]);
 
   const onPinchGestureEvent = useCallback(
     (event: PinchGestureHandlerGestureEvent) => {

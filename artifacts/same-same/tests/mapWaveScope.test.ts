@@ -54,3 +54,17 @@ test("Map can zoom out to full-world fit while preserving existing gesture model
   assert.match(worldMap, /Do NOT re-frame when My\/All scope changes/);
   assert.match(worldMap, /const key = `\$\{map\.width\}x\$\{map\.height\}`/);
 });
+
+test("Map opens on user location (or home), not a wave pin cluster", () => {
+  assert.match(worldMap, /fitUserLocationView/);
+  assert.match(worldMap, /coordsHere/);
+  assert.match(worldMap, /countryFromLocale/);
+  assert.match(worldMap, /void fitUserLocationView\(\)/);
+  assert.match(worldMap, /Never frames wave pin clusters/);
+  // Opening effect must call fitUserLocationView — not fitRegionView (cluster framing).
+  const openEffect = worldMap.indexOf("Do NOT re-frame when My/All scope changes");
+  assert.ok(openEffect >= 0);
+  const openBody = worldMap.slice(openEffect, openEffect + 450);
+  assert.match(openBody, /fitUserLocationView/);
+  assert.doesNotMatch(openBody, /fitRegionView\(\)/);
+});

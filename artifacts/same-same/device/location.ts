@@ -31,12 +31,14 @@ export async function countryAt(coords: {
   }
 }
 
+export type DeviceCoords = { latitude: number; longitude: number };
+
 /**
- * The country the phone is in now, for a photo taken with the camera.
- * Asks for location permission the first time. A "no" (or no fix) returns
- * null — callers must refuse the upload (GPS required).
+ * Device lat/lng for Map opening and similar. Reuses the same foreground
+ * permission + last-known / current fix path as photo capture. Web, deny,
+ * and timeout return null — callers fall back (e.g. home country).
  */
-export async function countryHere(): Promise<string | null> {
+export async function coordsHere(): Promise<DeviceCoords | null> {
   if (Platform.OS === "web") return null;
   try {
     let permission = await Location.getForegroundPermissionsAsync();
@@ -52,10 +54,23 @@ export async function countryHere(): Promise<string | null> {
         FIX_TIMEOUT_MS,
       ));
     if (!position) return null;
-    return countryAt(position.coords);
+    const { latitude, longitude } = position.coords;
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    return { latitude, longitude };
   } catch {
     return null;
   }
+}
+
+/**
+ * The country the phone is in now, for a photo taken with the camera.
+ * Asks for location permission the first time. A "no" (or no fix) returns
+ * null — callers must refuse the upload (GPS required).
+ */
+export async function countryHere(): Promise<string | null> {
+  const coords = await coordsHere();
+  if (!coords) return null;
+  return countryAt(coords);
 }
 
 /** A first guess for the country picker, from the phone's region setting. */
