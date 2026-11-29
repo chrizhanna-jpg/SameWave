@@ -29,6 +29,11 @@ export const colors = {
    * Capture a moment and other primary CTAs — Wave blue (kept).
    */
   brandBlue: "#28A0F8",
+  /**
+   * Logo wave green — sampled from samewave-glyph.png (intertwining ribbons
+   * with brandBlue). Wave splash wordmark / outline use this pair.
+   */
+  logoWaveGreen: "#5EE194",
   /** Soft bark — primary ink on sage / cream chrome. */
   ink: "#3C3934",
   /** Icons, quiet chrome, decorative waves — Fern. */

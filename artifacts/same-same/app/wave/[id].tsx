@@ -20,13 +20,14 @@ import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
 import { WaveCelebrationOverlay } from "@/components/WaveCelebrationOverlay";
 import { WaveJoin } from "@/components/WaveJoin";
-import { WaveMark } from "@/components/WaveMark";
+import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { WaveSimilarityLine } from "@/components/WaveSimilarityLine";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap, matchBonuses } from "@/core/bonuses";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
+import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { waveSplashCountryPair } from "@/core/waveSplashCountry";
 import { flagFor, nameFor } from "@/data/countries";
 import { NATIVE_DRIVER, useReducedMotion } from "@/device/motion";
@@ -34,9 +35,8 @@ import {
   fadeStopClip,
   playClip,
   playEffect,
-  playWaveSwoosh,
+  playWave,
   stopClip,
-  stopWaveSwoosh,
   type ClipSource,
 } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
@@ -44,12 +44,14 @@ import { colors, layout, motion, space } from "@/theme";
 
 type Phase = "pulse" | "build" | "splash" | "reveal" | "done";
 
-/** Matches the baked swoosh length (~2.2s) plus a short breath before photos. */
-const PULSE_MS = 2300;
+/**
+ * Ordinary wave cue (~1.6s) plus a short breath before photos.
+ * Uses wave.mp3 (Match Offer-a-Wave), not the synthesised swoosh swell.
+ */
+const PULSE_MS = 2000;
 const PULSE_RINGS = 340;
 /** Top-left close — same SoftIconDisc as Match. */
 const CLOSE_SIZE = layout.iconButtonSize;
-const SPLASH_WAVE_MARK_WIDTH = 58;
 
 /**
  * The Wave ceremony, photography first.
@@ -60,11 +62,18 @@ const SPLASH_WAVE_MARK_WIDTH = 58;
  */
 export default function WaveScreen() {
   const router = useRouter();
-  const { id, reveal } = useLocalSearchParams<{ id: string; reveal?: string }>();
+  const { id, reveal, shot } = useLocalSearchParams<{
+    id: string;
+    reveal?: string;
+    shot?: string;
+  }>();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { waves, ripples, markWaveSeen, markWaveRevealed, shouldRevealWave, reportWave, backend } =
     useAppState();
+  /** UI-shot only: hold the blue/green Wave wordmark box for screenshots. */
+  const shotWaveSplash =
+    uiShotsBuildEnabled() && (shot === "wave-splash" || shot === "waveSplash");
   const isSampleWave = (waveId: string) => {
     if (process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return false;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -89,9 +98,12 @@ export default function WaveScreen() {
   }, [waves, id]);
   const reduced = useReducedMotion();
   // Persist across push-tap + auto-reveal so the ceremony never double-plays.
-  const wantsPulse = reveal === "1" && Boolean(id) && shouldRevealWave(id ?? "");
+  const wantsPulse =
+    !shotWaveSplash && reveal === "1" && Boolean(id) && shouldRevealWave(id ?? "");
 
-  const [phase, setPhase] = useState<Phase>(wantsPulse ? "pulse" : "build");
+  const [phase, setPhase] = useState<Phase>(
+    shotWaveSplash ? "splash" : wantsPulse ? "pulse" : "build",
+  );
   const [details, setDetails] = useState(false);
   const [chrome, setChrome] = useState(false);
   const [detail, setDetail] = useState<WaveDetail | null>(null);
@@ -215,7 +227,7 @@ export default function WaveScreen() {
     };
   }, [wave, backend]);
 
-  // Circles + ocean swoosh before the photo ceremony (push / first arrival only).
+  // Circles + ordinary wave cue before the photo ceremony (push / first arrival only).
   useEffect(() => {
     if (!wave || phase !== "pulse") return;
     markWaveRevealed(wave.id);
@@ -223,11 +235,10 @@ export default function WaveScreen() {
       setPhase("build");
       return;
     }
-    void playWaveSwoosh();
+    void playWave();
     const done = setTimeout(() => setPhase("build"), PULSE_MS);
     return () => {
       clearTimeout(done);
-      stopWaveSwoosh();
     };
   }, [wave, phase, reduced, markWaveRevealed]);
 
@@ -243,6 +254,13 @@ export default function WaveScreen() {
       duration: reduced ? motion.reducedFade : motion.fade,
       useNativeDriver: NATIVE_DRIVER,
     }).start();
+
+    if (shotWaveSplash) {
+      // Hold the wordmark box fully visible for UI shots — no fade-out.
+      splash.setValue(1);
+      fade.setValue(1);
+      return;
+    }
 
     if (reduced) {
       finish();
@@ -486,15 +504,7 @@ export default function WaveScreen() {
             },
           ]}
         >
-          <Scrim>
-            <View style={styles.splashWordRow} accessibilityRole="header">
-              <View style={[styles.splashMark, styles.splashMarkHalo]} accessibilityElementsHidden>
-                <WaveMark width={SPLASH_WAVE_MARK_WIDTH} tintColor={colors.waveHeading} />
-              </View>
-              <Txt variant="hero" tone="white" center overPhoto>
-                Wave
-              </Txt>
-            </View>
+          <WaveSplashWordmark>
             {/* Capture countries only (Chris 28 Nov). Missing → hide that side; no home fallback. */}
             {splashCountries.mine || splashCountries.theirs ? (
               <View style={styles.splashCountries} accessibilityLabel="Photo countries">
@@ -510,7 +520,7 @@ export default function WaveScreen() {
                 ) : null}
               </View>
             ) : null}
-          </Scrim>
+          </WaveSplashWordmark>
         </Animated.View>
 
         {chrome ? (
@@ -723,23 +733,6 @@ const styles = StyleSheet.create({
     position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
     alignItems: "center",
     justifyContent: "center",
-  },
-  splashWordRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.sm,
-  },
-  splashMark: {
-    width: SPLASH_WAVE_MARK_WIDTH,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  splashMarkHalo: {
-    borderRadius: 999,
-    backgroundColor: "rgba(12, 21, 33, 0.64)",
-    paddingHorizontal: space.xs,
-    paddingVertical: 2,
   },
   splashCountries: {
     marginTop: space.md,

@@ -13,12 +13,32 @@ test("Wave ceremony mounts the calm celebration overlay and light haptic", () =>
   assert.match(wave, /Haptics\.impactAsync/);
   assert.match(wave, /ImpactFeedbackStyle\.Light/);
   assert.match(wave, /phase === "splash" \|\| phase === "reveal"/);
-  assert.match(wave, /WaveMark/);
-  assert.match(wave, /SPLASH_WAVE_MARK_WIDTH/);
-  assert.match(wave, /splashWordRow/);
-  assert.match(wave, /<WaveMark width=\{SPLASH_WAVE_MARK_WIDTH\}[^>]*\/>/);
-  assert.match(wave, /tintColor=\{colors\.waveHeading\}/);
-  assert.match(wave, /splashMarkHalo/);
+  assert.match(wave, /WaveSplashWordmark/);
+  assert.doesNotMatch(wave, /tintColor=\{colors\.waveHeading\}/);
+  assert.doesNotMatch(wave, /splashMarkHalo/);
+});
+
+test("Wave pulse plays ordinary wave.mp3, not synthesised swoosh", () => {
+  const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  const sound = readFileSync(path.join(root, "device/sound.ts"), "utf8");
+  assert.match(wave, /void playWave\(\)/);
+  assert.doesNotMatch(wave, /playWaveSwoosh/);
+  assert.match(sound, /assets\/sounds\/wave\.mp3/);
+  assert.match(sound, /export async function playWave/);
+});
+
+test("Wave splash wordmark uses full-colour glyph and blue/green outline", () => {
+  const mark = readFileSync(path.join(root, "components/WaveSplashWordmark.tsx"), "utf8");
+  const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  assert.match(mark, /<WaveMark width=\{MARK_WIDTH\} \/>/);
+  assert.doesNotMatch(mark, /tintColor/);
+  assert.match(mark, /colors\.brandBlue/);
+  assert.match(mark, /colors\.logoWaveGreen/);
+  assert.match(mark, /LinearGradient/);
+  // Same glyph asset as Match Offer-a-Wave button.
+  assert.match(match, /<WaveMark width=\{44\} \/>/);
+  const waveMark = readFileSync(path.join(root, "components/WaveMark.tsx"), "utf8");
+  assert.match(waveMark, /samewave-glyph\.png/);
 });
 
 test("celebration overlay uses brand blues and respects reduced motion", () => {

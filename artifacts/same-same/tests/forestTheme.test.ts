@@ -28,6 +28,7 @@ test("logo blues stay as accents", () => {
   assert.equal(colors.waterMid, "#45B4FC"); // Logo sky
   assert.equal(colors.rippleHeading, "#1068E9"); // Deep water
   assert.equal(colors.waveHeading, "#1068E9");
+  assert.equal(colors.logoWaveGreen, "#5EE194"); // glyph green ribbon
 });
 
 test("Frost and Button soft use forest fills", () => {
