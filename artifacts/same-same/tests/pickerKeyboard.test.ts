@@ -66,6 +66,29 @@ test("TypeAheadList always uses keyboardShouldPersistTaps for Feeling short list
   );
 });
 
+test("Feeling list arms type-ahead fit on typing so it sits above the keyboard", () => {
+  const picker = readFileSync(path.join(root, "components/TypeAheadPicker.tsx"), "utf8");
+  // Searching requires a trimmed query — fit must not only run on empty open.
+  assert.match(picker, /searching\s*=\s*fieldOpen\s*&&\s*trimmed\.length\s*>\s*0/);
+  assert.match(picker, /layoutKey:\s*trimmed/);
+  assert.match(picker, /useTypeAheadFit\(/);
+  // Typing / focus re-measures so the panel scrolls above an already-up keyboard.
+  assert.match(picker, /setTimeout\(\(\)\s*=>\s*recompute\(\)/);
+  assert.match(picker, /onChangeText=\{\(text\)\s*=>\s*\{/);
+  // Open-from-idle still dismisses keyboard (both behaviours required).
+  const open = slicePressableOpen(picker, "Tap to change.");
+  assert.match(open, /Keyboard\.dismiss\(\)/);
+  assert.match(open, /wantFocus\.current\s*=\s*false/);
+
+  const fit = readFileSync(path.join(root, "hooks/useTypeAheadFit.ts"), "utf8");
+  assert.match(fit, /layoutKey/);
+  assert.match(fit, /options\.layoutKey/);
+  assert.match(fit, /scrollTo/);
+  assert.match(fit, /keyboardHeight/);
+  // Second pass after the list mounts under an open keyboard.
+  assert.match(fit, /delay \+ 120/);
+});
+
 test("Topic list stays closed on focus with empty query (no typing)", () => {
   const src = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
   assert.match(

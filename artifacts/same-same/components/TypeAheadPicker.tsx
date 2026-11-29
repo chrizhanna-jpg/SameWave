@@ -109,11 +109,15 @@ export function TypeAheadPicker({
   }, []);
 
   const trimmed = query.trim();
-  // Searching: field is open (or never collapsed). Topics may return a browse
-  // list for an empty query; Feelings still return [] until the person types.
-  const searching = !locked && !disabled && (selected ? open : true);
-  const { maxRows } = useTypeAheadFit({
+  // Field visible: open after tap-to-edit, or never collapsed when empty.
+  const fieldOpen = !locked && !disabled && (selected ? open : true);
+  // Feeling has no empty browse — only search once the person types. That also
+  // arms useTypeAheadFit when the keyboard is already up so the list scrolls
+  // above it (regression: fit ran on empty focus, then typing never re-measured).
+  const searching = fieldOpen && trimmed.length > 0;
+  const { maxRows, recompute } = useTypeAheadFit({
     active: searching,
+    layoutKey: trimmed,
     scrollRef,
     fieldRef,
     scrollYRef,
@@ -188,7 +192,13 @@ export function TypeAheadPicker({
           inputRef.current = node;
         }}
         value={query}
-        onChangeText={setQuery}
+        onChangeText={(text) => {
+          setQuery(text);
+          // List may mount on this keystroke while the keyboard is already up.
+          if (text.trim().length > 0) {
+            setTimeout(() => recompute(), 80);
+          }
+        }}
         placeholder={placeholder}
         placeholderTextColor={colors.textQuiet}
         autoCorrect={false}
@@ -203,6 +213,8 @@ export function TypeAheadPicker({
             blurTimer.current = null;
           }
           onSearchFocusChange?.(true);
+          // Keyboard is rising — re-measure once matches exist / after show.
+          setTimeout(() => recompute(), 180);
         }}
         onBlur={() => {
           onSearchFocusChange?.(false);

@@ -29,6 +29,11 @@ type Measurable = {
 
 export function useTypeAheadFit(options: {
   active: boolean;
+  /**
+   * Bumps when the suggestion list appears or query changes so we re-measure
+   * after the panel mounts (Feeling: keyboard often rose before any matches).
+   */
+  layoutKey?: string | number;
   scrollRef?: React.MutableRefObject<ScreenScroll | null>;
   /** Host view around the TextInput — used to measure space above the keyboard. */
   fieldRef?: React.RefObject<Measurable | null> | React.MutableRefObject<Measurable | null>;
@@ -104,9 +109,18 @@ export function useTypeAheadFit(options: {
       setMaxRows(TYPEAHEAD_MAX_ROWS);
       return;
     }
-    const t = setTimeout(recompute, Platform.OS === "ios" ? 50 : 100);
-    return () => clearTimeout(t);
-  }, [options.active, keyboardHeight, recompute]);
+    // Android Expo Go has no KeyboardAvoidingView padding — scroll is the only
+    // way the Feeling list sits above the keyboard. Re-run when the list mounts
+    // (layoutKey) as well as when the keyboard height changes.
+    const delay = Platform.OS === "ios" ? 50 : 100;
+    const t = setTimeout(recompute, delay);
+    // Second pass after layout settles (list just appeared under an open keyboard).
+    const t2 = setTimeout(recompute, delay + 120);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
+  }, [options.active, options.layoutKey, keyboardHeight, recompute]);
 
   return { maxRows, recompute, keyboardHeight };
 }

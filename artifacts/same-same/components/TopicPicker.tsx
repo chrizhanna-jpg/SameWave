@@ -106,8 +106,9 @@ export function TopicPicker({
   // the dropdown open (Chris: stays open on focus with no typing).
   const trimmedQuery = query.trim();
   const searching = !locked && open && !customMode && trimmedQuery.length > 0;
-  const { maxRows } = useTypeAheadFit({
+  const { maxRows, recompute } = useTypeAheadFit({
     active: searching,
+    layoutKey: trimmedQuery,
     scrollRef,
     fieldRef,
     scrollYRef,
@@ -191,6 +192,9 @@ export function TopicPicker({
           onChangeText={(text) => {
             setQuery(text);
             if (!open) setOpen(true);
+            if (text.trim().length > 0) {
+              setTimeout(() => recompute(), 80);
+            }
           }}
           placeholder="Type a topic"
           placeholderTextColor={colors.textQuiet}
@@ -209,6 +213,7 @@ export function TopicPicker({
             // trimmedQuery is non-empty (see `searching`).
             setOpen(true);
             onSearchFocusChange?.(true);
+            setTimeout(() => recompute(), 180);
           }}
           onBlur={() => {
             onSearchFocusChange?.(false);
