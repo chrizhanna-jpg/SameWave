@@ -24,7 +24,6 @@ import { WaveMark } from "@/components/WaveMark";
 import {
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
-  isPreviewOfferId,
   stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
@@ -38,11 +37,7 @@ import {
 import type { Offer, Wave } from "@/core/types";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import {
-  armSampleTheyWavedInCaught,
   buildWavesCaught,
-  installWaveCaughtDemoHooks,
-  peekSampleTheyWavedInCaught,
-  subscribeSampleTheyWavedInCaught,
   waveCaughtLabel,
   type WaveCaughtItem,
 } from "@/core/waveCaught";
@@ -119,7 +114,6 @@ export default function WavesScreen() {
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
-  const [theyInCaught, setTheyInCaught] = useState(() => peekSampleTheyWavedInCaught());
   const [sectionHelp, setSectionHelp] = useState<"make" | "caught" | null>(null);
 
   useEffect(() => {
@@ -130,25 +124,6 @@ export default function WavesScreen() {
     void readSamplePhotosToggle().then(setUseSampleData);
     return subscribeSamplePhotosToggle(setUseSampleData);
   }, []);
-
-  useEffect(() => {
-    return subscribeSampleTheyWavedInCaught(() => setTheyInCaught(peekSampleTheyWavedInCaught()));
-  }, []);
-
-  useEffect(() => {
-    if (uiShotsBuildEnabled() || testPhotosBuildEnabled()) {
-      installWaveCaughtDemoHooks();
-    }
-  }, []);
-
-  // Sample demo: shortly after start, they-waved rows land in Waves caught.
-  // Make a wave pairs stay so Chris can still Offer a Wave.
-  useEffect(() => {
-    if (!testPhotosBuildEnabled() || !useSampleData) return;
-    if (peekSampleTheyWavedInCaught()) return;
-    const t = setTimeout(() => armSampleTheyWavedInCaught(true), 12_000);
-    return () => clearTimeout(t);
-  }, [useSampleData]);
 
   useFocusEffect(
     useCallback(() => {
@@ -162,16 +137,7 @@ export default function WavesScreen() {
     );
   }, [offers, waves, useSampleData]);
 
-  /**
-   * Waves caught shows only "they waved on your ripple" (pending + mutual).
-   * Sample starts with caught empty; after arm, they_waved appears in caught.
-   * Make a wave always keeps the pending pairs for Offer a Wave / Pass.
-   */
-  const showTheyInCaught = useMemo(() => {
-    if (!useSampleData) return true;
-    return theyInCaught;
-  }, [useSampleData, theyInCaught]);
-
+  /** Make a wave = pending inbox Ripples. Waves caught = mutual Waves only. */
   const ripplesReceived = useMemo(() => {
     return padOffersForUiShot(pendingOffers);
   }, [pendingOffers]);
@@ -181,14 +147,8 @@ export default function WavesScreen() {
   }, [waves, useSampleData]);
 
   const caughtItems = useMemo(() => {
-    const theyOffers = showTheyInCaught
-      ? pendingOffers
-      : pendingOffers.filter((o) => !isPreviewOfferId(o.id));
-    return buildWavesCaught({
-      waves: mutualWaves,
-      pendingOffers: theyOffers,
-    });
-  }, [mutualWaves, pendingOffers, showTheyInCaught]);
+    return buildWavesCaught({ waves: mutualWaves });
+  }, [mutualWaves]);
 
   const loadingRipples = !offersKnown && sync === "syncing";
   const loadingWaves = !wavesKnown && sync === "syncing";

@@ -1,4 +1,5 @@
 import MaskedViewImport from "@react-native-masked-view/masked-view";
+import type { ImageSource } from "expo-image";
 import React, { useEffect, useId, useMemo, useState, type ComponentType } from "react";
 import {
   Animated,
@@ -31,6 +32,8 @@ import { waveJoin } from "@/theme";
 
 interface PhotoSide {
   uri: string | null;
+  /** Bundled / on-device Image source — prefer over network ownPhotoId. */
+  localSource?: ImageSource | number | null;
   ownPhotoId?: string;
   accessibilityLabel?: string;
   /** Soft→sharp load (Wave reveal / Match candidate). */
@@ -117,10 +120,20 @@ export function WaveJoin({
   // (white Path) and drops children, so prefer ClippedSvgPhoto whenever a
   // string uri is available (skip soft blur-in on web).
   const bottomNeedsPhoto = Boolean(
-    blurRadius || bottom.blurRadius || bottom.blurIn || bottom.ownPhotoId || !bottom.uri,
+    blurRadius ||
+      bottom.blurRadius ||
+      bottom.blurIn ||
+      bottom.localSource != null ||
+      bottom.ownPhotoId ||
+      !bottom.uri,
   );
   const topNeedsPhoto = Boolean(
-    blurRadius || top.blurRadius || top.blurIn || top.ownPhotoId || !top.uri,
+    blurRadius ||
+      top.blurRadius ||
+      top.blurIn ||
+      top.localSource != null ||
+      top.ownPhotoId ||
+      !top.uri,
   );
   const bottomUseSvg = Boolean(bottom.uri) && (Platform.OS === "web" || !bottomNeedsPhoto);
   const topUseSvg = Boolean(top.uri) && (Platform.OS === "web" || !topNeedsPhoto);
@@ -144,6 +157,7 @@ export function WaveJoin({
             {Platform.OS === "web" ? (
               <Photo
                 uri={bottomOutgoing.uri}
+                localSource={bottomOutgoing.localSource}
                 ownPhotoId={bottomOutgoing.ownPhotoId}
                 blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
                 blurIn={false}
@@ -155,6 +169,7 @@ export function WaveJoin({
               <MaskedClip width={width} height={bottomBox} clipD={below}>
                 <Photo
                   uri={bottomOutgoing.uri}
+                  localSource={bottomOutgoing.localSource}
                   ownPhotoId={bottomOutgoing.ownPhotoId}
                   blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
                   blurIn={false}
@@ -179,6 +194,7 @@ export function WaveJoin({
           // MaskedView web stub paints only the white mask — show Photo unclipped.
           <Photo
             uri={bottom.uri}
+            localSource={bottom.localSource}
             ownPhotoId={bottom.ownPhotoId}
             blurRadius={bottom.blurRadius ?? blurRadius}
             blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
@@ -192,6 +208,7 @@ export function WaveJoin({
           <MaskedClip width={width} height={bottomBox} clipD={below}>
             <Photo
               uri={bottom.uri}
+              localSource={bottom.localSource}
               ownPhotoId={bottom.ownPhotoId}
               blurRadius={bottom.blurRadius ?? blurRadius}
               blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
@@ -218,6 +235,7 @@ export function WaveJoin({
         ) : Platform.OS === "web" ? (
           <Photo
             uri={top.uri}
+            localSource={top.localSource}
             ownPhotoId={top.ownPhotoId}
             blurRadius={top.blurRadius ?? blurRadius}
             blurIn={top.blurRadius != null ? false : top.blurIn}
@@ -229,6 +247,7 @@ export function WaveJoin({
           <MaskedClip width={width} height={topBox} clipD={above}>
             <Photo
               uri={top.uri}
+              localSource={top.localSource}
               ownPhotoId={top.ownPhotoId}
               blurRadius={top.blurRadius ?? blurRadius}
               blurIn={top.blurRadius != null ? false : top.blurIn}

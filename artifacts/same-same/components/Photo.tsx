@@ -10,6 +10,12 @@ import { colors } from "@/theme";
 interface Props {
   /** A file, data or web address. Null when only the server has the photo. */
   uri: string | null;
+  /**
+   * On-device / bundled Image source (require() number or { uri }). Used first
+   * so Match / Waves never flash a black quiet placeholder while waiting on
+   * the network for a photo that is already local.
+   */
+  localSource?: ExpoImageSource | number | null;
   /** With no `uri`, the user's own photo is fetched from the server by this id. */
   ownPhotoId?: string;
   /** Static blur. Ignored while `blurIn` is driving the soft→sharp settle. */
@@ -42,6 +48,7 @@ interface Props {
  */
 export function Photo({
   uri,
+  localSource = null,
   ownPhotoId,
   blurRadius,
   blurIn = false,
@@ -86,7 +93,7 @@ export function Photo({
     } else {
       setRevealed(true);
     }
-  }, [uri, ownPhotoId, blurIn]);
+  }, [uri, localSource, ownPhotoId, blurIn]);
 
   useEffect(() => {
     return () => {
@@ -95,6 +102,11 @@ export function Photo({
   }, []);
 
   useEffect(() => {
+    // Prefer on-device / bundled — never block Match top on a network round-trip.
+    if (localSource != null || (uri && !useRemoteFallback)) {
+      setRemote(null);
+      return;
+    }
     const wantRemote = Boolean(ownPhotoId) && (!uri || useRemoteFallback);
     if (!wantRemote || !ownPhotoId) {
       setRemote(null);
@@ -112,7 +124,7 @@ export function Photo({
     return () => {
       cancelled = true;
     };
-  }, [uri, ownPhotoId, backend, attempt, useRemoteFallback]);
+  }, [uri, localSource, ownPhotoId, backend, attempt, useRemoteFallback]);
 
   useEffect(() => {
     if (!failed || unavailableNotified.current) return;
@@ -120,10 +132,11 @@ export function Photo({
     onUnavailable?.();
   }, [failed, onUnavailable]);
 
-  const source: ExpoImageSource | null = useMemo(() => {
+  const source: ExpoImageSource | number | null = useMemo(() => {
+    if (localSource != null) return localSource;
     if (uri && !useRemoteFallback) return { uri };
     return remote;
-  }, [uri, useRemoteFallback, remote]);
+  }, [localSource, uri, useRemoteFallback, remote]);
 
   // Soft from the first painted frame when blurIn; static blurRadius otherwise.
   const effectiveBlur = blurIn

@@ -36,3 +36,15 @@ test("match screen loads quietly without Unavailable spinner copy", () => {
   assert.doesNotMatch(match, /Unavailable/);
   assert.match(match, /quiet:\s*true/);
 });
+
+test("Offer a Ripple mark is modestly larger inside the action disc", () => {
+  assert.match(match, /MATCH_RIPPLE_MARK_SIZE\s*=\s*54/);
+  assert.match(match, /size=\{MATCH_RIPPLE_MARK_SIZE\}/);
+  assert.ok(54 < 64, "mark stays inside ACTION_SIZE disc");
+});
+
+test("Ripples received top photo prefers on-device / bundled before network", () => {
+  assert.match(match, /myLocalRipple/);
+  assert.match(match, /localSource:\s*myUri \? null : myBundled/);
+  assert.match(match, /myUri \|\| myBundled \? undefined : myPhotoId/);
+});

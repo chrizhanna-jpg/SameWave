@@ -67,6 +67,8 @@ const EMPTY_COPY =
   "You're meant to match a photo here, but there are no photos to match right now. Please come back later.";
 
 const ACTION_SIZE = 64;
+/** Offer a Ripple glyph inside the disc — a bit larger, still fully inside. */
+const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Top-left close disc — same SoftIconDisc fill as the bottom actions. */
 const CLOSE_SIZE = layout.iconButtonSize;
 
@@ -664,12 +666,23 @@ export default function MatchScreen() {
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
   const showActions = load === "ready" && !empty && !passOutgoing;
-  // Inbox decision can render from the offer alone (preview has no local Ripple ledger).
+  // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOffer ? inboxOfferMyThumbSource(inboxOffer) : null;
+  const myLocalRipple =
+    ripples.find((r) => r.photoId === (inboxOffer?.myPhotoId ?? myPhotoId)) ?? null;
+  const myThumbUri =
+    myThumb && typeof myThumb === "object" && myThumb !== null && "uri" in myThumb
+      ? String((myThumb as { uri: string }).uri)
+      : null;
+  const myBundled =
+    myThumb != null && (typeof myThumb === "number" || (typeof myThumb === "object" && !("uri" in myThumb)))
+      ? myThumb
+      : null;
   const myUri =
-    inboxOffer?.myUri ??
-    (myThumb && typeof myThumb === "object" && "uri" in myThumb ? (myThumb.uri as string) : null) ??
+    myLocalRipple?.localUri ??
     ripple?.localUri ??
+    inboxOffer?.myUri ??
+    myThumbUri ??
     null;
 
   const bottomSideFor = (row: Candidate, opts: { holdBlur?: boolean; incoming?: boolean }) => {
@@ -769,7 +782,9 @@ export default function MatchScreen() {
           height={height}
           top={{
             uri: myUri,
-            ownPhotoId: myUri ? undefined : myPhotoId || undefined,
+            localSource: myUri ? null : myBundled,
+            // Only fetch over the network when nothing local/bundled is available.
+            ownPhotoId: myUri || myBundled ? undefined : myPhotoId || undefined,
             quiet: true,
             accessibilityLabel: "Your photo",
           }}
@@ -927,7 +942,7 @@ export default function MatchScreen() {
               {stage === "wave" || inboxDecision ? (
                 <WaveMark width={44} />
               ) : (
-                <RippleMark size={48} color={MATCH_RIPPLE_INK} />
+                <RippleMark size={MATCH_RIPPLE_MARK_SIZE} color={MATCH_RIPPLE_INK} />
               )}
             </SoftIconDisc>
           </Pressable>

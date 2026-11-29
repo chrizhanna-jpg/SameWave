@@ -4,7 +4,6 @@
  * does not appear here. Does not change server Wave formation or push.
  */
 import type { Offer, Wave } from "./types";
-import { findWaveByPhotos } from "./waves";
 
 export type WaveCaughtKind = "they_waved" | "mutual";
 
@@ -54,16 +53,17 @@ export function resetSampleTheyWavedInCaught() {
 
 export function buildWavesCaught(opts: {
   waves: readonly Wave[];
-  pendingOffers: readonly Offer[];
+  /**
+   * @deprecated Pending Ripples stay in Make a wave only. Waves caught is
+   * mutual Waves (both agreed). Ignored when present — kept for call-site compat.
+   */
+  pendingOffers?: readonly Offer[];
 }): WaveCaughtItem[] {
   const items: WaveCaughtItem[] = [];
-  const covered = new Set<string>();
 
-  // Mutual waves that formed after they waved on your ripple (and you matched back).
+  // Mutual Waves only — Chris: closing / viewing Ripples received must not
+  // move them here; a Wave forms only when both agree.
   for (const wave of opts.waves) {
-    const key = `${wave.mine.photoId}|${wave.theirs.photoId}`;
-    covered.add(key);
-    covered.add(`${wave.theirs.photoId}|${wave.mine.photoId}`);
     items.push({
       kind: "mutual",
       id: wave.id,
@@ -76,24 +76,7 @@ export function buildWavesCaught(opts: {
     });
   }
 
-  // Pending: they waved on your ripple; Offer a Wave / Pass still opens Match.
-  for (const offer of opts.pendingOffers) {
-    if (findWaveByPhotos(opts.waves, offer.myPhotoId, offer.theirPhotoId)) continue;
-    const key = `${offer.myPhotoId}|${offer.theirPhotoId}`;
-    if (covered.has(key)) continue;
-    covered.add(key);
-    items.push({
-      kind: "they_waved",
-      id: `they-${offer.id}`,
-      myPhotoId: offer.myPhotoId,
-      theirPhotoId: offer.theirPhotoId,
-      myUri: offer.myUri ?? null,
-      theirUri: offer.theirUri ?? null,
-      at: offer.createdAt,
-      offerId: offer.id,
-    });
-  }
-
+  void opts.pendingOffers;
   return items;
 }
 

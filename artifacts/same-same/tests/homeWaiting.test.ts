@@ -117,7 +117,9 @@ test("Ripple tab mounts RippleRings for Ripple-sent waiting", () => {
   assert.match(compose, /shouldShowRippleSentWaiting/);
   assert.match(compose, /<RippleRings\s+size=\{160\}\s*\/>/);
   assert.match(compose, /Your Ripple is out there/);
-  assert.match(compose, /Send another/);
+  assert.match(compose, /Upload a new moment/);
+  assert.match(compose, /Send more ripples/);
+  assert.doesNotMatch(compose, /label="Send another"/);
   assert.match(compose, /dismissPostSendWaiting/);
 });
 

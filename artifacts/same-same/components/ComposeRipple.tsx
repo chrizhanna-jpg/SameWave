@@ -297,7 +297,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
           <Frost kind="card" style={styles.sentActions} contentStyle={styles.sentActionsPad}>
             <Button
               kind="soft"
-              label="Send another"
+              label="Upload a new moment"
               onPress={() => {
                 dismissPostSendWaiting();
                 clearDraft();
@@ -305,7 +305,20 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
                 setSent(false);
                 setProblem(null);
               }}
-              accessibilityHint="Clears this confirmation so you can compose another Ripple"
+              accessibilityHint="Clears this confirmation so you can upload a new moment"
+            />
+            <Button
+              kind="soft"
+              label="Send more ripples"
+              onPress={() => {
+                const photoId = travelling?.photoId;
+                dismissPostSendWaiting();
+                if (photoId) {
+                  router.replace({ pathname: "/match", params: { photoId } });
+                }
+              }}
+              accessibilityHint="Opens matching so you can send more Ripples"
+              style={styles.sentSecondBtn}
             />
           </Frost>
         </View>
@@ -568,5 +581,10 @@ const styles = StyleSheet.create({
   sentTagline: { maxWidth: 300 },
   sentCaption: { marginTop: space.xs },
   sentActions: { alignSelf: "stretch" },
-  sentActionsPad: { paddingHorizontal: space.lg, paddingVertical: space.md },
+  sentActionsPad: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    gap: space.sm,
+  },
+  sentSecondBtn: { marginTop: 0 },
 });
