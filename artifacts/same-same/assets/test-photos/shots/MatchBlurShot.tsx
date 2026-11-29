@@ -133,7 +133,7 @@ export function MatchBlurShotInner() {
             {offerWave ? (
               <WaveMark width={44} />
             ) : (
-              <RippleMark size={48} color={MATCH_RIPPLE_INK} animated={false} />
+              <RippleMark size={54} color={MATCH_RIPPLE_INK} animated={false} />
             )}
           </SoftIconDisc>
         </View>
