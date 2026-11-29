@@ -62,6 +62,7 @@ const SERVER_MUSIC_GENRES = new Set([
 /** Mirror of artifacts/api-server/src/lib/allowedEmotions.ts — keep in sync. */
 const SERVER_EMOTIONS = new Set([
   "joy",
+  "fun",
   "overjoyed",
   "love",
   "caring",

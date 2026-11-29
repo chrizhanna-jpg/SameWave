@@ -4,6 +4,7 @@
  */
 export const ALLOWED_EMOTIONS = new Set([
   "joy",
+  "fun",
   "overjoyed",
   "love",
   "caring",

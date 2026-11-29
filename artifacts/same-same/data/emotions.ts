@@ -49,14 +49,21 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "joy",
     label: "Happy",
     description: "A simple, bright good mood",
-    related: ["overjoyed", "hope", "pride", "wonder", "gratitude", "awe"],
+    related: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe"],
     aliases: ["glad", "cheerful", "smiling", "contented", "upbeat", "good mood"],
+  },
+  {
+    id: "fun",
+    label: "Fun",
+    description: "Playful, light, and enjoying it",
+    related: ["joy", "overjoyed", "passion", "hope", "wonder"],
+    aliases: ["playful", "amusing", "entertaining", "lighthearted", "enjoying", "a laugh"],
   },
   {
     id: "overjoyed",
     label: "Overjoyed",
     description: "Bursting with delight",
-    related: ["joy", "passion", "wonder", "hope", "awe"],
+    related: ["joy", "fun", "passion", "wonder", "hope", "awe"],
     aliases: ["ecstatic", "thrilled", "elated", "delighted", "buzzing"],
   },
   {

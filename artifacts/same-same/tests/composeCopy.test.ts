@@ -29,20 +29,32 @@ test("Ripple tab uses the same Home lake scene (not deep ocean marks)", () => {
   assert.match(home, /scene=\{sceneFor\.home\}/);
 });
 
-test("Ripple top card leads with Send a ripple + RippleMark; Add a photo stays; helper gone", () => {
+test("Ripple title is its own left-aligned Pale moss box above Add a photo", () => {
   assert.match(composeSrc, /Send a ripple/);
   assert.match(composeSrc, /SEND_RIPPLE_MARK_SIZE/);
   assert.match(composeSrc, /RippleMark/);
   assert.match(composeSrc, /size=\{SEND_RIPPLE_MARK_SIZE\}/);
   assert.doesNotMatch(composeSrc, /WaveMark/);
   assert.match(composeSrc, /Add a photo/);
+  // Distinct title card (Pale moss) above the photo / add-photo card.
+  assert.match(composeSrc, /styles\.titleCard/);
+  assert.match(composeSrc, /styles\.titleFill/);
+  assert.match(composeSrc, /backgroundColor:\s*colors\.surface/);
+  assert.match(composeSrc, /justifyContent:\s*"flex-start"/);
+  // Title and add-photo are separate Frost cards — heading not inside addPhoto.
+  const titleFrost = composeSrc.indexOf("styles.titleCard");
+  const photoFrost = composeSrc.indexOf("styles.photoCard");
+  const addPhoto = composeSrc.indexOf("styles.addPhoto");
+  assert.ok(titleFrost >= 0 && photoFrost > titleFrost, "title card before photo card");
+  assert.ok(addPhoto > photoFrost, "add-photo lives in the photo card");
   assert.doesNotMatch(
     composeSrc,
     /Camera or your library — feeling and topic can wait, or come first\./,
   );
   assert.doesNotMatch(composeSrc, /addHint/);
-  // Mark sized for the heading (Match Offer a Ripple uses 48).
   assert.match(composeSrc, /SEND_RIPPLE_MARK_SIZE = 28/);
+  // Size constant used consistently (no mid-HMR stale name).
+  assert.doesNotMatch(composeSrc, /SEND_RIPPLE_WAVE_MARK_W/);
 });
 
 test("Home capture button wording unchanged in home.tsx", () => {

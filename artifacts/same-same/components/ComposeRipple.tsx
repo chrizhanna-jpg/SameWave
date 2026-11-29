@@ -327,10 +327,29 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     >
       <TodaysTopicHeading />
       {/*
-        Stable order: photo (or Add a photo), then feeling / topic / sound.
+        Title bar (Pale moss) sits above the add-photo / photo card (Linen frost)
+        so the heading is visually distinct from the compose body.
         Feeling and topic stay available with no photo so selections survive
         a trip to the camera.
       */}
+      <Frost
+        kind="card"
+        style={styles.titleCard}
+        contentStyle={[styles.titlePad, styles.titleFill]}
+      >
+        <View style={styles.sendHeadingRow} accessibilityRole="header">
+          <View style={styles.sendLogoMark} accessibilityElementsHidden>
+            <RippleMark
+              size={SEND_RIPPLE_MARK_SIZE}
+              animated={false}
+              color={colors.waterMuted}
+            />
+          </View>
+          <Txt variant="heading" style={styles.sectionBold}>
+            Send a ripple
+          </Txt>
+        </View>
+      </Frost>
       <Frost kind="card" style={styles.photoCard} contentStyle={styles.photoCardPad}>
         {photo ? (
           <>
@@ -351,18 +370,6 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
           </>
         ) : (
           <View style={styles.addPhoto}>
-            <View style={styles.sendHeadingRow} accessibilityRole="header">
-              <View style={styles.sendLogoMark} accessibilityElementsHidden>
-                <RippleMark
-                  size={SEND_RIPPLE_MARK_SIZE}
-                  animated={false}
-                  color={colors.waterMuted}
-                />
-              </View>
-              <Txt variant="heading" style={styles.sectionBold}>
-                Send a ripple
-              </Txt>
-            </View>
             <Txt variant="heading" style={styles.addPhotoLabel}>
               Add a photo
             </Txt>
@@ -475,7 +482,21 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
 const styles = StyleSheet.create({
   card: { marginTop: space.sm, marginBottom: space.md, borderRadius: radius.lg },
   cardPad: { paddingHorizontal: space.lg, paddingBottom: space.lg },
-  photoCard: { marginTop: space.sm, marginBottom: space.md, borderRadius: radius.lg },
+  /** Pale moss title bar — left-aligned, separate from the add-photo card. */
+  titleCard: {
+    marginTop: space.sm,
+    marginBottom: space.sm,
+    borderRadius: radius.lg,
+    alignSelf: "stretch",
+  },
+  titlePad: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
+  titleFill: {
+    backgroundColor: colors.surface,
+  },
+  photoCard: { marginTop: 0, marginBottom: space.md, borderRadius: radius.lg },
   photoCardPad: { padding: space.md, alignItems: "center" },
   photoWrap: {
     borderRadius: radius.md,
@@ -488,7 +509,7 @@ const styles = StyleSheet.create({
   sendHeadingRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
     gap: space.sm,
   },
   sendLogoMark: {
@@ -497,7 +518,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  addPhotoLabel: { fontFamily: font.bold, fontWeight: "700", marginTop: space.xs },
+  addPhotoLabel: { fontFamily: font.bold, fontWeight: "700" },
   addBtn: { alignSelf: "stretch" },
   section: { marginTop: space.xl, marginBottom: space.sm },
   sectionBold: { fontFamily: font.bold, fontWeight: "700" },
