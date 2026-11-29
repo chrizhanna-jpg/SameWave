@@ -648,7 +648,13 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { marginBottom: 0, flexShrink: 1, flexGrow: 1, minWidth: 0 },
   /** Match Ripple tab "Send a ripple" title typography. */
-  sectionTitleRippleType: { fontFamily: font.bold, fontWeight: "700" },
+  sectionTitleRippleType: {
+    fontFamily: font.bold,
+    fontWeight: "700",
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: 0,
+  },
   /** Compact ? beside the section title — hitSlop keeps the tap target easy. */
   sectionHelpHit: {
     width: 28,

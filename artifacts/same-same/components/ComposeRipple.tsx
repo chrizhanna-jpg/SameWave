@@ -358,7 +358,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
               color={colors.waterMuted}
             />
           </View>
-          <Txt variant="heading" style={styles.sectionBold}>
+          <Txt variant="heading" style={[styles.sectionBold, styles.sectionTitleRippleType]}>
             Send a ripple
           </Txt>
         </View>
@@ -535,6 +535,8 @@ const styles = StyleSheet.create({
   addBtn: { alignSelf: "stretch" },
   section: { marginTop: space.xl, marginBottom: space.sm },
   sectionBold: { fontFamily: font.bold, fontWeight: "700" },
+  /** Shared title typography used by Ripple + Waves section headers. */
+  sectionTitleRippleType: { fontSize: 16, lineHeight: 22, letterSpacing: 0 },
   hint: { marginTop: 0, marginBottom: space.sm },
   lockedChip: {
     marginTop: space.sm,
