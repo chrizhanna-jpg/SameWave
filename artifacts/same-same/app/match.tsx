@@ -678,9 +678,12 @@ export default function MatchScreen() {
     myThumb != null && (typeof myThumb === "number" || (typeof myThumb === "object" && !("uri" in myThumb)))
       ? myThumb
       : null;
+  // Inbox decisions must bind to the tapped offer's own photo, never the latest
+  // session ripple fallback (which can be a different recent capture).
+  const inboxSafeRippleUri = inboxDecision ? null : ripple?.localUri;
   const myUri =
     myLocalRipple?.localUri ??
-    ripple?.localUri ??
+    inboxSafeRippleUri ??
     inboxOffer?.myUri ??
     myThumbUri ??
     null;

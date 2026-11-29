@@ -47,4 +47,6 @@ test("Ripples received top photo prefers on-device / bundled before network", ()
   assert.match(match, /myLocalRipple/);
   assert.match(match, /localSource:\s*myUri \? null : myBundled/);
   assert.match(match, /myUri \|\| myBundled \? undefined : myPhotoId/);
+  assert.match(match, /const inboxSafeRippleUri = inboxDecision \? null : ripple\?\.localUri/);
+  assert.doesNotMatch(match, /myLocalRipple\?\.localUri\s*\?\?\s*ripple\?\.localUri\s*\?\?\s*inboxOffer\?\.myUri/);
 });
