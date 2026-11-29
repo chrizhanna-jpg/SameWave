@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from "react-native";
@@ -49,6 +50,7 @@ import {
   type CaptureCountrySource,
 } from "@/core/captureCountry";
 import type { Wave } from "@/core/types";
+import { traceWaveMap } from "@/core/waveLoopTrace";
 import { waveListPlace, waveListWhen } from "@/core/waveListMeta";
 import { centroidLonLatForCountry } from "@/data/countryCentroids";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
@@ -133,17 +135,61 @@ export function WorldMap({
 }: Props) {
   const reduced = useReducedMotion();
   const { ripples } = useAppState();
-  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  /**
+   * Seed a real box before the first onLayout so the SVG is never stuck at
+   * null (blank map) when flex height resolves late or after a tab remount.
+   */
+  const win = useWindowDimensions();
+  const [box, setBox] = useState<{ width: number; height: number }>(() => ({
+    width: Math.max(1, win.width),
+    height: Math.max(220, Math.round(win.height * 0.45)),
+  }));
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) {
+      traceWaveMap("onLayout.zero", {
+        width,
+        height,
+        waveCount: waves.length,
+        rejected: true,
+        detail: "layout reported non-positive size — keeping seeded box",
+      });
+      return;
+    }
     setBox((current) =>
       current && current.width === width && current.height === height ? current : { width, height },
     );
+    traceWaveMap("onLayout", {
+      width,
+      height,
+      waveCount: waves.length,
+      waveIds: waves.map((w) => w.id),
+      region: `seeded→${Math.round(width)}x${Math.round(height)}`,
+    });
   };
 
+  useEffect(() => {
+    traceWaveMap("mount", {
+      width: box.width,
+      height: box.height,
+      waveCount: waves.length,
+      waveIds: waves.map((w) => w.id),
+      mounted: true,
+      region: "seeded",
+    });
+    return () => {
+      traceWaveMap("unmount", {
+        waveCount: waves.length,
+        waveIds: waves.map((w) => w.id),
+        mounted: false,
+        detail: "WorldMap unmounted — tiles/region will rebuild on next mount",
+      });
+    };
+    // Mount/unmount only — wave churn is traced from map screen focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const map = useMemo(() => {
-    if (!box) return null;
     const height = Math.max(box.height, 220);
     const width = Math.max(box.width, Math.round(height * WORLD_ASPECT));
     const fittedHeight = Math.max(box.height, Math.round(width / WORLD_ASPECT));
@@ -158,15 +204,29 @@ export function WorldMap({
       const xy = projection([lonLat[0], lonLat[1]]);
       return xy ? { x: xy[0], y: xy[1] } : null;
     };
+    const landPath = geoPath(projection)(land) ?? "";
     return {
       width,
       height: fittedHeight,
-      landPath: geoPath(projection)(land) ?? "",
+      landPath,
       project,
       projectLonLat,
       loopSize: Math.max(22, fittedHeight * 0.08),
     };
   }, [box]);
+
+  useEffect(() => {
+    if (!map) return;
+    traceWaveMap("projection", {
+      width: map.width,
+      height: map.height,
+      waveCount: waves.length,
+      waveIds: waves.map((w) => w.id),
+      region: map.landPath ? `landPathChars=${map.landPath.length}` : "empty-land",
+      rejected: !map.landPath,
+      detail: `box=${box.width}x${box.height}`,
+    });
+  }, [map, box.width, box.height, waves]);
 
   /**
    * Allow pinch-zooming out far enough to frame the whole world on tall screens.
@@ -452,6 +512,7 @@ export function WorldMap({
       __SAMEWAVE_MAP__?: {
         fitWorld: () => unknown;
         fitRegion: () => unknown;
+        fitUser: () => unknown;
         getView: () => { scale: number; x: number; y: number; minScale: number };
       };
     };
@@ -565,8 +626,8 @@ export function WorldMap({
   );
 
   return (
-    <GestureHandlerRootView style={styles.fill} onLayout={onLayout}>
-      {map && box ? (
+    <GestureHandlerRootView style={styles.fill} onLayout={onLayout} collapsable={false}>
+      {map ? (
         <PinchGestureHandler onGestureEvent={onPinchGestureEvent} onHandlerStateChange={onPinchStateChange}>
           <Animated.View style={styles.fill}>
             <PanGestureHandler
@@ -593,8 +654,7 @@ export function WorldMap({
                       upscales it — coastlines shimmer worse the closer you zoom.
                       vectorEffect keeps stroke width screen-constant at max zoom.
                     */}
-                    {box ? (
-                      <Svg
+                    <Svg
                         width={box.width}
                         height={box.height}
                         style={StyleSheet.absoluteFill}
@@ -628,7 +688,6 @@ export function WorldMap({
                           ))}
                         </G>
                       </Svg>
-                    ) : null}
                     {/*
                       Pins stay on an Animated View (same pan/zoom maths) with
                       invScale so chrome stays screen-fixed.

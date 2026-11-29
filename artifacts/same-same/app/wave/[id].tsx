@@ -549,9 +549,10 @@ export default function WaveScreen() {
             blurRadius={blur}
             top={{
               // Ownership-checked display URI — never a file owned by another Ripple.
+              // recyclingKey is photo-stable (no uri) so file→https cannot remount.
               uri: topMineUri,
               ownPhotoId: wave.mine.photoId,
-              recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}:${topMineUri ?? ""}`,
+              recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}`,
               blurIn: true,
               quiet: true,
               accessibilityLabel: "Your photo",
@@ -559,7 +560,7 @@ export default function WaveScreen() {
             bottom={{
               uri: wave.theirs.uri,
               ownPhotoId: wave.theirs.photoId,
-              recyclingKey: `wave-theirs:${wave.id}:${wave.theirs.photoId}:${wave.theirs.uri ?? ""}`,
+              recyclingKey: `wave-theirs:${wave.id}:${wave.theirs.photoId}`,
               blurIn: true,
               quiet: true,
               accessibilityLabel: "Their photo",

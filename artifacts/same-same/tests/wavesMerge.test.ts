@@ -131,14 +131,68 @@ test("Wave ceremony remounts WaveJoin and binds top uri via resolveWaveMineDispl
   assert.match(waveScreen, /topMineUri/);
 });
 
-test("Photo clears recycled bitmaps via recyclingKey / sourceIdentity including uri", () => {
+test("Photo uses photo-stable recyclingKey and pins file:// over https swap", () => {
   const photo = readFileSync(path.join(root, "components/Photo.tsx"), "utf8");
   assert.match(photo, /recyclingKey/);
   assert.match(photo, /sourceIdentity/);
   assert.match(photo, /recyclingKey=\{sourceIdentity\}/);
   assert.match(photo, /key=\{sourceIdentity\}/);
-  // A newly taken file uri must change identity even when photoId is unchanged.
-  assert.match(photo, /\$\{baseIdentity\}\|\$\{uri\}/);
+  // file→https must not remount — pin on-device file, identity excludes live uri.
+  assert.match(photo, /pinnedFileRef/);
+  assert.match(photo, /\^\(file\|content\):/i);
+  assert.doesNotMatch(photo, /\$\{baseIdentity\}\|\$\{uri\}/);
+});
+
+test("mergeWaves migrates protect across server id remap for the same pair", () => {
+  const local = wave("local-temp", "2026-11-20T00:00:00.000Z", "p1", "p2");
+  const server = wave("server-id", "2026-11-20T00:00:00.000Z", "p1", "p2");
+  const remaps: string[] = [];
+  const first = mergeWaves([local], [server], Date.parse("2026-11-29T12:00:00.000Z"), {
+    protectIds: new Set(["local-temp"]),
+    rememberedAtById: new Map([["local-temp", Date.parse("2026-11-29T11:00:00.000Z")]]),
+    onIdRemap: (from, to) => remaps.push(`${from}->${to}`),
+  });
+  assert.equal(first[0]?.id, "server-id");
+  assert.deepEqual(remaps, ["local-temp->server-id"]);
+  // Later stale shorter sync must keep the remapped id via pair protect / remap.
+  const remembered = new Map([["server-id", Date.parse("2026-11-29T11:00:00.000Z")]]);
+  const afterStale = mergeWaves(first, [], Date.parse("2026-11-29T12:05:00.000Z"), {
+    protectIds: new Set(["server-id"]),
+    protectPairKeys: new Set(["p1|p2"]),
+    rememberedAtById: remembered,
+  });
+  assert.equal(afterStale.length, 1);
+  assert.equal(afterStale[0]?.id, "server-id");
+});
+
+test("mergeWaves never wholesale-drops protected locals when remote is shorter", () => {
+  const a = wave("a", "2026-11-29T20:00:00.000Z");
+  const b = wave("b", "2026-11-29T20:01:00.000Z");
+  const now = Date.parse("2026-11-29T20:02:00.000Z");
+  const merged = mergeWaves([a, b], [a], now, {
+    protectIds: new Set(["b"]),
+    rememberedAtById: new Map([["b", now]]),
+  });
+  assert.deepEqual(merged.map((w) => w.id).sort(), ["a", "b"]);
+});
+
+test("AppState persists remembered wave stamps across boot", () => {
+  const src = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
+  assert.match(src, /rememberedWaves/);
+  assert.match(src, /stampRememberedWave/);
+  assert.match(src, /protectPairKeys/);
+  assert.match(src, /onIdRemap/);
+});
+
+test("Map keeps instance across tabs and seeds a real layout box", () => {
+  const tabs = readFileSync(path.join(root, "app/(tabs)/_layout.tsx"), "utf8");
+  assert.match(tabs, /detachInactiveScreens=\{false\}/);
+  assert.match(tabs, /freezeOnBlur:\s*false/);
+  const world = readFileSync(path.join(root, "components/WorldMap.tsx"), "utf8");
+  assert.match(world, /useWindowDimensions/);
+  assert.match(world, /minHeight|Math\.max\(220/);
+  const map = readFileSync(path.join(root, "app/(tabs)/map.tsx"), "utf8");
+  assert.match(map, /minHeight:\s*220/);
 });
 
 test("Match rememberWave refuses to pin an unrelated top uri onto a Wave", () => {

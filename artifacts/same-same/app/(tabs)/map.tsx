@@ -11,6 +11,7 @@ import { Txt } from "@/components/Txt";
 import { WorldMap } from "@/components/WorldMap";
 import { testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
 import type { Wave } from "@/core/types";
+import { traceWaveMap } from "@/core/waveLoopTrace";
 import { COUNTRIES, normalizeCountryCode } from "@/data/countries";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
@@ -141,8 +142,14 @@ export default function MapScreen() {
   // without requiring a trip through the Waves list first.
   useFocusEffect(
     useCallback(() => {
+      traceWaveMap("tabFocus", {
+        waveCount: waves.length,
+        waveIds: waves.map((w) => w.id),
+        mounted: true,
+        detail: `wavesKnown=${wavesKnown} sync=${sync}`,
+      });
       void syncNow({ force: true });
-    }, [syncNow]),
+    }, [syncNow, waves, wavesKnown, sync]),
   );
 
   const mineWaves = useMemo(
@@ -249,7 +256,11 @@ export default function MapScreen() {
             {scope === "all" ? "All waves" : "My waves"}
           </Txt>
         </Frost>
-        <View style={styles.map}>
+        <View style={styles.map} collapsable={false}>
+          {/*
+            Stable instance across focus — no key flip on sync/scope so the
+            SVG projection and gesture handlers are not torn down on tab leave.
+          */}
           <WorldMap
             waves={mapWaves}
             mineWaveIds={mineWaveIds}
@@ -365,7 +376,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   scopeMeta: { marginTop: 2, opacity: 0.85 },
-  map: { flex: 1 },
+  /** flex + minHeight so the map never collapses to 0 when siblings layout. */
+  map: { flex: 1, minHeight: 220, alignSelf: "stretch" },
   countFooter: {
     marginHorizontal: space.md,
     marginTop: space.xs,

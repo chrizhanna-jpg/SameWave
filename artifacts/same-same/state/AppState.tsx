@@ -45,13 +45,14 @@ import {
   sanitizeMineUriOnMerge,
   uriBelongsToPhoto,
 } from "@/core/waveMineUri";
-import { traceWavePhoto } from "@/core/wavePhotoTrace";
+import { traceWaveList, traceWavePhoto } from "@/core/waveLoopTrace";
 import {
   mergeWaves,
   sortWaves,
   unseenWaves,
   unrevealedWaves,
   upsertWave,
+  wavePhotoPairKey,
   withRevealedWaveId,
 } from "@/core/waves";
 import { normalizeCountryCode } from "@/data/countries";
@@ -368,6 +369,29 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const lastSyncAt = useRef(0);
   /** rememberWave / view timestamps — mergeWaves keeps these through stale listWaves. */
   const rememberedWaveAtRef = useRef<Map<string, number>>(new Map());
+  /** Photo-pair keys of just-made Waves — survive server id remaps. */
+  const rememberedPairKeysRef = useRef<Set<string>>(new Set());
+
+  const persistRememberedWaves = useCallback(() => {
+    const accountId = dataRef.current.accountId;
+    if (!accountId) return;
+    const rememberedAt = Object.fromEntries(rememberedWaveAtRef.current);
+    const pairKeys = [...rememberedPairKeysRef.current];
+    void writeJson(accountKey(accountId, "rememberedWaves"), {
+      rememberedAt,
+      pairKeys,
+    });
+  }, []);
+
+  const stampRememberedWave = useCallback(
+    (wave: Pick<Wave, "id" | "mine" | "theirs">, atMs: number = Date.now()) => {
+      if (!wave?.id) return;
+      rememberedWaveAtRef.current.set(wave.id, atMs);
+      rememberedPairKeysRef.current.add(wavePhotoPairKey(wave));
+      persistRememberedWaves();
+    },
+    [persistRememberedWaves],
+  );
 
   const mergeIncomingWaves = useCallback((local: Wave[], remote: Wave[]) => {
     const protectIds = new Set<string>([
@@ -375,10 +399,41 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ...dataRef.current.revealedWaveIds,
       ...rememberedWaveAtRef.current.keys(),
     ]);
+    const protectPairKeys = new Set<string>(rememberedPairKeysRef.current);
     const ripples = dataRef.current.ripples;
+    const beforeIds = local.map((w) => w.id);
+    const remoteIds = remote.map((w) => w.id);
     const merged = mergeWaves(local, remote, Date.now(), {
       protectIds,
+      protectPairKeys,
       rememberedAtById: rememberedWaveAtRef.current,
+      onIdRemap: (fromId, toId) => {
+        const prior = rememberedWaveAtRef.current.get(fromId);
+        if (prior != null) {
+          rememberedWaveAtRef.current.set(toId, prior);
+          rememberedWaveAtRef.current.delete(fromId);
+        }
+        // Pair key stays; stamp already covers the pair.
+        persistRememberedWaves();
+        traceWaveList("idRemap", {
+          waveId: toId,
+          detail: `${fromId} → ${toId}`,
+        });
+      },
+    });
+    const mergedIds = merged.map((w) => w.id);
+    const dropped = beforeIds.filter((id) => !mergedIds.includes(id) && !remoteIds.includes(id));
+    traceWaveList("mergeIncomingWaves", {
+      localIds: beforeIds,
+      remoteIds,
+      mergedIds,
+      protectIds: [...protectIds],
+      rememberedAt: Object.fromEntries(rememberedWaveAtRef.current),
+      detail:
+        remote.length < local.length
+          ? `shorter remote (${remote.length}<${local.length}); droppedLocal=${dropped.join(",") || "none"}`
+          : `droppedLocal=${dropped.join(",") || "none"}`,
+      rejected: dropped.length > 0,
     });
     // Strip sticky file:// URIs that belong to a different Ripple (photo bleed).
     return merged.map((wave) => {
@@ -393,7 +448,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       });
       return { ...wave, mine: { ...wave.mine, uri } };
     });
-  }, []);
+  }, [persistRememberedWaves]);
 
   /** Looks once for a match for the latest Ripple, if it is time to. */
   const reach = useCallback(
@@ -577,7 +632,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
     void (async () => {
       try {
-        const [savedProfile, savedRipples, seenWaveIds, revealedWaveIds, hidden, savedWaves] =
+        const [savedProfile, savedRipples, seenWaveIds, revealedWaveIds, hidden, savedWaves, savedRemembered] =
           await Promise.all([
             readJson<Profile | null>(accountKey(accountId, "profile"), null),
             readJson<Ripple[]>(accountKey(accountId, "ripples"), []),
@@ -585,6 +640,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             readJson<string[]>(accountKey(accountId, "revealed"), []),
             readJson<Hidden>(accountKey(accountId, "hidden"), { photoIds: [], waveIds: [] }),
             readJson<Wave[] | null>(accountKey(accountId, "waves"), null),
+            readJson<{
+              rememberedAt?: Record<string, number>;
+              pairKeys?: string[];
+            } | null>(accountKey(accountId, "rememberedWaves"), null),
             // Warm promoted Topics into the picker before compose mounts.
             loadPromotedTopics().catch(() => []),
           ]);
@@ -600,6 +659,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           };
         }
         if (cancelled) return;
+        // Restore protect stamps across Fast Refresh / process death so a
+        // stale shorter listWaves cannot wipe Waves caught after make.
+        rememberedWaveAtRef.current = new Map(
+          Object.entries(savedRemembered?.rememberedAt ?? {}).filter(
+            (entry): entry is [string, number] =>
+              typeof entry[0] === "string" && typeof entry[1] === "number",
+          ),
+        );
+        rememberedPairKeysRef.current = new Set(
+          Array.isArray(savedRemembered?.pairKeys) ? savedRemembered.pairKeys : [],
+        );
+        if (Array.isArray(savedWaves)) {
+          for (const wave of savedWaves) {
+            if (rememberedWaveAtRef.current.has(wave.id)) {
+              rememberedPairKeysRef.current.add(wavePhotoPairKey(wave));
+            }
+          }
+        }
         commit((current) => ({
           ...current,
           ready: true,
@@ -973,7 +1050,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const rememberWave = useCallback(
     (wave: Wave) => {
       if (!wave?.id || !wave.mine?.photoId || !wave.theirs?.photoId) return;
-      rememberedWaveAtRef.current.set(wave.id, Date.now());
+      stampRememberedWave(wave);
       const ripples = dataRef.current.ripples;
       // Reject candidate URIs owned by a different Ripple (last-capture bleed).
       const mineUri = pinMineUriForRemember(
@@ -1013,8 +1090,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         wavesKnown: true,
       }));
       save("waves");
+      traceWaveList("rememberWave", {
+        waveId: wave.id,
+        mergedIds: [wave.id],
+        detail: `formedAt=${enriched.formedAt ?? "null"}`,
+      });
     },
-    [commit, save],
+    [commit, save, stampRememberedWave],
   );
 
   const respondToOffer = useCallback(
@@ -1027,6 +1109,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         );
         const formed =
           verdict === "same" ? previewWaveAfterAccept(offerId) : null;
+        if (formed) stampRememberedWave(formed);
         commit((current) => {
           const without = current.offers.filter((o) => o.id !== offerId);
           if (!formed) {
@@ -1055,6 +1138,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         try {
           const waves = await backend.listWaves();
           const cached = await withCachedPhotos(waves);
+          // Stamp every newly present remote Wave so a follow-up stale shorter
+          // listWaves cannot wipe the just-accepted row from Waves caught.
+          for (const wave of cached) {
+            if (!dataRef.current.waves.some((w) => w.id === wave.id)) {
+              stampRememberedWave(wave);
+            }
+          }
           commit((current) => ({
             ...current,
             waves: mergeIncomingWaves(current.waves, cached),
@@ -1066,24 +1156,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [backend, commit, mergeIncomingWaves, save],
+    [backend, commit, mergeIncomingWaves, save, stampRememberedWave],
   );
 
   const markWaveSeen = useCallback(
     (waveId: string) => {
       if (!waveId) return;
-      rememberedWaveAtRef.current.set(waveId, Date.now());
+      const existing = dataRef.current.waves.find((w) => w.id === waveId);
+      if (existing) stampRememberedWave(existing);
+      else {
+        rememberedWaveAtRef.current.set(waveId, Date.now());
+        persistRememberedWaves();
+      }
       if (dataRef.current.seenWaveIds.includes(waveId)) return;
       commit((current) => ({ ...current, seenWaveIds: [...current.seenWaveIds, waveId] }));
       save("seen");
     },
-    [commit, save],
+    [commit, persistRememberedWaves, save, stampRememberedWave],
   );
 
   const markWaveRevealed = useCallback(
     (waveId: string) => {
       if (!waveId) return;
-      rememberedWaveAtRef.current.set(waveId, Date.now());
+      const existing = dataRef.current.waves.find((w) => w.id === waveId);
+      if (existing) stampRememberedWave(existing);
+      else {
+        rememberedWaveAtRef.current.set(waveId, Date.now());
+        persistRememberedWaves();
+      }
       if (dataRef.current.revealedWaveIds.includes(waveId)) return;
       commit((current) => ({
         ...current,
@@ -1096,7 +1196,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       save("revealed");
       save("seen");
     },
-    [commit, save],
+    [commit, persistRememberedWaves, save, stampRememberedWave],
   );
 
   const shouldRevealWaveId = useCallback(

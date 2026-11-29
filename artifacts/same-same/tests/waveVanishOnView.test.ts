@@ -73,7 +73,24 @@ test("AppState protects seen / revealed / remembered ids on every list merge", (
   assert.match(src, /seenWaveIds/);
   assert.match(src, /revealedWaveIds/);
   // Opening a Wave stamps remember time (vanish-on-view).
-  assert.match(src, /markWaveSeen[\s\S]*rememberedWaveAtRef\.current\.set/);
-  assert.match(src, /markWaveRevealed[\s\S]*rememberedWaveAtRef\.current\.set/);
-  assert.match(src, /rememberWave[\s\S]*rememberedWaveAtRef\.current\.set/);
+  assert.match(src, /markWaveSeen[\s\S]*stampRememberedWave/);
+  assert.match(src, /markWaveRevealed[\s\S]*stampRememberedWave/);
+  assert.match(src, /rememberWave[\s\S]*stampRememberedWave/);
+  assert.match(src, /respondToOffer[\s\S]*stampRememberedWave/);
+});
+
+test("mergeWaves keeps a just-made Wave across empty shorter remote (bottom row vanish)", () => {
+  const justCaught = wave("new", "2026-11-29T20:00:00.000Z");
+  const now = Date.parse("2026-11-29T20:00:45.000Z");
+  const pairKey =
+    justCaught.mine.photoId < justCaught.theirs.photoId
+      ? `${justCaught.mine.photoId}|${justCaught.theirs.photoId}`
+      : `${justCaught.theirs.photoId}|${justCaught.mine.photoId}`;
+  const merged = mergeWaves([justCaught], [], now, {
+    protectIds: new Set(["new"]),
+    rememberedAtById: new Map([["new", now]]),
+    protectPairKeys: new Set([pairKey]),
+  });
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0]?.id, "new");
 });

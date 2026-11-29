@@ -67,18 +67,36 @@ export function Photo({
   accessibilityLabel,
 }: Props) {
   const { backend } = useAppState();
-  // Always fold the live uri into identity so a newly taken file cannot keep
-  // painting under a stale recyclingKey (wave id / photoId unchanged).
-  const baseIdentity =
+  /**
+   * Stable slot identity = photo id / recycling key only — never the live uri.
+   * Folding uri into the key remounted expo-image on every file://→https flip
+   * (Chris: top photo pop-in after first paint). Cross-photo recycling is still
+   * blocked because Match / Wave keys include the photoId.
+   */
+  const sourceIdentity =
     recyclingKey ||
     ownPhotoId ||
     (typeof localSource === "number" ? `asset:${localSource}` : null) ||
     (localSource && typeof localSource === "object" && "uri" in localSource
       ? String((localSource as { uri?: string }).uri ?? "local")
       : null) ||
-    "photo";
-  const sourceIdentity =
-    typeof uri === "string" && uri.length > 0 ? `${baseIdentity}|${uri}` : baseIdentity;
+    (typeof uri === "string" && uri.length > 0 ? uri : "photo");
+  /**
+   * Pin the first on-device file for this slot. Prefer it over a later network
+   * uri so the painted bitmap never swaps under a stable identity.
+   */
+  const pinnedFileRef = useRef<{ slot: string; uri: string } | null>(null);
+  if (pinnedFileRef.current && pinnedFileRef.current.slot !== sourceIdentity) {
+    pinnedFileRef.current = null;
+  }
+  if (typeof uri === "string" && /^(file|content):/i.test(uri)) {
+    if (!pinnedFileRef.current || pinnedFileRef.current.slot !== sourceIdentity) {
+      pinnedFileRef.current = { slot: sourceIdentity, uri };
+    }
+  }
+  const displayUri =
+    pinnedFileRef.current?.slot === sourceIdentity ? pinnedFileRef.current.uri : uri;
+
   const [remote, setRemote] = useState<ExpoImageSource | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -122,7 +140,7 @@ export function Photo({
     } else {
       setRevealed(true);
     }
-  }, [uri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn]);
+  }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn]);
 
   // Match Pass soft-reveals with a short holdMs, then settles the same uri onto
   // the default PHOTO_BLUR_IN_MS. Without this, blurElapsed stays at the short
@@ -145,11 +163,11 @@ export function Photo({
 
   useEffect(() => {
     // Prefer on-device / bundled — never block Match top on a network round-trip.
-    if (localSource != null || (uri && !useRemoteFallback)) {
+    if (localSource != null || (displayUri && !useRemoteFallback)) {
       setRemote(null);
       return;
     }
-    const wantRemote = Boolean(ownPhotoId) && (!uri || useRemoteFallback);
+    const wantRemote = Boolean(ownPhotoId) && (!displayUri || useRemoteFallback);
     if (!wantRemote || !ownPhotoId) {
       setRemote(null);
       return;
@@ -166,7 +184,7 @@ export function Photo({
     return () => {
       cancelled = true;
     };
-  }, [uri, localSource, ownPhotoId, backend, attempt, useRemoteFallback]);
+  }, [displayUri, localSource, ownPhotoId, backend, attempt, useRemoteFallback]);
 
   useEffect(() => {
     if (!failed || unavailableNotified.current) return;
@@ -176,9 +194,9 @@ export function Photo({
 
   const source: ExpoImageSource | number | null = useMemo(() => {
     if (localSource != null) return localSource;
-    if (uri && !useRemoteFallback) return { uri };
+    if (displayUri && !useRemoteFallback) return { uri: displayUri };
     return remote;
-  }, [localSource, uri, useRemoteFallback, remote]);
+  }, [localSource, displayUri, useRemoteFallback, remote]);
 
   // Soft from the first painted frame when blurIn; static blurRadius otherwise.
   const effectiveBlur = blurIn
@@ -205,15 +223,18 @@ export function Photo({
   };
 
   const markFailed = () => {
-    // Local file gone → try the server once when we have an id.
-    if (uri && !useRemoteFallback && ownPhotoId) {
+    // Pinned local file gone → clear the pin and try the live / remote uri once.
+    if (displayUri && !useRemoteFallback && ownPhotoId) {
+      if (pinnedFileRef.current?.slot === sourceIdentity) {
+        pinnedFileRef.current = null;
+      }
       setUseRemoteFallback(true);
       setAttempt(0);
       setFailed(false);
       return;
     }
     // Server signed URL can expire; ask once more for a fresh link.
-    if ((!uri || useRemoteFallback) && ownPhotoId && attempt === 0) {
+    if ((!displayUri || useRemoteFallback) && ownPhotoId && attempt === 0) {
       setAttempt(1);
       return;
     }

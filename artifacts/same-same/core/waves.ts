@@ -93,12 +93,22 @@ export type MergeWavesOptions = {
   protectIds?: ReadonlySet<string>;
   /** Optional remember timestamps (ms) — extends grace from rememberWave time. */
   rememberedAtById?: ReadonlyMap<string, number>;
+  /**
+   * Photo-pair keys (order-independent) that must survive a shorter stale
+   * remote list even when the server id remapped before protectIds migrated.
+   */
+  protectPairKeys?: ReadonlySet<string>;
+  /** Fired when a local id is replaced by a remote id for the same photo pair. */
+  onIdRemap?: (fromId: string, toId: string) => void;
 };
 
 /**
  * Merge a server Waves list into local state. Remote rows win identity; local
  * file URIs and recently formed / viewed local-only rows are kept so a stale
  * `listWaves()` cannot wipe a Wave that just appeared in Waves caught / map.
+ *
+ * Hard floor: never wholesale-replace with a shorter/older remote snapshot for
+ * just-made or protected Waves (Chris: Waves-caught row vanishes after make).
  */
 export function mergeWaves(
   local: readonly Wave[],
@@ -108,8 +118,10 @@ export function mergeWaves(
 ): Wave[] {
   const byId = new Map<string, Wave>();
   const pairToId = new Map<string, string>();
-  const protectIds = options?.protectIds ?? new Set<string>();
+  const protectIds = new Set<string>(options?.protectIds ?? []);
+  const protectPairKeys = new Set<string>(options?.protectPairKeys ?? []);
   const rememberedAt = options?.rememberedAtById;
+  const onIdRemap = options?.onIdRemap;
 
   for (const wave of local) {
     byId.set(wave.id, wave);
@@ -125,7 +137,17 @@ export function mergeWaves(
     remotePairs.add(pair);
     const priorId = pairToId.get(pair);
     const prior = byId.get(wave.id) ?? (priorId ? byId.get(priorId) : undefined);
-    if (priorId && priorId !== wave.id) byId.delete(priorId);
+    if (priorId && priorId !== wave.id) {
+      byId.delete(priorId);
+      // Migrate protection onto the server id so the next stale sync cannot
+      // drop the remapped row (prior protectIds still named the local temp id).
+      if (protectIds.has(priorId)) {
+        protectIds.add(wave.id);
+        protectIds.delete(priorId);
+      }
+      protectPairKeys.add(pair);
+      onIdRemap?.(priorId, wave.id);
+    }
     byId.set(wave.id, {
       id: wave.id,
       formedAt: wave.formedAt ?? prior?.formedAt ?? null,
@@ -137,16 +159,47 @@ export function mergeWaves(
 
   for (const [id, wave] of [...byId.entries()]) {
     if (remoteIds.has(id) || remotePairs.has(wavePhotoPairKey(wave))) continue;
+    const pair = wavePhotoPairKey(wave);
     const remembered = rememberedAt?.get(id);
     const formed = time(wave.formedAt);
     const anchor = remembered ?? formed ?? nowMs;
     const age = nowMs - anchor;
     const protectedKeep = protectIds.has(id) && age <= PROTECTED_WAVE_KEEP_MS;
+    const pairKeep = protectPairKeys.has(pair) && age <= PROTECTED_WAVE_KEEP_MS;
     const recentKeep = age <= LOCAL_WAVE_GRACE_MS;
-    if (!protectedKeep && !recentKeep) byId.delete(id);
+    // Shorter stale remote: never drop a just-made / protected local-only row.
+    if (!protectedKeep && !pairKeep && !recentKeep) byId.delete(id);
   }
 
-  return sortWaves([...byId.values()]);
+  const merged = sortWaves([...byId.values()]);
+
+  // Absolute floor against wholesale shorter replacement: if remote omitted
+  // every protected/recent local and somehow none survived the loop above,
+  // re-attach them. Defensive — the loop already keeps them; this catches
+  // future regressions of the keep predicates.
+  if (remote.length < local.length) {
+    const have = new Set(merged.map((w) => w.id));
+    const restored: Wave[] = [...merged];
+    for (const wave of local) {
+      if (have.has(wave.id) || remoteIds.has(wave.id)) continue;
+      if (remotePairs.has(wavePhotoPairKey(wave))) continue;
+      const remembered = rememberedAt?.get(wave.id);
+      const formed = time(wave.formedAt);
+      const anchor = remembered ?? formed ?? nowMs;
+      const age = nowMs - anchor;
+      const keep =
+        (protectIds.has(wave.id) && age <= PROTECTED_WAVE_KEEP_MS) ||
+        (protectPairKeys.has(wavePhotoPairKey(wave)) && age <= PROTECTED_WAVE_KEEP_MS) ||
+        age <= LOCAL_WAVE_GRACE_MS;
+      if (keep) {
+        restored.push(wave);
+        have.add(wave.id);
+      }
+    }
+    if (restored.length !== merged.length) return sortWaves(restored);
+  }
+
+  return merged;
 }
 
 /** Newest first. Waves with no date go last. */

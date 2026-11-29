@@ -42,6 +42,7 @@ import {
   waveCaughtLabel,
   type WaveCaughtItem,
 } from "@/core/waveCaught";
+import { traceWaveList } from "@/core/waveLoopTrace";
 import { findWaveByPhotos } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
@@ -143,8 +144,13 @@ export default function WavesScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      traceWaveList("wavesTab.focus", {
+        localIds: waves.map((w) => w.id),
+        focus: true,
+        detail: `wavesKnown=${wavesKnown} sync=${sync} caughtBeforeSync=${waves.length}`,
+      });
       void syncNow({ force: true });
-    }, [syncNow]),
+    }, [syncNow, waves, wavesKnown, sync]),
   );
 
   const pendingOffers = useMemo(() => {
