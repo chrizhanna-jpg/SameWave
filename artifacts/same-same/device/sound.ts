@@ -382,7 +382,10 @@ export async function playRipple(): Promise<void> {
   });
 }
 
-/** Match Offer a Wave (match-back) — fuller rolling wave. Not the arrival chime. */
+/**
+ * Wave ceremony pulse (wave/[id] splash) — ordinary wave.mp3.
+ * Match Offer a Wave uses playWaveSwoosh (launch ocean swell) instead.
+ */
 export async function playWave(): Promise<void> {
   await playAsset(ensureWavePlayer, WAVE_VOLUME, () => {
     wavePlayer = null;

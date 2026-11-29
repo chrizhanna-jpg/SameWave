@@ -46,7 +46,8 @@ type Phase = "pulse" | "build" | "splash" | "reveal" | "done";
 
 /**
  * Ordinary wave cue (~1.6s) plus a short breath before photos.
- * Uses wave.mp3 (Match Offer-a-Wave), not the synthesised swoosh swell.
+ * Uses wave.mp3 for the ceremony pulse — Match Offer a Wave uses the launch
+ * ocean swoosh (playWaveSwoosh) instead.
  */
 const PULSE_MS = 2000;
 const PULSE_RINGS = 340;

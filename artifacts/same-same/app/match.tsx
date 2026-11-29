@@ -54,7 +54,7 @@ import type { Candidate } from "@/core/types";
 import { findWaveByPhotos } from "@/core/waves";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
-import { playRipple, playWave } from "@/device/sound";
+import { playRipple, playWaveSwoosh } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { clearDraft } from "@/state/draft";
 import { colors, layout, motion, space } from "@/theme";
@@ -579,8 +579,9 @@ export default function MatchScreen() {
     const current = deck[index];
     if (!current || busy || load !== "ready" || !myPhotoId) return;
     setBusy(true);
-    // Ripple = offer; Wave = match-back. No drop beep; no arrival chime here.
-    if (stage === "wave" || inboxDecision) void playWave();
+    // Ripple = soft hand-in-water. Offer a Wave = same ocean swell as app launch
+    // (wave-swoosh.mp3) — not wave.mp3 (that stays on the Wave ceremony pulse).
+    if (stage === "wave" || inboxDecision) void playWaveSwoosh();
     else void playRipple();
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
 

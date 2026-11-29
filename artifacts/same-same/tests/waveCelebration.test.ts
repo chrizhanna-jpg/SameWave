@@ -22,7 +22,8 @@ test("Wave pulse plays ordinary wave.mp3, not synthesised swoosh", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   const sound = readFileSync(path.join(root, "device/sound.ts"), "utf8");
   assert.match(wave, /void playWave\(\)/);
-  assert.doesNotMatch(wave, /playWaveSwoosh/);
+  // Ceremony call site must stay playWave — Match Offer a Wave uses swoosh.
+  assert.doesNotMatch(wave, /void playWaveSwoosh\(\)/);
   assert.match(sound, /assets\/sounds\/wave\.mp3/);
   assert.match(sound, /export async function playWave/);
 });

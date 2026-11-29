@@ -16,6 +16,16 @@ test("match screen keeps Pass / Offer a Ripple / Offer a Wave labels and soft di
   assert.match(match, /WaveMark/);
 });
 
+test("Offer a Wave plays launch ocean swoosh; Offer a Ripple stays hand-in-water", () => {
+  const onMatchStart = match.indexOf("const onMatch = async");
+  assert.ok(onMatchStart >= 0);
+  const onMatchBody = match.slice(onMatchStart, onMatchStart + 800);
+  assert.match(onMatchBody, /playWaveSwoosh\(\)/);
+  assert.match(onMatchBody, /playRipple\(\)/);
+  assert.doesNotMatch(onMatchBody, /playWave\(\)/);
+  assert.match(match, /import \{ playRipple, playWaveSwoosh \}/);
+});
+
 test("match screen supports Ripples-received inbox decision via offerId", () => {
   assert.match(match, /offerId/);
   assert.match(match, /inboxDecision/);
