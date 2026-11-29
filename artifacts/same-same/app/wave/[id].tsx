@@ -20,6 +20,7 @@ import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
 import { WaveCelebrationOverlay } from "@/components/WaveCelebrationOverlay";
 import { WaveJoin } from "@/components/WaveJoin";
+import { WaveMark } from "@/components/WaveMark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { WaveSimilarityLine } from "@/components/WaveSimilarityLine";
 import type { WaveDetail } from "@/backend/types";
@@ -48,6 +49,7 @@ const PULSE_MS = 2300;
 const PULSE_RINGS = 340;
 /** Top-left close — same SoftIconDisc as Match. */
 const CLOSE_SIZE = layout.iconButtonSize;
+const SPLASH_WAVE_MARK_WIDTH = 48;
 
 /**
  * The Wave ceremony, photography first.
@@ -472,9 +474,14 @@ export default function WaveScreen() {
           ]}
         >
           <Scrim>
-            <Txt variant="hero" tone="white" center overPhoto>
-              Wave
-            </Txt>
+            <View style={styles.splashWordRow} accessibilityRole="header">
+              <View style={styles.splashMark} accessibilityElementsHidden>
+                <WaveMark width={SPLASH_WAVE_MARK_WIDTH} />
+              </View>
+              <Txt variant="hero" tone="white" center overPhoto>
+                Wave
+              </Txt>
+            </View>
             {/* Capture countries only (Chris 28 Nov). Missing → hide that side; no home fallback. */}
             {splashCountries.mine || splashCountries.theirs ? (
               <View style={styles.splashCountries} accessibilityLabel="Photo countries">
@@ -696,6 +703,17 @@ const styles = StyleSheet.create({
   missing: { alignItems: "center", justifyContent: "center", padding: space.xl },
   splash: {
     position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  splashWordRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
+  },
+  splashMark: {
+    width: SPLASH_WAVE_MARK_WIDTH,
     alignItems: "center",
     justifyContent: "center",
   },

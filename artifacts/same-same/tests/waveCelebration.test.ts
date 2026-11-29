@@ -13,6 +13,10 @@ test("Wave ceremony mounts the calm celebration overlay and light haptic", () =>
   assert.match(wave, /Haptics\.impactAsync/);
   assert.match(wave, /ImpactFeedbackStyle\.Light/);
   assert.match(wave, /phase === "splash" \|\| phase === "reveal"/);
+  assert.match(wave, /WaveMark/);
+  assert.match(wave, /SPLASH_WAVE_MARK_WIDTH/);
+  assert.match(wave, /splashWordRow/);
+  assert.match(wave, /<WaveMark width=\{SPLASH_WAVE_MARK_WIDTH\} \/>/);
 });
 
 test("celebration overlay uses brand blues and respects reduced motion", () => {
