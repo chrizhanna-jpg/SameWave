@@ -49,6 +49,9 @@ test("WaveJoin paints bottomOutgoing under the incoming bottom photo", () => {
   assert.match(join, /onSoftReady/);
   assert.match(join, /colors\.surface/);
   assert.match(join, /\(bottom\.blurRadius \?\? blurRadius \?\? 0\) > 0 \? false : bottom\.blurIn/);
+  // blurIn must force Photo (not web SVG), or Pass onSoftReady never fires for uri samples.
+  assert.match(join, /bottomUseSvg = Boolean\(bottom\.uri\) && !bottomNeedsPhoto/);
+  assert.doesNotMatch(join, /bottomUseSvg = Boolean\(bottom\.uri\) && \(Platform\.OS === "web"/);
 });
 
 test("Photo reports onSoftReady when blurIn soft frame reveals", () => {
@@ -65,4 +68,15 @@ test("Photo keeps sharp when Match Pass lengthens blurInHoldMs after soft-ready"
   assert.match(photo, /setBlurElapsed\(holdMs\)/);
   assert.match(photo, /\[blurIn, holdMs\]/);
   assert.match(photo, /stuck blurred after the first Pass/);
+});
+
+test("MatchBlurShot after-pass settles short hold onto PHOTO_BLUR_IN_MS", () => {
+  const shot = readFileSync(
+    path.join(here, "../assets/test-photos/shots/MatchBlurShot.tsx"),
+    "utf8",
+  );
+  assert.match(shot, /after-pass/);
+  assert.match(shot, /MATCH_PASS_SHARPEN_MS/);
+  assert.match(shot, /PHOTO_BLUR_IN_MS/);
+  assert.match(shot, /setPassHoldMs\(PHOTO_BLUR_IN_MS\)/);
 });

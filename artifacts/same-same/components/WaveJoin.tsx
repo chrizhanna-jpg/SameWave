@@ -117,8 +117,10 @@ export function WaveJoin({
 
   // SVG clip can't animate blurIn / static blur — MaskedView + Photo does on
   // native. On web, @react-native-masked-view's stub only mounts maskElement
-  // (white Path) and drops children, so prefer ClippedSvgPhoto whenever a
-  // string uri is available (skip soft blur-in on web).
+  // (white Path) and drops children, so use ClippedSvgPhoto only when the side
+  // does not need Photo (no soft blur-in / static blur / local / own id).
+  // Never skip Photo when blurIn is set: Match Pass onSoftReady depends on it,
+  // including sample/inbox uri photos on web preview.
   const bottomNeedsPhoto = Boolean(
     blurRadius ||
       bottom.blurRadius ||
@@ -135,8 +137,8 @@ export function WaveJoin({
       top.ownPhotoId ||
       !top.uri,
   );
-  const bottomUseSvg = Boolean(bottom.uri) && (Platform.OS === "web" || !bottomNeedsPhoto);
-  const topUseSvg = Boolean(top.uri) && (Platform.OS === "web" || !topNeedsPhoto);
+  const bottomUseSvg = Boolean(bottom.uri) && !bottomNeedsPhoto;
+  const topUseSvg = Boolean(top.uri) && !topNeedsPhoto;
 
   return (
     <View
