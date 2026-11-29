@@ -33,6 +33,11 @@ export default function HowItWorksScreen() {
       <Header />
       <Frost kind="card" style={styles.card} contentStyle={styles.pad}>
         <Txt variant="title">How it works</Txt>
+        <Txt style={styles.mission}>
+          SameWave shows you someone on the other side of the world who captured a
+          moment similar to yours. Send them a ripple, and if they agree it's a
+          match, you've made a wave. Send a ripple, catch a wave.
+        </Txt>
         <Txt tone="secondary" style={styles.line}>
           A match is a ripple, and a match back is a wave.
         </Txt>
@@ -56,6 +61,7 @@ export default function HowItWorksScreen() {
 const styles = StyleSheet.create({
   card: { marginBottom: space.lg },
   pad: { paddingHorizontal: space.lg, paddingVertical: space.lg },
+  mission: { marginTop: space.md },
   line: { marginTop: space.md, marginBottom: space.sm },
   step: { marginTop: space.lg },
   stepPad: { paddingHorizontal: space.md, paddingVertical: space.md },
