@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { RippleRings } from "@/components/RippleRings";
@@ -26,7 +26,10 @@ interface Props {
  * Mount this first, then hide the native splash underneath so there is no jump.
  */
 export function LaunchSplash({ playSound = true, onLayoutReady }: Props) {
+  const layoutNotified = useRef(false);
+
   useEffect(() => {
+    // playWaveSwoosh({ fromLaunch }) claims once per JS session — remounts no-op.
     if (playSound) void playWaveSwoosh({ fromLaunch: true });
   }, [playSound]);
 
@@ -35,7 +38,11 @@ export function LaunchSplash({ playSound = true, onLayoutReady }: Props) {
       style={styles.root}
       accessibilityLabel="SameWave"
       pointerEvents="none"
-      onLayout={() => onLayoutReady?.()}
+      onLayout={() => {
+        if (layoutNotified.current) return;
+        layoutNotified.current = true;
+        onLayoutReady?.();
+      }}
     >
       <View style={styles.stage}>
         <RippleRings size={RINGS_SIZE} rings={4} />

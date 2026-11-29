@@ -8,6 +8,10 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-aud
 import { AppState, type NativeEventSubscription } from "react-native";
 
 import {
+  peekLaunchSplashSoundConsumed,
+  tryClaimLaunchSplashSound,
+} from "@/core/launchSplashSession";
+import {
   fadeVolumeAt,
   SWOOSH_FADE_MS,
   SWOOSH_FADE_STEP_MS,
@@ -65,13 +69,16 @@ function effectPlayer(effect: Effect): AudioPlayer {
 let swooshPlayer: AudioPlayer | null = null;
 let swooshGeneration = 0;
 let swooshPlaying = false;
-/** True after the launch splash has played the swell once this session. */
-let launchSwooshConsumed = false;
 /**
  * Home may play the swell at most once per cold start, and only when the
  * splash did not already play it. Returns to Home / background stay silent.
  */
 let homeOceanStillAllowed = true;
+
+/** Test helper — reset Home ocean allowance (splash session has its own reset). */
+export function resetHomeOceanSessionForTests(): void {
+  homeOceanStillAllowed = true;
+}
 let swooshFadeTimer: ReturnType<typeof setInterval> | null = null;
 let swooshAppStateSub: NativeEventSubscription | null = null;
 
@@ -246,6 +253,12 @@ export async function playEffect(effect: Effect): Promise<void> {
  * Pass `{ fromLaunch: true }` from the splash so Home can skip the immediate replay.
  */
 export async function playWaveSwoosh(options?: { fromLaunch?: boolean }): Promise<void> {
+  // Launch swell is once per JS session — claim synchronously before any await
+  // so remounts / Strict Mode / Home focus cannot start a second play.
+  if (options?.fromLaunch) {
+    if (!tryClaimLaunchSplashSound()) return;
+    homeOceanStillAllowed = false;
+  }
   // Cancel any in-flight fade so a re-launch never leaves a stuck ramp.
   clearSwooshFade();
   const generation = ++swooshGeneration;
@@ -277,7 +290,6 @@ export async function playWaveSwoosh(options?: { fromLaunch?: boolean }): Promis
     await active.seekTo(0).catch(() => undefined);
     if (generation !== swooshGeneration) return;
     swooshPlaying = true;
-    if (options?.fromLaunch) launchSwooshConsumed = true;
     active.play();
   } catch {
     /* */
@@ -292,7 +304,7 @@ export const playOceanSound = playWaveSwoosh;
  * played the swell. Later Home focuses / resume from background stay silent.
  */
 export function shouldPlayHomeOceanOnFocus(): boolean {
-  if (launchSwooshConsumed) {
+  if (peekLaunchSplashSoundConsumed()) {
     homeOceanStillAllowed = false;
     return false;
   }
