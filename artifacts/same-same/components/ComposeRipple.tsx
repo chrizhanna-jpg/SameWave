@@ -443,7 +443,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       <View style={styles.send}>
         <Button
           kind={canSend || sending || sent ? "main" : "soft"}
-          tone={canSend || sending || sent ? "ink" : "secondary"}
+          tone={canSend || sending || sent ? "white" : "secondary"}
           label={sending || sent ? "Uploading…" : "Upload moment"}
           onPress={() => void send()}
           busy={sending && !sent}
@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     paddingHorizontal: space.md,
     borderRadius: radius.md,
-    backgroundColor: "rgba(222, 242, 254, 0.72)",
+    backgroundColor: colors.surfaceTranslucent,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
     gap: space.xs,

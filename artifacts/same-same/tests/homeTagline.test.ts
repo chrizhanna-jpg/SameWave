@@ -43,7 +43,7 @@ test("Home shows today's topic above the soft CTA (full text, not button detail)
   // Capture matches BrandMark icon blue; Today's topic is lighter softAccent.
   assert.match(home, /styles\.captureMoment/);
   assert.match(home, /colors\.brandBlue/);
-  assert.match(home, /tone="ink"/);
+  assert.match(home, /tone="white"/);
   assert.match(home, /styles\.todayTopicCta/);
   assert.match(home, /colors\.softAccent/);
   assert.match(home, /label="Today's topic"/);

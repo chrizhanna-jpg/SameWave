@@ -736,8 +736,9 @@ const styles = StyleSheet.create({
     opacity: SCROLL_HINT_CHEVRON_OPACITY,
   },
   emptyCard: { marginHorizontal: space.sm },
+  /** Pale moss under section pills / empty cards (linen stays on the canvas). */
   readableFill: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   emptyPad: {
     paddingHorizontal: space.lg,

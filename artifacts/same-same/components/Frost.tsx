@@ -11,14 +11,14 @@ import {
 import { colors, layout, radius } from "@/theme";
 
 /**
- * Frosted glass fills — ONLY existing palette colours at opacity.
- * surface #DEF2FE, background #E9F6FF, white #FFFFFF. No new hues.
+ * Frosted glass fills — Forest palette at opacity.
+ * Linen cream #F3EFE4, Pale moss #E6EBE0, white #FFFFFF.
  */
 const FILL = {
-  card: "rgba(222, 242, 254, 0.58)",
-  chrome: "rgba(233, 246, 255, 0.55)",
-  bar: "rgba(222, 242, 254, 0.62)",
-  whiteSoft: "rgba(255, 255, 255, 0.28)",
+  card: "rgba(243, 239, 228, 0.72)",
+  chrome: "rgba(243, 239, 228, 0.55)",
+  bar: "rgba(230, 235, 224, 0.88)",
+  whiteSoft: "rgba(255, 255, 255, 0.22)",
 } as const;
 
 type Kind = "card" | "chrome" | "bar";

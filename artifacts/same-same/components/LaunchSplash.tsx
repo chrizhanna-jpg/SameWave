@@ -21,7 +21,7 @@ interface Props {
 }
 
 /**
- * In-app splash that matches the native splash (icon centred on #E9F6FF)
+ * In-app splash that matches the native splash (icon centred on linen cream)
  * plus concentric RippleRings from the old loading / waiting animation.
  * Mount this first, then hide the native splash underneath so there is no jump.
  */

@@ -130,9 +130,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     alignSelf: "stretch",
   },
-  main: { backgroundColor: colors.waterMid },
+  /** Wave blue — primary CTAs (Capture overrides with brandBlue where needed). */
+  main: { backgroundColor: colors.brandBlue },
+  /** Sunlit sage — secondary / soft fills (Today's topic, Close). */
   soft: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.softAccent,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },

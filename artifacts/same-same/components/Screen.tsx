@@ -104,9 +104,9 @@ function MarkPattern({ kind }: { kind: "ripple" | "wave" }) {
           ]}
         >
           {kind === "ripple" ? (
-            <RippleMark size={MARK_TILE} animated={false} color={colors.white} />
+            <RippleMark size={MARK_TILE} animated={false} color={colors.waterMuted} />
           ) : (
-            <WaveMark width={MARK_TILE} />
+            <WaveMark width={MARK_TILE} tintColor={colors.waterMuted} />
           )}
         </View>
       ))}
@@ -182,7 +182,7 @@ export function Screen({
           ? ({ kind: "homeIllustration" as const })
           : ({ kind: "scene" as const, id: scene });
 
-  /** Ripple tab uses a deeper ocean canvas so white Frost panels contrast. */
+  /** Ripple / Waves mark canvases share the linen forest canvas. */
   const canvasColor = mark === "ripple" ? colors.rippleCanvas : colors.background;
 
   return (
@@ -218,17 +218,17 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     overflow: "hidden",
   },
-  /** Subtle tiled watermark — ~7–8% so chrome stays quiet. */
+  /** Subtle Fern watermark — quiet on linen cream. */
   markTile: {
     position: "absolute",
     width: MARK_TILE,
     height: MARK_TILE,
-    opacity: 0.075,
+    opacity: 0.1,
     alignItems: "center",
     justifyContent: "center",
   },
-  /** White tiles on rippleCanvas (same thin opacity). */
+  /** Same quiet Fern opacity on the Ripple canvas. */
   markTileOnDeep: {
-    opacity: 0.08,
+    opacity: 0.1,
   },
 });

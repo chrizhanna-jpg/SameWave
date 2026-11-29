@@ -245,7 +245,7 @@ export default function HomeScreen() {
               <>
                 <Button
                   label="Capture a moment"
-                  tone="ink"
+                  tone="white"
                   onPress={() => void beginCompose(null, false)}
                   style={{ ...styles.actionGap, ...styles.captureMoment }}
                   accessibilityHint="Opens the camera, then the Ripple tab to upload"
