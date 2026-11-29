@@ -507,7 +507,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
   },
   titleFill: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.niceGreen,
   },
   photoCard: { marginTop: 0, marginBottom: space.md, borderRadius: radius.lg },
   photoCardPad: { padding: space.md, alignItems: "center" },

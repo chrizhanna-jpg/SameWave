@@ -414,7 +414,7 @@ function SectionHeading({
       kind="card"
       intensity={68}
       style={styles.sectionFrost}
-      contentStyle={[styles.sectionPad, styles.readableFill]}
+      contentStyle={[styles.sectionPad, styles.sectionTitleFill]}
     >
       <View style={styles.headingRow}>
         {showMark ? (
@@ -699,6 +699,10 @@ const styles = StyleSheet.create({
   /** Pale moss under section pills / empty cards (linen stays on the canvas). */
   readableFill: {
     backgroundColor: colors.surface,
+  },
+  /** Chris: "nice green" for both Waves section title boxes. */
+  sectionTitleFill: {
+    backgroundColor: colors.niceGreen,
   },
   emptyPad: {
     paddingHorizontal: space.lg,

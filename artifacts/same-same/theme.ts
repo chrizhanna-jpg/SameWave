@@ -38,6 +38,8 @@ export const colors = {
    * (Today's topic, Close, soft Button).
    */
   softAccent: "#D5E0C8",
+  /** Nice green title box fill for Ripple/Waves section headers. */
+  niceGreen: "#D5E0C8",
   /**
    * Section headings (Make a wave / Waves caught) — Deep water (kept).
    */

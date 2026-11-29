@@ -16,6 +16,7 @@ test("forest surface tokens match Chris palette", () => {
   assert.equal(colors.background, "#F3EFE4"); // Linen cream
   assert.equal(colors.surface, "#E6EBE0"); // Pale moss
   assert.equal(colors.softAccent, "#D5E0C8"); // Sunlit sage
+  assert.equal(colors.niceGreen, "#D5E0C8"); // Nice green (named token for title boxes)
   assert.equal(colors.waterMuted, "#7A8C70"); // Fern
   assert.equal(colors.textSecondary, "#6A635A"); // Driftwood
   assert.equal(colors.textPrimary, "#3C3934"); // Soft bark
@@ -36,4 +37,12 @@ test("Frost and Button soft use forest fills", () => {
   assert.match(frost, /230,\s*235,\s*224/); // pale moss bar
   assert.match(button, /soft:\s*\{[\s\S]*backgroundColor:\s*colors\.softAccent/);
   assert.match(button, /main:\s*\{[^}]*brandBlue/);
+});
+
+test("Ripple and Waves title boxes use the named niceGreen token", () => {
+  const ripple = readFileSync(path.join(root, "components/ComposeRipple.tsx"), "utf8");
+  const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
+  assert.match(ripple, /titleFill:\s*\{[\s\S]*backgroundColor:\s*colors\.niceGreen/);
+  assert.match(waves, /sectionTitleFill:\s*\{[\s\S]*backgroundColor:\s*colors\.niceGreen/);
+  assert.match(waves, /contentStyle=\{\[styles\.sectionPad,\s*styles\.sectionTitleFill\]\}/);
 });
