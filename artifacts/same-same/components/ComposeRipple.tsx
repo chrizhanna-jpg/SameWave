@@ -26,7 +26,7 @@ import { SoundRecorder } from "@/components/SoundRecorder";
 import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
-import { WaveMark } from "@/components/WaveMark";
+import { RippleMark } from "@/components/RippleMark";
 import { BackendError, errorKind } from "@/backend/types";
 import {
   AI_PHOTO_REJECT_MESSAGE,
@@ -69,9 +69,10 @@ import { colors, font, radius, space } from "@/theme";
 /** Fixed preview width (pt). Height comes from match-screen slotAspect. */
 const PREVIEW_WIDTH = 128;
 /**
- * Full-colour WaveMark beside "Send a ripple" — smaller than Match Offer a Wave (44).
+ * Calm RippleMark beside "Send a ripple" — concentric rings, not the wave glyph.
+ * Sized to sit with the heading (Match Offer a Ripple uses 48).
  */
-const SEND_RIPPLE_WAVE_MARK_W = 28;
+const SEND_RIPPLE_MARK_SIZE = 28;
 
 function useDraft() {
   return useSyncExternalStore(subscribeDraft, getDraft, getDraft);
@@ -352,7 +353,11 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
           <View style={styles.addPhoto}>
             <View style={styles.sendHeadingRow} accessibilityRole="header">
               <View style={styles.sendLogoMark} accessibilityElementsHidden>
-                <WaveMark width={SEND_RIPPLE_WAVE_MARK_W} />
+                <RippleMark
+                  size={SEND_RIPPLE_MARK_SIZE}
+                  animated={false}
+                  color={colors.waterMuted}
+                />
               </View>
               <Txt variant="heading" style={styles.sectionBold}>
                 Send a ripple
@@ -487,8 +492,8 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   sendLogoMark: {
-    width: SEND_RIPPLE_WAVE_MARK_W,
-    height: SEND_RIPPLE_WAVE_MARK_W,
+    width: SEND_RIPPLE_MARK_SIZE,
+    height: SEND_RIPPLE_MARK_SIZE,
     alignItems: "center",
     justifyContent: "center",
   },

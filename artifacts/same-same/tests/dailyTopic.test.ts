@@ -35,6 +35,11 @@ test("Daily pool leads with Chris house/garden fourteen in order", () => {
   // No duplicate ids after the head.
   const ids = pool.map((t) => t.id);
   assert.equal(ids.length, new Set(ids).size);
+  // Drinks / Cocktails sit in the pool after the house/garden head.
+  assert.ok(pool.some((t) => t.id === "drinks" && t.label === "Drinks"));
+  assert.ok(pool.some((t) => t.id === "cocktails" && t.label === "Cocktails"));
+  assert.ok(pool.findIndex((t) => t.id === "drinks") >= 14);
+  assert.ok(pool.findIndex((t) => t.id === "cocktails") >= 14);
 });
 
 test("the same UTC calendar day always yields the same Daily topic", () => {
