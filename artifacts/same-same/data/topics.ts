@@ -111,6 +111,21 @@ export const TOPICS: readonly Topic[] = [
   { id: "waiting", label: "Waiting", description: "In a queue, on a platform, killing time", aliases: ["queue", "platform wait", "waiting room", "delayed"] },
   { id: "selfcare", label: "Self-care", description: "Bath, skincare, a moment for yourself", aliases: ["bath", "spa", "skincare", "massage", "pamper", "soak"] },
   { id: "phone", label: "On the phone", description: "A call with someone who matters", aliases: ["call", "facetime", "video call", "catching up by phone"] },
+  // House / garden Daily leads (Chris 29 Nov) — also selectable as free Topics.
+  { id: "kitchenlight", label: "Kitchen light", description: "Light on the counter, sink, or window in the kitchen", aliases: ["kitchen", "counter light", "kitchen window"] },
+  { id: "frontstep", label: "Front step", description: "The step, porch, or threshold where you come and go", aliases: ["porch", "stoop", "doorstep", "front porch"] },
+  { id: "windowview", label: "Window view", description: "Looking out from indoors", aliases: ["looking out", "through the window", "window light"] },
+  { id: "houseplant", label: "Houseplant", description: "A plant living with you indoors", aliases: ["indoor plant", "pot plant", "leaf"] },
+  { id: "gardenchair", label: "Garden chair", description: "The outdoor or balcony seat you rest in", aliases: ["patio chair", "deck chair", "outdoor seat"] },
+  { id: "washingline", label: "Washing line", description: "Laundry in the air — pegs, sky, cloth", aliases: ["clothes line", "laundry line", "washing"] },
+  { id: "doorway", label: "Doorway", description: "A frame you pass through at home", aliases: ["threshold", "hall door", "open door"] },
+  { id: "backyard", label: "Backyard patch", description: "Your yard, courtyard, or little outdoor patch", aliases: ["back garden", "yard patch", "courtyard"] },
+  { id: "morningmug", label: "Morning mug at home", description: "First cup of the day at home", aliases: ["morning coffee at home", "mug at home", "first cup"] },
+  { id: "bookshelf", label: "Bookshelf corner", description: "Shelves, spines, a quiet corner of books", aliases: ["bookcase", "shelf corner", "reading corner"] },
+  { id: "rainglass", label: "Rain on the glass", description: "Raindrops on a window or door pane", aliases: ["rainy window", "raindrops", "wet glass"] },
+  { id: "balconytable", label: "Balcony/patio table", description: "The small outdoor table where life happens", aliases: ["patio table", "balcony table", "outdoor table"] },
+  { id: "pethome", label: "Pet at home", description: "Your animal companion in the house", aliases: ["dog at home", "cat at home", "pet indoors"] },
+  { id: "eveninglamp", label: "Evening lamp", description: "Warm indoor light after dark", aliases: ["lamp light", "cosy lamp", "night lamp"] },
 ];
 
 export function topicFor(id: string | null | undefined): Topic | null {

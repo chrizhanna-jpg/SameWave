@@ -22,6 +22,10 @@ import { Screen } from "@/components/Screen";
 import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import {
+  AI_PHOTO_REJECT_MESSAGE,
+  isAiPhotoRejectedError,
+} from "@/core/aiPhotoReject";
+import {
   PHOTO_GPS_REQUIRED_MESSAGE,
   libraryMissingGps,
 } from "@/core/captureCountry";
@@ -107,8 +111,12 @@ export default function CaptureScreen() {
       }
       setDraftPhoto(photo);
       router.replace("/ripple");
-    } catch {
-      setProblem("That photo couldn't be opened. Try another.");
+    } catch (error) {
+      setProblem(
+        isAiPhotoRejectedError(error)
+          ? error.message || AI_PHOTO_REJECT_MESSAGE
+          : "That photo couldn't be opened. Try another.",
+      );
     }
   };
 

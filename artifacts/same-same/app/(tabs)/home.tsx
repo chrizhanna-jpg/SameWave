@@ -12,6 +12,10 @@ import { RippleRings } from "@/components/RippleRings";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import {
+  AI_PHOTO_REJECT_MESSAGE,
+  isAiPhotoRejectedError,
+} from "@/core/aiPhotoReject";
+import {
   PHOTO_GPS_REQUIRED_MESSAGE,
   libraryMissingGps,
 } from "@/core/captureCountry";
@@ -132,9 +136,13 @@ export default function HomeScreen() {
         }
         setDraftPhoto(photo);
         router.replace("/ripple");
-      } catch {
+      } catch (error) {
         setDraftTopic(null);
-        setProblem("That photo couldn't be opened. Try another.");
+        setProblem(
+          isAiPhotoRejectedError(error)
+            ? error.message || AI_PHOTO_REJECT_MESSAGE
+            : "That photo couldn't be opened. Try another.",
+        );
       }
       return;
     }

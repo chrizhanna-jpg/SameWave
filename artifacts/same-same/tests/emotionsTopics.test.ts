@@ -174,7 +174,7 @@ test("type-ahead matches descriptions and aliases", () => {
 
 test("Topics are everyday moments with type-ahead aliases", () => {
   // Baseline on this branch was 68; lean broad additions keep matching dense.
-  assert.equal(TOPICS.length, 75);
+  assert.equal(TOPICS.length, 89);
   assert.ok(TOPICS.every((t) => t.description.length > 0 && t.id.length > 0));
   assert.equal(filterTopics("dog")[0]?.id, "pets");
   assert.ok(filterTopics("bea").some((t) => t.id === "beach"));

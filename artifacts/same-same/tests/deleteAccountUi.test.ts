@@ -14,7 +14,11 @@ const eas = readFileSync(path.join(here, "../eas.json"), "utf8");
 
 test("Account offers Delete account with confirm then deleteAccount + signOut", () => {
   assert.match(account, /Delete account/);
-  assert.match(account, /DELETE_ACCOUNT_CONFIRM/);
+  assert.match(account, /DELETE_ACCOUNT_CONFIRM_TITLE/);
+  assert.match(account, /Delete your SameWave account\?/);
+  assert.match(account, /This permanently deletes your photos, Waves, and sign-in/);
+  assert.match(account, /Delete forever/);
+  assert.match(account, /Cancel/);
   assert.match(account, /deleteAccount\(\)/);
   assert.match(account, /session\.signOut\(\)/);
   assert.match(account, /Data deletion/);

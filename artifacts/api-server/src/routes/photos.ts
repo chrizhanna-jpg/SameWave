@@ -303,6 +303,26 @@ router.post("/photos", async (req, res) => {
       res.status(413).json({ error: PHOTO_TOO_LARGE_ERROR });
       return;
     }
+    // Real moments only — reject clear AI Software / DigitalSourceType tags
+    // still present in the upload. Missing Make/Model alone never rejects.
+    {
+      const { AI_PHOTO_REJECT_ERROR, shouldRejectAiPhotoBytes } = await import(
+        "../lib/aiPhotoReject"
+      );
+      let decoded: Buffer | null = null;
+      try {
+        decoded = Buffer.from(b64.replace(/^data:[^;]+;base64,/, ""), "base64");
+      } catch {
+        decoded = null;
+      }
+      if (
+        shouldRejectAiPhotoBytes(b64) ||
+        (decoded && shouldRejectAiPhotoBytes(decoded))
+      ) {
+        res.status(400).json({ error: AI_PHOTO_REJECT_ERROR });
+        return;
+      }
+    }
     const mimeType =
       typeof body.mimeType === "string" && body.mimeType.startsWith("image/")
         ? body.mimeType

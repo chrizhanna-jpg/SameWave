@@ -31,13 +31,12 @@ import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
 
-/**
- * Proposed interim confirm copy (DESIGN QUESTION — not final).
- * Title + body shown before DELETE /api/users/me.
- */
-export const DELETE_ACCOUNT_CONFIRM_TITLE = "Delete your account?";
+/** Chris-approved confirm copy (29 Nov) before DELETE /api/users/me. */
+export const DELETE_ACCOUNT_CONFIRM_TITLE = "Delete your SameWave account?";
 export const DELETE_ACCOUNT_CONFIRM_BODY =
-  "This permanently deletes your SameWave account, photos, Waves, and sign-in. You can’t undo this.";
+  "This permanently deletes your photos, Waves, and sign-in. This can’t be undone.";
+export const DELETE_ACCOUNT_CONFIRM_CANCEL = "Cancel";
+export const DELETE_ACCOUNT_CONFIRM_CONFIRM = "Delete forever";
 
 /** Preview-only Account row — Metro stubs the module when test photos are off. */
 function SamplePhotosAccountRow(props: {
@@ -133,9 +132,9 @@ export default function AccountScreen() {
   const onDeleteAccount = () => {
     if (deleteBusy) return;
     Alert.alert(DELETE_ACCOUNT_CONFIRM_TITLE, DELETE_ACCOUNT_CONFIRM_BODY, [
-      { text: "Keep account", style: "cancel" },
+      { text: DELETE_ACCOUNT_CONFIRM_CANCEL, style: "cancel" },
       {
-        text: "Delete account",
+        text: DELETE_ACCOUNT_CONFIRM_CONFIRM,
         style: "destructive",
         onPress: () => {
           setDeleteBusy(true);

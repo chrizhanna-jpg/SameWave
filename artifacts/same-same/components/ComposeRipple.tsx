@@ -29,6 +29,10 @@ import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
 import { BackendError, errorKind } from "@/backend/types";
 import {
+  AI_PHOTO_REJECT_MESSAGE,
+  isAiPhotoRejectedError,
+} from "@/core/aiPhotoReject";
+import {
   PHOTO_GPS_REQUIRED_MESSAGE,
   isPhotoGpsRequiredError,
   libraryMissingGps,
@@ -206,7 +210,11 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         return;
       }
       setDraftPhoto(chosen);
-    } catch {
+    } catch (error) {
+      if (isAiPhotoRejectedError(error)) {
+        setProblem(error.message || AI_PHOTO_REJECT_MESSAGE);
+        return;
+      }
       setProblem("That photo couldn't be opened. Try another.");
     } finally {
       setPicking(false);
@@ -241,7 +249,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       setTimeout(() => clearDraft({ keepTodaysTopicFlow: true }), 0);
     } catch (error) {
       setSending(false);
-      if (isPhotoGpsRequiredError(error)) {
+      if (isPhotoGpsRequiredError(error) || isAiPhotoRejectedError(error)) {
         setProblem(error.message);
         return;
       }

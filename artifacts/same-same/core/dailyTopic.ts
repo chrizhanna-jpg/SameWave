@@ -21,9 +21,40 @@ const SKIP_DAILY_IDS = new Set([
   "wearing",
 ]);
 
+/**
+ * Chris (29 Nov): first fourteen Daily prompts — house / garden moments.
+ * Order is the rotation head; later pool items follow, excluding these ids.
+ */
+export const HOUSE_GARDEN_DAILY_IDS: readonly string[] = [
+  "kitchenlight",
+  "frontstep",
+  "windowview",
+  "houseplant",
+  "gardenchair",
+  "washingline",
+  "doorway",
+  "backyard",
+  "morningmug",
+  "bookshelf",
+  "rainglass",
+  "balconytable",
+  "pethome",
+  "eveninglamp",
+] as const;
+
 /** Topics that work as a calm daily prompt. */
 export function dailyTopicPool(topics: readonly Topic[] = TOPICS): Topic[] {
-  return topics.filter((t) => !SKIP_DAILY_IDS.has(t.id));
+  const byId = new Map(topics.map((t) => [t.id, t]));
+  const head: Topic[] = [];
+  for (const id of HOUSE_GARDEN_DAILY_IDS) {
+    const topic = byId.get(id);
+    if (topic) head.push(topic);
+  }
+  const headIds = new Set(head.map((t) => t.id));
+  const rest = topics.filter(
+    (t) => !SKIP_DAILY_IDS.has(t.id) && !headIds.has(t.id),
+  );
+  return [...head, ...rest];
 }
 
 /** UTC calendar day as YYYY-MM-DD. */
