@@ -16,7 +16,8 @@ test("Wave ceremony mounts the calm celebration overlay and light haptic", () =>
   assert.match(wave, /WaveMark/);
   assert.match(wave, /SPLASH_WAVE_MARK_WIDTH/);
   assert.match(wave, /splashWordRow/);
-  assert.match(wave, /<WaveMark width=\{SPLASH_WAVE_MARK_WIDTH\} \/>/);
+  assert.match(wave, /<WaveMark width=\{SPLASH_WAVE_MARK_WIDTH\}[^>]*\/>/);
+  assert.match(wave, /tintColor=\{colors\.white\}/);
 });
 
 test("celebration overlay uses brand blues and respects reduced motion", () => {
@@ -34,6 +35,11 @@ test("Wave photo chrome is hidden by default and X + Discover appear together on
   assert.match(wave, /const \[chrome,\s*setChrome\] = useState\(false\)/);
   assert.match(wave, /if \(!chrome\) showChrome\(\)/);
   assert.match(wave, /else hideChrome\(\)/);
+  const headlineBlock = wave.slice(
+    wave.indexOf("const headlineAt = setTimeout"),
+    wave.indexOf("timers.current = [splashAt, revealAt, headlineAt, musicAt]"),
+  );
+  assert.doesNotMatch(headlineBlock, /showChrome\(\)/);
   assert.match(wave, /pointerEvents=\{chrome && !details \? "auto" : "none"\}/);
   assert.match(wave, /accessibilityLabel="Close"/);
   assert.match(wave, /accessibilityLabel="Discover"/);

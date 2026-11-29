@@ -49,7 +49,7 @@ const PULSE_MS = 2300;
 const PULSE_RINGS = 340;
 /** Top-left close — same SoftIconDisc as Match. */
 const CLOSE_SIZE = layout.iconButtonSize;
-const SPLASH_WAVE_MARK_WIDTH = 48;
+const SPLASH_WAVE_MARK_WIDTH = 58;
 
 /**
  * The Wave ceremony, photography first.
@@ -185,7 +185,6 @@ export default function WaveScreen() {
     sharpen.setValue(1);
     headline.setValue(1);
     setPhase("done");
-    showChrome();
   };
 
   useEffect(() => {
@@ -317,7 +316,6 @@ export default function WaveScreen() {
         duration: motion.fade,
         useNativeDriver: NATIVE_DRIVER,
       }).start();
-      showChrome();
     }, Math.min(motion.waveBuildUp, 1600) + motion.waveSplash + motion.waveSharpen + motion.waveHeadlineDelay);
 
     timers.current = [splashAt, revealAt, headlineAt, musicAt];
@@ -430,6 +428,7 @@ export default function WaveScreen() {
   const onTapPhotos = () => {
     if (phase !== "done") {
       finish();
+      showChrome();
       return;
     }
     if (details) {
@@ -490,7 +489,7 @@ export default function WaveScreen() {
           <Scrim>
             <View style={styles.splashWordRow} accessibilityRole="header">
               <View style={styles.splashMark} accessibilityElementsHidden>
-                <WaveMark width={SPLASH_WAVE_MARK_WIDTH} />
+                <WaveMark width={SPLASH_WAVE_MARK_WIDTH} tintColor={colors.white} />
               </View>
               <Txt variant="hero" tone="white" center overPhoto>
                 Wave
