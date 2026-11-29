@@ -295,6 +295,8 @@ export function TopicPicker({
           items={matches}
           selectedId={value && topicFor(value) ? value : null}
           maxHeight={listMaxHeight}
+          // Only Something else is tinted — official topic rows stay plain.
+          accentId={SOMETHING_ELSE_ID}
           onPick={(id) => {
             if (blurTimer.current) {
               clearTimeout(blurTimer.current);

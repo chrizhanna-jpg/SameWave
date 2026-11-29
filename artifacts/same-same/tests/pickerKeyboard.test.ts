@@ -106,6 +106,24 @@ test("Topic selected chip uses the same green waterPale fill as Feeling", () => 
   assert.match(topic, /onChange\(id\);\s*collapse\(\)/);
 });
 
+test("Only Something else row is accent-tinted; Feeling/official rows stay plain", () => {
+  const list = readFileSync(path.join(root, "components/TypeAheadList.tsx"), "utf8");
+  const topic = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
+  const feeling = readFileSync(path.join(root, "components/TypeAheadPicker.tsx"), "utf8");
+  const song = readFileSync(path.join(root, "components/SongPicker.tsx"), "utf8");
+  // Default rows are not sage-filled — only accentId / rowAccent.
+  const rowBlock = list.slice(list.indexOf("row: {"), list.indexOf("rowOn:"));
+  assert.doesNotMatch(rowBlock, /backgroundColor:\s*colors\.softAccent/);
+  assert.match(list, /rowAccent:[\s\S]*backgroundColor:\s*colors\.softAccent/);
+  assert.match(list, /accentId/);
+  // Topic list paints Something else only.
+  assert.match(topic, /accentId=\{SOMETHING_ELSE_ID\}/);
+  // Feeling type-ahead does not pass accentId (no special last row).
+  assert.doesNotMatch(feeling, /accentId/);
+  // Song list was not bulk-recolored.
+  assert.doesNotMatch(song, /backgroundColor:\s*colors\.softAccent/);
+});
+
 test("Topic list stays closed on focus with empty query (no typing)", () => {
   const src = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
   assert.match(

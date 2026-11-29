@@ -3,9 +3,13 @@
  * body-sized type (~16), ~48pt rows. Parent caps visible height so the
  * panel fits above the keyboard; longer browse lists (home & garden Topics)
  * scroll inside that height.
+ *
+ * Optional `accentId` paints exactly one row (e.g. Topic "Something else")
+ * with sunlit sage so it reads as a special tappable action — other rows stay
+ * plain on the white panel.
  */
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet } from "react-native";
 
 import { Txt } from "@/components/Txt";
 import { TYPEAHEAD_ROW_HEIGHT, typeAheadListHeight } from "@/core/typeAheadFit";
@@ -22,14 +26,26 @@ interface Props {
   onPick: (id: string) => void;
   /** Visible panel height; when content is taller, the list scrolls. */
   maxHeight?: number;
+  /**
+   * Exactly one row id to tint (Topic Something else). Official Feeling /
+   * Topic rows stay uncolored.
+   */
+  accentId?: string | null;
 }
 
-export function TypeAheadList({ items, selectedId, onPick, maxHeight }: Props) {
+export function TypeAheadList({
+  items,
+  selectedId,
+  onPick,
+  maxHeight,
+  accentId = null,
+}: Props) {
   if (items.length === 0) return null;
   const contentHeight = typeAheadListHeight(items.length);
   const needsScroll = maxHeight != null && contentHeight > maxHeight + 1;
   const rows = items.map((item) => {
     const on = item.id === selectedId;
+    const accent = Boolean(accentId && item.id === accentId);
     return (
       <Pressable
         key={item.id}
@@ -37,9 +53,9 @@ export function TypeAheadList({ items, selectedId, onPick, maxHeight }: Props) {
         accessibilityRole="button"
         accessibilityState={{ selected: on }}
         accessibilityLabel={item.label}
-        style={[styles.row, on && styles.rowOn]}
+        style={[styles.row, on && styles.rowOn, accent && styles.rowAccent]}
       >
-        <Txt style={styles.label} numberOfLines={1}>
+        <Txt style={[styles.label, accent && styles.labelAccent]} numberOfLines={1}>
           {item.label}
         </Txt>
       </Pressable>
@@ -86,10 +102,20 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   rowOn: { backgroundColor: colors.waterPale },
+  // Sunlit sage — only Something else (via accentId), not every row.
+  rowAccent: {
+    marginHorizontal: space.xs,
+    marginVertical: 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.softAccent,
+  },
   label: {
     fontFamily: font.regular,
     fontSize: 16,
     lineHeight: 22,
     color: colors.textPrimary,
+  },
+  labelAccent: {
+    fontFamily: font.medium,
   },
 });
