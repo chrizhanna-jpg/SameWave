@@ -332,12 +332,14 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },
+  // Same selected fill as Feeling (TypeAheadPicker) — pale moss / soft green.
   chosen: {
+    flexDirection: "column",
+    justifyContent: "center",
     paddingHorizontal: space.md,
     minHeight: 48,
-    justifyContent: "center",
-    backgroundColor: colors.white,
     borderRadius: radius.md,
+    backgroundColor: colors.waterPale,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },

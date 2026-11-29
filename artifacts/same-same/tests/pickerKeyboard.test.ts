@@ -89,6 +89,23 @@ test("Feeling list arms type-ahead fit on typing so it sits above the keyboard",
   assert.match(fit, /delay \+ 120/);
 });
 
+test("Topic selected chip uses the same green waterPale fill as Feeling", () => {
+  const topic = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
+  const feeling = readFileSync(path.join(root, "components/TypeAheadPicker.tsx"), "utf8");
+  // Collapsed selected state must render the chosen Pressable (not the search field).
+  assert.match(topic, /if \(selected && selectedLabel && \(!open \|\| locked\) && !customMode\)/);
+  assert.match(topic, /style=\{styles\.chosen\}/);
+  assert.match(topic, /accessibilityState=\{\{\s*selected:\s*true\s*\}\}/);
+  // Green / pale-moss selected fill — regression: Something else rewrite left this white.
+  const topicChosen = topic.slice(topic.indexOf("chosen: {"), topic.indexOf("chosenLabel:"));
+  assert.match(topicChosen, /backgroundColor:\s*colors\.waterPale/);
+  assert.doesNotMatch(topicChosen, /backgroundColor:\s*colors\.white/);
+  const feelingChosen = feeling.slice(feeling.indexOf("chosen: {"), feeling.indexOf("chosenDisabled:"));
+  assert.match(feelingChosen, /backgroundColor:\s*colors\.waterPale/);
+  // Pick still collapses so the green chip is what the user sees.
+  assert.match(topic, /onChange\(id\);\s*collapse\(\)/);
+});
+
 test("Topic list stays closed on focus with empty query (no typing)", () => {
   const src = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
   assert.match(
