@@ -181,9 +181,9 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // No top "Waves" title; even half/half sections.
   assert.doesNotMatch(waves, /headingFrost|accessibilityLabel="Waves"/);
   assert.match(waves, /styles\.half/);
-  // Section headings hug left, aligned with the first pair inset.
-  assert.match(waves, /alignSelf:\s*"flex-start"/);
-  assert.match(waves, /marginLeft:\s*ROW_INSET/);
+  // Section heading boxes span the full content width.
+  assert.match(waves, /alignSelf:\s*"stretch"/);
+  assert.match(waves, /marginHorizontal:\s*ROW_INSET/);
   // WaveMark only beside Waves caught — Make a wave is text-only.
   assert.match(waves, /HEADING_WAVE_MARK_W/);
   assert.match(waves, /showMark/);

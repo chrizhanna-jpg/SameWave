@@ -615,13 +615,12 @@ const styles = StyleSheet.create({
     minHeight: 0,
     marginBottom: space.xs,
   },
-  /** Hug content, left-aligned to the same inset as the first pair box. */
+  /** Full-width title box across the content column (Chris request). */
   sectionFrost: {
     marginBottom: space.xs,
-    alignSelf: "flex-start",
-    marginLeft: ROW_INSET,
+    alignSelf: "stretch",
+    marginHorizontal: ROW_INSET,
     flexShrink: 0,
-    maxWidth: "100%",
   },
   sectionPad: {
     paddingHorizontal: space.sm,

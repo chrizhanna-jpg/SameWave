@@ -45,4 +45,6 @@ test("Ripple and Waves title boxes use the named niceGreen token", () => {
   assert.match(ripple, /titleFill:\s*\{[\s\S]*backgroundColor:\s*colors\.niceGreen/);
   assert.match(waves, /sectionTitleFill:\s*\{[\s\S]*backgroundColor:\s*colors\.niceGreen/);
   assert.match(waves, /contentStyle=\{\[styles\.sectionPad,\s*styles\.sectionTitleFill\]\}/);
+  assert.match(waves, /sectionFrost:\s*\{[\s\S]*alignSelf:\s*"stretch"/);
+  assert.match(waves, /sectionFrost:\s*\{[\s\S]*marginHorizontal:\s*ROW_INSET/);
 });
