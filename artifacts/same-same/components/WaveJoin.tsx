@@ -1,6 +1,7 @@
 import MaskedViewImport from "@react-native-masked-view/masked-view";
 import React, { useEffect, useId, useMemo, useState, type ComponentType } from "react";
 import {
+  Animated,
   Platform,
   StyleSheet,
   View,
@@ -34,10 +35,14 @@ interface PhotoSide {
   accessibilityLabel?: string;
   /** Soft→sharp load (Wave reveal / Match candidate). */
   blurIn?: boolean;
+  /** Override soft-hold before snap-sharp when blurIn is set. */
+  blurInHoldMs?: number;
   /** Static soft focus for this side only (overrides blurIn once set). */
   blurRadius?: number;
   /** Suppress "Unavailable" — Match uses quiet dark placeholders. */
   quiet?: boolean;
+  /** Soft frame ready (blurIn) — Match Pass morph. */
+  onSoftReady?: () => void;
 }
 
 interface Props {
@@ -49,6 +54,13 @@ interface Props {
   top: PhotoSide;
   /** Bottom photograph (theirs). */
   bottom: PhotoSide;
+  /**
+   * Previous bottom photo kept under the incoming one during Match Pass —
+   * prevents the black quiet placeholder from flashing through.
+   */
+  bottomOutgoing?: PhotoSide | null;
+  /** Opacity of `bottomOutgoing` (1 → 0 during morph). */
+  bottomOutgoingOpacity?: Animated.Value | number;
   blurRadius?: number;
 }
 
@@ -57,7 +69,15 @@ interface Props {
  * measures itself so a short Dimensions height cannot leave a black band under
  * the photos — clips and stroke stay aligned to the live box.
  */
-export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, blurRadius }: Props) {
+export function WaveJoin({
+  width: widthProp,
+  height: heightProp,
+  top,
+  bottom,
+  bottomOutgoing = null,
+  bottomOutgoingOpacity = 1,
+  blurRadius,
+}: Props) {
   const reactId = useId().replace(/:/g, "");
   const [box, setBox] = useState({ width: widthProp, height: heightProp });
   useEffect(() => {
@@ -116,6 +136,36 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
       }}
     >
       <View style={[styles.bottomBox, { height: bottomBox }]}>
+        {bottomOutgoing ? (
+          <Animated.View
+            style={[styles.outgoingLayer, { opacity: bottomOutgoingOpacity }]}
+            pointerEvents="none"
+          >
+            {Platform.OS === "web" ? (
+              <Photo
+                uri={bottomOutgoing.uri}
+                ownPhotoId={bottomOutgoing.ownPhotoId}
+                blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
+                blurIn={false}
+                quiet={bottomOutgoing.quiet}
+                style={styles.photo}
+                accessibilityLabel={bottomOutgoing.accessibilityLabel}
+              />
+            ) : (
+              <MaskedClip width={width} height={bottomBox} clipD={below}>
+                <Photo
+                  uri={bottomOutgoing.uri}
+                  ownPhotoId={bottomOutgoing.ownPhotoId}
+                  blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
+                  blurIn={false}
+                  quiet={bottomOutgoing.quiet}
+                  style={styles.photo}
+                  accessibilityLabel={bottomOutgoing.accessibilityLabel}
+                />
+              </MaskedClip>
+            )}
+          </Animated.View>
+        ) : null}
         {bottomUseSvg && bottom.uri ? (
           <ClippedSvgPhoto
             uri={bottom.uri}
@@ -132,7 +182,9 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
             ownPhotoId={bottom.ownPhotoId}
             blurRadius={bottom.blurRadius ?? blurRadius}
             blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
+            blurInHoldMs={bottom.blurInHoldMs}
             quiet={bottom.quiet}
+            onSoftReady={bottom.onSoftReady}
             style={styles.photo}
             accessibilityLabel={bottom.accessibilityLabel}
           />
@@ -143,7 +195,9 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
               ownPhotoId={bottom.ownPhotoId}
               blurRadius={bottom.blurRadius ?? blurRadius}
               blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
+              blurInHoldMs={bottom.blurInHoldMs}
               quiet={bottom.quiet}
+              onSoftReady={bottom.onSoftReady}
               style={styles.photo}
               accessibilityLabel={bottom.accessibilityLabel}
             />
@@ -302,6 +356,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     overflow: "hidden",
+  },
+  outgoingLayer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 1,
   },
   strokeWrap: {
     position: "absolute",

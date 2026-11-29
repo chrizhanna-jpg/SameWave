@@ -20,6 +20,8 @@ interface Props {
    * snap sharp with transition 0 — never paint a sharp first frame.
    */
   blurIn?: boolean;
+  /** Override soft-hold duration before snap-sharp (defaults to PHOTO_BLUR_IN_MS). */
+  blurInHoldMs?: number;
   /**
    * Match / full-bleed: never show the "Unavailable" label. Loading and hard
    * failure both keep a quiet dark placeholder (blurred surface, no copy).
@@ -27,6 +29,8 @@ interface Props {
   quiet?: boolean;
   /** Called when the image cannot be shown (broken local file / server 404). */
   onUnavailable?: () => void;
+  /** Soft blur frame is on-screen (blurIn reveal) — Match Pass morph starts here. */
+  onSoftReady?: () => void;
   style?: StyleProp<ImageStyle>;
   accessibilityLabel?: string;
 }
@@ -41,8 +45,10 @@ export function Photo({
   ownPhotoId,
   blurRadius,
   blurIn = false,
+  blurInHoldMs = PHOTO_BLUR_IN_MS,
   quiet = false,
   onUnavailable,
+  onSoftReady,
   style,
   accessibilityLabel,
 }: Props) {
@@ -51,19 +57,24 @@ export function Photo({
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [useRemoteFallback, setUseRemoteFallback] = useState(false);
-  const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : PHOTO_BLUR_IN_MS);
+  const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : blurInHoldMs);
   /** Hold opacity at 0 until onLoad fires with soft blur already set. */
   const [revealed, setRevealed] = useState(!blurIn);
   const sharpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Prevents onLoad → blurRadius change → onLoad loops that flicker soft↔sharp. */
   const sharpenArmed = useRef(false);
   const unavailableNotified = useRef(false);
+  const softReadyNotified = useRef(false);
+  const onSoftReadyRef = useRef(onSoftReady);
+  onSoftReadyRef.current = onSoftReady;
+  const holdMs = Math.max(0, blurInHoldMs);
 
   useEffect(() => {
     setFailed(false);
     setAttempt(0);
     setUseRemoteFallback(false);
     unavailableNotified.current = false;
+    softReadyNotified.current = false;
     if (blurIn) {
       setBlurElapsed(-1);
       setRevealed(false);
@@ -116,22 +127,26 @@ export function Photo({
 
   // Soft from the first painted frame when blurIn; static blurRadius otherwise.
   const effectiveBlur = blurIn
-    ? blurInRadiusAt(blurElapsed)
+    ? blurInRadiusAt(blurElapsed, holdMs)
     : (blurRadius ?? 0);
 
   const beginSharpen = () => {
     if (!blurIn) return;
     // Reveal only once the soft frame is ready — never show sharp first.
     setRevealed(true);
+    if (!softReadyNotified.current) {
+      softReadyNotified.current = true;
+      onSoftReadyRef.current?.();
+    }
     // expo-image often re-fires onLoad when blurRadius changes; arm once per source.
     if (sharpenArmed.current) return;
     sharpenArmed.current = true;
     if (sharpenTimer.current) clearTimeout(sharpenTimer.current);
     setBlurElapsed(0);
     sharpenTimer.current = setTimeout(() => {
-      setBlurElapsed(PHOTO_BLUR_IN_MS);
+      setBlurElapsed(holdMs);
       sharpenTimer.current = null;
-    }, PHOTO_BLUR_IN_MS);
+    }, holdMs);
   };
 
   const markFailed = () => {

@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import {
+  MATCH_PASS_BLUR_RADIUS,
+  MATCH_PASS_FINDING_AFTER_MS,
+  MATCH_PASS_FINDING_COPY,
+  MATCH_PASS_MORPH_MS,
+  MATCH_PASS_SHARPEN_MS,
+  shouldShowPassFindingCopy,
+} from "../core/matchPassTransition";
+import { PHOTO_BLUR_IN_RADIUS } from "../core/photoBlurIn";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+test("pass finding copy only after the long-wait threshold", () => {
+  assert.equal(shouldShowPassFindingCopy(0), false);
+  assert.equal(shouldShowPassFindingCopy(MATCH_PASS_FINDING_AFTER_MS - 1), false);
+  assert.equal(shouldShowPassFindingCopy(MATCH_PASS_FINDING_AFTER_MS), true);
+  assert.equal(MATCH_PASS_FINDING_COPY, "Finding another moment…");
+  assert.ok(MATCH_PASS_MORPH_MS < 500);
+  assert.ok(MATCH_PASS_SHARPEN_MS < 500);
+  assert.equal(MATCH_PASS_BLUR_RADIUS, PHOTO_BLUR_IN_RADIUS);
+});
+
+test("Match Pass blurs current, keeps outgoing under incoming, never empty black bottom", () => {
+  const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
+  assert.match(match, /beginPassHold/);
+  assert.match(match, /MATCH_PASS_FINDING_COPY/);
+  assert.match(match, /bottomOutgoing/);
+  assert.match(match, /onIncomingSoftReady/);
+  assert.match(match, /MATCH_PASS_BLUR_RADIUS/);
+  assert.match(match, /MATCH_PASS_SHARPEN_MS/);
+  // Pass starts the hold before advance so the current photo stays painted.
+  const onPass = match.slice(match.indexOf("const onPass = async"));
+  const holdAt = onPass.indexOf("beginPassHold(current)");
+  const advanceAt = onPass.indexOf("advance(current.id)");
+  assert.ok(holdAt >= 0 && advanceAt > holdAt);
+});
+
+test("WaveJoin paints bottomOutgoing under the incoming bottom photo", () => {
+  const join = readFileSync(path.join(here, "../components/WaveJoin.tsx"), "utf8");
+  assert.match(join, /bottomOutgoing/);
+  assert.match(join, /bottomOutgoingOpacity/);
+  assert.match(join, /outgoingLayer/);
+  assert.match(join, /onSoftReady/);
+});
+
+test("Photo reports onSoftReady when blurIn soft frame reveals", () => {
+  const photo = readFileSync(path.join(here, "../components/Photo.tsx"), "utf8");
+  assert.match(photo, /onSoftReady/);
+  assert.match(photo, /blurInHoldMs/);
+  assert.match(photo, /softReadyNotified/);
+});

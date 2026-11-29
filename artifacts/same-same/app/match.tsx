@@ -25,6 +25,13 @@ import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
+import {
+  MATCH_PASS_BLUR_RADIUS,
+  MATCH_PASS_FINDING_AFTER_MS,
+  MATCH_PASS_FINDING_COPY,
+  MATCH_PASS_MORPH_MS,
+  MATCH_PASS_SHARPEN_MS,
+} from "@/core/matchPassTransition";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
 import {
@@ -180,10 +187,16 @@ export default function MatchScreen() {
   const [load, setLoad] = useState<LoadState>("loading");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Pass (X): keep this bottom photo blurred until the next one morphs in. */
+  const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
+  const [passFinding, setPassFinding] = useState(false);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
   const loadGen = useRef(0);
   const bottomPulse = useRef(new Animated.Value(1)).current;
+  const passOutgoingOpacity = useRef(new Animated.Value(1)).current;
+  const passMorphing = useRef(false);
+  const passFindingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pulseBottom = useCallback(() => {
     bottomPulse.setValue(0.92);
@@ -193,6 +206,61 @@ export default function MatchScreen() {
       useNativeDriver: NATIVE_DRIVER,
     }).start();
   }, [bottomPulse]);
+
+  const clearPassFindingTimer = useCallback(() => {
+    if (passFindingTimer.current) {
+      clearTimeout(passFindingTimer.current);
+      passFindingTimer.current = null;
+    }
+  }, []);
+
+  const beginPassHold = useCallback(
+    (current: Candidate) => {
+      passMorphing.current = false;
+      passOutgoingOpacity.setValue(1);
+      setPassOutgoing(current);
+      setPassFinding(false);
+      clearPassFindingTimer();
+      passFindingTimer.current = setTimeout(() => {
+        setPassFinding(true);
+        passFindingTimer.current = null;
+      }, MATCH_PASS_FINDING_AFTER_MS);
+    },
+    [clearPassFindingTimer, passOutgoingOpacity],
+  );
+
+  const finishPassMorph = useCallback(() => {
+    clearPassFindingTimer();
+    setPassFinding(false);
+    setPassOutgoing(null);
+    passMorphing.current = false;
+    passOutgoingOpacity.setValue(1);
+  }, [clearPassFindingTimer, passOutgoingOpacity]);
+
+  const onIncomingSoftReady = useCallback(() => {
+    if (!passOutgoing || passMorphing.current) return;
+    passMorphing.current = true;
+    clearPassFindingTimer();
+    setPassFinding(false);
+    Animated.timing(passOutgoingOpacity, {
+      toValue: 0,
+      duration: MATCH_PASS_MORPH_MS,
+      useNativeDriver: NATIVE_DRIVER,
+    }).start(({ finished }) => {
+      if (finished) finishPassMorph();
+    });
+  }, [clearPassFindingTimer, finishPassMorph, passOutgoing, passOutgoingOpacity]);
+
+  useEffect(() => {
+    return () => clearPassFindingTimer();
+  }, [clearPassFindingTimer]);
+
+  // If the next photo never soft-reveals, drop the hold so Match is not stuck.
+  useEffect(() => {
+    if (!passOutgoing || !candidate || candidate.id === passOutgoing.id) return;
+    const timer = setTimeout(() => finishPassMorph(), 8_000);
+    return () => clearTimeout(timer);
+  }, [passOutgoing, candidate, finishPassMorph]);
 
   const ownIds = useMemo(() => ripples.map((r) => r.photoId), [ripples]);
   const offeredIds = ripple?.reach.offeredIds;
@@ -483,6 +551,9 @@ export default function MatchScreen() {
       return;
     }
 
+    // Blur current bottom immediately — never flash the black Match chrome.
+    beginPassHold(current);
+
     if (!isSample(current.id)) {
       try {
         await backend.pass(current.id);
@@ -599,7 +670,7 @@ export default function MatchScreen() {
   const candidate = load === "ready" ? deck[index] ?? null : null;
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
-  const showActions = load === "ready" && !empty;
+  const showActions = load === "ready" && !empty && !passOutgoing;
   // Inbox decision can render from the offer alone (preview has no local Ripple ledger).
   const myThumb = inboxOffer ? inboxOfferMyThumbSource(inboxOffer) : null;
   const myUri =
@@ -607,6 +678,53 @@ export default function MatchScreen() {
     (myThumb && typeof myThumb === "object" && "uri" in myThumb ? (myThumb.uri as string) : null) ??
     ripple?.localUri ??
     null;
+
+  const bottomSideFor = (row: Candidate, opts: { holdBlur?: boolean; incoming?: boolean }) => {
+    const sampleOrInbox = Boolean(row.uri && (isSample(row.id) || inboxDecision));
+    const base = sampleOrInbox
+      ? {
+          uri: row.uri as string,
+          quiet: true as const,
+          accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
+        }
+      : {
+          uri: null as string | null,
+          ownPhotoId: row.id,
+          quiet: true as const,
+          accessibilityLabel: "Their photo",
+        };
+    if (opts.holdBlur) {
+      return { ...base, blurRadius: MATCH_PASS_BLUR_RADIUS, blurIn: false };
+    }
+    if (opts.incoming) {
+      return {
+        ...base,
+        blurIn: true,
+        blurInHoldMs: MATCH_PASS_SHARPEN_MS,
+        onSoftReady: onIncomingSoftReady,
+      };
+    }
+    return { ...base, blurIn: true };
+  };
+
+  // Pass hold: show blurred current until a *new* candidate is soft-ready, then morph.
+  const holdingSame =
+    passOutgoing != null && (!candidate || candidate.id === passOutgoing.id);
+  const bottomPhoto = holdingSame
+    ? bottomSideFor(passOutgoing, { holdBlur: true })
+    : candidate
+      ? bottomSideFor(candidate, { incoming: passOutgoing != null })
+      : passOutgoing
+        ? bottomSideFor(passOutgoing, { holdBlur: true })
+        : {
+            uri: null,
+            quiet: true,
+            accessibilityLabel: "No photo to match",
+          };
+  const bottomOutgoingPhoto =
+    passOutgoing && !holdingSame && candidate && candidate.id !== passOutgoing.id
+      ? bottomSideFor(passOutgoing, { holdBlur: true })
+      : null;
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
       <View style={[styles.root, { paddingTop: insets.top + space.md }]}>
@@ -655,31 +773,28 @@ export default function MatchScreen() {
             quiet: true,
             accessibilityLabel: "Your photo",
           }}
-          bottom={
-            candidate
-              ? candidate.uri && (isSample(candidate.id) || inboxDecision)
-                ? {
-                    uri: candidate.uri,
-                    blurIn: true,
-                    quiet: true,
-                    accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
-                  }
-                : {
-                    // Relative /api/… URIs need auth — Photo fetches by id.
-                    uri: null,
-                    ownPhotoId: candidate.id,
-                    blurIn: true,
-                    quiet: true,
-                    accessibilityLabel: "Their photo",
-                  }
-              : {
-                  uri: null,
-                  quiet: true,
-                  accessibilityLabel: "No photo to match",
-                }
-          }
+          bottom={bottomPhoto}
+          bottomOutgoing={bottomOutgoingPhoto}
+          bottomOutgoingOpacity={passOutgoingOpacity}
         />
       </View>
+
+      {passFinding && passOutgoing ? (
+        <View
+          style={[
+            styles.findingWrap,
+            {
+              top: height / 2 + space.lg,
+            },
+          ]}
+          pointerEvents="none"
+          accessibilityLabel={MATCH_PASS_FINDING_COPY}
+        >
+          <Txt center tone="secondary" style={styles.findingCopy}>
+            {MATCH_PASS_FINDING_COPY}
+          </Txt>
+        </View>
+      ) : null}
 
       <LinearGradient
         pointerEvents="none"
@@ -834,6 +949,19 @@ const styles = StyleSheet.create({
   },
   bleed: {
     ...StyleSheet.absoluteFill,
+  },
+  findingWrap: {
+    position: "absolute",
+    left: space.lg,
+    right: space.lg,
+    zIndex: 4,
+    alignItems: "center",
+  },
+  findingCopy: {
+    color: colors.moon,
+    textShadowColor: "rgba(25, 34, 36, 0.55)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   bottomWash: {
     position: "absolute",
