@@ -1,5 +1,7 @@
 # SameWave app flow (ripple to wave)
 
+SameWave shows you someone on the other side of the world who captured a moment similar to yours. Send them a ripple, and if they agree it's a match, you've made a wave. Send a ripple, catch a wave.
+
 Standalone design doc for how a Ripple becomes a Wave across two phones. Not a shipping checklist — open decisions are called out explicitly.
 
 ![SameWave flow steps 1–7](images/samewave-flow-steps-1-7.png)
