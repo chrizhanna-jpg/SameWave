@@ -57,3 +57,12 @@ test("Photo reports onSoftReady when blurIn soft frame reveals", () => {
   assert.match(photo, /blurInHoldMs/);
   assert.match(photo, /softReadyNotified/);
 });
+
+test("Photo keeps sharp when Match Pass lengthens blurInHoldMs after soft-ready", () => {
+  const photo = readFileSync(path.join(here, "../components/Photo.tsx"), "utf8");
+  // After Pass morph, holdMs jumps from MATCH_PASS_SHARPEN_MS to PHOTO_BLUR_IN_MS
+  // on the same uri — must advance blurElapsed so blurInRadiusAt stays sharp.
+  assert.match(photo, /setBlurElapsed\(holdMs\)/);
+  assert.match(photo, /\[blurIn, holdMs\]/);
+  assert.match(photo, /stuck blurred after the first Pass/);
+});

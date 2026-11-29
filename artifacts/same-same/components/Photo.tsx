@@ -95,6 +95,19 @@ export function Photo({
     }
   }, [uri, localSource, ownPhotoId, blurIn]);
 
+  // Match Pass soft-reveals with a short holdMs, then settles the same uri onto
+  // the default PHOTO_BLUR_IN_MS. Without this, blurElapsed stays at the short
+  // hold while the longer holdMs makes blurInRadiusAt treat the frame as still
+  // soft — bottom photo stuck blurred after the first Pass.
+  useEffect(() => {
+    if (!blurIn || !sharpenArmed.current) return;
+    if (sharpenTimer.current) {
+      clearTimeout(sharpenTimer.current);
+      sharpenTimer.current = null;
+    }
+    setBlurElapsed(holdMs);
+  }, [blurIn, holdMs]);
+
   useEffect(() => {
     return () => {
       if (sharpenTimer.current) clearTimeout(sharpenTimer.current);
