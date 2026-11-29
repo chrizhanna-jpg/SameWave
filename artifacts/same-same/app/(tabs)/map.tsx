@@ -193,7 +193,7 @@ export default function MapScreen() {
   const countLabel = waveCount === 1 ? "1 Wave" : `${waveCount} Waves`;
   const countriesLabel = `${countriesReached} of ${TOTAL_COUNTRIES} countries`;
 
-  const tabClearance = useTabBarClearance(space.md);
+  const tabClearance = useTabBarClearance(space.xs);
 
   const openWave = (id: string) => {
     router.push({ pathname: "/wave/[id]", params: { id } });
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   countFooter: {
     marginHorizontal: space.md,
     marginTop: space.xs,
-    marginBottom: space.sm,
+    marginBottom: space.xs,
     alignSelf: "stretch",
   },
   countFooterPad: {
