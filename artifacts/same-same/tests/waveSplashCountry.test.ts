@@ -61,11 +61,12 @@ test("wave splash screen uses captureCountryCode helper (source check)", () => {
   assert.match(wave, /waveSplashCountryPair/);
   assert.match(wave, /captureCountryCode/);
   assert.match(wave, /splashCountries/);
-  // Splash block must not fall back to home / Somewhere — Discover sheet still may.
-  const splashBlock = wave.slice(
-    wave.indexOf("styles.splash"),
-    wave.indexOf("styles.chrome"),
-  );
-  assert.doesNotMatch(splashBlock, /Somewhere/);
-  assert.doesNotMatch(splashBlock, /countryCode:\s*wave\.(mine|theirs)\.countryCode/);
+  assert.match(wave, /countriesOpacity/);
+  // Countries must not ride the wordmark fade — separate opacity that stays.
+  assert.match(wave, /Countries rise with the wordmark, then stay/);
+  assert.doesNotMatch(wave, /place \?\? ["']Somewhere["']/);
+  // Discover Side uses splash capture labels, not home countryCode fallback.
+  assert.match(wave, /countryLabel=\{splashCountries\.mine\}/);
+  assert.match(wave, /countryLabel=\{splashCountries\.theirs\}/);
+  assert.doesNotMatch(wave, /country=\{wave\.(mine|theirs)\.countryCode\}/);
 });

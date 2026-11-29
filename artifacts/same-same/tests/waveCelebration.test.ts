@@ -69,9 +69,19 @@ test("celebration overlay uses brand blues and respects reduced motion", () => {
   assert.match(overlay, /Understated/);
 });
 
+test("capture countries stay after wordmark fade and Discover", () => {
+  const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(wave, /countriesOpacity/);
+  assert.match(wave, /accessibilityLabel="Photo countries"/);
+  // Wordmark no longer wraps the country labels.
+  assert.match(wave, /<WaveSplashWordmark\s*\/>/);
+  assert.match(wave, /countryLabel=\{splashCountries\.mine\}/);
+  assert.doesNotMatch(wave, /place \?\? ["']Somewhere["']/);
+});
+
 test("Wave photo chrome is hidden by default and X + Discover appear together on tap", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(wave, /const \[chrome,\s*setChrome\] = useState\(false\)/);
+  assert.match(wave, /const \[chrome,\s*setChrome\] = useState\(shotWaveDiscover\)/);
   assert.match(wave, /const chromeOpacity = useRef\(new Animated\.Value\(0\)\)\.current/);
   assert.match(wave, /if \(!chrome\) showChrome\(\)/);
   assert.match(wave, /else hideChrome\(\)/);
