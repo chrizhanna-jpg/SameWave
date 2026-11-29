@@ -190,6 +190,11 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /<WaveMark\s+width=\{HEADING_WAVE_MARK_W\}\s*\/>/);
   assert.doesNotMatch(waves, /tintColor=\{colors\.softAccent\}/);
   assert.doesNotMatch(waves, /RippleMark/);
+  // Section help beside both headings (empty + populated).
+  assert.match(waves, /About Make a wave/);
+  assert.match(waves, /About Waves caught/);
+  assert.match(waves, /MAKE_A_WAVE_HELP_BODY|When someone sends you a ripple/);
+  assert.match(waves, /WAVES_CAUGHT_HELP_BODY|waves you’ve already made/);
   // Pending → Match decision (not WaveJoin shortcut).
   assert.match(waves, /pathname:\s*"\/match"/);
   assert.match(waves, /stage:\s*"wave"/);

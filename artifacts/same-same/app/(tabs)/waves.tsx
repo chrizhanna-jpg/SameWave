@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -47,7 +48,16 @@ import {
 import { findWaveByPhotos } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
-import { colors, radius, space } from "@/theme";
+import { colors, layout, radius, space } from "@/theme";
+
+/** Chris (29 Nov): short section help on the Waves tab. */
+export const MAKE_A_WAVE_HELP_TITLE = "Make a wave";
+export const MAKE_A_WAVE_HELP_BODY =
+  "When someone sends you a ripple, it appears here. If you agree the moments match, you make a wave.";
+export const WAVES_CAUGHT_HELP_TITLE = "Waves caught";
+export const WAVES_CAUGHT_HELP_BODY =
+  "These are waves you’ve already made — times you and someone else both agreed your moments matched.";
+export const WAVES_SECTION_HELP_CLOSE = "Close";
 
 /** Floor for stacked square thumbs; PairRow onLayout grows them into empty row space. */
 const TILE_MIN = 76;
@@ -226,6 +236,17 @@ export default function WavesScreen() {
   const makeWaveTitle = `Make a wave (${makeWaveCount})`;
   const wavesCaughtTitle = `Waves caught (${wavesCaughtCount})`;
 
+  const showMakeAWaveHelp = () => {
+    Alert.alert(MAKE_A_WAVE_HELP_TITLE, MAKE_A_WAVE_HELP_BODY, [
+      { text: WAVES_SECTION_HELP_CLOSE, style: "cancel" },
+    ]);
+  };
+  const showWavesCaughtHelp = () => {
+    Alert.alert(WAVES_CAUGHT_HELP_TITLE, WAVES_CAUGHT_HELP_BODY, [
+      { text: WAVES_SECTION_HELP_CLOSE, style: "cancel" },
+    ]);
+  };
+
   return (
     <Screen
       scene="none"
@@ -234,7 +255,13 @@ export default function WavesScreen() {
       style={styles.screen}
     >
       <View style={styles.half} accessibilityLabel={makeWaveTitle}>
-        <SectionHeading title={makeWaveTitle} titleStyle={styles.ripplesHeading} showMark={false} />
+        <SectionHeading
+          title={makeWaveTitle}
+          titleStyle={styles.ripplesHeading}
+          showMark={false}
+          onHelp={showMakeAWaveHelp}
+          helpAccessibilityLabel="About Make a wave"
+        />
 
         {loadingRipples ? (
           <EmptyCard>
@@ -295,7 +322,13 @@ export default function WavesScreen() {
       </View>
 
       <View style={styles.half} accessibilityLabel={wavesCaughtTitle}>
-        <SectionHeading title={wavesCaughtTitle} titleStyle={styles.wavesHeading} showMark />
+        <SectionHeading
+          title={wavesCaughtTitle}
+          titleStyle={styles.wavesHeading}
+          showMark
+          onHelp={showWavesCaughtHelp}
+          helpAccessibilityLabel="About Waves caught"
+        />
 
         {loadingWaves ? (
           <EmptyCard>
@@ -370,11 +403,15 @@ function SectionHeading({
   title,
   titleStyle,
   showMark = false,
+  onHelp,
+  helpAccessibilityLabel,
 }: {
   title: string;
   titleStyle: object;
   /** WaveMark only beside Waves caught — Make a wave stays text-only. */
   showMark?: boolean;
+  onHelp: () => void;
+  helpAccessibilityLabel: string;
 }) {
   return (
     <Frost
@@ -392,6 +429,15 @@ function SectionHeading({
         <Txt variant="heading" style={[styles.sectionTitle, titleStyle]} accessibilityLabel={title}>
           {title}
         </Txt>
+        <Pressable
+          onPress={onHelp}
+          hitSlop={layout.hitSlop}
+          accessibilityRole="button"
+          accessibilityLabel={helpAccessibilityLabel}
+          style={styles.sectionHelpHit}
+        >
+          <Icon name="help" size={18} color={colors.waterMuted} />
+        </Pressable>
       </View>
     </Frost>
   );
@@ -598,6 +644,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sectionTitle: { marginBottom: 0, flexShrink: 1 },
+  /** Compact ? beside the section title — hitSlop keeps the tap target easy. */
+  sectionHelpHit: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
   ripplesHeading: { color: colors.rippleHeading },
   wavesHeading: { color: colors.waveHeading },
   rowWrap: { flex: 1, alignSelf: "stretch", minHeight: 0 },
