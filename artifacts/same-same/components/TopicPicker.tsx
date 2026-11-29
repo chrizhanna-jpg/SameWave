@@ -18,7 +18,6 @@ import {
   encodeTopicSuggestion,
   filterTopics,
   isTopicSuggestion,
-  POPULAR_TOPICS,
   topicDisplayLabel,
   topicFor,
 } from "@/data/topics";
@@ -111,9 +110,13 @@ export function TopicPicker({
   const matches = useMemo(() => {
     if (!searching) return [];
     const trimmed = query.trim();
+    // Reserve the last visible row for Something else so it is never only
+    // below the fold under the keyboard (empty browse used to dump the full
+    // POPULAR_TOPICS list into a maxRows-tall panel).
+    const presetSlots = Math.max(1, maxRows - 1);
     const rows = trimmed
-      ? filterTopics(trimmed, Math.max(1, maxRows - 1))
-      : filterTopics("", POPULAR_TOPICS.length);
+      ? filterTopics(trimmed, presetSlots)
+      : filterTopics("", presetSlots);
     // Something else is always last in the dropdown.
     return [
       ...rows.map((t) => ({ id: t.id, label: t.label })),

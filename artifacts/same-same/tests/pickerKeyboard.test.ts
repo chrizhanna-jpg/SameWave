@@ -65,3 +65,15 @@ test("TypeAheadList always uses keyboardShouldPersistTaps for Feeling short list
     /return\s*\(\s*<View\s+style=\{styles\.list\}\s+accessibilityRole="list">/,
   );
 });
+
+test("Topic empty browse keeps Something else in the visible keyboard-fit panel", () => {
+  const src = readFileSync(path.join(root, "components/TopicPicker.tsx"), "utf8");
+  assert.match(src, /const presetSlots = Math\.max\(1,\s*maxRows\s*-\s*1\)/);
+  assert.match(src, /filterTopics\("", presetSlots\)/);
+  assert.match(src, /SOMETHING_ELSE_ID/);
+  // Something else is appended after the capped preset rows.
+  assert.match(
+    src,
+    /rows\.map\(\(t\) => \(\{\s*id:\s*t\.id,\s*label:\s*t\.label\s*\}\)\)[\s\S]*SOMETHING_ELSE_ID/,
+  );
+});
