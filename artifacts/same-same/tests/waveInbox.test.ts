@@ -192,13 +192,13 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /showMark/);
   assert.match(waves, /showMark=\{false\}/);
   assert.match(waves, /<WaveMark\s+width=\{HEADING_WAVE_MARK_W\}\s*\/>/);
-  // Waves titles match Ripple title typography (bold heading).
-  assert.match(waves, /sectionTitleRippleType/);
+  // Waves titles: measured one-line fit (web-safe; no adjustsFontSizeToFit reliance).
+  assert.match(waves, /fitHeadingSize/);
   assert.match(waves, /fontFamily:\s*font\.bold/);
   assert.match(waves, /fontWeight:\s*"700"/);
   assert.match(waves, /numberOfLines=\{1\}/);
-  assert.match(waves, /adjustsFontSizeToFit/);
-  assert.match(waves, /minimumFontScale=\{fit\?\.minimumFontScale \?\? 0\.86\}/);
+  assert.match(waves, /titleMain="Make a wave"/);
+  assert.match(waves, /ellipsizeMode="clip"/);
   assert.doesNotMatch(waves, /tintColor=\{colors\.softAccent\}/);
   assert.doesNotMatch(waves, /RippleMark/);
   // Section help beside both headings (empty + populated).

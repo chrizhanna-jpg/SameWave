@@ -43,7 +43,11 @@ test("Map can zoom out to full-world fit while preserving existing gesture model
   assert.match(worldMap, /const minScale = useMemo/);
   assert.match(worldMap, /const fitX = box\.width \/ map\.width/);
   assert.match(worldMap, /const fitY = box\.height \/ map\.height/);
-  assert.match(worldMap, /return Math\.max\(0\.16, Math\.min\(MIN_SCALE, fitWorld \* 0\.92\)\)/);
+  assert.match(worldMap, /return Math\.max\(0\.12, Math\.min\(MIN_SCALE, fitWorld \* 0\.88\)\)/);
   assert.match(worldMap, /\{ minScale, maxScale: MAX_SCALE \}/);
-  assert.match(worldMap, /minScale,\s*maxScale:\s*5/);
+  assert.match(worldMap, /fitWorldView/);
+  assert.match(worldMap, /__SAMEWAVE_MAP__/);
+  // Scope changes must not re-frame and undo a user zoom-out.
+  assert.match(worldMap, /Do NOT re-frame when My\/All scope changes/);
+  assert.match(worldMap, /const key = `\$\{map\.width\}x\$\{map\.height\}`/);
 });

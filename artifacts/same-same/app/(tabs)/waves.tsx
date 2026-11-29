@@ -10,6 +10,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -102,14 +103,20 @@ type Thumb = {
   at: string | null;
 };
 
-type HeadingFit = {
-  minimumFontScale?: number;
-};
-
 type HeadingTone = {
   mainColor?: string;
   metaColor?: string;
 };
+
+/**
+ * Web does not honour `adjustsFontSizeToFit`, so size the heading from the
+ * measured row width. Bold Inter advance ≈ 0.56em for mixed case.
+ */
+function fitHeadingSize(fullText: string, width: number, maxSize = 20, minSize = 12): number {
+  if (width <= 0 || fullText.length === 0) return maxSize;
+  const size = width / (fullText.length * 0.56);
+  return Math.max(minSize, Math.min(maxSize, Math.floor(size * 10) / 10));
+}
 
 /** You on top: phone owner's photo first on every Waves pair tile. */
 function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
@@ -232,7 +239,6 @@ export default function WavesScreen() {
         <SectionHeading
           titleMain="Make a wave"
           titleMeta={`(${makeWaveCount} ${rippleWord} received)`}
-          fit={{ minimumFontScale: 0.5 }}
           tone={{ mainColor: colors.textPrimary, metaColor: colors.rippleHeading }}
           showMark={false}
           onHelp={() => setSectionHelp("make")}
@@ -301,7 +307,6 @@ export default function WavesScreen() {
         <SectionHeading
           titleMain="Waves caught"
           titleMeta={`(${wavesCaughtCount})`}
-          fit={{ minimumFontScale: 0.8 }}
           tone={{ mainColor: colors.textPrimary, metaColor: colors.waveHeading }}
           showMark
           onHelp={() => setSectionHelp("caught")}
@@ -411,7 +416,6 @@ export default function WavesScreen() {
 function SectionHeading({
   titleMain,
   titleMeta,
-  fit,
   tone,
   showMark = false,
   onHelp,
@@ -419,13 +423,23 @@ function SectionHeading({
 }: {
   titleMain: string;
   titleMeta: string;
-  fit?: HeadingFit;
   tone?: HeadingTone;
   /** WaveMark only beside Waves caught — Make a wave stays text-only. */
   showMark?: boolean;
   onHelp: () => void;
   helpAccessibilityLabel: string;
 }) {
+  const [titleWidth, setTitleWidth] = useState(0);
+  const fullTitle = `${titleMain} ${titleMeta}`.trim();
+  const fontSize = fitHeadingSize(fullTitle, titleWidth);
+  const titleType = {
+    fontFamily: font.bold,
+    fontWeight: "700" as const,
+    fontSize,
+    lineHeight: fontSize + 4,
+    letterSpacing: -0.15,
+  };
+
   return (
     <Frost
       kind="card"
@@ -439,36 +453,28 @@ function SectionHeading({
             <WaveMark width={HEADING_WAVE_MARK_W} />
           </View>
         ) : null}
-        <Txt
-          variant="heading"
-          style={[styles.sectionTitle, styles.sectionTitleRippleType, styles.headingFillWidth]}
-          accessibilityLabel={`${titleMain} ${titleMeta}`.trim()}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={fit?.minimumFontScale ?? 0.86}
-          ellipsizeMode="clip"
+        <View
+          style={styles.sectionTitle}
+          onLayout={(event) => {
+            const next = Math.floor(event.nativeEvent.layout.width);
+            setTitleWidth((prev) => (prev === next ? prev : next));
+          }}
         >
-          <Txt
-            variant="heading"
-            style={[
-              styles.sectionTitleRippleType,
-              styles.headingMain,
-              tone?.mainColor ? { color: tone.mainColor } : null,
-            ]}
+          <Text
+            accessibilityRole="header"
+            accessibilityLabel={fullTitle}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+            style={titleType}
           >
-            {titleMain}{" "}
-          </Txt>
-          <Txt
-            variant="heading"
-            style={[
-              styles.sectionTitleRippleType,
-              styles.headingMeta,
-              tone?.metaColor ? { color: tone.metaColor } : null,
-            ]}
-          >
-            {titleMeta}
-          </Txt>
-        </Txt>
+            <Text style={[titleType, { color: tone?.mainColor ?? colors.textPrimary }]}>
+              {titleMain}{" "}
+            </Text>
+            <Text style={[titleType, { color: tone?.metaColor ?? colors.rippleHeading }]}>
+              {titleMeta}
+            </Text>
+          </Text>
+        </View>
         <Pressable
           onPress={onHelp}
           hitSlop={layout.hitSlop}
@@ -683,21 +689,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sectionTitle: { marginBottom: 0, flexShrink: 1, flexGrow: 1, minWidth: 0 },
-  headingFillWidth: { width: "100%" },
-  /** Match Ripple tab "Send a ripple" title typography. */
-  sectionTitleRippleType: {
-    fontFamily: font.bold,
-    fontWeight: "700",
-    fontSize: 20,
-    lineHeight: 24,
-    letterSpacing: 0,
-  },
-  headingMain: {
-    color: colors.textPrimary,
-  },
-  headingMeta: {
-    color: colors.rippleHeading,
-  },
   /** Compact ? beside the section title — hitSlop keeps the tap target easy. */
   sectionHelpHit: {
     width: 24,

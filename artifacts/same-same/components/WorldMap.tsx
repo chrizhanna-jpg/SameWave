@@ -51,6 +51,7 @@ import {
 import type { Wave } from "@/core/types";
 import { waveListPlace, waveListWhen } from "@/core/waveListMeta";
 import { centroidLonLatForCountry } from "@/data/countryCentroids";
+import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useReducedMotion } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
 import { colors, motion, space, type as typeStyle } from "@/theme";
@@ -172,8 +173,8 @@ export function WorldMap({
     const fitY = box.height / map.height;
     // WORLD_ASPECT > phone aspect, so fitX usually governs. Keep a tiny floor.
     const fitWorld = Math.min(fitX, fitY);
-    // Leave a small visual margin so every continent can be framed at once.
-    return Math.max(0.16, Math.min(MIN_SCALE, fitWorld * 0.92));
+    // Leave margin so every continent can be framed at once on tall phones.
+    return Math.max(0.12, Math.min(MIN_SCALE, fitWorld * 0.88));
   }, [map, box]);
 
   const scale = useRef(new Animated.Value(1)).current;
@@ -332,13 +333,21 @@ export function WorldMap({
     [map, box, clampPan, commitView, minScale],
   );
 
-  // Frame the first view on the local wave cluster (Europe when home is GB).
-  useEffect(() => {
-    if (!map || !box) return;
-    const key = `${map.width}x${map.height}:${waves.map((w) => w.id).sort().join(",")}`;
-    if (framedFor.current === key) return;
-    framedFor.current = key;
+  const fitWorldView = useCallback(() => {
+    if (!map || !box) return null;
+    const s = minScale;
+    const next = {
+      scale: s,
+      x: (box.width - map.width * s) / 2,
+      y: (box.height - map.height * s) / 2,
+    };
+    const clamped = clampPan(next.scale, next.x, next.y);
+    commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
+    return { scale: next.scale, x: clamped.x, y: clamped.y, minScale };
+  }, [map, box, minScale, clampPan, commitView]);
 
+  const fitRegionView = useCallback(() => {
+    if (!map || !box) return null;
     const seed = buildClusteredView(
       waveInputs,
       map.project,
@@ -374,7 +383,38 @@ export function WorldMap({
     }
     const clamped = clampPan(next.scale, next.x, next.y);
     commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
-  }, [map, box, waves, waveInputs, homeCountry, clampPan, commitView, minScale]);
+    return { scale: next.scale, x: clamped.x, y: clamped.y };
+  }, [map, box, waveInputs, homeCountry, minScale, clampPan, commitView]);
+
+  // Frame once for this map box size. Do NOT re-frame when My/All scope changes —
+  // that was resetting pinch zoom-out back onto a regional Americas cluster.
+  useEffect(() => {
+    if (!map || !box) return;
+    const key = `${map.width}x${map.height}`;
+    if (framedFor.current === key) return;
+    framedFor.current = key;
+    fitRegionView();
+  }, [map, box, fitRegionView]);
+
+  // Preview/UI-shot capture helper: force whole-world / region framing from Playwright.
+  useEffect(() => {
+    if (!uiShotsBuildEnabled() || typeof window === "undefined") return;
+    const host = window as Window & {
+      __SAMEWAVE_MAP__?: {
+        fitWorld: () => unknown;
+        fitRegion: () => unknown;
+        getView: () => { scale: number; x: number; y: number; minScale: number };
+      };
+    };
+    host.__SAMEWAVE_MAP__ = {
+      fitWorld: () => fitWorldView(),
+      fitRegion: () => fitRegionView(),
+      getView: () => ({ ...live.current, minScale }),
+    };
+    return () => {
+      delete host.__SAMEWAVE_MAP__;
+    };
+  }, [fitWorldView, fitRegionView, minScale]);
 
   const onPinchGestureEvent = useCallback(
     (event: PinchGestureHandlerGestureEvent) => {
