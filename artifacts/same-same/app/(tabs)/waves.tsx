@@ -426,6 +426,10 @@ function SectionHeading({
           variant="heading"
           style={[styles.sectionTitle, styles.sectionTitleRippleType, titleStyle]}
           accessibilityLabel={title}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.86}
+          ellipsizeMode="clip"
         >
           {title}
         </Txt>
@@ -627,7 +631,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   sectionPad: {
-    paddingHorizontal: space.sm,
+    paddingHorizontal: space.xs,
     paddingVertical: space.xs,
   },
   headingRow: {
@@ -642,7 +646,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  sectionTitle: { marginBottom: 0, flexShrink: 1 },
+  sectionTitle: { marginBottom: 0, flexShrink: 1, flexGrow: 1, minWidth: 0 },
   /** Match Ripple tab "Send a ripple" title typography. */
   sectionTitleRippleType: { fontFamily: font.bold, fontWeight: "700" },
   /** Compact ? beside the section title — hitSlop keeps the tap target easy. */
