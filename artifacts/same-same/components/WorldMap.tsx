@@ -199,6 +199,8 @@ export function WorldMap({
    * pin transforms + SVG matrix; we commit here on end.
    */
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
+  /** SVG paint transform — updated every gesture frame so web still moves land. */
+  const [paint, setPaint] = useState({ scale: 1, x: 0, y: 0 });
   const [clusterList, setClusterList] = useState<MapCluster | null>(null);
 
   const applyMapMatrix = useCallback((s: number, x: number, y: number) => {
@@ -222,6 +224,12 @@ export function WorldMap({
       translateY.setValue(next.y);
       invScale.setValue(1 / Math.max(next.scale, 0.05));
       applyMapMatrix(next.scale, next.x, next.y);
+      // Keep SVG in sync on web where setNativeProps on <G> is a no-op.
+      setPaint((current) =>
+        current.scale === next.scale && current.x === next.x && current.y === next.y
+          ? current
+          : next,
+      );
     },
     [scale, translateX, translateY, invScale, applyMapMatrix],
   );
@@ -552,8 +560,10 @@ export function WorldMap({
                       >
                         <G
                           ref={mapGroupRef}
-                          // Identity until applyMapMatrix setNativeProps runs.
-                          transform="matrix(1,0,0,1,0,0)"
+                          // Commit-driven matrix so web (no setNativeProps) still
+                          // paints full-world zoom-out. Native pinch keeps using
+                          // setNativeProps mid-gesture for crisp updates.
+                          transform={`matrix(${paint.scale},0,0,${paint.scale},${paint.x},${paint.y})`}
                         >
                           <Path
                             d={map.landPath}
