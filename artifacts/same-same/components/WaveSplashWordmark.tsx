@@ -20,7 +20,8 @@ const MaskedView = MaskedViewImport as unknown as ComponentType<{
 }>;
 
 const MARK_WIDTH = 58;
-const OUTLINE = 2;
+/** Rim thickness — LinearGradient paints the full view; opaque inner leaves only this outline. */
+const OUTLINE = 3;
 
 type Props = {
   children?: ReactNode;
@@ -87,9 +88,9 @@ const styles = StyleSheet.create({
     padding: OUTLINE,
   },
   inner: {
-    borderRadius: radius.md - OUTLINE,
-    // Clear fill so the photos show through; only the gradient rim reads as the box.
-    backgroundColor: "rgba(12, 21, 33, 0.18)",
+    borderRadius: Math.max(0, radius.md - OUTLINE),
+    // Opaque enough that the gradient only reads as the outline rim (not a filled wash).
+    backgroundColor: "rgba(12, 21, 33, 0.72)",
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     alignItems: "center",
