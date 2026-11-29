@@ -20,6 +20,7 @@ import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
 import { WaveCelebrationOverlay } from "@/components/WaveCelebrationOverlay";
 import { WaveJoin } from "@/components/WaveJoin";
+import { WavePhotoTraceOverlay } from "@/components/WavePhotoTraceOverlay";
 import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { WaveSimilarityLine } from "@/components/WaveSimilarityLine";
@@ -32,6 +33,8 @@ import {
   nextCeremonyClipIndex,
   type CeremonyClip,
 } from "@/core/waveCeremonyMusic";
+import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
+import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { waveSplashCountryPair } from "@/core/waveSplashCountry";
 import { flagFor } from "@/data/countries";
@@ -169,6 +172,23 @@ export default function WaveScreen() {
     () => (wave ? ripples.find((r) => r.photoId === wave.mine.photoId) ?? null : null),
     [wave, ripples],
   );
+
+  const topMineUri = useMemo(() => {
+    if (!wave) return null;
+    const uri = resolveWaveMineDisplayUri(wave, ripples);
+    traceWavePhoto("waveScreen.topMineUri", {
+      waveId: wave.id,
+      minePhotoId: wave.mine.photoId,
+      uri,
+      detail: `stored=${wave.mine.uri ?? "null"} rippleLocal=${mineRipple?.localUri ?? "null"}`,
+      rejected: Boolean(
+        wave.mine.uri &&
+          uri !== wave.mine.uri &&
+          mineRipple?.localUri !== wave.mine.uri,
+      ),
+    });
+    return uri;
+  }, [wave, ripples, mineRipple?.localUri]);
 
   const sampleMeta = useMemo(() => {
     if (!wave || process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return null;
@@ -528,18 +548,10 @@ export default function WaveScreen() {
             height={height}
             blurRadius={blur}
             top={{
-              // Prefer the on-device Ripple file only when photoId matches —
-              // never paint a newly taken unrelated capture into this Wave.
-              uri:
-                mineRipple?.photoId === wave.mine.photoId && mineRipple.localUri
-                  ? mineRipple.localUri
-                  : wave.mine.uri,
+              // Ownership-checked display URI — never a file owned by another Ripple.
+              uri: topMineUri,
               ownPhotoId: wave.mine.photoId,
-              recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}:${
-                mineRipple?.photoId === wave.mine.photoId && mineRipple.localUri
-                  ? mineRipple.localUri
-                  : wave.mine.uri ?? ""
-              }`,
+              recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}:${topMineUri ?? ""}`,
               blurIn: true,
               quiet: true,
               accessibilityLabel: "Your photo",
@@ -709,6 +721,7 @@ export default function WaveScreen() {
           </Frost>
         </Animated.View>
       </Animated.View>
+      <WavePhotoTraceOverlay />
     </View>
   );
 }

@@ -40,8 +40,14 @@ import {
 } from "@/core/sampleOffers";
 import type { Candidate, Offer, Ripple, Wave } from "@/core/types";
 import {
+  pinMineUriForRemember,
+  resolveWaveMineDisplayUri,
+  sanitizeMineUriOnMerge,
+  uriBelongsToPhoto,
+} from "@/core/waveMineUri";
+import { traceWavePhoto } from "@/core/wavePhotoTrace";
+import {
   mergeWaves,
-  preferWaveUri,
   sortWaves,
   unseenWaves,
   unrevealedWaves,
@@ -369,9 +375,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ...dataRef.current.revealedWaveIds,
       ...rememberedWaveAtRef.current.keys(),
     ]);
-    return mergeWaves(local, remote, Date.now(), {
+    const ripples = dataRef.current.ripples;
+    const merged = mergeWaves(local, remote, Date.now(), {
       protectIds,
       rememberedAtById: rememberedWaveAtRef.current,
+    });
+    // Strip sticky file:// URIs that belong to a different Ripple (photo bleed).
+    return merged.map((wave) => {
+      const uri = sanitizeMineUriOnMerge(wave.mine.photoId, wave.mine.uri, ripples);
+      if (uri === wave.mine.uri) return wave;
+      traceWavePhoto("mergeIncomingWaves.sanitize", {
+        waveId: wave.id,
+        minePhotoId: wave.mine.photoId,
+        uri: wave.mine.uri,
+        detail: `cleared foreign file → ${uri ?? "null"}`,
+        rejected: true,
+      });
+      return { ...wave, mine: { ...wave.mine, uri } };
     });
   }, []);
 
@@ -720,22 +740,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const visibleWaves = useMemo(() => {
     const hiddenWaves = new Set(data.hidden.waveIds);
     const hiddenPhotos = new Set(data.hidden.photoIds);
-    // Strict photoId → localUri. Never fall back to "latest ripple" for another Wave.
-    const localByPhoto = new Map<string, string>();
-    for (const ripple of data.ripples) {
-      if (ripple.localUri && ripple.photoId) {
-        localByPhoto.set(ripple.photoId, ripple.localUri);
-      }
-    }
     return sortWaves(
       data.waves
         .filter((w) => !hiddenWaves.has(w.id) && !hiddenPhotos.has(w.mine.photoId))
         .map((wave) => {
-          const local = localByPhoto.get(wave.mine.photoId);
-          if (!local || local === wave.mine.uri) return wave;
-          // Only overlay when this Wave's mine photo id owns that file.
-          const uri = preferWaveUri(local, wave.mine.uri);
+          const uri = resolveWaveMineDisplayUri(wave, data.ripples);
           if (uri === wave.mine.uri) return wave;
+          if (
+            wave.mine.uri &&
+            !uriBelongsToPhoto(wave.mine.uri, wave.mine.photoId, data.ripples)
+          ) {
+            traceWavePhoto("visibleWaves.stripBleed", {
+              waveId: wave.id,
+              minePhotoId: wave.mine.photoId,
+              uri: wave.mine.uri,
+              detail: `display → ${uri ?? "null"}`,
+              rejected: true,
+            });
+          }
           return { ...wave, mine: { ...wave.mine, uri } };
         }),
     );
@@ -952,13 +974,33 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     (wave: Wave) => {
       if (!wave?.id || !wave.mine?.photoId || !wave.theirs?.photoId) return;
       rememberedWaveAtRef.current.set(wave.id, Date.now());
-      // Prefer the on-device Ripple file for "mine" only when photo ids match —
-      // never attach the latest capture to an unrelated Wave.
-      const ripple = dataRef.current.ripples.find((r) => r.photoId === wave.mine.photoId);
-      const mineUri =
-        ripple?.localUri && ripple.photoId === wave.mine.photoId
-          ? preferWaveUri(ripple.localUri, wave.mine.uri)
-          : wave.mine.uri;
+      const ripples = dataRef.current.ripples;
+      // Reject candidate URIs owned by a different Ripple (last-capture bleed).
+      const mineUri = pinMineUriForRemember(
+        wave.mine.photoId,
+        wave.mine.uri,
+        wave.mine.uri,
+        ripples,
+      );
+      if (
+        wave.mine.uri &&
+        mineUri !== wave.mine.uri &&
+        !uriBelongsToPhoto(wave.mine.uri, wave.mine.photoId, ripples)
+      ) {
+        traceWavePhoto("rememberWave.rejectForeignUri", {
+          waveId: wave.id,
+          minePhotoId: wave.mine.photoId,
+          uri: wave.mine.uri,
+          detail: `pinned → ${mineUri ?? "null"}`,
+          rejected: true,
+        });
+      } else {
+        traceWavePhoto("rememberWave", {
+          waveId: wave.id,
+          minePhotoId: wave.mine.photoId,
+          uri: mineUri,
+        });
+      }
       const enriched: Wave = {
         ...wave,
         // Anchor grace from "now" when the server omitted mutualAt.

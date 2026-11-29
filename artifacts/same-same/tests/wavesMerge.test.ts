@@ -111,10 +111,9 @@ test("mergeWaves does not keep a local file URI when photoIds diverge", () => {
   assert.equal(merged[0]?.mine.uri, "https://cdn/other.jpg");
 });
 
-test("visibleWaves overlays local Ripple URI only by matching photoId", () => {
+test("visibleWaves resolves mine URI via ownership-checked helper", () => {
   const src = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
-  assert.match(src, /localByPhoto\.get\(wave\.mine\.photoId\)/);
-  assert.match(src, /Never fall back to "latest ripple"/);
+  assert.match(src, /resolveWaveMineDisplayUri\(wave,\s*data\.ripples\)/);
   assert.doesNotMatch(src, /ripples\[0\]\.localUri/);
 });
 
@@ -124,13 +123,12 @@ test("Match remembers a formed Wave before navigating to the ceremony", () => {
   assert.match(match, /result === "wave"/);
 });
 
-test("Wave ceremony remounts WaveJoin and binds top uri to matching mine photoId", () => {
+test("Wave ceremony remounts WaveJoin and binds top uri via resolveWaveMineDisplayUri", () => {
   const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(waveScreen, /key=\{wave\.id\}/);
-  assert.match(waveScreen, /mineRipple\?\.photoId\s*===\s*wave\.mine\.photoId/);
+  assert.match(waveScreen, /resolveWaveMineDisplayUri/);
   assert.match(waveScreen, /recyclingKey:\s*`wave-mine:/);
-  // Uri is part of the recycling key so a new capture remounts the top slot.
-  assert.match(waveScreen, /wave-mine:\$\{wave\.id\}:\$\{wave\.mine\.photoId\}:\$\{/);
+  assert.match(waveScreen, /topMineUri/);
 });
 
 test("Photo clears recycled bitmaps via recyclingKey / sourceIdentity including uri", () => {
@@ -145,6 +143,7 @@ test("Photo clears recycled bitmaps via recyclingKey / sourceIdentity including 
 
 test("Match rememberWave refuses to pin an unrelated top uri onto a Wave", () => {
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  assert.match(match, /pinMineUriForRemember/);
   assert.match(match, /formed\.mine\.photoId\s*===\s*myPhotoId/);
   assert.match(match, /formed\.theirs\.photoId\s*===\s*current\.id/);
 });

@@ -51,6 +51,8 @@ import {
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
 import type { Candidate } from "@/core/types";
+import { pinMineUriForRemember } from "@/core/waveMineUri";
+import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { findWaveByPhotos } from "@/core/waves";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
@@ -618,15 +620,25 @@ export default function MatchScreen() {
         }
         if (formed) {
           // Pin the mutual Wave before any later stale listWaves can drop it.
-          // Only overlay Match top uri when it is this Wave's mine photo.
+          // pinMineUriForRemember rejects a Match-top uri owned by another Ripple.
+          const pinnedMine = pinMineUriForRemember(
+            formed.mine.photoId,
+            myPhotoId && formed.mine.photoId === myPhotoId ? myUri : null,
+            formed.mine.uri,
+            ripples,
+          );
+          traceWavePhoto("match.offer.remember", {
+            waveId: formed.id,
+            minePhotoId: formed.mine.photoId,
+            uri: pinnedMine,
+            detail: `myUri=${myUri ? "set" : "null"} myPhotoId=${myPhotoId}`,
+            rejected: Boolean(myUri && pinnedMine !== myUri),
+          });
           rememberWave({
             ...formed,
             mine: {
               ...formed.mine,
-              uri:
-                myPhotoId && formed.mine.photoId === myPhotoId && myUri
-                  ? myUri
-                  : formed.mine.uri,
+              uri: pinnedMine,
             },
             theirs: {
               ...formed.theirs,
@@ -690,14 +702,24 @@ export default function MatchScreen() {
         // Waves list may still catch up via WaveArrivalHost.
       }
       if (formed) {
+        const pinnedMine = pinMineUriForRemember(
+          formed.mine.photoId,
+          myPhotoId && formed.mine.photoId === myPhotoId ? myUri : null,
+          formed.mine.uri,
+          ripples,
+        );
+        traceWavePhoto("match.offer.remember", {
+          waveId: formed.id,
+          minePhotoId: formed.mine.photoId,
+          uri: pinnedMine,
+          detail: `myUri=${myUri ? "set" : "null"} myPhotoId=${myPhotoId}`,
+          rejected: Boolean(myUri && pinnedMine !== myUri),
+        });
         rememberWave({
           ...formed,
           mine: {
             ...formed.mine,
-            uri:
-              myPhotoId && formed.mine.photoId === myPhotoId && myUri
-                ? myUri
-                : formed.mine.uri,
+            uri: pinnedMine,
           },
           theirs: {
             ...formed.theirs,

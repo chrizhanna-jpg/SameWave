@@ -73,12 +73,20 @@ test("Topic list stays closed on focus with empty query (no typing)", () => {
     /searching\s*=\s*!locked\s*&&\s*open\s*&&\s*!customMode\s*&&\s*trimmedQuery\.length\s*>\s*0/,
   );
   assert.match(src, /const trimmedQuery = query\.trim\(\)/);
-  // Something else remains last when the list is open (typing).
+  // Empty-focus must not call the popular browse path that hung Kitchen light…
+  assert.doesNotMatch(src, /filterTopics\("",\s*presetSlots\)/);
+  // Blur still collapses the field (list closes as intended).
+  assert.match(src, /if\s*\(\s*!customModeRef\.current\s*\)\s*collapse\(\)/);
+  // Something else remains last when the list is open (typing) — not the hang itself.
   assert.match(src, /const presetSlots = Math\.max\(1,\s*maxRows\s*-\s*1\)/);
   assert.match(src, /filterTopics\(trimmedQuery,\s*presetSlots\)/);
   assert.match(src, /SOMETHING_ELSE_ID/);
+  assert.match(src, /SOMETHING_ELSE_LABEL/);
   assert.match(
     src,
     /rows\.map\(\(t\) => \(\{\s*id:\s*t\.id,\s*label:\s*t\.label\s*\}\)\)[\s\S]*SOMETHING_ELSE_ID/,
   );
+  // Something else pick still opens custom mode (works fine).
+  assert.match(src, /id === SOMETHING_ELSE_ID/);
+  assert.match(src, /customModeRef\.current\s*=\s*true;\s*setCustomMode\(true\)/);
 });

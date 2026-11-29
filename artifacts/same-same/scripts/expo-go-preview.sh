@@ -82,11 +82,14 @@ fi
 
 # 6. Metro against the real API. EXPO_PUBLIC_TEST_PHOTOS=1 enables the Account
 #    sample-photo toggle + Waves-map fixtures (never in production/preview APK).
+#    EXPO_PUBLIC_WAVE_PHOTO_TRACE=1 logs [wave-photo-trace] for top-photo bleed
+#    (also on when TEST_PHOTOS=1); production/store builds leave both unset.
 "${TMUX[@]}" new-session -d -s "$METRO_SESSION" -c "$APP_DIR" \
   "EXPO_PUBLIC_API_URL=https://samewave.onrender.com \
 EXPO_PUBLIC_HOSTED_API_URL=https://samewave.onrender.com \
 EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY='$CLERK_KEY' \
 EXPO_PUBLIC_TEST_PHOTOS=1 \
+EXPO_PUBLIC_WAVE_PHOTO_TRACE=1 \
 EXPO_PACKAGER_PROXY_URL=https://$HOST \
 pnpm exec expo start --go --localhost --port $PORT --clear"
 

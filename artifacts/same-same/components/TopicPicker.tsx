@@ -43,10 +43,14 @@ type MeasurableHost = {
  * Type-ahead Topic picker with official presets plus a last-row
  * "Something else" that expands in place into a free-text field.
  *
- * The dropdown only stays open while `open` is true (focus / tap-to-edit).
- * Empty-query browse + Something else always produce matches, so we must
- * not treat "no selection" as permanently searching — that left the list
- * stuck open.
+ * Stuck-open hang (Chris): focus alone used to set `open` and run empty-query
+ * browse (Kitchen light, Front step, …). Something else is always appended when
+ * the list is legitimately open, so `matches.length > 0` stayed true and the
+ * long official list hung — even when Something else itself was below the fold
+ * and unseen. Something else is fine; the hang is empty-focus browse.
+ *
+ * Fix: `searching` requires a non-empty trimmed query. Focus alone shows no
+ * list; blur still collapses. Something else remains last when typing.
  */
 export function TopicPicker({
   value,
