@@ -128,6 +128,8 @@ export const TOPICS: readonly Topic[] = [
   { id: "balconytable", label: "Balcony/patio table", description: "The small outdoor table where life happens", aliases: ["patio table", "balcony table", "outdoor table"] },
   { id: "pethome", label: "Pet at home", description: "Your animal companion in the house", aliases: ["dog at home", "cat at home", "pet indoors"] },
   { id: "eveninglamp", label: "Evening lamp", description: "Warm indoor light after dark", aliases: ["lamp light", "cosy lamp", "night lamp"] },
+  // Chris (29 Nov): Lamp as a free Topic (and Daily pool after the house/garden head).
+  { id: "lamp", label: "Lamp", description: "A lamp at home — desk, table, bedside, or floor", aliases: ["lamps", "lampshade", "desk lamp", "table lamp", "bedside lamp", "floor lamp", "shade"] },
 ];
 
 export function topicFor(id: string | null | undefined): Topic | null {
