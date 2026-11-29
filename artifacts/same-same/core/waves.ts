@@ -1,12 +1,126 @@
 /**
  * Which Waves are new to this person, and which they have already opened.
  */
-import type { Wave } from "./types";
+import type { Wave, WaveSide } from "./types";
 
 function time(value: string | null): number | null {
   if (!value) return null;
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * How long a just-caught Wave may stay on-device when a sync response briefly
+ * omits it (server list lag after mutual offer/accept). After this, a missing
+ * Wave is treated as gone from the server.
+ */
+export const LOCAL_WAVE_GRACE_MS = 10 * 60 * 1000;
+
+/** Stable key for the two photos in a Wave, order-independent. */
+export function wavePhotoPairKey(wave: Pick<Wave, "mine" | "theirs">): string {
+  const a = wave.mine.photoId;
+  const b = wave.theirs.photoId;
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+/** Prefer on-device file URIs over data/https so ceremony never flashes a stale network bitmap. */
+export function preferWaveUri(a: string | null | undefined, b: string | null | undefined): string | null {
+  const score = (u: string | null | undefined) => {
+    if (!u) return 0;
+    if (/^(file|content):/i.test(u)) return 3;
+    if (u.startsWith("data:")) return 2;
+    return 1;
+  };
+  return score(a) >= score(b) ? (a ?? null) : (b ?? null);
+}
+
+function mergeWaveSide(local: WaveSide | undefined, remote: WaveSide): WaveSide {
+  if (!local) return remote;
+  return {
+    ...remote,
+    uri: preferWaveUri(local.uri, remote.uri),
+    captureCountryCode: remote.captureCountryCode ?? local.captureCountryCode,
+    countrySource: remote.countrySource ?? local.countrySource,
+    countryCode: remote.countryCode ?? local.countryCode,
+    takenAt: remote.takenAt ?? local.takenAt,
+    lat: remote.lat ?? local.lat,
+    lng: remote.lng ?? local.lng,
+    theme: remote.theme ?? local.theme,
+    emotion: remote.emotion ?? local.emotion,
+  };
+}
+
+/**
+ * Insert or refresh one Wave without dropping the rest of the local list.
+ * Same photo-pair replaces the prior row (server id wins).
+ */
+export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
+  const pair = wavePhotoPairKey(wave);
+  let prior: Wave | undefined;
+  const rest: Wave[] = [];
+  for (const existing of waves) {
+    if (existing.id === wave.id || wavePhotoPairKey(existing) === pair) {
+      prior = prior ?? existing;
+      continue;
+    }
+    rest.push(existing);
+  }
+  const next: Wave = prior
+    ? {
+        id: wave.id,
+        formedAt: wave.formedAt ?? prior.formedAt,
+        mine: mergeWaveSide(prior.mine, wave.mine),
+        theirs: mergeWaveSide(prior.theirs, wave.theirs),
+      }
+    : wave;
+  return sortWaves([...rest, next]);
+}
+
+/**
+ * Merge a server Waves list into local state. Remote rows win identity; local
+ * file URIs and recently formed local-only rows are kept so a stale
+ * `listWaves()` cannot wipe a Wave that just appeared in Waves caught / map.
+ */
+export function mergeWaves(
+  local: readonly Wave[],
+  remote: readonly Wave[],
+  nowMs: number = Date.now(),
+): Wave[] {
+  const byId = new Map<string, Wave>();
+  const pairToId = new Map<string, string>();
+
+  for (const wave of local) {
+    byId.set(wave.id, wave);
+    pairToId.set(wavePhotoPairKey(wave), wave.id);
+  }
+
+  const remoteIds = new Set<string>();
+  const remotePairs = new Set<string>();
+
+  for (const wave of remote) {
+    remoteIds.add(wave.id);
+    const pair = wavePhotoPairKey(wave);
+    remotePairs.add(pair);
+    const priorId = pairToId.get(pair);
+    const prior = byId.get(wave.id) ?? (priorId ? byId.get(priorId) : undefined);
+    if (priorId && priorId !== wave.id) byId.delete(priorId);
+    byId.set(wave.id, {
+      id: wave.id,
+      formedAt: wave.formedAt ?? prior?.formedAt ?? null,
+      mine: mergeWaveSide(prior?.mine, wave.mine),
+      theirs: mergeWaveSide(prior?.theirs, wave.theirs),
+    });
+    pairToId.set(pair, wave.id);
+  }
+
+  for (const [id, wave] of [...byId.entries()]) {
+    if (remoteIds.has(id) || remotePairs.has(wavePhotoPairKey(wave))) continue;
+    const formed = time(wave.formedAt);
+    const age = formed === null ? 0 : nowMs - formed;
+    if (age > LOCAL_WAVE_GRACE_MS) byId.delete(id);
+  }
+
+  return sortWaves([...byId.values()]);
 }
 
 /** Newest first. Waves with no date go last. */

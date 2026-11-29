@@ -131,6 +131,7 @@ export default function MatchScreen() {
     sentThisSession,
     travelling,
     respondToOffer,
+    rememberWave,
     countryCode,
   } = useAppState();
   /** After upload or offer, Match close/empty returns to Ripple — never Home. */
@@ -615,6 +616,20 @@ export default function MatchScreen() {
         } catch {
           // Offer already accepted; Waves tab will catch up on focus sync.
         }
+        if (formed) {
+          // Pin the mutual Wave before any later stale listWaves can drop it.
+          rememberWave({
+            ...formed,
+            mine: {
+              ...formed.mine,
+              uri: myUri || formed.mine.uri,
+            },
+            theirs: {
+              ...formed.theirs,
+              uri: current.uri || formed.theirs.uri,
+            },
+          });
+        }
         waveId = formed?.id ?? null;
       }
       setBusy(false);
@@ -666,6 +681,19 @@ export default function MatchScreen() {
         formed = findWaveByPhotos(fresh, myPhotoId, current.id) ?? formed;
       } catch {
         // Waves list may still catch up via WaveArrivalHost.
+      }
+      if (formed) {
+        rememberWave({
+          ...formed,
+          mine: {
+            ...formed.mine,
+            uri: myUri || formed.mine.uri,
+          },
+          theirs: {
+            ...formed.theirs,
+            uri: current.uri || formed.theirs.uri,
+          },
+        });
       }
       setBusy(false);
       if (formed) {
@@ -809,11 +837,28 @@ export default function MatchScreen() {
             localSource: myUri ? null : myBundled,
             // Only fetch over the network when nothing local/bundled is available.
             ownPhotoId: myUri || myBundled ? undefined : myPhotoId || undefined,
+            recyclingKey: myPhotoId ? `match-mine:${myPhotoId}` : myUri,
             quiet: true,
             accessibilityLabel: "Your photo",
           }}
-          bottom={bottomPhoto}
-          bottomOutgoing={bottomOutgoingPhoto}
+          bottom={{
+            ...bottomPhoto,
+            recyclingKey:
+              ("ownPhotoId" in bottomPhoto && bottomPhoto.ownPhotoId) ||
+              ("uri" in bottomPhoto && bottomPhoto.uri) ||
+              null,
+          }}
+          bottomOutgoing={
+            bottomOutgoingPhoto
+              ? {
+                  ...bottomOutgoingPhoto,
+                  recyclingKey:
+                    ("ownPhotoId" in bottomOutgoingPhoto && bottomOutgoingPhoto.ownPhotoId) ||
+                    ("uri" in bottomOutgoingPhoto && bottomOutgoingPhoto.uri) ||
+                    null,
+                }
+              : null
+          }
           bottomOutgoingOpacity={passOutgoingOpacity}
         />
       </View>

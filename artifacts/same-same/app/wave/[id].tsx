@@ -471,12 +471,16 @@ export default function WaveScreen() {
       <Animated.View style={[styles.fill, { opacity: fade }]}>
         <Pressable style={styles.fill} onPress={onTapPhotos}>
           <WaveJoin
+            key={wave.id}
             width={width}
             height={height}
             blurRadius={blur}
             top={{
-              uri: wave.mine.uri,
+              // Prefer the on-device Ripple file so a previous wave's cached
+              // network bitmap cannot flash into the ceremony top slot.
+              uri: mineRipple?.localUri || wave.mine.uri,
               ownPhotoId: wave.mine.photoId,
+              recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}`,
               blurIn: true,
               quiet: true,
               accessibilityLabel: "Your photo",
@@ -484,6 +488,7 @@ export default function WaveScreen() {
             bottom={{
               uri: wave.theirs.uri,
               ownPhotoId: wave.theirs.photoId,
+              recyclingKey: `wave-theirs:${wave.id}:${wave.theirs.photoId}`,
               blurIn: true,
               quiet: true,
               accessibilityLabel: "Their photo",

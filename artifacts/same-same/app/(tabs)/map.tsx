@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -130,12 +130,20 @@ function countriesReachedFromWaves(waves: Wave[]): number {
 export default function MapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { waves, wavesKnown, countryCode, sync } = useAppState();
+  const { waves, wavesKnown, countryCode, sync, syncNow } = useAppState();
   const [scope, setScope] = useState<WaveScope>("mine");
   const [drawingIds, setDrawingIds] = useState<string[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const drawn = useRef(new Set<string>());
   const firstPass = useRef(true);
+
+  // Same as Waves tab: refresh on focus so newly caught Waves paint here
+  // without requiring a trip through the Waves list first.
+  useFocusEffect(
+    useCallback(() => {
+      void syncNow({ force: true });
+    }, [syncNow]),
+  );
 
   const mineWaves = useMemo(
     () =>

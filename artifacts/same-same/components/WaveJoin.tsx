@@ -35,6 +35,8 @@ interface PhotoSide {
   /** Bundled / on-device Image source — prefer over network ownPhotoId. */
   localSource?: ImageSource | number | null;
   ownPhotoId?: string;
+  /** Stable id for expo-image recycling — clears stale bitmaps on change. */
+  recyclingKey?: string | null;
   accessibilityLabel?: string;
   /** Soft→sharp load (Wave reveal / Match candidate). */
   blurIn?: boolean;
@@ -46,6 +48,10 @@ interface PhotoSide {
   quiet?: boolean;
   /** Soft frame ready (blurIn) — Match Pass morph. */
   onSoftReady?: () => void;
+}
+
+function sideRecyclingKey(side: PhotoSide): string | null {
+  return side.recyclingKey || side.ownPhotoId || side.uri || null;
 }
 
 interface Props {
@@ -161,6 +167,7 @@ export function WaveJoin({
                 uri={bottomOutgoing.uri}
                 localSource={bottomOutgoing.localSource}
                 ownPhotoId={bottomOutgoing.ownPhotoId}
+                recyclingKey={sideRecyclingKey(bottomOutgoing)}
                 blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
                 blurIn={false}
                 quiet={bottomOutgoing.quiet}
@@ -173,6 +180,7 @@ export function WaveJoin({
                   uri={bottomOutgoing.uri}
                   localSource={bottomOutgoing.localSource}
                   ownPhotoId={bottomOutgoing.ownPhotoId}
+                  recyclingKey={sideRecyclingKey(bottomOutgoing)}
                   blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
                   blurIn={false}
                   quiet={bottomOutgoing.quiet}
@@ -198,6 +206,7 @@ export function WaveJoin({
             uri={bottom.uri}
             localSource={bottom.localSource}
             ownPhotoId={bottom.ownPhotoId}
+            recyclingKey={sideRecyclingKey(bottom)}
             blurRadius={bottom.blurRadius ?? blurRadius}
             blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
             blurInHoldMs={bottom.blurInHoldMs}
@@ -212,6 +221,7 @@ export function WaveJoin({
               uri={bottom.uri}
               localSource={bottom.localSource}
               ownPhotoId={bottom.ownPhotoId}
+              recyclingKey={sideRecyclingKey(bottom)}
               blurRadius={bottom.blurRadius ?? blurRadius}
               blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
               blurInHoldMs={bottom.blurInHoldMs}
@@ -239,6 +249,7 @@ export function WaveJoin({
             uri={top.uri}
             localSource={top.localSource}
             ownPhotoId={top.ownPhotoId}
+            recyclingKey={sideRecyclingKey(top)}
             blurRadius={top.blurRadius ?? blurRadius}
             blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
             quiet={top.quiet}
@@ -251,6 +262,7 @@ export function WaveJoin({
               uri={top.uri}
               localSource={top.localSource}
               ownPhotoId={top.ownPhotoId}
+              recyclingKey={sideRecyclingKey(top)}
               blurRadius={top.blurRadius ?? blurRadius}
               blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
               quiet={top.quiet}
@@ -304,6 +316,7 @@ function ClippedSvgPhoto({
 }) {
   return (
     <Svg
+      key={uri}
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}

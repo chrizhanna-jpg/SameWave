@@ -25,15 +25,19 @@ export function WaveReceived({ wave, onContinue }: Props) {
   return (
     <View style={styles.root} accessibilityViewIsModal>
       <WaveJoin
+        key={wave.id}
         width={width}
         height={height}
         top={{
           uri: wave.mine.uri,
           ownPhotoId: wave.mine.photoId,
+          recyclingKey: `received-mine:${wave.id}:${wave.mine.photoId}`,
           accessibilityLabel: "Your photo",
         }}
         bottom={{
           uri: wave.theirs.uri,
+          ownPhotoId: wave.theirs.photoId,
+          recyclingKey: `received-theirs:${wave.id}:${wave.theirs.photoId}`,
           accessibilityLabel: "Their photo",
         }}
       />

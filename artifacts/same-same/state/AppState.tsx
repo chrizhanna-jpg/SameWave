@@ -39,7 +39,15 @@ import {
   resolvePreviewOffer,
 } from "@/core/sampleOffers";
 import type { Candidate, Offer, Ripple, Wave } from "@/core/types";
-import { sortWaves, unseenWaves, unrevealedWaves, withRevealedWaveId } from "@/core/waves";
+import {
+  mergeWaves,
+  preferWaveUri,
+  sortWaves,
+  unseenWaves,
+  unrevealedWaves,
+  upsertWave,
+  withRevealedWaveId,
+} from "@/core/waves";
 import { normalizeCountryCode } from "@/data/countries";
 import { countryAt, countryHere } from "@/device/location";
 import {
@@ -151,6 +159,11 @@ export interface AppStateValue {
   offersKnown: boolean;
   /** Wave tab: accept (verdict same) or dismiss (verdict different). */
   respondToOffer(offerId: string, verdict: "same" | "different"): Promise<void>;
+  /**
+   * Keep a just-formed Wave in Waves caught / map immediately. Survives a
+   * briefly stale `listWaves()` via mergeWaves grace — does not replace the list.
+   */
+  rememberWave(wave: Wave): void;
   /** Waves that have arrived and not been opened, oldest first. */
   newWaves: Wave[];
   /**
@@ -437,9 +450,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }));
 
       const store = async (list: Wave[]) => {
+        // Cache remote bytes first, then merge into whatever the UI already
+        // shows — never replace the whole list with a lagging server snapshot.
         const cached = await withCachedPhotos(list);
         if (!stillCurrent()) return;
-        commit((current) => ({ ...current, waves: cached, wavesKnown: true }));
+        commit((current) => ({
+          ...current,
+          waves: mergeWaves(current.waves, cached),
+          wavesKnown: true,
+        }));
         save("waves");
       };
       await store(waves);
@@ -687,10 +706,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const visibleWaves = useMemo(() => {
     const hiddenWaves = new Set(data.hidden.waveIds);
     const hiddenPhotos = new Set(data.hidden.photoIds);
-    return sortWaves(
-      data.waves.filter((w) => !hiddenWaves.has(w.id) && !hiddenPhotos.has(w.mine.photoId)),
+    const localByPhoto = new Map(
+      data.ripples
+        .filter((r) => r.localUri)
+        .map((r) => [r.photoId, r.localUri as string]),
     );
-  }, [data.waves, data.hidden]);
+    return sortWaves(
+      data.waves
+        .filter((w) => !hiddenWaves.has(w.id) && !hiddenPhotos.has(w.mine.photoId))
+        .map((wave) => {
+          const local = localByPhoto.get(wave.mine.photoId);
+          if (!local) return wave;
+          const uri = preferWaveUri(local, wave.mine.uri);
+          if (uri === wave.mine.uri) return wave;
+          return { ...wave, mine: { ...wave.mine, uri } };
+        }),
+    );
+  }, [data.waves, data.hidden, data.ripples]);
 
   const newWaves = useMemo(
     () => unseenWaves(visibleWaves, data.seenWaveIds, data.profile.baselineAt),
@@ -899,6 +931,31 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [commit, save],
   );
 
+  const rememberWave = useCallback(
+    (wave: Wave) => {
+      if (!wave?.id || !wave.mine?.photoId || !wave.theirs?.photoId) return;
+      // Prefer the on-device Ripple file for "mine" so ceremony/list never
+      // briefly paint a previous wave's cached network bitmap.
+          const ripple = dataRef.current.ripples.find((r) => r.photoId === wave.mine.photoId);
+      const enriched: Wave = ripple?.localUri
+        ? {
+            ...wave,
+            mine: {
+              ...wave.mine,
+              uri: preferWaveUri(ripple.localUri, wave.mine.uri),
+            },
+          }
+        : wave;
+      commit((current) => ({
+        ...current,
+        waves: upsertWave(current.waves, enriched),
+        wavesKnown: true,
+      }));
+      save("waves");
+    },
+    [commit, save],
+  );
+
   const respondToOffer = useCallback(
     async (offerId: string, verdict: "same" | "different") => {
       // Preview inbox fixture — no server write; local Wave after match-back.
@@ -914,14 +971,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           if (!formed) {
             return { ...current, offers: without, offersKnown: true };
           }
-          const waves = current.waves.some((w) => w.id === formed.id)
-            ? current.waves
-            : [formed, ...current.waves];
           return {
             ...current,
             offers: without,
             offersKnown: true,
-            waves,
+            waves: upsertWave(current.waves, formed),
             wavesKnown: true,
           };
         });
@@ -940,7 +994,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         try {
           const waves = await backend.listWaves();
           const cached = await withCachedPhotos(waves);
-          commit((current) => ({ ...current, waves: cached, wavesKnown: true }));
+          commit((current) => ({
+            ...current,
+            waves: mergeWaves(current.waves, cached),
+            wavesKnown: true,
+          }));
           save("waves");
         } catch {
           // Offer already removed; next sync will pick up the Wave.
@@ -1079,6 +1137,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       offers: data.offers,
       offersKnown: data.offersKnown,
       respondToOffer,
+      rememberWave,
       newWaves,
       unrevealedWaves: pendingReveal,
       markWaveRevealed,
@@ -1129,6 +1188,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       data.offers,
       data.offersKnown,
       data.sync,
+      respondToOffer,
+      rememberWave,
       visibleWaves,
       newWaves,
       pendingReveal,
@@ -1144,7 +1205,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       syncNow,
       recordMatchSeen,
       finishMatchLook,
-      respondToOffer,
       markWaveSeen,
       deletePhoto,
       deleteAccount,

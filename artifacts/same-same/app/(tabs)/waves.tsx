@@ -610,6 +610,7 @@ function PairThumb({
     <Photo
       uri={uri ?? null}
       ownPhotoId={uri ? undefined : photoId}
+      recyclingKey={photoId}
       quiet
       style={thumbStyle}
       accessibilityLabel={label}

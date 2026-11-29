@@ -49,10 +49,21 @@ export function WaveSheetShotInner() {
   return (
     <View style={styles.root} accessibilityLabel="Wave similarity sheet shot">
       <WaveJoin
+        key={wave.id}
         width={width}
         height={height}
-        top={{ uri: wave.mine.uri, accessibilityLabel: "Your photo" }}
-        bottom={{ uri: wave.theirs.uri, accessibilityLabel: "Their photo" }}
+        top={{
+          uri: wave.mine.uri,
+          ownPhotoId: wave.mine.photoId,
+          recyclingKey: `sheet-mine:${wave.id}:${wave.mine.photoId}`,
+          accessibilityLabel: "Your photo",
+        }}
+        bottom={{
+          uri: wave.theirs.uri,
+          ownPhotoId: wave.theirs.photoId,
+          recyclingKey: `sheet-theirs:${wave.id}:${wave.theirs.photoId}`,
+          accessibilityLabel: "Their photo",
+        }}
       />
       <View style={[styles.chrome, { paddingBottom: insets.bottom + space.lg }]}>
         <WaveSimilarityLine headline={bonuses.headline} surface="photo" />

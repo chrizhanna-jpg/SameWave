@@ -18,6 +18,12 @@ interface Props {
   localSource?: ExpoImageSource | number | null;
   /** With no `uri`, the user's own photo is fetched from the server by this id. */
   ownPhotoId?: string;
+  /**
+   * Identity for expo-image recycling. When this changes, the native view
+   * clears before loading so a previous bitmap cannot flash. Defaults to
+   * ownPhotoId, then uri.
+   */
+  recyclingKey?: string | null;
   /** Static blur. Ignored while `blurIn` is driving the soft→sharp settle. */
   blurRadius?: number;
   /**
@@ -30,7 +36,7 @@ interface Props {
   blurInHoldMs?: number;
   /**
    * Match / full-bleed: never show the "Unavailable" label. Loading and hard
- * failure both keep a quiet soft placeholder (blurred surface, no copy).
+   * failure both keep a quiet soft placeholder (blurred surface, no copy).
    */
   quiet?: boolean;
   /** Called when the image cannot be shown (broken local file / server 404). */
@@ -50,6 +56,7 @@ export function Photo({
   uri,
   localSource = null,
   ownPhotoId,
+  recyclingKey = null,
   blurRadius,
   blurIn = false,
   blurInHoldMs = PHOTO_BLUR_IN_MS,
@@ -60,6 +67,14 @@ export function Photo({
   accessibilityLabel,
 }: Props) {
   const { backend } = useAppState();
+  const sourceIdentity =
+    recyclingKey ||
+    ownPhotoId ||
+    (typeof uri === "string" && uri ? uri : null) ||
+    (typeof localSource === "number" ? `asset:${localSource}` : null) ||
+    (localSource && typeof localSource === "object" && "uri" in localSource
+      ? String((localSource as { uri?: string }).uri ?? "local")
+      : "photo");
   const [remote, setRemote] = useState<ExpoImageSource | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -75,6 +90,16 @@ export function Photo({
   const onSoftReadyRef = useRef(onSoftReady);
   onSoftReadyRef.current = onSoftReady;
   const holdMs = Math.max(0, blurInHoldMs);
+  // Reset reveal in the same render as a source identity change so expo-image
+  // cannot paint the previous bitmap for one frame at opacity 1.
+  const identityRef = useRef(sourceIdentity);
+  if (identityRef.current !== sourceIdentity) {
+    identityRef.current = sourceIdentity;
+    if (blurIn) {
+      if (revealed) setRevealed(false);
+      if (blurElapsed !== -1) setBlurElapsed(-1);
+    }
+  }
 
   useEffect(() => {
     setFailed(false);
@@ -82,18 +107,18 @@ export function Photo({
     setUseRemoteFallback(false);
     unavailableNotified.current = false;
     softReadyNotified.current = false;
+    sharpenArmed.current = false;
+    if (sharpenTimer.current) {
+      clearTimeout(sharpenTimer.current);
+      sharpenTimer.current = null;
+    }
     if (blurIn) {
       setBlurElapsed(-1);
       setRevealed(false);
-      sharpenArmed.current = false;
-      if (sharpenTimer.current) {
-        clearTimeout(sharpenTimer.current);
-        sharpenTimer.current = null;
-      }
     } else {
       setRevealed(true);
     }
-  }, [uri, localSource, ownPhotoId, blurIn]);
+  }, [uri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn]);
 
   // Match Pass soft-reveals with a short holdMs, then settles the same uri onto
   // the default PHOTO_BLUR_IN_MS. Without this, blurElapsed stays at the short
@@ -200,6 +225,8 @@ export function Photo({
     <View style={[styles.box, quiet && styles.boxQuiet, style as StyleProp<object>]}>
       {showImage ? (
         <Image
+          // Remount on identity change (web has no recyclingKey clear).
+          key={sourceIdentity}
           source={source}
           style={[
             StyleSheet.absoluteFill,
@@ -220,6 +247,9 @@ export function Photo({
           // No fade on reveal or on soft→sharp — Chris wants snap, not soft↔sharp flicker.
           transition={0}
           cachePolicy="memory-disk"
+          // Native: clear previous bitmap when this identity changes (Match Pass /
+          // Wave ceremony / list tiles) so the last photo cannot flash.
+          recyclingKey={sourceIdentity}
           accessibilityLabel={accessibilityLabel}
           onLoad={beginSharpen}
           onError={markFailed}
