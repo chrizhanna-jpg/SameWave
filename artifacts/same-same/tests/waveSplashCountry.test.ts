@@ -52,21 +52,23 @@ test("missing capture country yields null (no home fallback, no Somewhere)", () 
   assert.equal(pair.theirs, null);
 });
 
-test("wave splash screen uses captureCountryCode helper (source check)", () => {
+test("Wave screen: countries only in Discover sheet, never on photos/splash", () => {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");
   const { fileURLToPath } = require("node:url") as typeof import("node:url");
   const path = require("node:path") as typeof import("node:path");
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(wave, /waveSplashCountryPair/);
-  assert.match(wave, /captureCountryCode/);
-  assert.match(wave, /splashCountries/);
-  assert.match(wave, /countriesOpacity/);
-  // Countries must not ride the wordmark fade — separate opacity that stays.
-  assert.match(wave, /Countries rise with the wordmark, then stay/);
+  assert.match(wave, /sheetCountries/);
+  // No photo overlay / splash country block.
+  assert.doesNotMatch(wave, /accessibilityLabel="Photo countries"/);
+  assert.doesNotMatch(wave, /countriesOpacity/);
+  assert.doesNotMatch(wave, /splashCountriesWrap/);
+  // Discover Side uses capture labels.
+  assert.match(wave, /countryLabel=\{sheetCountries\.mine\}/);
+  assert.match(wave, /countryLabel=\{sheetCountries\.theirs\}/);
   assert.doesNotMatch(wave, /place \?\? ["']Somewhere["']/);
-  // Discover Side uses splash capture labels, not home countryCode fallback.
-  assert.match(wave, /countryLabel=\{splashCountries\.mine\}/);
-  assert.match(wave, /countryLabel=\{splashCountries\.theirs\}/);
   assert.doesNotMatch(wave, /country=\{wave\.(mine|theirs)\.countryCode\}/);
+  // Wordmark has no country children.
+  assert.match(wave, /<WaveSplashWordmark\s*\/>/);
 });

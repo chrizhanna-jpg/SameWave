@@ -74,10 +74,7 @@ export default function WaveScreen() {
   /** UI-shot only: hold the blue/green Wave wordmark box for screenshots. */
   const shotWaveSplash =
     uiShotsBuildEnabled() && (shot === "wave-splash" || shot === "waveSplash");
-  /** UI-shot: countries only (wordmark cleared) — post-box-fade state. */
-  const shotWaveCountries =
-    uiShotsBuildEnabled() && (shot === "wave-countries" || shot === "waveCountries");
-  /** UI-shot: Discover sheet open with capture countries still visible. */
+  /** UI-shot: Discover sheet open (countries live only in the sheet). */
   const shotWaveDiscover =
     uiShotsBuildEnabled() && (shot === "wave-discover" || shot === "waveDiscover");
   const isSampleWave = (waveId: string) => {
@@ -108,11 +105,7 @@ export default function WaveScreen() {
     !shotWaveSplash && reveal === "1" && Boolean(id) && shouldRevealWave(id ?? "");
 
   const [phase, setPhase] = useState<Phase>(
-    shotWaveSplash || shotWaveCountries || shotWaveDiscover
-      ? "splash"
-      : wantsPulse
-        ? "pulse"
-        : "build",
+    shotWaveSplash || shotWaveDiscover ? "splash" : wantsPulse ? "pulse" : "build",
   );
   const [details, setDetails] = useState(shotWaveDiscover);
   const [chrome, setChrome] = useState(shotWaveDiscover);
@@ -123,11 +116,6 @@ export default function WaveScreen() {
 
   const fade = useRef(new Animated.Value(0)).current;
   const splash = useRef(new Animated.Value(0)).current;
-  /**
-   * Capture-country labels fade in with the splash wordmark, then stay —
-   * they must not ride the wordmark opacity to zero (Chris 29 Nov).
-   */
-  const countriesOpacity = useRef(new Animated.Value(0)).current;
   const sharpen = useRef(new Animated.Value(0)).current;
   const headline = useRef(new Animated.Value(0)).current;
   const chromeOpacity = useRef(new Animated.Value(0)).current;
@@ -152,7 +140,8 @@ export default function WaveScreen() {
     [wave],
   );
 
-  const splashCountries = useMemo(
+  /** Discover sheet only — never overlaid on splash photos (Chris 29 Nov ~18:16). */
+  const sheetCountries = useMemo(
     () =>
       wave
         ? waveSplashCountryPair({
@@ -270,10 +259,8 @@ export default function WaveScreen() {
       useNativeDriver: NATIVE_DRIVER,
     }).start();
 
-    if (shotWaveSplash || shotWaveCountries || shotWaveDiscover) {
+    if (shotWaveSplash || shotWaveDiscover) {
       fade.setValue(1);
-      countriesOpacity.setValue(1);
-      // Hold wordmark only for the splash shot; other shots show countries alone.
       splash.setValue(shotWaveSplash ? 1 : 0);
       if (shotWaveDiscover) {
         chromeOpacity.setValue(1);
@@ -284,7 +271,6 @@ export default function WaveScreen() {
     }
 
     if (reduced) {
-      countriesOpacity.setValue(1);
       finish();
       return;
     }
@@ -295,27 +281,17 @@ export default function WaveScreen() {
       // Soft celebration cue — light so it stays calm on every Wave reveal.
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
       splash.setValue(0);
-      countriesOpacity.setValue(0);
-      Animated.parallel([
-        Animated.sequence([
-          Animated.timing(splash, {
-            toValue: 1,
-            duration: motion.waveSplash * 0.42,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: NATIVE_DRIVER,
-          }),
-          Animated.timing(splash, {
-            toValue: 0,
-            duration: motion.waveSplash * 0.68,
-            easing: Easing.inOut(Easing.quad),
-            useNativeDriver: NATIVE_DRIVER,
-          }),
-        ]),
-        // Countries rise with the wordmark, then stay (no fade-out).
-        Animated.timing(countriesOpacity, {
+      Animated.sequence([
+        Animated.timing(splash, {
           toValue: 1,
           duration: motion.waveSplash * 0.42,
           easing: Easing.out(Easing.cubic),
+          useNativeDriver: NATIVE_DRIVER,
+        }),
+        Animated.timing(splash, {
+          toValue: 0,
+          duration: motion.waveSplash * 0.68,
+          easing: Easing.inOut(Easing.quad),
           useNativeDriver: NATIVE_DRIVER,
         }),
       ]).start();
@@ -519,9 +495,11 @@ export default function WaveScreen() {
           reduced={reduced}
         />
 
-        <View style={styles.splash} pointerEvents="none">
-          <Animated.View
-            style={{
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.splash,
+            {
               opacity: splash,
               transform: [
                 {
@@ -531,33 +509,12 @@ export default function WaveScreen() {
                   }),
                 },
               ],
-            }}
-          >
-            {/* Wordmark box only — countries live outside so they survive the fade. */}
-            <WaveSplashWordmark />
-          </Animated.View>
-          {/* Capture countries (Chris 28–29 Nov): same splash labels stay after the
-              box clears and after Discover. Missing → hide that side; no home fallback. */}
-          {splashCountries.mine || splashCountries.theirs ? (
-            <Animated.View
-              style={[styles.splashCountriesWrap, { opacity: countriesOpacity }]}
-              accessibilityLabel="Photo countries"
-            >
-              <View style={styles.splashCountries}>
-                {splashCountries.mine ? (
-                  <Txt variant="quiet" tone="white" center overPhoto>
-                    {splashCountries.mine}
-                  </Txt>
-                ) : null}
-                {splashCountries.theirs ? (
-                  <Txt variant="quiet" tone="white" center overPhoto>
-                    {splashCountries.theirs}
-                  </Txt>
-                ) : null}
-              </View>
-            </Animated.View>
-          ) : null}
-        </View>
+            },
+          ]}
+        >
+          {/* Wordmark only — no country names on photos or in the box (Chris 29 Nov). */}
+          <WaveSplashWordmark />
+        </Animated.View>
 
         {chrome ? (
           <Animated.View
@@ -636,7 +593,7 @@ export default function WaveScreen() {
               />
               <Side
                 label="You"
-                countryLabel={splashCountries.mine}
+                countryLabel={sheetCountries.mine}
                 captureCountryCode={wave.mine.captureCountryCode}
                 emotion={
                   mineRipple?.emotion ??
@@ -659,7 +616,7 @@ export default function WaveScreen() {
               />
               <Side
                 label="Them"
-                countryLabel={splashCountries.theirs}
+                countryLabel={sheetCountries.theirs}
                 captureCountryCode={wave.theirs.captureCountryCode}
                 emotion={detail?.theirs.emotion ?? sampleMeta?.theirs?.emotion ?? null}
                 topic={detail?.theirs.topic ?? sampleMeta?.theirs?.theme ?? null}
@@ -775,16 +732,6 @@ const styles = StyleSheet.create({
     position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
     alignItems: "center",
     justifyContent: "center",
-  },
-  splashCountriesWrap: {
-    marginTop: space.md,
-    alignSelf: "center",
-  },
-  splashCountries: {
-    gap: space.xs,
-    paddingHorizontal: space.lg,
-    maxWidth: "100%",
-    alignItems: "center",
   },
   chrome: {
     position: "absolute", left: 0, right: 0, top: 0, bottom: 0,

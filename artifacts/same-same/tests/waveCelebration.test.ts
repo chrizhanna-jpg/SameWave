@@ -69,13 +69,13 @@ test("celebration overlay uses brand blues and respects reduced motion", () => {
   assert.match(overlay, /Understated/);
 });
 
-test("capture countries stay after wordmark fade and Discover", () => {
+test("no country names on Wave splash photos; Discover sheet keeps capture labels", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(wave, /countriesOpacity/);
-  assert.match(wave, /accessibilityLabel="Photo countries"/);
-  // Wordmark no longer wraps the country labels.
   assert.match(wave, /<WaveSplashWordmark\s*\/>/);
-  assert.match(wave, /countryLabel=\{splashCountries\.mine\}/);
+  assert.doesNotMatch(wave, /accessibilityLabel="Photo countries"/);
+  assert.doesNotMatch(wave, /countriesOpacity/);
+  assert.match(wave, /countryLabel=\{sheetCountries\.mine\}/);
+  assert.match(wave, /countryLabel=\{sheetCountries\.theirs\}/);
   assert.doesNotMatch(wave, /place \?\? ["']Somewhere["']/);
 });
 
