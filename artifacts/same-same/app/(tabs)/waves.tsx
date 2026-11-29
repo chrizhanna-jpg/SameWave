@@ -195,7 +195,8 @@ export default function WavesScreen() {
 
   const makeWaveCount = ripplesReceived.length;
   const wavesCaughtCount = caughtItems.length;
-  const makeWaveTitle = `Make a wave (${makeWaveCount})`;
+  const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
+  const makeWaveTitle = `Make a wave (${makeWaveCount} ${rippleWord} received)`;
   const wavesCaughtTitle = `Waves caught (${wavesCaughtCount})`;
 
   const helpTitle =
