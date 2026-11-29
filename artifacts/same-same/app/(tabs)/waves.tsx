@@ -304,8 +304,7 @@ export default function WavesScreen() {
               No Waves caught yet
             </Txt>
             <Txt variant="quiet" tone="primary" center style={styles.emptyBody}>
-              When someone waves on your ripple, their moment stays here. The
-              map of where they happened is on the Map tab.
+              When someone waved on your Ripple, your moments stay here.
             </Txt>
           </EmptyCard>
         ) : (

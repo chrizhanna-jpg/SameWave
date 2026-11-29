@@ -140,7 +140,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /makeWaveTitle|Make a wave \(\$\{/);
   assert.match(waves, /Nothing to make a wave yet|Checking for moments/);
   assert.match(waves, /No Waves caught yet/);
-  assert.match(waves, /When someone waves on your ripple/);
+  assert.match(waves, /When someone waved on your Ripple, your moments stay here\./);
   assert.doesNotMatch(waves, /either of you waves/);
   assert.doesNotMatch(waves, /You waved/);
   assert.doesNotMatch(waves, /listYouWaved|recordYouWaved|you_waved/);
