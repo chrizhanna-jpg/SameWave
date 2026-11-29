@@ -22,9 +22,11 @@ test("Map tab has My waves / All waves segmented scope and live Wave count", () 
 
 test("All waves can include extra sample/global waves while My waves remains account scoped", () => {
   assert.match(mapTab, /const mineWaves = useMemo/);
+  assert.match(mapTab, /const scopedMineWaves = useMemo/);
+  assert.match(mapTab, /PREVIEW_DEMO_MY_WAVES/);
+  assert.match(mapTab, /PREVIEW_GLOBAL_OTHER_WAVES/);
   assert.match(mapTab, /const allWaves = useMemo/);
-  assert.match(mapTab, /loadSampleWaves\(\)/);
-  assert.match(mapTab, /scope === "all" \? allWaves : mineWaves/);
+  assert.match(mapTab, /scope === "all" \? allWaves : scopedMineWaves/);
 });
 
 test("Map thread color distinguishes my Waves vs others", () => {

@@ -690,6 +690,11 @@ export function clusterMarkers(
     let joined = -1;
     for (let i = 0; i < groups.length; i++) {
       const g = groups[i]!;
+      // Never collapse both endpoints of the same Wave into one pin.
+      // That creates ocean-midpoint badges and disconnects country context.
+      if (g.members.some((m) => m.waveId === marker.waveId)) {
+        continue;
+      }
       const n = g.members.length;
       const cx = g.sx / n;
       const cy = g.sy / n;

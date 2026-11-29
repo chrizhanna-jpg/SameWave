@@ -9,7 +9,7 @@ import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { WorldMap } from "@/components/WorldMap";
-import { loadSampleWaves, testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
+import { testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
 import type { Wave } from "@/core/types";
 import { COUNTRIES, normalizeCountryCode } from "@/data/countries";
 import { useAppState } from "@/state/AppState";
@@ -20,61 +20,93 @@ const TOTAL_COUNTRIES = COUNTRIES.length;
 const COUNTRY_CODES = new Set(COUNTRIES.map((c) => c.code));
 type WaveScope = "mine" | "all";
 
-/** Preview-only extra Waves so All waves can visibly show "others" on the map. */
-const PREVIEW_GLOBAL_WAVES: readonly Wave[] = [
+/** Preview-only demo Waves for "My waves" when account waves are empty. */
+const PREVIEW_DEMO_MY_WAVES: readonly Wave[] = [
   {
-    id: "preview-global-wave-eu-1",
+    id: "preview-demo-my-wave-na-1",
     formedAt: "2026-11-20T12:00:00.000Z",
     mine: {
-      photoId: "preview-global-mine-1",
+      photoId: "preview-demo-my-mine-1",
       uri: null,
-      countryCode: "FR",
-      captureCountryCode: "FR",
+      countryCode: "US",
+      captureCountryCode: "US",
       countrySource: "photo",
       takenAt: "2026-11-20T11:00:00.000Z",
-      lat: 48.8566,
-      lng: 2.3522,
-      theme: "city",
+      lat: 37.7749,
+      lng: -122.4194,
+      theme: "travel",
       emotion: "wonder",
     },
     theirs: {
-      photoId: "preview-global-theirs-1",
+      photoId: "preview-demo-my-theirs-1",
       uri: null,
-      countryCode: "DE",
-      captureCountryCode: "DE",
+      countryCode: "MX",
+      captureCountryCode: "MX",
       countrySource: "photo",
       takenAt: "2026-11-20T11:10:00.000Z",
-      lat: 52.52,
-      lng: 13.405,
-      theme: "city",
+      lat: 19.4326,
+      lng: -99.1332,
+      theme: "travel",
       emotion: "calm",
     },
   },
+];
+
+/** Preview-only extra Waves so All waves visibly includes "others". */
+const PREVIEW_GLOBAL_OTHER_WAVES: readonly Wave[] = [
   {
-    id: "preview-global-wave-eu-2",
+    id: "preview-global-wave-na-2",
     formedAt: "2026-11-19T15:00:00.000Z",
     mine: {
       photoId: "preview-global-mine-2",
       uri: null,
-      countryCode: "ES",
-      captureCountryCode: "ES",
+      countryCode: "BR",
+      captureCountryCode: "BR",
       countrySource: "photo",
       takenAt: "2026-11-19T14:20:00.000Z",
-      lat: 40.4168,
-      lng: -3.7038,
+      lat: -23.5505,
+      lng: -46.6333,
       theme: "travel",
       emotion: "joy",
     },
     theirs: {
       photoId: "preview-global-theirs-2",
       uri: null,
-      countryCode: "IT",
-      captureCountryCode: "IT",
+      countryCode: "AR",
+      captureCountryCode: "AR",
       countrySource: "photo",
       takenAt: "2026-11-19T14:35:00.000Z",
-      lat: 41.9028,
-      lng: 12.4964,
+      lat: -34.6037,
+      lng: -58.3816,
       theme: "travel",
+      emotion: "wonder",
+    },
+  },
+  {
+    id: "preview-global-wave-na-3",
+    formedAt: "2026-11-18T08:10:00.000Z",
+    mine: {
+      photoId: "preview-global-mine-3",
+      uri: null,
+      countryCode: "CA",
+      captureCountryCode: "CA",
+      countrySource: "photo",
+      takenAt: "2026-11-18T07:45:00.000Z",
+      lat: 43.6511,
+      lng: -79.347,
+      theme: "city",
+      emotion: "calm",
+    },
+    theirs: {
+      photoId: "preview-global-theirs-3",
+      uri: null,
+      countryCode: "US",
+      captureCountryCode: "US",
+      countrySource: "photo",
+      takenAt: "2026-11-18T08:00:00.000Z",
+      lat: 40.7128,
+      lng: -74.006,
+      theme: "city",
       emotion: "wonder",
     },
   },
@@ -114,26 +146,27 @@ export default function MapScreen() {
     [waves],
   );
 
+  const scopedMineWaves = useMemo(() => {
+    if (!testPhotosBuildEnabled()) return mineWaves;
+    if (mineWaves.length > 0) return mineWaves;
+    return [...PREVIEW_DEMO_MY_WAVES];
+  }, [mineWaves]);
+
   const allWaves = useMemo(() => {
-    const out = [...mineWaves];
+    const out = [...scopedMineWaves];
     if (!testPhotosBuildEnabled()) return out;
     const seen = new Set(out.map((w) => w.id));
-    for (const wave of loadSampleWaves()) {
-      if (seen.has(wave.id)) continue;
-      seen.add(wave.id);
-      out.push(wave);
-    }
-    for (const wave of PREVIEW_GLOBAL_WAVES) {
+    for (const wave of PREVIEW_GLOBAL_OTHER_WAVES) {
       if (seen.has(wave.id)) continue;
       seen.add(wave.id);
       out.push(wave);
     }
     return out;
-  }, [mineWaves]);
+  }, [scopedMineWaves]);
 
-  const mapWaves = scope === "all" ? allWaves : mineWaves;
+  const mapWaves = scope === "all" ? allWaves : scopedMineWaves;
   const waveCount = mapWaves.length;
-  const mineWaveIds = useMemo(() => mineWaves.map((w) => w.id), [mineWaves]);
+  const mineWaveIds = useMemo(() => scopedMineWaves.map((w) => w.id), [scopedMineWaves]);
 
   const countriesReached = useMemo(
     () => countriesReachedFromWaves(mapWaves),
