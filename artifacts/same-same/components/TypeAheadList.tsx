@@ -1,13 +1,14 @@
 /**
  * Shared Feeling / Topic suggestion list: plain labels, opaque panel,
- * body-sized type (~16), ~48pt rows. Parent caps how many rows so the
- * whole list fits on screen above the keyboard (no inner scroll, no clip).
+ * body-sized type (~16), ~48pt rows. Parent caps visible height so the
+ * panel fits above the keyboard; longer browse lists (home & garden Topics)
+ * scroll inside that height.
  */
 import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { Txt } from "@/components/Txt";
-import { TYPEAHEAD_ROW_HEIGHT } from "@/core/typeAheadFit";
+import { TYPEAHEAD_ROW_HEIGHT, typeAheadListHeight } from "@/core/typeAheadFit";
 import { colors, font, radius, space } from "@/theme";
 
 interface RowItem {
@@ -19,29 +20,49 @@ interface Props {
   items: readonly RowItem[];
   selectedId: string | null;
   onPick: (id: string) => void;
+  /** Visible panel height; when content is taller, the list scrolls. */
+  maxHeight?: number;
 }
 
-export function TypeAheadList({ items, selectedId, onPick }: Props) {
+export function TypeAheadList({ items, selectedId, onPick, maxHeight }: Props) {
   if (items.length === 0) return null;
+  const contentHeight = typeAheadListHeight(items.length);
+  const needsScroll = maxHeight != null && contentHeight > maxHeight + 1;
+  const rows = items.map((item) => {
+    const on = item.id === selectedId;
+    return (
+      <Pressable
+        key={item.id}
+        onPress={() => onPick(item.id)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={item.label}
+        style={[styles.row, on && styles.rowOn]}
+      >
+        <Txt style={styles.label} numberOfLines={1}>
+          {item.label}
+        </Txt>
+      </Pressable>
+    );
+  });
+
+  if (needsScroll) {
+    return (
+      <ScrollView
+        style={[styles.list, { maxHeight }]}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+        accessibilityRole="list"
+      >
+        {rows}
+      </ScrollView>
+    );
+  }
+
   return (
     <View style={styles.list} accessibilityRole="list">
-      {items.map((item) => {
-        const on = item.id === selectedId;
-        return (
-          <Pressable
-            key={item.id}
-            onPress={() => onPick(item.id)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={item.label}
-            style={[styles.row, on && styles.rowOn]}
-          >
-            <Txt style={styles.label} numberOfLines={1}>
-              {item.label}
-            </Txt>
-          </Pressable>
-        );
-      })}
+      {rows}
     </View>
   );
 }
@@ -60,6 +81,9 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
+  },
+  listContent: {
+    paddingVertical: 0,
   },
   row: {
     minHeight: TYPEAHEAD_ROW_HEIGHT,

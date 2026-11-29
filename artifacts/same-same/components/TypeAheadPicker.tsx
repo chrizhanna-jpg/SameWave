@@ -15,6 +15,7 @@ import {
 import { TypeAheadList } from "@/components/TypeAheadList";
 import { Txt } from "@/components/Txt";
 import type { ScreenScroll } from "@/components/Screen";
+import { typeAheadListHeight } from "@/core/typeAheadFit";
 import { useTypeAheadFit } from "@/hooks/useTypeAheadFit";
 import { colors, font, radius, space, type } from "@/theme";
 
@@ -108,17 +109,21 @@ export function TypeAheadPicker({
   }, []);
 
   const trimmed = query.trim();
-  const active = !locked && !disabled && trimmed.length > 0 && (selected ? open : true);
+  // Searching: field is open (or never collapsed). Topics may return a browse
+  // list for an empty query; Feelings still return [] until the person types.
+  const searching = !locked && !disabled && (selected ? open : true);
   const { maxRows } = useTypeAheadFit({
-    active,
+    active: searching,
     scrollRef,
     fieldRef,
     scrollYRef,
   });
   const matches = useMemo(
-    () => (trimmed ? filter(trimmed, maxRows) : []),
-    [trimmed, maxRows, filter],
+    () => (searching ? filter(trimmed, maxRows) : []),
+    [trimmed, maxRows, filter, searching],
   );
+  const active = searching && matches.length > 0;
+  const listMaxHeight = typeAheadListHeight(maxRows);
 
   const collapse = () => {
     setOpen(false);
@@ -209,6 +214,7 @@ export function TypeAheadPicker({
         <TypeAheadList
           items={matches}
           selectedId={value}
+          maxHeight={listMaxHeight}
           onPick={(id) => {
             if (blurTimer.current) {
               clearTimeout(blurTimer.current);

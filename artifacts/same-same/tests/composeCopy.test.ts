@@ -80,6 +80,8 @@ test("shared TypeAheadPicker collapses to the selected label only", () => {
   assert.doesNotMatch(picker, />\s*Change\s*</);
   assert.match(picker, /Keyboard\.dismiss/);
   assert.doesNotMatch(picker, /Choose a feeling first/);
+  // Empty-query browse (Topics) can show a list; Feelings still filter to [].
+  assert.match(picker, /matches\.length > 0/);
 });
 
 test("upload navigates to match before clearing draft (no empty Ripple flash)", () => {

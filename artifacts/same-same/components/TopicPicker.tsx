@@ -2,7 +2,7 @@ import React, { useCallback } from "react";
 
 import { TypeAheadPicker } from "@/components/TypeAheadPicker";
 import type { ScreenScroll } from "@/components/Screen";
-import { filterTopics, topicFor } from "@/data/topics";
+import { POPULAR_TOPICS, filterTopics, topicFor } from "@/data/topics";
 
 interface Props {
   value: string | null;
@@ -17,6 +17,7 @@ interface Props {
 
 /**
  * Type-ahead Topic picker — preset Topics only.
+ * Empty query shows the home & garden browse list; typing filters all presets.
  * Collapses to the picked label; tap to type again.
  * Daily/Today topic stays on Home / the locked compose chip — not here.
  */
@@ -29,10 +30,11 @@ export function TopicPicker({
   scrollYRef,
 }: Props) {
   const selected = topicFor(value);
-  const filter = useCallback(
-    (query: string, maxRows: number) => filterTopics(query, maxRows),
-    [],
-  );
+  const filter = useCallback((query: string, maxRows: number) => {
+    // Browse list: return every home/garden starter (list scrolls in-panel).
+    if (!query.trim()) return filterTopics("", POPULAR_TOPICS.length);
+    return filterTopics(query, maxRows);
+  }, []);
 
   return (
     <TypeAheadPicker

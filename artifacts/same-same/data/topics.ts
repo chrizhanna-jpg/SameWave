@@ -23,14 +23,41 @@ export interface Topic {
 
 export const SUGGESTION_LIMIT = 6;
 
-/** Shown before the person types — everyday starters, not the full list. */
+/**
+ * Chris (29 Nov): first fourteen house / garden Daily prompts — also the
+ * head of the in-app Topic browse list. Order is intentional; do not swap.
+ */
+export const HOUSE_GARDEN_TOPIC_IDS: readonly string[] = [
+  "kitchenlight",
+  "frontstep",
+  "windowview",
+  "houseplant",
+  "gardenchair",
+  "washingline",
+  "doorway",
+  "backyard",
+  "morningmug",
+  "bookshelf",
+  "rainglass",
+  "balconytable",
+  "pethome",
+  "eveninglamp",
+] as const;
+
+/**
+ * Shown in the Topic picker before the person types — home & garden items
+ * (and recent kitchen/home asks). Typing still searches the full TOPICS list.
+ */
 export const POPULAR_TOPICS: readonly string[] = [
-  "family",
-  "friends",
-  "coffee",
+  ...HOUSE_GARDEN_TOPIC_IDS,
+  "lamp",
+  "time",
+  "drinks",
+  "cocktails",
   "home",
-  "walk",
-  "pets",
+  "garden",
+  "plants",
+  "furniture",
 ];
 
 export const TOPICS: readonly Topic[] = [
@@ -147,7 +174,13 @@ export function topicFor(id: string | null | undefined): Topic | null {
  */
 export function filterTopics(query: string, limit = SUGGESTION_LIMIT): Topic[] {
   const q = query.trim().toLowerCase();
-  if (!q) return [];
+  // Empty query → home & garden browse list (not family/friends starters).
+  if (!q) {
+    const browse = POPULAR_TOPICS.map((id) => topicFor(id)).filter(
+      (t): t is Topic => t != null,
+    );
+    return limit > 0 ? browse.slice(0, limit) : browse;
+  }
   const scored = TOPICS.map((topic) => {
     const label = topic.label.toLowerCase();
     const id = topic.id.toLowerCase();

@@ -148,13 +148,18 @@ test("related emotions score partially, exact emotions score fully", () => {
   }
 });
 
-test("empty type-ahead shows no popular chips — suggestions only after typing", () => {
-  assert.deepEqual(filterTopics(""), []);
+test("empty Feeling type-ahead stays empty; Topic browse is home & garden", () => {
   assert.deepEqual(filterEmotions(""), []);
-  assert.equal(filterTopics("a").length, TOPIC_SUGGESTION_LIMIT);
   assert.equal(filterEmotions("h").length, EMOTION_SUGGESTION_LIMIT);
-  assert.ok(POPULAR_TOPICS.length === TOPIC_SUGGESTION_LIMIT);
   assert.ok(POPULAR_EMOTIONS.length === EMOTION_SUGGESTION_LIMIT);
+  // Topics: empty query returns the home & garden browse list (not family/friends).
+  const browse = filterTopics("", POPULAR_TOPICS.length);
+  assert.equal(browse.length, POPULAR_TOPICS.length);
+  assert.deepEqual(
+    browse.map((t) => t.id),
+    [...POPULAR_TOPICS],
+  );
+  assert.equal(filterTopics("a").length, TOPIC_SUGGESTION_LIMIT);
 });
 
 test("type-ahead matches descriptions and aliases", () => {
