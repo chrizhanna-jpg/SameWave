@@ -15,7 +15,9 @@ test("Map tab has My waves / All waves segmented scope and live Wave count", () 
   assert.match(mapTab, /label="All waves"/);
   assert.match(mapTab, /const waveCount = mapWaves\.length/);
   assert.match(mapTab, /const countLabel = waveCount === 1 \? "1 Wave" : `\$\{waveCount\} Waves`/);
-  assert.match(mapTab, /\{countLabel\}/);
+  assert.match(mapTab, /const countriesLabel = `\$\{countriesReached\} of \$\{TOTAL_COUNTRIES\} countries`/);
+  assert.match(mapTab, /\{countLabel\} \{"  \\u00b7  "\} \{countriesLabel\}/);
+  assert.match(mapTab, /countFooter/);
   // Slider remains visible even when filtered set is empty.
   assert.doesNotMatch(mapTab, /No Waves yet/);
 });

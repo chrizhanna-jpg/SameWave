@@ -191,6 +191,7 @@ export default function MapScreen() {
   const empty = wavesKnown && waveCount === 0;
   const unreachable = !wavesKnown && (sync === "offline" || sync === "failed");
   const countLabel = waveCount === 1 ? "1 Wave" : `${waveCount} Waves`;
+  const countriesLabel = `${countriesReached} of ${TOTAL_COUNTRIES} countries`;
 
   const tabClearance = useTabBarClearance(space.md);
 
@@ -234,18 +235,10 @@ export default function MapScreen() {
           <Txt
             variant="quiet"
             tone="secondary"
-            accessibilityLabel={countLabel}
-            style={styles.waveCount}
+            accessibilityLabel={`Map filter: ${scope === "all" ? "All waves" : "My waves"}`}
+            style={styles.scopeMeta}
           >
-            {countLabel}
-          </Txt>
-          <Txt
-            variant="quiet"
-            tone="secondary"
-            accessibilityLabel={`${countriesReached} of ${TOTAL_COUNTRIES} countries`}
-            style={styles.countryCount}
-          >
-            {countriesReached} of {TOTAL_COUNTRIES} countries
+            {scope === "all" ? "All waves" : "My waves"}
           </Txt>
         </Frost>
         <View style={styles.map}>
@@ -258,6 +251,16 @@ export default function MapScreen() {
             onOpenPhoto={openPhoto}
           />
         </View>
+        <Frost kind="bar" style={styles.countFooter} contentStyle={styles.countFooterPad}>
+          <Txt
+            variant="quiet"
+            tone="secondary"
+            accessibilityLabel={`${countLabel}. ${countriesLabel}`}
+            style={styles.countFooterText}
+          >
+            {countLabel} {"  \u00b7  "} {countriesLabel}
+          </Txt>
+        </Frost>
         {unreachable ? (
           <Frost kind="card" style={styles.wordsCard} contentStyle={styles.words}>
             <Txt tone="secondary" center>
@@ -353,9 +356,22 @@ const styles = StyleSheet.create({
   scopeText: {
     fontSize: 13,
   },
-  waveCount: { marginTop: 2 },
-  countryCount: { opacity: 0.92 },
+  scopeMeta: { marginTop: 2, opacity: 0.85 },
   map: { flex: 1 },
+  countFooter: {
+    marginHorizontal: space.md,
+    marginTop: space.xs,
+    marginBottom: space.sm,
+    alignSelf: "stretch",
+  },
+  countFooterPad: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    justifyContent: "center",
+  },
+  countFooterText: {
+    textAlign: "center",
+  },
   wordsCard: { marginHorizontal: space.md, marginBottom: space.sm },
   words: {
     minHeight: 72,
