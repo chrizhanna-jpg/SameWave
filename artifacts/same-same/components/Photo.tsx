@@ -36,9 +36,15 @@ interface Props {
   blurInHoldMs?: number;
   /**
    * Match / full-bleed: never show the "Unavailable" label. Loading and hard
-   * failure both keep a quiet soft placeholder (blurred surface, no copy).
+   * failure both keep a quiet soft placeholder (no copy).
    */
   quiet?: boolean;
+  /**
+   * Placeholder / box fill while loading. Match uses `dark` so holdUntilLoad
+   * does not flash pale-moss "white" over the black Match chrome (Chris 30 Nov).
+   * Default `light` keeps Waves / Account tiles on the forest surface.
+   */
+  canvas?: "light" | "dark";
   /**
    * Hold opacity 0 until onLoad for this exact source (neutral placeholder only).
    * Used for Ripples-received tops so a previous bitmap cannot flash.
@@ -68,6 +74,7 @@ export function Photo({
   blurIn = false,
   blurInHoldMs = PHOTO_BLUR_IN_MS,
   quiet = false,
+  canvas = "light",
   holdUntilLoad = false,
   priority = "normal",
   onUnavailable,
@@ -76,6 +83,9 @@ export function Photo({
   accessibilityLabel,
 }: Props) {
   const { backend } = useAppState();
+  const canvasFill = canvas === "dark" ? colors.matchCanvas : colors.surface;
+  const placeholderFill =
+    canvas === "dark" ? colors.matchCanvas : colors.surfaceTranslucent;
   /**
    * Identity includes the live uri so a source change remounts expo-image and
    * clears any prior bitmap. Callers that must not flash a foreign capture must
@@ -242,7 +252,13 @@ export function Photo({
   const showLabel = failed && !quiet && !waitingForRemote;
 
   return (
-    <View style={[styles.box, quiet && styles.boxQuiet, style as StyleProp<object>]}>
+    <View
+      style={[
+        styles.box,
+        { backgroundColor: canvasFill },
+        style as StyleProp<object>,
+      ]}
+    >
       {showImage ? (
         <Image
           // Remount on identity change (web has no recyclingKey clear).
@@ -276,15 +292,18 @@ export function Photo({
           onError={markFailed}
         />
       ) : showLabel ? (
-        <View style={styles.missing} accessibilityLabel="Photo unavailable">
+        <View
+          style={[styles.missing, { backgroundColor: canvasFill }]}
+          accessibilityLabel="Photo unavailable"
+        >
           <Txt variant="quiet" tone="secondary" center>
             Unavailable
           </Txt>
         </View>
       ) : (
-        // Loading remote, or quiet failure — soft placeholder only (never black).
+        // Loading / holdUntilLoad — sized fill matching canvas (never pale flash on Match).
         <View
-          style={styles.placeholder}
+          style={[styles.placeholder, { backgroundColor: placeholderFill }]}
           accessibilityLabel={failed ? "Photo unavailable" : undefined}
         />
       )}
@@ -293,17 +312,14 @@ export function Photo({
 }
 
 const styles = StyleSheet.create({
-  box: { overflow: "hidden", backgroundColor: colors.surface },
-  boxQuiet: { backgroundColor: colors.surface },
+  box: { overflow: "hidden" },
   missing: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 6,
-    backgroundColor: colors.surface,
   },
   placeholder: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: colors.surfaceTranslucent,
   },
 });

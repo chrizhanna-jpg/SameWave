@@ -26,7 +26,7 @@ export function SamplePhotosToggleRow({
         </Txt>
         <Txt>
           {on
-            ? "On — Ripples, Waves, and Match use local fixtures"
+            ? "On — Make a wave gets sample received ripples (local only, never the API)"
             : "Off"}
         </Txt>
       </View>

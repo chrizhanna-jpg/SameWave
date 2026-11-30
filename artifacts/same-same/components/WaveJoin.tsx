@@ -51,6 +51,8 @@ interface PhotoSide {
   /** Opacity 0 until onLoad — Ripples-received top must not flash a prior bitmap. */
   holdUntilLoad?: boolean;
   priority?: "low" | "normal" | "high";
+  /** Match uses dark so loading placeholders are not pale-moss white. */
+  canvas?: "light" | "dark";
 }
 
 function sideRecyclingKey(side: PhotoSide): string | null {
@@ -74,6 +76,11 @@ interface Props {
   /** Opacity of `bottomOutgoing` (1 → 0 during morph). */
   bottomOutgoingOpacity?: Animated.Value | number;
   blurRadius?: number;
+  /**
+   * Full-bleed fill behind both photos. Match passes black so the first paint
+   * is not pale moss (Chris: "a lot of white" on first matching attempt).
+   */
+  canvasColor?: string;
 }
 
 /**
@@ -89,6 +96,7 @@ export function WaveJoin({
   bottomOutgoing = null,
   bottomOutgoingOpacity = 1,
   blurRadius,
+  canvasColor = colors.surface,
 }: Props) {
   const reactId = useId().replace(/:/g, "");
   const [box, setBox] = useState({ width: widthProp, height: heightProp });
@@ -114,7 +122,7 @@ export function WaveJoin({
   if (width <= 0 || height <= 0) {
     return (
       <View
-        style={[styles.root, styles.fill, { backgroundColor: colors.surface }]}
+        style={[styles.root, styles.fill, { backgroundColor: canvasColor }]}
         onLayout={(event) => {
           const { width: w, height: h } = event.nativeEvent.layout;
           if (w < 1 || h < 1) return;
@@ -134,6 +142,7 @@ export function WaveJoin({
     blurRadius ||
       bottom.blurRadius ||
       bottom.blurIn ||
+      bottom.holdUntilLoad ||
       bottom.localSource != null ||
       bottom.ownPhotoId ||
       !bottom.uri,
@@ -150,9 +159,13 @@ export function WaveJoin({
   const bottomUseSvg = Boolean(bottom.uri) && !bottomNeedsPhoto;
   const topUseSvg = Boolean(top.uri) && !topNeedsPhoto;
 
+  const topCanvas = top.canvas ?? (canvasColor === colors.matchCanvas ? "dark" : "light");
+  const bottomCanvas =
+    bottom.canvas ?? (canvasColor === colors.matchCanvas ? "dark" : "light");
+
   return (
     <View
-      style={[styles.root, styles.fill, { backgroundColor: colors.surface }]}
+      style={[styles.root, styles.fill, { backgroundColor: canvasColor }]}
       pointerEvents="box-none"
       onLayout={(event) => {
         const { width: w, height: h } = event.nativeEvent.layout;
@@ -175,6 +188,7 @@ export function WaveJoin({
                 blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
                 blurIn={false}
                 quiet={bottomOutgoing.quiet}
+                canvas={bottomOutgoing.canvas ?? bottomCanvas}
                 style={styles.photo}
                 accessibilityLabel={bottomOutgoing.accessibilityLabel}
               />
@@ -188,6 +202,7 @@ export function WaveJoin({
                   blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
                   blurIn={false}
                   quiet={bottomOutgoing.quiet}
+                  canvas={bottomOutgoing.canvas ?? bottomCanvas}
                   style={styles.photo}
                   accessibilityLabel={bottomOutgoing.accessibilityLabel}
                 />
@@ -214,7 +229,10 @@ export function WaveJoin({
             blurRadius={bottom.blurRadius ?? blurRadius}
             blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
             blurInHoldMs={bottom.blurInHoldMs}
+            holdUntilLoad={bottom.holdUntilLoad}
+            priority={bottom.priority}
             quiet={bottom.quiet}
+            canvas={bottomCanvas}
             onSoftReady={bottom.onSoftReady}
             style={styles.photo}
             accessibilityLabel={bottom.accessibilityLabel}
@@ -229,7 +247,10 @@ export function WaveJoin({
               blurRadius={bottom.blurRadius ?? blurRadius}
               blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
               blurInHoldMs={bottom.blurInHoldMs}
+              holdUntilLoad={bottom.holdUntilLoad}
+              priority={bottom.priority}
               quiet={bottom.quiet}
+              canvas={bottomCanvas}
               onSoftReady={bottom.onSoftReady}
               style={styles.photo}
               accessibilityLabel={bottom.accessibilityLabel}
@@ -259,6 +280,7 @@ export function WaveJoin({
             holdUntilLoad={top.holdUntilLoad}
             priority={top.priority}
             quiet={top.quiet}
+            canvas={topCanvas}
             style={styles.photo}
             accessibilityLabel={top.accessibilityLabel}
           />
@@ -274,6 +296,7 @@ export function WaveJoin({
               holdUntilLoad={top.holdUntilLoad}
               priority={top.priority}
               quiet={top.quiet}
+              canvas={topCanvas}
               style={styles.photo}
               accessibilityLabel={top.accessibilityLabel}
             />

@@ -927,6 +927,7 @@ export default function MatchScreen() {
           key={offerId ? `inbox-top:${offerId}:${myPhotoId}` : `match-top:${myPhotoId}`}
           width={width}
           height={height}
+          canvasColor={MATCH_CHROME}
           top={{
             uri: myUri,
             localSource: myUri ? null : myBundled,
@@ -944,12 +945,17 @@ export default function MatchScreen() {
                 ? `match-mine:${myPhotoId}`
                 : myUri,
             quiet: true,
+            canvas: "dark",
             holdUntilLoad: Boolean(offerId),
             priority: "high",
             accessibilityLabel: "Your photo",
           }}
           bottom={{
             ...bottomPhoto,
+            quiet: true,
+            canvas: "dark",
+            holdUntilLoad: true,
+            priority: "high",
             recyclingKey:
               ("ownPhotoId" in bottomPhoto && bottomPhoto.ownPhotoId) ||
               ("uri" in bottomPhoto && bottomPhoto.uri) ||
@@ -959,6 +965,8 @@ export default function MatchScreen() {
             bottomOutgoingPhoto
               ? {
                   ...bottomOutgoingPhoto,
+                  quiet: true,
+                  canvas: "dark",
                   recyclingKey:
                     ("ownPhotoId" in bottomOutgoingPhoto && bottomOutgoingPhoto.ownPhotoId) ||
                     ("uri" in bottomOutgoingPhoto && bottomOutgoingPhoto.uri) ||

@@ -18,6 +18,8 @@ export const colors = {
   surface: "#E6EBE0",
   /** Soft translucent tint for sheets over photographs. */
   surfaceTranslucent: "rgba(230, 235, 224, 0.92)",
+  /** Match full-bleed chrome / photo placeholders — not pale moss (looks white). */
+  matchCanvas: "#000000",
 
   /** Soft selected rows / quiet fills — Pale moss lift. */
   waterPale: "#E6EBE0",

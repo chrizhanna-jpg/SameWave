@@ -98,6 +98,31 @@ export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
     theirCountryCode: "GB",
     createdAt: "2026-11-16T16:40:00.000Z",
   },
+  {
+    id: `${PREVIEW_OFFER_ID_PREFIX}6`,
+    waveId: "test_wave_forest_path",
+    mineIdx: 2,
+    theirsIdx: 3,
+    minePhotoId: "test_sample_03",
+    theirPhotoId: "test_sample_04",
+    theirEmotion: "wonder",
+    theirTopic: "walk",
+    theirCountryCode: "CA",
+    createdAt: "2026-11-15T10:15:00.000Z",
+  },
+  {
+    id: `${PREVIEW_OFFER_ID_PREFIX}7`,
+    waveId: "test_wave_dog_park",
+    mineIdx: 10,
+    theirsIdx: 1,
+    minePhotoId: "test_sample_11",
+    theirPhotoId: "test_sample_02",
+    theirEmotion: "joy",
+    theirTopic: "pets",
+    theirCountryCode: "US",
+    createdAt: "2026-11-14T13:45:00.000Z",
+  },
+  // Seven pairs = all 14 bundled fixtures, each JPEG once (uniqueness for flash tests).
 ];
 
 /** In-memory only — preview session; never persisted / never sent to API. */
