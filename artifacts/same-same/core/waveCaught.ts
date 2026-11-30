@@ -4,6 +4,7 @@
  * does not appear here. Does not change server Wave formation or push.
  */
 import type { Offer, Wave } from "./types";
+import { sortNewestFirst } from "./waves";
 
 export type WaveCaughtKind = "they_waved" | "mutual";
 
@@ -77,7 +78,8 @@ export function buildWavesCaught(opts: {
   }
 
   void opts.pendingOffers;
-  return items;
+  // Newest-formed Wave on the left of the horizontal strip (stable id tiebreak).
+  return sortNewestFirst(items, (item) => item.at);
 }
 
 export function waveCaughtLabel(kind: WaveCaughtKind): string {

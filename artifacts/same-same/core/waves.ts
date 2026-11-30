@@ -1,12 +1,41 @@
 /**
  * Which Waves are new to this person, and which they have already opened.
  */
-import type { Wave, WaveSide } from "./types";
+import type { Offer, Wave, WaveSide } from "./types";
 
-function time(value: string | null): number | null {
+function time(value: string | null | undefined): number | null {
   if (!value) return null;
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Newest-first compare for Waves tab strips (and merge). Missing timestamps
+ * sort last; equal times break ties on `id` so order stays stable across sync.
+ */
+export function compareNewestFirst(
+  a: { at: string | null | undefined; id: string },
+  b: { at: string | null | undefined; id: string },
+): number {
+  const ta = time(a.at);
+  const tb = time(b.at);
+  if (ta == null && tb == null) {
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
+  if (ta == null) return 1;
+  if (tb == null) return -1;
+  if (tb !== ta) return tb - ta;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Shared newest-first sort — Waves caught / Make a wave / mergeWaves. */
+export function sortNewestFirst<T extends { id: string }>(
+  items: readonly T[],
+  atOf: (item: T) => string | null | undefined,
+): T[] {
+  return [...items].sort((a, b) =>
+    compareNewestFirst({ at: atOf(a), id: a.id }, { at: atOf(b), id: b.id }),
+  );
 }
 
 /**
@@ -202,9 +231,17 @@ export function mergeWaves(
   return merged;
 }
 
-/** Newest first. Waves with no date go last. */
+/** Newest first (formedAt, else either side's takenAt). No date → last; id tiebreak. */
 export function sortWaves(waves: readonly Wave[]): Wave[] {
-  return [...waves].sort((a, b) => (time(b.formedAt) ?? 0) - (time(a.formedAt) ?? 0));
+  return sortNewestFirst(
+    waves,
+    (w) => w.formedAt ?? w.mine.takenAt ?? w.theirs.takenAt,
+  );
+}
+
+/** Newest first for Make a wave (received Ripples). Id tiebreak when createdAt ties. */
+export function sortOffers(offers: readonly Offer[]): Offer[] {
+  return sortNewestFirst(offers, (o) => o.createdAt);
 }
 
 /**

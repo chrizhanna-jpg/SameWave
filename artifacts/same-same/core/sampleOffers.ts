@@ -7,6 +7,7 @@ import type { ImageSource } from "expo-image";
 
 import type { Offer, Wave } from "./types";
 import { peekSamplePhotosToggle, testPhotosBuildEnabled } from "./testPhotos";
+import { sortOffers } from "./waves";
 
 const PREVIEW_OFFER_ID_PREFIX = "preview-inbox-offer-";
 
@@ -404,7 +405,8 @@ export function withOptionalSampleOffers(
   const samples = PREVIEW_OFFER_SPECS.filter(
     (s) => !previewOfferVerdicts.has(s.id) && !liveIds.has(s.id),
   ).map(offerFromSpec);
-  return [...samples, ...live];
+  // Newest received Ripple on the left — not sample-then-live raw append order.
+  return sortOffers([...samples, ...live]);
 }
 
 /** Lookup pending offer including a sample seed (when Sample data is on). */

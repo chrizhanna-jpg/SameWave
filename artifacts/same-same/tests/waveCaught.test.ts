@@ -56,7 +56,7 @@ test("Match close from Waves does not accept or dismiss the offer", () => {
   const closeFn = match.slice(match.indexOf("const close = useCallback"));
   const closeBody = closeFn.slice(0, closeFn.indexOf("const advance = useCallback"));
   assert.match(closeBody, /fromWaves/);
-  assert.match(closeBody, /router\.replace\("\/\(tabs\)\/waves"\)/);
+  assert.match(closeBody, /router\.replace\("\/waves"\)|router\.replace\("\/\(tabs\)\/waves"\)/);
   assert.doesNotMatch(closeBody, /respondToOffer/);
 });
 

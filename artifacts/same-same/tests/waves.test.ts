@@ -46,6 +46,15 @@ test("the map lists Waves newest first", () => {
   assert.deepEqual(sorted.map((w) => w.id), ["b", "a", "c"]);
 });
 
+test("sortWaves breaks equal timestamps with a stable id order", () => {
+  const sorted = sortWaves([
+    wave("z", "2026-10-09T00:00:00Z"),
+    wave("a", "2026-10-09T00:00:00Z"),
+    wave("m", "2026-10-09T00:00:00Z"),
+  ]);
+  assert.deepEqual(sorted.map((w) => w.id), ["a", "m", "z"]);
+});
+
 test("a notification's two photo ids find the Wave in either order", () => {
   const waves = [wave("w", "2026-11-02T00:00:00Z", "p1", "p2")];
   assert.equal(findWaveByPhotos(waves, "p1", "p2")?.id, "w");

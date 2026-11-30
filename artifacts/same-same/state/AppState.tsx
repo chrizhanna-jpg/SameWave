@@ -48,6 +48,7 @@ import {
 import { traceWaveList, traceWavePhoto } from "@/core/waveLoopTrace";
 import {
   mergeWaves,
+  sortOffers,
   sortWaves,
   unseenWaves,
   unrevealedWaves,
@@ -534,7 +535,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (!stillCurrent()) return;
       commit((current) => ({
         ...current,
-        offers,
+        // Newest received Ripple first — same helper as Waves tab strips.
+        offers: sortOffers(offers),
         offersKnown: true,
       }));
 

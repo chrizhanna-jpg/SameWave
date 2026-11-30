@@ -46,7 +46,7 @@ import {
 } from "@/core/waveCaught";
 import { traceWaveList } from "@/core/waveLoopTrace";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
-import { findWaveByPhotos } from "@/core/waves";
+import { findWaveByPhotos, sortOffers, sortWaves } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, layout, radius, space } from "@/theme";
@@ -157,8 +157,11 @@ export default function WavesScreen() {
   );
 
   const pendingOffers = useMemo(() => {
-    return withOptionalSampleOffers(offers, { useSampleData }).filter(
-      (offer) => !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId),
+    // Newest-first after sample merge + filter (leftmost = most recently created).
+    return sortOffers(
+      withOptionalSampleOffers(offers, { useSampleData }).filter(
+        (offer) => !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId),
+      ),
     );
   }, [offers, waves, useSampleData]);
 
@@ -168,7 +171,9 @@ export default function WavesScreen() {
   }, [pendingOffers]);
 
   const mutualWaves = useMemo(() => {
-    return withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData });
+    return sortWaves(
+      withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
+    );
   }, [waves, useSampleData]);
 
   const caughtItems = useMemo(() => {
@@ -579,6 +584,8 @@ function PairRow({
       <PairTileSizeContext.Provider value={tileSize}>
         <ScrollView
           horizontal
+          // Not inverted / not row-reverse: children[0] is the left edge, so
+          // callers must pass newest-first arrays for "most recent on the left".
           style={styles.rowScroll}
           contentContainerStyle={styles.rowContent}
           showsHorizontalScrollIndicator={false}
