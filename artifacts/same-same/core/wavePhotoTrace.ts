@@ -24,6 +24,17 @@ export type WavePhotoTraceEvent = {
 const MAX = 40;
 const buffer: WavePhotoTraceEvent[] = [];
 const listeners = new Set<() => void>();
+/** Coalesce subscriber setState off the render path (Chris: WavesScreen warn). */
+let notifyScheduled = false;
+
+function notifyListeners(): void {
+  if (notifyScheduled) return;
+  notifyScheduled = true;
+  queueMicrotask(() => {
+    notifyScheduled = false;
+    for (const listener of listeners) listener();
+  });
+}
 
 function enabled(): boolean {
   if (typeof process !== "undefined" && process.env.EXPO_PUBLIC_WAVE_PHOTO_TRACE === "1") {
@@ -52,7 +63,7 @@ export function subscribeWavePhotoTrace(listener: () => void): () => void {
 
 export function clearWavePhotoTrace(): void {
   buffer.length = 0;
-  for (const listener of listeners) listener();
+  notifyListeners();
 }
 
 /**
@@ -82,5 +93,5 @@ export function traceWavePhoto(
       detail: event.detail ?? null,
     },
   );
-  for (const listener of listeners) listener();
+  notifyListeners();
 }

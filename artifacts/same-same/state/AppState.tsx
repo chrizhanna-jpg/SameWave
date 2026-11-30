@@ -819,16 +819,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const visibleWaves = useMemo(() => {
     const hiddenWaves = new Set(data.hidden.waveIds);
     const hiddenPhotos = new Set(data.hidden.photoIds);
-    return sortWaves(
-      data.waves
-        .filter((w) => !hiddenWaves.has(w.id) && !hiddenPhotos.has(w.mine.photoId))
-        .map((wave) => {
-          const uri = resolveWaveMineDisplayUri(wave, data.ripples);
-          if (uri === wave.mine.uri) return wave;
-          if (
-            wave.mine.uri &&
-            !uriBelongsToPhoto(wave.mine.uri, wave.mine.photoId, data.ripples)
-          ) {
+    const next = data.waves
+      .filter((w) => !hiddenWaves.has(w.id) && !hiddenPhotos.has(w.mine.photoId))
+      .map((wave) => {
+        const uri = resolveWaveMineDisplayUri(wave, data.ripples);
+        if (uri === wave.mine.uri) return wave;
+        // Trace after commit — calling during useMemo tripped WavePhotoTraceOverlay.
+        if (
+          wave.mine.uri &&
+          !uriBelongsToPhoto(wave.mine.uri, wave.mine.photoId, data.ripples)
+        ) {
+          queueMicrotask(() => {
             traceWavePhoto("visibleWaves.stripBleed", {
               waveId: wave.id,
               minePhotoId: wave.mine.photoId,
@@ -836,10 +837,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               detail: `display → ${uri ?? "null"}`,
               rejected: true,
             });
-          }
-          return { ...wave, mine: { ...wave.mine, uri } };
-        }),
-    );
+          });
+        }
+        return { ...wave, mine: { ...wave.mine, uri } };
+      });
+    return sortWaves(next, rememberedWaveAtRef.current);
   }, [data.waves, data.hidden, data.ripples]);
 
   const newWaves = useMemo(
@@ -1117,11 +1119,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           if (!formed) {
             return { ...current, offers: without, offersKnown: true };
           }
+          // Anchor created-at so the new Wave sorts leftmost even if fixture dates are old.
+          const enriched: Wave = {
+            ...formed,
+            formedAt: formed.formedAt ?? new Date().toISOString(),
+          };
           return {
             ...current,
             offers: without,
             offersKnown: true,
-            waves: upsertWave(current.waves, formed),
+            waves: upsertWave(current.waves, enriched),
             wavesKnown: true,
           };
         });

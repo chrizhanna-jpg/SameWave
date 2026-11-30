@@ -183,8 +183,27 @@ export default function WavesScreen() {
   const loadingRipples = !offersKnown && sync === "syncing";
   const loadingWaves = !wavesKnown && sync === "syncing";
 
+  // Never call traceWavePhoto during render — overlay setState warns (Chris 30 Nov).
+  useEffect(() => {
+    for (const offer of ripplesReceived) {
+      const myUri = inboxListTopUri(offer);
+      const mySource = inboxOfferMyThumbSource(offer);
+      const myBundled =
+        !myUri && mySource && !(typeof mySource === "object" && mySource && "uri" in mySource)
+          ? mySource
+          : null;
+      traceWavePhoto("waves.makeAWave.top", {
+        waveId: offer.id,
+        minePhotoId: offer.myPhotoId,
+        uri: myUri,
+        detail: `bundled=${Boolean(myBundled)} capture=${Boolean(myUri && /^(file|content):/i.test(myUri))}`,
+        rejected: Boolean(myUri && /^(file|content):/i.test(myUri)),
+      });
+    }
+  }, [ripplesReceived]);
+
   const openWave = (wave: Wave) => {
-    router.push({ pathname: "/wave/[id]", params: { id: wave.id } });
+    router.push({ pathname: "/wave/[id]", params: { id: wave.id, from: "waves" } });
   };
 
   const openOffer = (offer: Offer) => {
@@ -208,7 +227,10 @@ export default function WavesScreen() {
 
   const openCaught = (item: WaveCaughtItem) => {
     if (item.kind === "mutual" && item.waveId) {
-      router.push({ pathname: "/wave/[id]", params: { id: item.waveId } });
+      router.push({
+        pathname: "/wave/[id]",
+        params: { id: item.waveId, from: "waves" },
+      });
       return;
     }
     if (item.kind === "they_waved" && item.offerId) {
@@ -276,7 +298,10 @@ export default function WavesScreen() {
             </Txt>
           </EmptyCard>
         ) : (
-          <PairRow accessibilityLabel="Make a wave list">
+          <PairRow
+            accessibilityLabel="Make a wave list"
+            scrollAnchor={ripplesReceived[0]?.id ?? ""}
+          >
             {ripplesReceived.map((offer) => {
               const mySource = inboxOfferMyThumbSource(offer);
               const theirSource = inboxOfferTheirThumbSource(offer);
@@ -311,13 +336,6 @@ export default function WavesScreen() {
                 at: offer.createdAt,
               };
               const [top, bottom] = orderPair(mine, theirs);
-              traceWavePhoto("waves.makeAWave.top", {
-                waveId: offer.id,
-                minePhotoId: top.photoId,
-                uri: top.uri,
-                detail: `bundled=${Boolean(top.bundled)} capture=${Boolean(top.uri && /^(file|content):/i.test(top.uri))}`,
-                rejected: Boolean(top.uri && /^(file|content):/i.test(top.uri)),
-              });
               if (myUri) void Image.prefetch(myUri);
               if (theirUri) void Image.prefetch(theirUri);
               return (
@@ -360,7 +378,10 @@ export default function WavesScreen() {
             </Txt>
           </EmptyCard>
         ) : (
-          <PairRow accessibilityLabel="Waves caught list">
+          <PairRow
+            accessibilityLabel="Waves caught list"
+            scrollAnchor={caughtItems[0]?.id ?? ""}
+          >
             {caughtItems.map((item) => {
               const mySource =
                 item.kind === "they_waved"
@@ -543,9 +564,12 @@ function EmptyCard({ children }: { children: React.ReactNode }) {
 function PairRow({
   children,
   accessibilityLabel,
+  scrollAnchor = "",
 }: {
   children: React.ReactNode;
   accessibilityLabel: string;
+  /** Newest tile id — when it changes, snap scroll to the FAR LEFT (not inverted). */
+  scrollAnchor?: string;
 }) {
   const [showHint, setShowHint] = useState(false);
   const [tileSize, setTileSize] = useState(TILE_MIN);
@@ -553,6 +577,8 @@ function PairRow({
   const layoutW = useRef(0);
   const contentW = useRef(0);
   const offsetX = useRef(0);
+  // RN 0.88 ScrollView ref typings are awkward — keep a narrow scroll host.
+  const scrollRef = useRef<{ scrollTo: (opts: { x?: number; y?: number; animated?: boolean }) => void } | null>(null);
 
   const refreshHint = useCallback(() => {
     if (layoutW.current <= 0 || contentW.current <= 0) {
@@ -567,6 +593,13 @@ function PairRow({
     offsetX.current = event.nativeEvent.contentOffset.x;
     refreshHint();
   };
+
+  // Newest is children[0] on the left — keep the row pinned there after inserts.
+  useEffect(() => {
+    offsetX.current = 0;
+    scrollRef.current?.scrollTo({ x: 0, animated: false });
+    refreshHint();
+  }, [scrollAnchor, refreshHint]);
 
   return (
     <View
@@ -583,6 +616,11 @@ function PairRow({
     >
       <PairTileSizeContext.Provider value={tileSize}>
         <ScrollView
+          ref={(node) => {
+            scrollRef.current = node
+              ? { scrollTo: (opts) => node.scrollTo(opts) }
+              : null;
+          }}
           horizontal
           // Not inverted / not row-reverse: children[0] is the left edge, so
           // callers must pass newest-first arrays for "most recent on the left".

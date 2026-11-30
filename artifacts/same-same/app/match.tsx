@@ -793,8 +793,9 @@ export default function MatchScreen() {
       myThumbUri ??
       null);
 
-  // Preview Metro: every top-slot decision for Ripples received.
-  if (offerId) {
+  // Preview Metro: every top-slot decision for Ripples received (never during render).
+  useEffect(() => {
+    if (!offerId) return;
     traceWavePhoto("match.inboxTopRender", {
       waveId: offerId,
       minePhotoId: myPhotoId || null,
@@ -807,7 +808,7 @@ export default function MatchScreen() {
           inboxTop?.detail !== "thumb",
       ),
     });
-  }
+  }, [offerId, myPhotoId, myUri, inboxTop?.withhold, inboxTop?.detail, myBundled]);
 
   // Prefetch top + bottom together so the top is not slower than the bottom.
   useEffect(() => {

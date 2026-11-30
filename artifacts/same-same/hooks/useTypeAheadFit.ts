@@ -14,12 +14,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ScreenScroll } from "@/components/Screen";
 import {
+  TYPEAHEAD_LIST_MARGIN_TOP,
   TYPEAHEAD_MAX_ROWS,
   typeAheadListHeight,
   typeAheadRowsThatFit,
+  typeAheadVisibleBottom,
 } from "@/core/typeAheadFit";
 
-const INPUT_GAP = 8;
+/** Space between the TextInput bottom and the list content (list marginTop). */
+const INPUT_GAP = TYPEAHEAD_LIST_MARGIN_TOP;
 
 type Measurable = {
   measureInWindow?: (
@@ -63,26 +66,30 @@ export function useTypeAheadFit(options: {
 
   const recompute = useCallback(() => {
     const field = options.fieldRef?.current;
+    const visibleBottom = typeAheadVisibleBottom(
+      windowHeight,
+      keyboardHeight,
+      insets.bottom,
+    );
     if (!field || !options.active) {
       // No measure yet — leave room for keyboard on a small phone.
-      const visible = windowHeight - keyboardHeight - insets.top - 180;
+      const visible = visibleBottom - insets.top - 180;
       setMaxRows(typeAheadRowsThatFit(visible, TYPEAHEAD_MAX_ROWS));
       return;
     }
     if (typeof field.measureInWindow !== "function") {
-      const visible = windowHeight - keyboardHeight - insets.top - 180;
+      const visible = visibleBottom - insets.top - 180;
       setMaxRows(typeAheadRowsThatFit(visible, TYPEAHEAD_MAX_ROWS));
       return;
     }
     field.measureInWindow((_x, y, _w, h) => {
-      const visibleBottom = windowHeight - keyboardHeight - Math.max(insets.bottom, 6);
       const roomBelow = Math.max(0, visibleBottom - (y + h) - INPUT_GAP);
       let rows = typeAheadRowsThatFit(roomBelow, TYPEAHEAD_MAX_ROWS);
       const listH = typeAheadListHeight(rows);
       const listBottom = y + h + INPUT_GAP + listH;
 
       if (listBottom > visibleBottom && options.scrollRef?.current) {
-        const overflow = listBottom - visibleBottom + 16;
+        const overflow = listBottom - visibleBottom + TYPEAHEAD_LIST_MARGIN_TOP;
         const currentY = options.scrollYRef?.current ?? 0;
         options.scrollRef.current.scrollTo({
           y: Math.max(0, currentY + overflow),

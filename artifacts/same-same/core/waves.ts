@@ -10,8 +10,10 @@ function time(value: string | null | undefined): number | null {
 }
 
 /**
- * Newest-first compare for Waves tab strips (and merge). Missing timestamps
- * sort last; equal times break ties on `id` so order stays stable across sync.
+ * Newest-first compare for Waves tab strips (and merge).
+ * Missing timestamps count as newest (just-made / optimistic rows) so they
+ * land on the FAR LEFT; dated rows then older → OLDEST on the FAR RIGHT.
+ * Equal times break ties on `id` for stable sync order.
  */
 export function compareNewestFirst(
   a: { at: string | null | undefined; id: string },
@@ -22,8 +24,9 @@ export function compareNewestFirst(
   if (ta == null && tb == null) {
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   }
-  if (ta == null) return 1;
-  if (tb == null) return -1;
+  // Null / missing → treat as newest (leftmost).
+  if (ta == null) return -1;
+  if (tb == null) return 1;
   if (tb !== ta) return tb - ta;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
@@ -36,6 +39,24 @@ export function sortNewestFirst<T extends { id: string }>(
   return [...items].sort((a, b) =>
     compareNewestFirst({ at: atOf(a), id: a.id }, { at: atOf(b), id: b.id }),
   );
+}
+
+/** Prefer the later ISO timestamp (keeps just-remembered "now" over a stale mutualAt). */
+export function laterTimestamp(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null {
+  const ta = time(a);
+  const tb = time(b);
+  if (ta == null && tb == null) return a ?? b ?? null;
+  if (ta == null) return b ?? null;
+  if (tb == null) return a ?? null;
+  return ta >= tb ? (a as string) : (b as string);
+}
+
+/** Best creation stamp for a Wave — formedAt, else either side's takenAt. */
+export function waveCreatedAt(wave: Wave): string | null {
+  return wave.formedAt ?? wave.mine.takenAt ?? wave.theirs.takenAt ?? null;
 }
 
 /**
@@ -106,7 +127,9 @@ export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
   const next: Wave = prior
     ? {
         id: wave.id,
-        formedAt: wave.formedAt ?? prior.formedAt,
+        // Keep the later stamp so a just-remembered "now" is not replaced by an
+        // older server mutualAt / null on the same photo pair.
+        formedAt: laterTimestamp(wave.formedAt, prior.formedAt),
         mine: mergeWaveSide(prior.mine, wave.mine),
         theirs: mergeWaveSide(prior.theirs, wave.theirs),
       }
@@ -179,7 +202,7 @@ export function mergeWaves(
     }
     byId.set(wave.id, {
       id: wave.id,
-      formedAt: wave.formedAt ?? prior?.formedAt ?? null,
+      formedAt: laterTimestamp(wave.formedAt, prior?.formedAt),
       mine: mergeWaveSide(prior?.mine, wave.mine),
       theirs: mergeWaveSide(prior?.theirs, wave.theirs),
     });
@@ -200,7 +223,7 @@ export function mergeWaves(
     if (!protectedKeep && !pairKeep && !recentKeep) byId.delete(id);
   }
 
-  const merged = sortWaves([...byId.values()]);
+  const merged = sortWaves([...byId.values()], rememberedAt);
 
   // Absolute floor against wholesale shorter replacement: if remote omitted
   // every protected/recent local and somehow none survived the loop above,
@@ -225,21 +248,32 @@ export function mergeWaves(
         have.add(wave.id);
       }
     }
-    if (restored.length !== merged.length) return sortWaves(restored);
+    if (restored.length !== merged.length) {
+      return sortWaves(restored, rememberedAt);
+    }
   }
 
   return merged;
 }
 
-/** Newest first (formedAt, else either side's takenAt). No date → last; id tiebreak. */
-export function sortWaves(waves: readonly Wave[]): Wave[] {
-  return sortNewestFirst(
-    waves,
-    (w) => w.formedAt ?? w.mine.takenAt ?? w.theirs.takenAt,
-  );
+/**
+ * Newest first (left) → oldest last (right).
+ * `rememberedAtById` (ms) fills in when formedAt/takenAt are missing so a
+ * just-made Wave stays leftmost after sync.
+ */
+export function sortWaves(
+  waves: readonly Wave[],
+  rememberedAtById?: ReadonlyMap<string, number> | null,
+): Wave[] {
+  return sortNewestFirst(waves, (w) => {
+    const stamped = waveCreatedAt(w);
+    if (stamped) return stamped;
+    const remembered = rememberedAtById?.get(w.id);
+    return remembered != null ? new Date(remembered).toISOString() : null;
+  });
 }
 
-/** Newest first for Make a wave (received Ripples). Id tiebreak when createdAt ties. */
+/** Newest first for Make a wave (received Ripples). Missing createdAt → leftmost. */
 export function sortOffers(offers: readonly Offer[]): Offer[] {
   return sortNewestFirst(offers, (o) => o.createdAt);
 }

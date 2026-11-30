@@ -12,7 +12,7 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
 
 import { Txt } from "@/components/Txt";
-import { TYPEAHEAD_ROW_HEIGHT, typeAheadListHeight } from "@/core/typeAheadFit";
+import { TYPEAHEAD_ROW_HEIGHT } from "@/core/typeAheadFit";
 import { colors, font, radius, space } from "@/theme";
 
 interface RowItem {
@@ -41,8 +41,6 @@ export function TypeAheadList({
   accentId = null,
 }: Props) {
   if (items.length === 0) return null;
-  const contentHeight = typeAheadListHeight(items.length);
-  const needsScroll = maxHeight != null && contentHeight > maxHeight + 1;
   const rows = items.map((item) => {
     const on = item.id === selectedId;
     const accent = Boolean(accentId && item.id === accentId);
@@ -65,9 +63,11 @@ export function TypeAheadList({
   // Always a ScrollView so Feeling (short lists) and Topic browse share the
   // same keyboardShouldPersistTaps path — a plain View lets the first tap
   // dismiss the keyboard instead of selecting a row.
+  // Always honour maxHeight from useTypeAheadFit so five rows cannot spill
+  // a few pixels behind the keyboard when marginTop was omitted from the budget.
   return (
     <ScrollView
-      style={[styles.list, needsScroll ? { maxHeight } : null]}
+      style={[styles.list, maxHeight != null ? { maxHeight } : null]}
       contentContainerStyle={styles.listContent}
       keyboardShouldPersistTaps="handled"
       nestedScrollEnabled

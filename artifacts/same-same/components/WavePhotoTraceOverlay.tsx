@@ -24,7 +24,10 @@ export function WavePhotoTraceOverlay() {
   useEffect(() => {
     if (!wavePhotoTraceEnabled()) return;
     setEvents(getWavePhotoTraceEvents());
-    return subscribeWavePhotoTrace(() => setEvents([...getWavePhotoTraceEvents()]));
+    // Subscriber is also deferred in wavePhotoTrace.notifyListeners (queueMicrotask).
+    return subscribeWavePhotoTrace(() => {
+      setEvents([...getWavePhotoTraceEvents()]);
+    });
   }, []);
 
   if (!wavePhotoTraceEnabled()) return null;

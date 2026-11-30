@@ -211,7 +211,8 @@ export default function MapScreen() {
   const tabClearance = useTabBarClearance(space.xs);
 
   const openWave = (id: string) => {
-    router.push({ pathname: "/wave/[id]", params: { id } });
+    // from=map so Wave SoftIconDisc X returns here (preserves tab + map view).
+    router.push({ pathname: "/wave/[id]", params: { id, from: "map" } });
   };
 
   const openPhoto = (waveId: string, photoId: string) => {

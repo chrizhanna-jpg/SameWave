@@ -85,6 +85,7 @@ test("Feeling list arms type-ahead fit on typing so it sits above the keyboard",
   assert.match(fit, /options\.layoutKey/);
   assert.match(fit, /scrollTo/);
   assert.match(fit, /keyboardHeight/);
+  assert.match(fit, /typeAheadVisibleBottom/);
   // Second pass after the list mounts under an open keyboard.
   assert.match(fit, /delay \+ 120/);
 });

@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -74,15 +74,33 @@ const CLOSE_SIZE = layout.iconButtonSize;
  */
 export default function WaveScreen() {
   const router = useRouter();
-  const { id, reveal, shot } = useLocalSearchParams<{
+  const { id, reveal, shot, from: rawFrom } = useLocalSearchParams<{
     id: string;
     reveal?: string;
     shot?: string;
+    from?: string;
   }>();
+  const fromTab =
+    (typeof rawFrom === "string" ? rawFrom : Array.isArray(rawFrom) ? rawFrom[0] : "") ||
+    "";
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { waves, ripples, markWaveSeen, markWaveRevealed, shouldRevealWave, reportWave, backend } =
     useAppState();
+
+  /** Map → Wave → Map; Waves → Wave → Waves. Prefer history so map zoom is kept. */
+  const closeToOrigin = useCallback(() => {
+    stopClip();
+    if (typeof router.canGoBack === "function" && router.canGoBack()) {
+      router.back();
+      return;
+    }
+    if (fromTab === "map") {
+      router.replace("/(tabs)/map");
+      return;
+    }
+    router.replace("/(tabs)/waves");
+  }, [fromTab, router]);
   /** UI-shot only: hold the blue/green Wave wordmark box for screenshots. */
   const shotWaveSplash =
     uiShotsBuildEnabled() && (shot === "wave-splash" || shot === "waveSplash");
@@ -175,20 +193,23 @@ export default function WaveScreen() {
 
   const topMineUri = useMemo(() => {
     if (!wave) return null;
-    const uri = resolveWaveMineDisplayUri(wave, ripples);
+    return resolveWaveMineDisplayUri(wave, ripples);
+  }, [wave, ripples]);
+
+  useEffect(() => {
+    if (!wave) return;
     traceWavePhoto("waveScreen.topMineUri", {
       waveId: wave.id,
       minePhotoId: wave.mine.photoId,
-      uri,
+      uri: topMineUri,
       detail: `stored=${wave.mine.uri ?? "null"} rippleLocal=${mineRipple?.localUri ?? "null"}`,
       rejected: Boolean(
         wave.mine.uri &&
-          uri !== wave.mine.uri &&
+          topMineUri !== wave.mine.uri &&
           mineRipple?.localUri !== wave.mine.uri,
       ),
     });
-    return uri;
-  }, [wave, ripples, mineRipple?.localUri]);
+  }, [wave, topMineUri, mineRipple?.localUri]);
 
   const sampleMeta = useMemo(() => {
     if (!wave || process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return null;
@@ -453,7 +474,7 @@ export default function WaveScreen() {
         <Button
           kind="soft"
           label="Back"
-          onPress={() => router.replace("/(tabs)/waves")}
+          onPress={() => closeToOrigin()}
           style={styles.back}
         />
       </View>
@@ -511,17 +532,10 @@ export default function WaveScreen() {
     try {
       await reportWave(wave, "inappropriate");
       setReportDone(true);
-      stopClip();
-      router.replace("/(tabs)/waves");
+      closeToOrigin();
     } catch {
       setReporting(false);
     }
-  };
-
-  const closeToWaves = () => {
-    stopClip();
-    // Inbox entry point — Match-style SoftIconDisc X always returns here.
-    router.replace("/(tabs)/waves");
   };
 
   const onTapPhotos = () => {
@@ -608,7 +622,7 @@ export default function WaveScreen() {
           >
             <View style={styles.topRow}>
               <Pressable
-                onPress={closeToWaves}
+                onPress={closeToOrigin}
                 hitSlop={layout.hitSlop}
                 accessibilityRole="button"
                 accessibilityLabel="Close"

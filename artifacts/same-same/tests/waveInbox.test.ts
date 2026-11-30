@@ -257,7 +257,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
 
   const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(waveScreen, /SoftIconDisc/);
-  assert.match(waveScreen, /closeToWaves|\/\(tabs\)\/waves/);
+  assert.match(waveScreen, /closeToOrigin|\/\(tabs\)\/waves/);
   assert.match(waveScreen, /accessibilityLabel="Close"/);
   assert.match(waveScreen, /accessibilityHint="Returns to the Waves inbox"/);
   // Existing full-screen actions only — no new invent.

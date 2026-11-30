@@ -43,7 +43,8 @@ test("the map lists Waves newest first", () => {
     wave("c", null),
     wave("b", "2026-10-09T00:00:00Z"),
   ]);
-  assert.deepEqual(sorted.map((w) => w.id), ["b", "a", "c"]);
+  // Missing formedAt counts as newest (just-made) — leftmost.
+  assert.deepEqual(sorted.map((w) => w.id), ["c", "b", "a"]);
 });
 
 test("sortWaves breaks equal timestamps with a stable id order", () => {
