@@ -383,8 +383,9 @@ export async function playRipple(): Promise<void> {
 }
 
 /**
- * Wave ceremony pulse (wave/[id] splash) — ordinary wave.mp3.
- * Match Offer a Wave uses playWaveSwoosh (launch ocean swell) instead.
+ * Ordinary wave.mp3 cue (kept for callers that want the short roll).
+ * Wave ceremony pulse and Match Offer a Wave both use playWaveSwoosh
+ * (assets/sounds/wave-swoosh.mp3 — same file as LaunchSplash).
  */
 export async function playWave(): Promise<void> {
   await playAsset(ensureWavePlayer, WAVE_VOLUME, () => {

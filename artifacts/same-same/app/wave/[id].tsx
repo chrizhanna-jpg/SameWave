@@ -43,7 +43,7 @@ import {
   fadeStopClip,
   playClip,
   playEffect,
-  playWave,
+  playWaveSwoosh,
   stopClip,
   type ClipSource,
 } from "@/device/sound";
@@ -56,9 +56,8 @@ const CEREMONY_TOP_SIDE = "mine" as const;
 type Phase = "pulse" | "build" | "splash" | "reveal" | "done";
 
 /**
- * Ordinary wave cue (~1.6s) plus a short breath before photos.
- * Uses wave.mp3 for the ceremony pulse — Match's wave-offer action uses the launch
- * ocean swoosh (playWaveSwoosh) instead.
+ * Short breath before photos. Pulse uses the same launch ocean swell
+ * (wave-swoosh.mp3 via playWaveSwoosh) as LaunchSplash — not wave.mp3.
  */
 const PULSE_MS = 2000;
 const PULSE_RINGS = 340;
@@ -285,7 +284,7 @@ export default function WaveScreen() {
     };
   }, [wave, backend]);
 
-  // Circles + ordinary wave cue before the photo ceremony (push / first arrival only).
+  // Circles + launch ocean swell before the photo ceremony (push / first arrival only).
   useEffect(() => {
     if (!wave || phase !== "pulse") return;
     markWaveRevealed(wave.id);
@@ -293,7 +292,7 @@ export default function WaveScreen() {
       setPhase("build");
       return;
     }
-    void playWave();
+    void playWaveSwoosh();
     const done = setTimeout(() => setPhase("build"), PULSE_MS);
     return () => {
       clearTimeout(done);

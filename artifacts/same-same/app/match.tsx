@@ -599,7 +599,7 @@ export default function MatchScreen() {
     if (!current || busy || load !== "ready" || !myPhotoId) return;
     setBusy(true);
     // Ripple = soft hand-in-water. Offer a Wave = same ocean swell as app launch
-    // (wave-swoosh.mp3) — not wave.mp3 (that stays on the Wave ceremony pulse).
+    // and Wave ceremony pulse (wave-swoosh.mp3).
     if (stage === "wave" || inboxDecision) void playWaveSwoosh();
     else void playRipple();
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);

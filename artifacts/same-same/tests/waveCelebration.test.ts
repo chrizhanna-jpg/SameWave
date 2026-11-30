@@ -18,14 +18,15 @@ test("Wave ceremony mounts the calm celebration overlay and light haptic", () =>
   assert.doesNotMatch(wave, /splashMarkHalo/);
 });
 
-test("Wave pulse plays ordinary wave.mp3, not synthesised swoosh", () => {
+test("Wave pulse plays the same launch ocean swell as LaunchSplash", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   const sound = readFileSync(path.join(root, "device/sound.ts"), "utf8");
-  assert.match(wave, /void playWave\(\)/);
-  // Ceremony call site must stay playWave — Match Offer a Wave uses swoosh.
-  assert.doesNotMatch(wave, /void playWaveSwoosh\(\)/);
-  assert.match(sound, /assets\/sounds\/wave\.mp3/);
-  assert.match(sound, /export async function playWave/);
+  const splash = readFileSync(path.join(root, "components/LaunchSplash.tsx"), "utf8");
+  assert.match(wave, /void playWaveSwoosh\(\)/);
+  assert.doesNotMatch(wave, /void playWave\(\)/);
+  assert.match(splash, /playWaveSwoosh\(\{\s*fromLaunch:\s*true\s*\}\)/);
+  assert.match(sound, /assets\/sounds\/wave-swoosh\.mp3/);
+  assert.match(sound, /export async function playWaveSwoosh/);
 });
 
 test("Wave splash wordmark uses full-colour glyph and blue/green outline", () => {
