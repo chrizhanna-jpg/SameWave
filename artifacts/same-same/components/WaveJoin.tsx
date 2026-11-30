@@ -48,6 +48,9 @@ interface PhotoSide {
   quiet?: boolean;
   /** Soft frame ready (blurIn) — Match Pass morph. */
   onSoftReady?: () => void;
+  /** Opacity 0 until onLoad — Ripples-received top must not flash a prior bitmap. */
+  holdUntilLoad?: boolean;
+  priority?: "low" | "normal" | "high";
 }
 
 function sideRecyclingKey(side: PhotoSide): string | null {
@@ -139,6 +142,7 @@ export function WaveJoin({
     blurRadius ||
       top.blurRadius ||
       top.blurIn ||
+      top.holdUntilLoad ||
       top.localSource != null ||
       top.ownPhotoId ||
       !top.uri,
@@ -252,6 +256,8 @@ export function WaveJoin({
             recyclingKey={sideRecyclingKey(top)}
             blurRadius={top.blurRadius ?? blurRadius}
             blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
+            holdUntilLoad={top.holdUntilLoad}
+            priority={top.priority}
             quiet={top.quiet}
             style={styles.photo}
             accessibilityLabel={top.accessibilityLabel}
@@ -265,6 +271,8 @@ export function WaveJoin({
               recyclingKey={sideRecyclingKey(top)}
               blurRadius={top.blurRadius ?? blurRadius}
               blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
+              holdUntilLoad={top.holdUntilLoad}
+              priority={top.priority}
               quiet={top.quiet}
               style={styles.photo}
               accessibilityLabel={top.accessibilityLabel}

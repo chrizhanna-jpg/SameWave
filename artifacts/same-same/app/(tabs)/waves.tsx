@@ -1,6 +1,7 @@
 import { Image, type ImageSource } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+// Image.prefetch used for Make a wave tops so they keep pace with bottoms.
 import {
   ActivityIndicator,
   Modal,
@@ -37,12 +38,14 @@ import {
 } from "@/core/testPhotos";
 import type { Offer, Wave } from "@/core/types";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
+import { inboxListTopUri } from "@/core/inboxTopPhoto";
 import {
   buildWavesCaught,
   waveCaughtLabel,
   type WaveCaughtItem,
 } from "@/core/waveCaught";
 import { traceWaveList } from "@/core/waveLoopTrace";
+import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { findWaveByPhotos } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
@@ -272,36 +275,55 @@ export default function WavesScreen() {
             {ripplesReceived.map((offer) => {
               const mySource = inboxOfferMyThumbSource(offer);
               const theirSource = inboxOfferTheirThumbSource(offer);
-              const myUri =
-                offer.myUri ??
-                (mySource && typeof mySource === "object" && "uri" in mySource
-                  ? (mySource.uri as string)
-                  : null);
+              // Server/network uri only for the top (yours) — never a local camera file.
+              const myUri = inboxListTopUri(offer);
               const theirUri =
                 offer.theirUri ??
                 (theirSource && typeof theirSource === "object" && "uri" in theirSource
                   ? (theirSource.uri as string)
                   : null);
+              // Bundled sample thumbs only when there is no network uri (preview fixtures).
+              const myBundled =
+                !myUri && mySource && !(typeof mySource === "object" && mySource && "uri" in mySource)
+                  ? mySource
+                  : null;
+              const theirBundled =
+                !theirUri &&
+                theirSource &&
+                !(typeof theirSource === "object" && theirSource && "uri" in theirSource)
+                  ? theirSource
+                  : null;
               const mine: Thumb = {
                 uri: myUri,
                 photoId: offer.myPhotoId,
-                bundled: !myUri ? mySource : null,
+                bundled: myBundled,
                 at: offer.createdAt,
               };
               const theirs: Thumb = {
                 uri: theirUri,
                 photoId: offer.theirPhotoId,
-                bundled: !theirUri ? theirSource : null,
+                bundled: theirBundled,
                 at: offer.createdAt,
               };
               const [top, bottom] = orderPair(mine, theirs);
+              traceWavePhoto("waves.makeAWave.top", {
+                waveId: offer.id,
+                minePhotoId: top.photoId,
+                uri: top.uri,
+                detail: `bundled=${Boolean(top.bundled)} capture=${Boolean(top.uri && /^(file|content):/i.test(top.uri))}`,
+                rejected: Boolean(top.uri && /^(file|content):/i.test(top.uri)),
+              });
+              if (myUri) void Image.prefetch(myUri);
+              if (theirUri) void Image.prefetch(theirUri);
               return (
                 <PairStackTile
                   key={offer.id}
+                  tileKey={offer.id}
                   top={top}
                   bottom={bottom}
                   onOpen={() => openOffer(offer)}
                   kindLabel="Make a wave"
+                  holdTopUntilLoad
                 />
               );
             })}
@@ -594,17 +616,25 @@ function PairThumb({
   bundled,
   label,
   size,
+  slotKey,
+  holdUntilLoad = false,
+  priority = "normal",
 }: {
   uri: string | null | undefined;
   photoId: string;
   bundled: ImageSource | null;
   label: string;
   size: number;
+  /** Remount the whole image when the offer/slot changes — no recycled bitmap. */
+  slotKey: string;
+  holdUntilLoad?: boolean;
+  priority?: "low" | "normal" | "high";
 }) {
   const thumbStyle = [styles.momentThumb, { width: size, height: size }];
   if (bundled) {
     return (
       <Image
+        key={slotKey}
         source={bundled}
         style={thumbStyle}
         contentFit="cover"
@@ -614,9 +644,12 @@ function PairThumb({
   }
   return (
     <Photo
+      key={slotKey}
       uri={uri ?? null}
       ownPhotoId={uri ? undefined : photoId}
-      recyclingKey={`${photoId}:${uri ?? ""}`}
+      recyclingKey={slotKey}
+      holdUntilLoad={holdUntilLoad}
+      priority={priority}
       quiet
       style={thumbStyle}
       accessibilityLabel={label}
@@ -630,13 +663,18 @@ function PairStackTile({
   bottom,
   onOpen,
   kindLabel,
+  tileKey,
+  holdTopUntilLoad = false,
 }: {
   top: Thumb;
   bottom: Thumb;
   onOpen: () => void;
   kindLabel?: string;
+  tileKey?: string;
+  holdTopUntilLoad?: boolean;
 }) {
   const size = React.useContext(PairTileSizeContext);
+  const id = tileKey ?? `${top.photoId}|${bottom.photoId}`;
   return (
     <Pressable
       onPress={onOpen}
@@ -652,6 +690,9 @@ function PairStackTile({
           bundled={top.bundled}
           label="Your photo"
           size={size}
+          slotKey={`${id}:top:${top.photoId}`}
+          holdUntilLoad={holdTopUntilLoad}
+          priority="high"
         />
         <PairThumb
           uri={bottom.uri}
@@ -659,6 +700,8 @@ function PairStackTile({
           bundled={bottom.bundled}
           label="Their photo"
           size={size}
+          slotKey={`${id}:bottom:${bottom.photoId}`}
+          priority="high"
         />
       </View>
     </Pressable>

@@ -1,4 +1,5 @@
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -51,6 +52,7 @@ import {
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
 import type { Candidate } from "@/core/types";
+import { resolveInboxTopPhoto } from "@/core/inboxTopPhoto";
 import { pinMineUriForRemember } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { findWaveByPhotos } from "@/core/waves";
@@ -191,8 +193,17 @@ export default function MatchScreen() {
     }, []),
   );
 
-  const ripple = ripples.find((r) => r.photoId === photoId) ?? ripples[0] ?? null;
-  const myPhotoId = inboxOffer?.myPhotoId ?? ripple?.photoId ?? photoId;
+  // When opening from Ripples received, route `photoId` is the offer's mine id.
+  // Never fall back to ripples[0] (latest camera) while the offer list hydrates —
+  // that painted the last capture on the top slot for ~1s (Chris 30 Nov).
+  const ripple =
+    ripples.find((r) => r.photoId === photoId) ??
+    (offerId ? null : ripples[0] ?? null);
+  // Prefer offer → route photoId. Do NOT prefer ripple?.photoId before route
+  // photoId when offerId is set (that selected the last camera).
+  const myPhotoId = offerId
+    ? (inboxOffer?.myPhotoId ?? (typeof photoId === "string" ? photoId : "") ?? "")
+    : (inboxOffer?.myPhotoId ?? ripple?.photoId ?? photoId);
 
   const [deck, setDeck] = useState<Candidate[]>([]);
   const [index, setIndex] = useState(0);
@@ -749,8 +760,6 @@ export default function MatchScreen() {
   const showActions = load === "ready" && !empty && !passOutgoing;
   // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOffer ? inboxOfferMyThumbSource(inboxOffer) : null;
-  const myLocalRipple =
-    ripples.find((r) => r.photoId === (inboxOffer?.myPhotoId ?? myPhotoId)) ?? null;
   const myThumbUri =
     myThumb && typeof myThumb === "object" && myThumb !== null && "uri" in myThumb
       ? String((myThumb as { uri: string }).uri)
@@ -759,15 +768,65 @@ export default function MatchScreen() {
     myThumb != null && (typeof myThumb === "number" || (typeof myThumb === "object" && !("uri" in myThumb)))
       ? myThumb
       : null;
-  // Inbox decisions must bind to the tapped offer's own photo, never the latest
-  // session ripple fallback (which can be a different recent capture).
-  const inboxSafeRippleUri = inboxDecision ? null : ripple?.localUri;
-  const myUri =
-    myLocalRipple?.localUri ??
-    inboxSafeRippleUri ??
-    inboxOffer?.myUri ??
-    myThumbUri ??
-    null;
+
+  const inboxTop = useMemo(
+    () =>
+      offerId
+        ? resolveInboxTopPhoto({
+            offerId,
+            offer: inboxOffer,
+            routePhotoId: typeof photoId === "string" ? photoId : null,
+            ripples,
+            thumbUri: myThumbUri,
+          })
+        : null,
+    [offerId, inboxOffer, photoId, ripples, myThumbUri],
+  );
+
+  const myUri = offerId
+    ? (inboxTop?.withhold ? null : (inboxTop?.uri ?? null))
+    : (ripples.find((r) => r.photoId === myPhotoId)?.localUri ??
+      ripple?.localUri ??
+      inboxOffer?.myUri ??
+      myThumbUri ??
+      null);
+
+  // Preview Metro: every top-slot decision for Ripples received.
+  if (offerId) {
+    traceWavePhoto("match.inboxTopRender", {
+      waveId: offerId,
+      minePhotoId: myPhotoId || null,
+      uri: myUri,
+      detail: `withhold=${inboxTop?.withhold ?? false} ${inboxTop?.detail ?? "n/a"} bundled=${Boolean(myBundled)}`,
+      rejected: Boolean(
+        myUri &&
+          /^(file|content):/i.test(myUri) &&
+          inboxTop?.detail !== "owned-local" &&
+          inboxTop?.detail !== "thumb",
+      ),
+    });
+  }
+
+  // Prefetch top + bottom together so the top is not slower than the bottom.
+  useEffect(() => {
+    if (!offerId || !inboxOffer) return;
+    const their = inboxOfferTheirThumbSource(inboxOffer);
+    const theirUri =
+      inboxOffer.theirUri ??
+      (their && typeof their === "object" && "uri" in their ? String(their.uri) : null);
+    if (myUri && /^(https?:|data:)/i.test(myUri)) void Image.prefetch(myUri);
+    if (theirUri && /^(https?:|data:)/i.test(theirUri)) void Image.prefetch(theirUri);
+    if (!myUri && myPhotoId) {
+      void backend.photoSource(myPhotoId).then((src) => {
+        if (src.uri) void Image.prefetch(src.uri);
+      });
+    }
+    if (!theirUri && inboxOffer.theirPhotoId) {
+      void backend.photoSource(inboxOffer.theirPhotoId).then((src) => {
+        if (src.uri) void Image.prefetch(src.uri);
+      });
+    }
+  }, [offerId, inboxOffer, myUri, myPhotoId, backend]);
 
   const bottomSideFor = (row: Candidate, opts: { holdBlur?: boolean; incoming?: boolean }) => {
     const sampleOrInbox = Boolean(row.uri && (isSample(row.id) || inboxDecision));
@@ -864,16 +923,29 @@ export default function MatchScreen() {
         style={styles.topicBanner}
       />
       <View style={styles.bleed} pointerEvents="none">
-        <WaveJoin
+          <WaveJoin
+          key={offerId ? `inbox-top:${offerId}:${myPhotoId}` : `match-top:${myPhotoId}`}
           width={width}
           height={height}
           top={{
             uri: myUri,
             localSource: myUri ? null : myBundled,
             // Only fetch over the network when nothing local/bundled is available.
-            ownPhotoId: myUri || myBundled ? undefined : myPhotoId || undefined,
-            recyclingKey: myPhotoId ? `match-mine:${myPhotoId}` : myUri,
+            // Withhold: no ownPhotoId either — neutral placeholder, never last camera.
+            ownPhotoId:
+              offerId && inboxTop?.withhold
+                ? undefined
+                : myUri || myBundled
+                  ? undefined
+                  : myPhotoId || undefined,
+            recyclingKey: offerId
+              ? `inbox-mine:${offerId}:${myPhotoId || "pending"}`
+              : myPhotoId
+                ? `match-mine:${myPhotoId}`
+                : myUri,
             quiet: true,
+            holdUntilLoad: Boolean(offerId),
+            priority: "high",
             accessibilityLabel: "Your photo",
           }}
           bottom={{

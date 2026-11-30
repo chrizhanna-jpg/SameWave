@@ -131,16 +131,16 @@ test("Wave ceremony remounts WaveJoin and binds top uri via resolveWaveMineDispl
   assert.match(waveScreen, /topMineUri/);
 });
 
-test("Photo uses photo-stable recyclingKey and pins file:// over https swap", () => {
+test("Photo remounts on uri change and can holdUntilLoad (no file:// pin)", () => {
   const photo = readFileSync(path.join(root, "components/Photo.tsx"), "utf8");
   assert.match(photo, /recyclingKey/);
   assert.match(photo, /sourceIdentity/);
   assert.match(photo, /recyclingKey=\{sourceIdentity\}/);
   assert.match(photo, /key=\{sourceIdentity\}/);
-  // file→https must not remount — pin on-device file, identity excludes live uri.
-  assert.match(photo, /pinnedFileRef/);
-  assert.match(photo, /\^\(file\|content\):/i);
-  assert.doesNotMatch(photo, /\$\{baseIdentity\}\|\$\{uri\}/);
+  assert.match(photo, /holdUntilLoad/);
+  // Pin approach abandoned for Ripples-received flash (Chris 30 Nov).
+  assert.doesNotMatch(photo, /pinnedFileRef/);
+  assert.match(photo, /\$\{baseIdentity\}\|\$\{uri\}/);
 });
 
 test("mergeWaves migrates protect across server id remap for the same pair", () => {

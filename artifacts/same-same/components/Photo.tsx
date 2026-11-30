@@ -39,6 +39,13 @@ interface Props {
    * failure both keep a quiet soft placeholder (blurred surface, no copy).
    */
   quiet?: boolean;
+  /**
+   * Hold opacity 0 until onLoad for this exact source (neutral placeholder only).
+   * Used for Ripples-received tops so a previous bitmap cannot flash.
+   */
+  holdUntilLoad?: boolean;
+  /** expo-image load priority — inbox tops use high so they keep up with bottom. */
+  priority?: "low" | "normal" | "high";
   /** Called when the image cannot be shown (broken local file / server 404). */
   onUnavailable?: () => void;
   /** Soft blur frame is on-screen (blurIn reveal) — Match Pass morph starts here. */
@@ -61,6 +68,8 @@ export function Photo({
   blurIn = false,
   blurInHoldMs = PHOTO_BLUR_IN_MS,
   quiet = false,
+  holdUntilLoad = false,
+  priority = "normal",
   onUnavailable,
   onSoftReady,
   style,
@@ -68,42 +77,30 @@ export function Photo({
 }: Props) {
   const { backend } = useAppState();
   /**
-   * Stable slot identity = photo id / recycling key only — never the live uri.
-   * Folding uri into the key remounted expo-image on every file://→https flip
-   * (Chris: top photo pop-in after first paint). Cross-photo recycling is still
-   * blocked because Match / Wave keys include the photoId.
+   * Identity includes the live uri so a source change remounts expo-image and
+   * clears any prior bitmap. Callers that must not flash a foreign capture must
+   * not pass that capture as `uri` (see resolveInboxTopPhoto) — pinning file://
+   * was abandoned for Ripples-received (Chris 30 Nov).
    */
-  const sourceIdentity =
+  const baseIdentity =
     recyclingKey ||
     ownPhotoId ||
     (typeof localSource === "number" ? `asset:${localSource}` : null) ||
     (localSource && typeof localSource === "object" && "uri" in localSource
       ? String((localSource as { uri?: string }).uri ?? "local")
       : null) ||
-    (typeof uri === "string" && uri.length > 0 ? uri : "photo");
-  /**
-   * Pin the first on-device file for this slot. Prefer it over a later network
-   * uri so the painted bitmap never swaps under a stable identity.
-   */
-  const pinnedFileRef = useRef<{ slot: string; uri: string } | null>(null);
-  if (pinnedFileRef.current && pinnedFileRef.current.slot !== sourceIdentity) {
-    pinnedFileRef.current = null;
-  }
-  if (typeof uri === "string" && /^(file|content):/i.test(uri)) {
-    if (!pinnedFileRef.current || pinnedFileRef.current.slot !== sourceIdentity) {
-      pinnedFileRef.current = { slot: sourceIdentity, uri };
-    }
-  }
-  const displayUri =
-    pinnedFileRef.current?.slot === sourceIdentity ? pinnedFileRef.current.uri : uri;
+    "photo";
+  const sourceIdentity =
+    typeof uri === "string" && uri.length > 0 ? `${baseIdentity}|${uri}` : baseIdentity;
+  const displayUri = uri;
 
   const [remote, setRemote] = useState<ExpoImageSource | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [useRemoteFallback, setUseRemoteFallback] = useState(false);
   const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : blurInHoldMs);
-  /** Hold opacity at 0 until onLoad fires with soft blur already set. */
-  const [revealed, setRevealed] = useState(!blurIn);
+  /** Hold opacity at 0 until onLoad (blurIn and/or holdUntilLoad). */
+  const [revealed, setRevealed] = useState(!(blurIn || holdUntilLoad));
   const sharpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Prevents onLoad → blurRadius change → onLoad loops that flicker soft↔sharp. */
   const sharpenArmed = useRef(false);
@@ -117,9 +114,9 @@ export function Photo({
   const identityRef = useRef(sourceIdentity);
   if (identityRef.current !== sourceIdentity) {
     identityRef.current = sourceIdentity;
-    if (blurIn) {
+    if (blurIn || holdUntilLoad) {
       if (revealed) setRevealed(false);
-      if (blurElapsed !== -1) setBlurElapsed(-1);
+      if (blurIn && blurElapsed !== -1) setBlurElapsed(-1);
     }
   }
 
@@ -134,13 +131,13 @@ export function Photo({
       clearTimeout(sharpenTimer.current);
       sharpenTimer.current = null;
     }
-    if (blurIn) {
-      setBlurElapsed(-1);
+    if (blurIn || holdUntilLoad) {
+      setBlurElapsed(blurIn ? -1 : blurInHoldMs);
       setRevealed(false);
     } else {
       setRevealed(true);
     }
-  }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn]);
+  }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn, holdUntilLoad, blurInHoldMs]);
 
   // Match Pass soft-reveals with a short holdMs, then settles the same uri onto
   // the default PHOTO_BLUR_IN_MS. Without this, blurElapsed stays at the short
@@ -204,9 +201,10 @@ export function Photo({
     : (blurRadius ?? 0);
 
   const beginSharpen = () => {
-    if (!blurIn) return;
+    if (!blurIn && !holdUntilLoad) return;
     // Reveal only once the soft frame is ready — never show sharp first.
     setRevealed(true);
+    if (!blurIn) return;
     if (!softReadyNotified.current) {
       softReadyNotified.current = true;
       onSoftReadyRef.current?.();
@@ -223,11 +221,8 @@ export function Photo({
   };
 
   const markFailed = () => {
-    // Pinned local file gone → clear the pin and try the live / remote uri once.
+    // Local file gone → try the server once when we have an id.
     if (displayUri && !useRemoteFallback && ownPhotoId) {
-      if (pinnedFileRef.current?.slot === sourceIdentity) {
-        pinnedFileRef.current = null;
-      }
       setUseRemoteFallback(true);
       setAttempt(0);
       setFailed(false);
@@ -255,8 +250,8 @@ export function Photo({
           source={source}
           style={[
             StyleSheet.absoluteFill,
-            // Hold invisible until soft blur is on the loaded bitmap.
-            { opacity: blurIn && !revealed ? 0 : 1 },
+            // Hold invisible until soft blur / holdUntilLoad onLoad.
+            { opacity: (blurIn || holdUntilLoad) && !revealed ? 0 : 1 },
             // expo-image blurRadius is a no-op on web; CSS filter keeps soft→sharp visible in previews.
             Platform.OS === "web" && effectiveBlur > 0
               ? ({ filter: `blur(${Math.min(effectiveBlur, 24)}px)` } as ImageStyle)
@@ -272,6 +267,7 @@ export function Photo({
           // No fade on reveal or on soft→sharp — Chris wants snap, not soft↔sharp flicker.
           transition={0}
           cachePolicy="memory-disk"
+          priority={priority}
           // Native: clear previous bitmap when this identity changes (Match Pass /
           // Wave ceremony / list tiles) so the last photo cannot flash.
           recyclingKey={sourceIdentity}

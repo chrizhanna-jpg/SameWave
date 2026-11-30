@@ -148,30 +148,20 @@ test("(1) Waves tab wires focus → syncNow and AppState stamps remember", () =>
   assert.match(app, /mergeIncomingWaves/);
 });
 
-test("(2) top photo identity stable across file→https; pin keeps file", () => {
+test("(2) inbox top never uses last-camera; Photo holdUntilLoad + uri identity", () => {
   const photo = readFileSync(path.join(root, "components/Photo.tsx"), "utf8");
-  assert.match(photo, /pinnedFileRef/);
-  assert.doesNotMatch(photo, /\$\{baseIdentity\}\|\$\{uri\}/);
-  const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(waveScreen, /recyclingKey:\s*`wave-mine:\$\{wave\.id\}:\$\{wave\.mine\.photoId\}`/);
-  assert.doesNotMatch(waveScreen, /wave-mine:.*topMineUri/);
-
-  const fileUri = "file:///cache/mine.jpg";
-  const httpsUri = "https://cdn/mine.jpg";
-  const base = "wave-mine:w1:photo1";
-  const oldBefore: string = `${base}|${fileUri}`;
-  const oldAfter: string = `${base}|${httpsUri}`;
-  const oldWouldRemount = oldBefore !== oldAfter;
-  const newStable = true; // photo-stable identity ignores uri
-  assert.ok(oldWouldRemount);
-  assert.ok(newStable);
-  assert.equal(preferWaveUri(fileUri, httpsUri), fileUri);
+  assert.match(photo, /holdUntilLoad/);
+  assert.doesNotMatch(photo, /pinnedFileRef/);
+  assert.match(photo, /\$\{baseIdentity\}\|\$\{uri\}/);
+  const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  assert.match(match, /resolveInboxTopPhoto/);
+  assert.match(match, /holdUntilLoad:\s*Boolean\(offerId\)/);
+  assert.equal(preferWaveUri("file:///a.jpg", "https://cdn/a.jpg"), "file:///a.jpg");
   traceWavePhoto("overnight.photoIdentity", {
     waveId: "w1",
     minePhotoId: "photo1",
-    uri: fileUri,
-    detail: `oldRemount=${oldWouldRemount} stable=${newStable} prefer=${preferWaveUri(fileUri, httpsUri)}`,
-    rejected: oldWouldRemount && !newStable,
+    uri: "file:///owned.jpg",
+    detail: "inbox resolve uses owned-local only for matching photoId",
   });
 });
 
