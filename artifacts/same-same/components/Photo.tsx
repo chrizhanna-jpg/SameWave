@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View, type ImageStyle, type StyleProp } from "rea
 
 import { Txt } from "@/components/Txt";
 import { PHOTO_BLUR_IN_MS, PHOTO_BLUR_IN_RADIUS, blurInRadiusAt } from "@/core/photoBlurIn";
+import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
 import { useAppState } from "@/state/AppState";
 import { colors } from "@/theme";
 
@@ -112,6 +113,7 @@ export function Photo({
   /** Hold opacity at 0 until onLoad (blurIn and/or holdUntilLoad). */
   const [revealed, setRevealed] = useState(!(blurIn || holdUntilLoad));
   const sharpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Prevents onLoad → blurRadius change → onLoad loops that flicker soft↔sharp. */
   const sharpenArmed = useRef(false);
   const unavailableNotified = useRef(false);
@@ -119,12 +121,13 @@ export function Photo({
   const onSoftReadyRef = useRef(onSoftReady);
   onSoftReadyRef.current = onSoftReady;
   const holdMs = Math.max(0, blurInHoldMs);
+  const holding = blurIn || holdUntilLoad;
   // Reset reveal in the same render as a source identity change so expo-image
   // cannot paint the previous bitmap for one frame at opacity 1.
   const identityRef = useRef(sourceIdentity);
   if (identityRef.current !== sourceIdentity) {
     identityRef.current = sourceIdentity;
-    if (blurIn || holdUntilLoad) {
+    if (holding) {
       if (revealed) setRevealed(false);
       if (blurIn && blurElapsed !== -1) setBlurElapsed(-1);
     }
@@ -141,13 +144,17 @@ export function Photo({
       clearTimeout(sharpenTimer.current);
       sharpenTimer.current = null;
     }
-    if (blurIn || holdUntilLoad) {
+    if (holdRevealTimer.current) {
+      clearTimeout(holdRevealTimer.current);
+      holdRevealTimer.current = null;
+    }
+    if (holding) {
       setBlurElapsed(blurIn ? -1 : blurInHoldMs);
       setRevealed(false);
     } else {
       setRevealed(true);
     }
-  }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn, holdUntilLoad, blurInHoldMs]);
+  }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn, holdUntilLoad, blurInHoldMs, holding]);
 
   // Match Pass soft-reveals with a short holdMs, then settles the same uri onto
   // the default PHOTO_BLUR_IN_MS. Without this, blurElapsed stays at the short
@@ -165,6 +172,7 @@ export function Photo({
   useEffect(() => {
     return () => {
       if (sharpenTimer.current) clearTimeout(sharpenTimer.current);
+      if (holdRevealTimer.current) clearTimeout(holdRevealTimer.current);
     };
   }, []);
 
@@ -211,7 +219,11 @@ export function Photo({
     : (blurRadius ?? 0);
 
   const beginSharpen = () => {
-    if (!blurIn && !holdUntilLoad) return;
+    if (!holding) return;
+    if (holdRevealTimer.current) {
+      clearTimeout(holdRevealTimer.current);
+      holdRevealTimer.current = null;
+    }
     // Reveal only once the soft frame is ready — never show sharp first.
     setRevealed(true);
     if (!blurIn) return;
@@ -230,8 +242,42 @@ export function Photo({
     }, holdMs);
   };
 
+  // Safety: if onLoad never fires (cache / MaskedView), force-reveal after timeout.
+  useEffect(() => {
+    if (!holding || revealed || !source || failed) {
+      if (holdRevealTimer.current) {
+        clearTimeout(holdRevealTimer.current);
+        holdRevealTimer.current = null;
+      }
+      return;
+    }
+    if (holdRevealTimer.current) clearTimeout(holdRevealTimer.current);
+    const started = Date.now();
+    holdRevealTimer.current = setTimeout(() => {
+      holdRevealTimer.current = null;
+      if (
+        shouldForceRevealHold({
+          holding: true,
+          revealed: false,
+          elapsedMs: Date.now() - started,
+          timeoutMs: PHOTO_HOLD_REVEAL_MS,
+        })
+      ) {
+        beginSharpen();
+      }
+    }, PHOTO_HOLD_REVEAL_MS);
+    return () => {
+      if (holdRevealTimer.current) {
+        clearTimeout(holdRevealTimer.current);
+        holdRevealTimer.current = null;
+      }
+    };
+    // beginSharpen closes over latest blurIn/hold state; identity change resets revealed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holding, revealed, source, failed, sourceIdentity]);
+
   const markFailed = () => {
-    // Local file gone → try the server once when we have an id.
+    // Local / uri gone → try the server once when we have an id.
     if (displayUri && !useRemoteFallback && ownPhotoId) {
       setUseRemoteFallback(true);
       setAttempt(0);
@@ -243,7 +289,9 @@ export function Photo({
       setAttempt(1);
       return;
     }
+    // Final failure: still clear the hold so Match never stays black forever.
     setFailed(true);
+    setRevealed(true);
   };
 
   // Waiting on remote fetch is not a failure — never flash "Unavailable".
@@ -289,6 +337,7 @@ export function Photo({
           recyclingKey={sourceIdentity}
           accessibilityLabel={accessibilityLabel}
           onLoad={beginSharpen}
+          onLoadEnd={beginSharpen}
           onError={markFailed}
         />
       ) : showLabel ? (

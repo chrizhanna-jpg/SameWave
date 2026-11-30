@@ -338,6 +338,29 @@ function bundledThumbAt(index: number): ImageSource | null {
   return bundledThumb(entry.load, entry.fallback);
 }
 
+/**
+ * Bundled JPEG require() for a `test_sample_NN` id — Match bottom localSource
+ * when the network/asset uri is missing (mirrors inbox thumb helpers).
+ */
+export function bundledSamplePhotoSource(photoId: string): ImageSource | null {
+  if (!testPhotosBuildEnabled()) return null;
+  const match = /^test_sample_(\d+)$/.exec(photoId);
+  if (!match) return null;
+  const idx = Number(match[1]) - 1;
+  if (!Number.isFinite(idx) || idx < 0) return null;
+  return bundledThumbAt(idx);
+}
+
+/** Prefer a require() ImageSource; ignore { uri } wrappers. */
+export function asBundledImageSource(
+  source: ImageSource | number | null | undefined,
+): ImageSource | number | null {
+  if (source == null) return null;
+  if (typeof source === "number") return source;
+  if (typeof source === "object" && source && !("uri" in source)) return source;
+  return null;
+}
+
 /** Bundled thumb for their side of the first preview inbox card. */
 export function previewOfferTheirThumbSource(): ImageSource | null {
   return bundledThumbAt(1);

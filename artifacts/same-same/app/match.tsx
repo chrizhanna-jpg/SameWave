@@ -36,6 +36,8 @@ import {
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
 import {
+  asBundledImageSource,
+  bundledSamplePhotoSource,
   findOfferIncludingPreview,
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
@@ -829,10 +831,22 @@ export default function MatchScreen() {
   }, [offerId, inboxOffer, myUri, myPhotoId, backend]);
 
   const bottomSideFor = (row: Candidate, opts: { holdBlur?: boolean; incoming?: boolean }) => {
-    const sampleOrInbox = Boolean(row.uri && (isSample(row.id) || inboxDecision));
+    const sampleRow = isSample(row.id);
+    const sampleOrInbox = sampleRow || inboxDecision;
+    // Bundled JPEG for sample/inbox their side — mirror top `myBundled` when no uri.
+    const theirBundled = inboxDecision && inboxOffer
+      ? asBundledImageSource(inboxOfferTheirThumbSource(inboxOffer))
+      : sampleRow
+        ? asBundledImageSource(bundledSamplePhotoSource(row.id))
+        : null;
+    const rowUri = row.uri && row.uri.length > 0 ? row.uri : null;
     const base = sampleOrInbox
       ? {
-          uri: row.uri as string,
+          uri: rowUri,
+          localSource: rowUri ? null : theirBundled,
+          // Live inbox without uri/bundled still fetches by id.
+          ownPhotoId:
+            !rowUri && !theirBundled && inboxDecision ? row.id : undefined,
           quiet: true as const,
           accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
         }
@@ -954,11 +968,15 @@ export default function MatchScreen() {
             ...bottomPhoto,
             quiet: true,
             canvas: "dark",
-            holdUntilLoad: true,
+            // No holdUntilLoad on bottom — blurIn + Photo reveal safety (onLoadEnd /
+            // 1.5s timeout). Dark canvas keeps the white-screen fix.
             priority: "high",
             recyclingKey:
               ("ownPhotoId" in bottomPhoto && bottomPhoto.ownPhotoId) ||
               ("uri" in bottomPhoto && bottomPhoto.uri) ||
+              ("localSource" in bottomPhoto && bottomPhoto.localSource
+                ? `local:${String(bottomPhoto.localSource)}`
+                : null) ||
               null,
           }}
           bottomOutgoing={

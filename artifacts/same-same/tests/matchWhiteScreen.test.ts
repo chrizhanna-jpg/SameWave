@@ -37,7 +37,11 @@ test("Match passes dark canvas to top and bottom sides", () => {
     (waveJoinCall.match(/canvas:\s*"dark"/g) ?? []).length >= 2,
     "top and bottom should both request dark canvas",
   );
-  assert.match(waveJoinCall, /holdUntilLoad:\s*true/);
+  // Top (inbox) may holdUntilLoad; bottom must not — Chris 30 Nov black forever.
+  assert.match(waveJoinCall, /holdUntilLoad:\s*Boolean\(offerId\)/);
+  assert.doesNotMatch(waveJoinCall, /holdUntilLoad:\s*true/);
+  assert.match(match, /bundledSamplePhotoSource|asBundledImageSource/);
+  assert.match(match, /localSource:\s*rowUri \? null : theirBundled/);
 });
 
 test("08edc50 inbox top flash fix remains (resolveInboxTopPhoto + withhold)", () => {
