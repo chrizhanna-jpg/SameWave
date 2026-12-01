@@ -10,8 +10,10 @@ import { fileURLToPath } from "node:url";
 
 import { buildWavesCaught } from "../core/waveCaught";
 import type { Offer, Wave } from "../core/types";
+import { isoOrNull, waveFromCard } from "../backend/http";
 import {
   compareNewestFirst,
+  earlierTimestamp,
   mergeWaves,
   sortOffers,
   sortWaves,
@@ -89,7 +91,7 @@ test("full order: newest left → mid → oldest right; undated just-made is lef
     ["remembered-only", "mid", "older"],
   );
 
-  // Remember-time beats old photo takenAt (just-made Wave must stay leftmost).
+  // Remember-time only fills missing formedAt (just-made before sync).
   const oldCapture = wave("old-capture", null, "2020-01-01T00:00:00.000Z");
   const rememberedFresh = new Map<string, number>([
     ["old-capture", Date.parse("2026-11-30T22:00:00.000Z")],
@@ -103,6 +105,17 @@ test("full order: newest left → mid → oldest right; undated just-made is lef
     sortWaves([older, oldCapture, mid]).map((w) => w.id),
     ["mid", "older", "old-capture"],
   );
+
+  // Catch/formed time wins over a later client remember "now" on merge.
+  assert.equal(
+    earlierTimestamp("2026-11-20T00:00:00.000Z", "2026-11-30T23:00:00.000Z"),
+    "2026-11-20T00:00:00.000Z",
+  );
+  const withClientNow = upsertWave(
+    [wave("caught", "2026-11-20T12:00:00.000Z")],
+    wave("caught", "2026-11-30T23:59:00.000Z"),
+  );
+  assert.equal(withClientNow[0]!.formedAt, "2026-11-20T12:00:00.000Z");
 
   const merged = mergeWaves(
     [older],
@@ -149,17 +162,22 @@ test("buildWavesCaught preserves newest-first caller order for the horizontal st
 test("Waves strips use sort helpers and PairRow is not inverted", () => {
   const wavesSrc = readFileSync(path.join(root, "core/waves.ts"), "utf8");
   assert.match(wavesSrc, /Missing timestamps count as newest/);
-  assert.match(wavesSrc, /laterTimestamp/);
-  assert.match(wavesSrc, /Remember-time must beat takenAt/);
+  assert.match(wavesSrc, /earlierTimestamp/);
+  assert.match(wavesSrc, /when the Wave was caught\/formed/);
 
   const screen = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   assert.match(screen, /sortOffers\(/);
-  // Do not re-sort Waves caught without remember-times (AppState already sorted).
-  assert.doesNotMatch(screen, /import \{[^}]*\bsortWaves\b/);
-  assert.doesNotMatch(screen, /\bsortWaves\s*\(/);
+  assert.match(screen, /\bsortWaves\s*\(/);
+  assert.match(screen, /\[waves-caught-order\]/);
   assert.match(screen, /scrollAnchor/);
   assert.match(screen, /snapNewestLeft/);
-  assert.match(screen, /scrollTo\(\{\s*x:\s*0/);
+  assert.match(screen, /lastSnappedAnchorRef/);
+  assert.match(screen, /pendingSnapRef/);
+  // Must not snap on every content-size / layout refresh (Chris scroll flick).
+  assert.doesNotMatch(
+    screen,
+    /onContentSizeChange=\{\(w\) => \{\s*contentW\.current = w;\s*snapNewestLeft\(\)/,
+  );
   assert.match(screen, /horizontal/);
   assert.doesNotMatch(screen, /\binverted=\{/);
   assert.doesNotMatch(screen, /flexDirection:\s*["']row-reverse["']/);
@@ -167,4 +185,76 @@ test("Waves strips use sort helpers and PairRow is not inverted", () => {
   const caught = readFileSync(path.join(root, "core/waveCaught.ts"), "utf8");
   assert.match(caught, /Preserve caller order/);
   assert.doesNotMatch(caught, /sortNewestFirst\(items/);
+});
+
+test("echoes/mine mutualAt maps to formedAt and sorts newest-caught left", () => {
+  const card = (id: string, mutualAt: string, createdAt: string) => ({
+    id,
+    mutualAt,
+    createdAt,
+    mine: {
+      id: `${id}-m`,
+      uri: `/api/photos/${id}-m/image`,
+      countryCode: "GB",
+      capturedAt: "2020-01-01T00:00:00.000Z",
+      createdAt: "2020-01-01T00:00:00.000Z",
+    },
+    theirs: {
+      id: `${id}-t`,
+      uri: `/api/photos/${id}-t/image`,
+      countryCode: "FR",
+      capturedAt: "2020-06-01T00:00:00.000Z",
+      createdAt: "2020-06-01T00:00:00.000Z",
+    },
+  });
+  const waves = [
+    waveFromCard(card("old", "2026-11-01T10:00:00.000Z", "2026-11-01T09:00:00.000Z")),
+    waveFromCard(card("new", "2026-11-28T10:00:00.000Z", "2026-11-28T09:00:00.000Z")),
+    waveFromCard(card("mid", "2026-11-15T10:00:00.000Z", "2026-11-15T09:00:00.000Z")),
+  ].filter((w): w is NonNullable<typeof w> => w != null);
+
+  assert.deepEqual(
+    waves.map((w) => w.formedAt),
+    [
+      "2026-11-01T10:00:00.000Z",
+      "2026-11-28T10:00:00.000Z",
+      "2026-11-15T10:00:00.000Z",
+    ],
+  );
+  // Old photo capture times must not reorder — formedAt/mutualAt wins.
+  assert.deepEqual(
+    sortWaves(waves).map((w) => w.id),
+    ["new", "mid", "old"],
+  );
+  assert.deepEqual(
+    buildWavesCaught({ waves: sortWaves(waves) }).map((i) => i.id),
+    ["new", "mid", "old"],
+  );
+});
+
+test("same-minute Waves order by full ms timestamp; equal ms uses id tiebreak", () => {
+  // Postgres timestamp(6) without zone — client keeps millisecond precision.
+  assert.equal(
+    isoOrNull("2026-11-28 10:00:00.123456"),
+    "2026-11-28T10:00:00.123Z",
+  );
+  assert.equal(
+    isoOrNull(new Date("2026-11-28T10:00:00.987Z")),
+    "2026-11-28T10:00:00.987Z",
+  );
+
+  const a = wave("a", "2026-11-28T10:00:00.100Z");
+  const b = wave("b", "2026-11-28T10:00:00.900Z");
+  const c = wave("c", "2026-11-28T10:00:00.900Z");
+  assert.deepEqual(
+    sortWaves([a, c, b]).map((w) => w.id),
+    ["b", "c", "a"],
+  );
+  // Identical ms → lexicographic id (deterministic).
+  assert.ok(
+    compareNewestFirst(
+      { at: "2026-11-28T10:00:00.900Z", id: "b" },
+      { at: "2026-11-28T10:00:00.900Z", id: "c" },
+    ) < 0,
+  );
 });

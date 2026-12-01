@@ -194,10 +194,22 @@ export default function AccountScreen() {
   return (
     <Screen scroll scene={sceneFor.account}>
       <Header />
+      {/*
+        Preview-only Sample photos toggle sits at the top of Account whenever
+        EXPO_PUBLIC_TEST_PHOTOS=1 — never nested under Notifications (that row
+        can be easy to miss / feel absent in Expo Go where remote push is off).
+        Metro stubs the row to null in production / EAS preview APKs.
+      */}
+      {samplesAvailable ? (
+        <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
+          <Txt variant="title">Account</Txt>
+          <SamplePhotosAccountRow on={samplePhotos} setOn={setSamplePhotos} />
+        </Frost>
+      ) : null}
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
-        <Txt variant="title">Account</Txt>
+        {samplesAvailable ? null : <Txt variant="title">Account</Txt>}
 
-        <Txt variant="heading" style={styles.sectionFirst}>
+        <Txt variant="heading" style={samplesAvailable ? styles.sectionFirstTight : styles.sectionFirst}>
           Your Ripples
         </Txt>
         {history.length === 0 ? (
@@ -358,7 +370,6 @@ export default function AccountScreen() {
           />
         </View>
 
-        {samplesAvailable ? <SamplePhotosAccountRow on={samplePhotos} setOn={setSamplePhotos} /> : null}
         {__DEV__ || samplesAvailable ? <LocationDiagAccountRow /> : null}
 
         {/* Expo Go cannot receive remote push — local schedule tests tap → reveal. */}
@@ -472,6 +483,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   sectionFirst: { marginTop: space.lg },
+  sectionFirstTight: { marginTop: space.md },
   section: { marginTop: space.xl },
   empty: { marginTop: space.md },
   pairList: { marginTop: space.md, gap: space.sm },

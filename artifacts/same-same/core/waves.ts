@@ -11,9 +11,9 @@ function time(value: string | null | undefined): number | null {
 
 /**
  * Newest-first compare for Waves tab strips (and merge).
- * Missing timestamps count as newest (just-made / optimistic rows) so they
- * land on the FAR LEFT; dated rows then older → OLDEST on the FAR RIGHT.
- * Equal times break ties on `id` for stable sync order.
+ * Uses full `Date.parse` millisecond precision (same-minute Waves still order
+ * by seconds/ms). Missing timestamps count as newest (just-made) → FAR LEFT;
+ * dated rows then older → OLDEST on the FAR RIGHT. Equal ms → stable `id` tiebreak.
  */
 export function compareNewestFirst(
   a: { at: string | null | undefined; id: string },
@@ -28,6 +28,7 @@ export function compareNewestFirst(
   if (ta == null) return -1;
   if (tb == null) return 1;
   if (tb !== ta) return tb - ta;
+  // Deterministic when caught in the same millisecond.
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
@@ -41,7 +42,7 @@ export function sortNewestFirst<T extends { id: string }>(
   );
 }
 
-/** Prefer the later ISO timestamp (keeps just-remembered "now" over a stale mutualAt). */
+/** Prefer the later ISO timestamp (legacy helper; strip order uses catch time). */
 export function laterTimestamp(
   a: string | null | undefined,
   b: string | null | undefined,
@@ -52,6 +53,22 @@ export function laterTimestamp(
   if (ta == null) return b ?? null;
   if (tb == null) return a ?? null;
   return ta >= tb ? (a as string) : (b as string);
+}
+
+/**
+ * Prefer the earlier ISO stamp. Wave catch order must use mutual/formed time,
+ * not a later client "now" from rememberWave that would scramble the strip.
+ */
+export function earlierTimestamp(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null {
+  const ta = time(a);
+  const tb = time(b);
+  if (ta == null && tb == null) return a ?? b ?? null;
+  if (ta == null) return b ?? null;
+  if (tb == null) return a ?? null;
+  return ta <= tb ? (a as string) : (b as string);
 }
 
 /**
@@ -137,9 +154,8 @@ export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
   const next: Wave = prior
     ? {
         id: wave.id,
-        // Keep the later stamp so a just-remembered "now" is not replaced by an
-        // older server mutualAt / null on the same photo pair.
-        formedAt: laterTimestamp(wave.formedAt, prior.formedAt),
+        // Catch time = earlier of local/server stamps (mutualAt beats client "now").
+        formedAt: earlierTimestamp(wave.formedAt, prior.formedAt),
         mine: mergeWaveSide(prior.mine, wave.mine),
         theirs: mergeWaveSide(prior.theirs, wave.theirs),
       }
@@ -212,7 +228,8 @@ export function mergeWaves(
     }
     byId.set(wave.id, {
       id: wave.id,
-      formedAt: laterTimestamp(wave.formedAt, prior?.formedAt),
+      // Remote mutualAt / createdAt wins over a later local remember "now".
+      formedAt: earlierTimestamp(wave.formedAt, prior?.formedAt),
       mine: mergeWaveSide(prior?.mine, wave.mine),
       theirs: mergeWaveSide(prior?.theirs, wave.theirs),
     });
@@ -267,9 +284,10 @@ export function mergeWaves(
 }
 
 /**
- * Newest first (left) → oldest last (right).
- * Order: formedAt → remember-time → photo takenAt (last resort only).
- * Remember-time must beat takenAt so a new Wave with an old capture stays left.
+ * Newest first (left) → oldest last (right) by when the Wave was caught/formed.
+ * Primary key: formedAt (server mutualAt / echo createdAt). Remember-time only
+ * fills a missing formedAt (just-made before sync). Photo takenAt last resort —
+ * never above formedAt, so old EXIF cannot reorder caught Waves.
  */
 export function sortWaves(
   waves: readonly Wave[],

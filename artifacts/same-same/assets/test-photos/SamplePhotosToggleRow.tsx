@@ -4,12 +4,13 @@ import { StyleSheet, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Txt } from "@/components/Txt";
 import { writeSamplePhotosToggle } from "@/core/testPhotos";
-import { space } from "@/theme";
+import { colors, space } from "@/theme";
 
 /**
  * Account row for preview-only sample photos (Match + Ripples received).
  * Lives under `assets/test-photos/` so Metro swaps it for a null stub when
  * EXPO_PUBLIC_TEST_PHOTOS is off — keeping the label out of production.
+ * Rendered near the top of Account (own card), not under Notifications.
  */
 export function SamplePhotosToggleRow({
   on,
@@ -24,6 +25,7 @@ export function SamplePhotosToggleRow({
       accessibilityLabel="Sample photos (preview only)"
       accessibilityRole="switch"
       accessibilityState={{ checked: on }}
+      testID="sample-photos-toggle"
     >
       <View style={styles.fill}>
         <Txt>Sample photos (preview only)</Txt>
@@ -52,6 +54,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.md,
     marginTop: space.md,
+    paddingVertical: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
   },
   fill: { flex: 1 },
 });

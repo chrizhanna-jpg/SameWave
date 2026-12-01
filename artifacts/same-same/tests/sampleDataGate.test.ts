@@ -186,6 +186,16 @@ test("Account Sample photos row is preview-only and never in release stub", () =
   assert.match(account, /SamplePhotosToggleRow/);
   assert.match(account, /EXPO_PUBLIC_TEST_PHOTOS/);
   assert.match(account, /samplesAvailable/);
+  // Own top card — not nested under the Notifications row / push prefs.
+  const sampleIdx = account.indexOf("<SamplePhotosAccountRow");
+  const notifRowIdx = account.indexOf(">\n              Notifications\n");
+  assert.ok(sampleIdx > 0, "Sample photos row must render on Account");
+  assert.ok(notifRowIdx > 0, "Notifications row still present later on Account");
+  assert.ok(
+    sampleIdx < notifRowIdx,
+    "Sample photos must appear before Notifications so Expo Go still shows it",
+  );
+  assert.match(account, /never nested under Notifications/);
 
   const stub = readFileSync(
     path.join(root, "assets/test-photos/stub.disabled.js"),

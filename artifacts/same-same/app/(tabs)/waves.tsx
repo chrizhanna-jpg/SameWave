@@ -46,7 +46,7 @@ import {
 } from "@/core/waveCaught";
 import { traceWaveList } from "@/core/waveLoopTrace";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
-import { findWaveByPhotos, sortOffers } from "@/core/waves";
+import { findWaveByPhotos, sortOffers, sortWaves } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, layout, radius, space } from "@/theme";
@@ -170,16 +170,29 @@ export default function WavesScreen() {
     return padOffersForUiShot(pendingOffers);
   }, [pendingOffers]);
 
-  // `waves` from AppState is already newest-first (with remember-times). Do not
-  // re-sort here without remember-times — that used photo takenAt and put
-  // just-made Waves on the right.
+  // Strip order = when each Wave was caught/formed (mutualAt → formedAt), newest left.
+  // Re-sort here so a remember-"now" stamp cannot leave AppState order wrong.
   const mutualWaves = useMemo(() => {
-    return withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData });
+    return sortWaves(
+      withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
+    );
   }, [waves, useSampleData]);
 
   const caughtItems = useMemo(() => {
     return buildWavesCaught({ waves: mutualWaves });
   }, [mutualWaves]);
+
+  // Preview / Chris verify: log catch timestamps and final left→right order.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return;
+    if (caughtItems.length === 0) return;
+    const rows = caughtItems.map((item, index) => ({
+      index,
+      id: item.id,
+      at: item.at,
+    }));
+    console.log("[waves-caught-order]", JSON.stringify(rows));
+  }, [caughtItems]);
 
   const loadingRipples = !offersKnown && sync === "syncing";
   const loadingWaves = !wavesKnown && sync === "syncing";
@@ -569,7 +582,7 @@ function PairRow({
 }: {
   children: React.ReactNode;
   accessibilityLabel: string;
-  /** Newest tile id — when it changes, snap scroll to the FAR LEFT (not inverted). */
+  /** Newest tile id — snap left only when this id changes (new Wave) or first mount. */
   scrollAnchor?: string;
 }) {
   const [showHint, setShowHint] = useState(false);
@@ -580,6 +593,10 @@ function PairRow({
   const offsetX = useRef(0);
   // RN 0.88 ScrollView ref typings are awkward — keep a narrow scroll host.
   const scrollRef = useRef<{ scrollTo: (opts: { x?: number; y?: number; animated?: boolean }) => void } | null>(null);
+  /** Last anchor we snapped for — null until first mount snap. */
+  const lastSnappedAnchorRef = useRef<string | null>(null);
+  /** Pending snap if ScrollView ref was not ready when the anchor changed. */
+  const pendingSnapRef = useRef(false);
 
   const refreshHint = useCallback(() => {
     if (layoutW.current <= 0 || contentW.current <= 0) {
@@ -597,12 +614,21 @@ function PairRow({
 
   const snapNewestLeft = useCallback(() => {
     offsetX.current = 0;
-    scrollRef.current?.scrollTo({ x: 0, animated: false });
+    if (!scrollRef.current) {
+      pendingSnapRef.current = true;
+      return;
+    }
+    pendingSnapRef.current = false;
+    scrollRef.current.scrollTo({ x: 0, animated: false });
     refreshHint();
   }, [refreshHint]);
 
-  // Newest is children[0] on the left — keep the row pinned there after inserts.
+  // Snap only on first mount or when a genuinely new leftmost Wave appears —
+  // never on layout / content-size refresh (that flicked Chris back left while scrolling).
   useEffect(() => {
+    if (!scrollAnchor) return;
+    if (lastSnappedAnchorRef.current === scrollAnchor) return;
+    lastSnappedAnchorRef.current = scrollAnchor;
     snapNewestLeft();
   }, [scrollAnchor, snapNewestLeft]);
 
@@ -625,8 +651,8 @@ function PairRow({
             scrollRef.current = node
               ? { scrollTo: (opts) => node.scrollTo(opts) }
               : null;
-            // Ref can attach after the anchor effect — snap once the host exists.
-            if (node) snapNewestLeft();
+            // Only finish a pending new-wave / mount snap — never force on every ref churn.
+            if (node && pendingSnapRef.current) snapNewestLeft();
           }}
           horizontal
           // Not inverted / not row-reverse: children[0] is the left edge, so
@@ -639,11 +665,11 @@ function PairRow({
           scrollEventThrottle={16}
           onLayout={(event) => {
             layoutW.current = event.nativeEvent.layout.width;
-            snapNewestLeft();
+            refreshHint();
           }}
           onContentSizeChange={(w) => {
             contentW.current = w;
-            snapNewestLeft();
+            refreshHint();
           }}
           accessibilityLabel={accessibilityLabel}
         >

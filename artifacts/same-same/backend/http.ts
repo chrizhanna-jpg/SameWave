@@ -39,9 +39,21 @@ interface RequestOptions {
 
 type Json = Record<string, unknown>;
 
-function isoOrNull(value: unknown): string | null {
+/**
+ * Full instant → ISO-8601 with millisecond precision (JS Date limit).
+ * Postgres `timestamp(6)` may carry microseconds; we keep ms, never date-only.
+ */
+export function isoOrNull(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
-  const ms = value instanceof Date ? value.getTime() : Date.parse(String(value));
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? value.toISOString() : null;
+  }
+  const raw = String(value).trim();
+  // node-pg / JSON may send "2026-11-28 10:00:00.123456" (space, no zone).
+  const withT = raw.includes("T") ? raw : raw.replace(" ", "T");
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(withT);
+  const ms = Date.parse(hasZone ? withT : `${withT}Z`);
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
