@@ -1090,8 +1090,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
       const enriched: Wave = {
         ...wave,
-        // Anchor grace from "now" when the server omitted mutualAt.
-        formedAt: wave.formedAt ?? new Date().toISOString(),
+        // Never stamp catch time as wall-clock now for existing Waves —
+        // that pinned old Waves far left after open/remember. Grace keep
+        // uses rememberedWaveAtRef; strip order uses server formedAt only.
+        formedAt: wave.formedAt ?? null,
         mine: { ...wave.mine, uri: mineUri },
       };
       commit((current) => ({

@@ -12,8 +12,9 @@ function time(value: string | null | undefined): number | null {
 /**
  * Newest-first compare for Waves tab strips (and merge).
  * Uses full `Date.parse` millisecond precision (same-minute Waves still order
- * by seconds/ms). Missing timestamps count as newest (just-made) → FAR LEFT;
- * dated rows then older → OLDEST on the FAR RIGHT. Equal ms → stable `id` tiebreak.
+ * by seconds/ms). Missing timestamps count as OLDEST (far right) — never pin
+ * legacy undated Waves to the left. Just-caught rows always carry an explicit
+ * catch stamp from accept. Equal ms → stable `id` tiebreak.
  */
 export function compareNewestFirst(
   a: { at: string | null | undefined; id: string },
@@ -24,9 +25,9 @@ export function compareNewestFirst(
   if (ta == null && tb == null) {
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   }
-  // Null / missing → treat as newest (leftmost).
-  if (ta == null) return -1;
-  if (tb == null) return 1;
+  // Null / missing → oldest (far right). Never treat as newest.
+  if (ta == null) return 1;
+  if (tb == null) return -1;
   if (tb !== ta) return tb - ta;
   // Deterministic when caught in the same millisecond.
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -56,8 +57,7 @@ export function laterTimestamp(
 }
 
 /**
- * Prefer the earlier ISO stamp. Wave catch order must use mutual/formed time,
- * not a later client "now" from rememberWave that would scramble the strip.
+ * Prefer the earlier ISO stamp (legacy helper).
  */
 export function earlierTimestamp(
   a: string | null | undefined,
@@ -69,6 +69,20 @@ export function earlierTimestamp(
   if (ta == null) return b ?? null;
   if (tb == null) return a ?? null;
   return ta <= tb ? (a as string) : (b as string);
+}
+
+/**
+ * Catch time for merge/upsert.
+ * When both sides have a stamp, keep the earlier one so a client "now"
+ * (rememberWave / stale cache) cannot outrank the server's mutualAt/createdAt
+ * and pin old Waves on the far left. A stamp is kept alone when the other
+ * side is missing (optimistic catch-now before /echoes/mine returns).
+ */
+export function preferServerCatchTime(
+  preferred: string | null | undefined,
+  fallback: string | null | undefined,
+): string | null {
+  return earlierTimestamp(preferred, fallback);
 }
 
 /**
@@ -154,10 +168,8 @@ export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
   const next: Wave = prior
     ? {
         id: wave.id,
-        // Keep the later catch stamp. earlierTimestamp buried just-caught Waves
-        // when /echoes/mine fell back to echo.createdAt (offer time) because
-        // mutualAt was missing/null on the wire — optimistic "now" lost.
-        formedAt: laterTimestamp(wave.formedAt, prior.formedAt),
+        // Incoming (usually server / mine) wins over a prior client "now".
+        formedAt: preferServerCatchTime(wave.formedAt, prior.formedAt),
         mine: mergeWaveSide(prior.mine, wave.mine),
         theirs: mergeWaveSide(prior.theirs, wave.theirs),
       }
@@ -230,10 +242,8 @@ export function mergeWaves(
     }
     byId.set(wave.id, {
       id: wave.id,
-      // Prefer the later catch stamp so optimistic accept "now" is not buried
-      // by echo.createdAt when mutualAt is absent. rememberWave only fills
-      // null formedAt (never overwrites a real mutualAt with wall-clock now).
-      formedAt: laterTimestamp(wave.formedAt, prior?.formedAt),
+      // Remote mutualAt/createdAt always beats a local remember/"now" stamp.
+      formedAt: preferServerCatchTime(wave.formedAt, prior?.formedAt),
       mine: mergeWaveSide(prior?.mine, wave.mine),
       theirs: mergeWaveSide(prior?.theirs, wave.theirs),
     });
@@ -289,18 +299,18 @@ export function mergeWaves(
 
 /**
  * Newest first (left) → oldest last (right) by when the Wave was caught/formed.
- * Primary key: formedAt (server mutualAt / echo createdAt). Remember-time only
- * fills a missing formedAt (just-made before sync). Photo takenAt last resort —
- * never above formedAt, so old EXIF cannot reorder caught Waves.
+ * Primary key: formedAt (server mutualAt / echo createdAt). Remember-time is
+ * intentionally ignored for strip order — opening an old Wave used to stamp
+ * rememberedAt=now and pin it far left. Photo takenAt is last resort only.
+ * `rememberedAtById` is accepted for call-site compat but not used for sort.
  */
 export function sortWaves(
   waves: readonly Wave[],
-  rememberedAtById?: ReadonlyMap<string, number> | null,
+  _rememberedAtById?: ReadonlyMap<string, number> | null,
 ): Wave[] {
+  void _rememberedAtById;
   return sortNewestFirst(waves, (w) => {
     if (w.formedAt) return w.formedAt;
-    const remembered = rememberedAtById?.get(w.id);
-    if (remembered != null) return new Date(remembered).toISOString();
     return waveTakenAtFallback(w);
   });
 }

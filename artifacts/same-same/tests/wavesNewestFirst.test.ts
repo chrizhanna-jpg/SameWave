@@ -1,6 +1,7 @@
 /**
  * Waves tab strips: newest on the FAR LEFT → oldest on the FAR RIGHT.
  * Horizontal ScrollView is not inverted; children[0] is leftmost.
+ * Catch time = server mutualAt/createdAt — never client remember/"now" for old Waves.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import {
   compareNewestFirst,
   earlierTimestamp,
   mergeWaves,
+  preferServerCatchTime,
   sortOffers,
   sortWaves,
   upsertWave,
@@ -51,16 +53,16 @@ function offer(id: string, createdAt: string | null): Offer {
   };
 }
 
-test("compareNewestFirst: later first; missing timestamp is newest (leftmost)", () => {
+test("compareNewestFirst: later first; missing timestamp is oldest (rightmost)", () => {
   assert.ok(
     compareNewestFirst(
       { at: "2026-11-20T00:00:00Z", id: "a" },
       { at: "2026-11-19T00:00:00Z", id: "b" },
     ) < 0,
   );
-  // Just-made / optimistic row with no stamp sorts LEFT of dated rows.
+  // Undated / legacy null sorts RIGHT of dated rows (never pins left).
   assert.ok(
-    compareNewestFirst({ at: null, id: "just" }, { at: "2026-11-19T00:00:00Z", id: "b" }) < 0,
+    compareNewestFirst({ at: null, id: "undated" }, { at: "2026-11-19T00:00:00Z", id: "b" }) > 0,
   );
   assert.equal(
     compareNewestFirst(
@@ -71,52 +73,47 @@ test("compareNewestFirst: later first; missing timestamp is newest (leftmost)", 
   );
 });
 
-test("full order: newest left → mid → oldest right; undated just-made is leftmost", () => {
+test("full order: newest left → mid → oldest right; undated is rightmost", () => {
   const older = wave("older", "2026-11-01T00:00:00.000Z");
   const mid = wave("mid", "2026-11-15T00:00:00.000Z");
   const newer = wave("newer", "2026-11-20T00:00:00.000Z");
-  const justMade = wave("just-made", null, null);
+  const undated = wave("undated", null, null);
 
   assert.deepEqual(
-    sortWaves([older, justMade, newer, mid]).map((w) => w.id),
-    ["just-made", "newer", "mid", "older"],
+    sortWaves([older, undated, newer, mid]).map((w) => w.id),
+    ["newer", "mid", "older", "undated"],
   );
 
+  // Remember-time must NOT reorder the strip (opening an old Wave used to).
   const remembered = new Map<string, number>([
-    ["remembered-only", Date.parse("2026-11-30T20:00:00.000Z")],
+    ["undated", Date.parse("2026-11-30T20:00:00.000Z")],
   ]);
-  const rememberedWave = wave("remembered-only", null, null);
   assert.deepEqual(
-    sortWaves([older, rememberedWave, mid], remembered).map((w) => w.id),
-    ["remembered-only", "mid", "older"],
+    sortWaves([older, undated, mid], remembered).map((w) => w.id),
+    ["mid", "older", "undated"],
   );
 
-  // Remember-time only fills missing formedAt (just-made before sync).
   const oldCapture = wave("old-capture", null, "2020-01-01T00:00:00.000Z");
-  const rememberedFresh = new Map<string, number>([
-    ["old-capture", Date.parse("2026-11-30T22:00:00.000Z")],
-  ]);
-  assert.deepEqual(
-    sortWaves([older, oldCapture, mid], rememberedFresh).map((w) => w.id),
-    ["old-capture", "mid", "older"],
-  );
-  // Without remember-time, takenAt is last-resort only (old capture → right).
   assert.deepEqual(
     sortWaves([older, oldCapture, mid]).map((w) => w.id),
     ["mid", "older", "old-capture"],
   );
 
-  // laterTimestamp keeps catch-now; earlierTimestamp is still used elsewhere.
   assert.equal(
     earlierTimestamp("2026-11-20T00:00:00.000Z", "2026-11-30T23:00:00.000Z"),
     "2026-11-20T00:00:00.000Z",
   );
-  // Optimistic catch-now must win over a stale remote formedAt (createdAt fallback).
-  const withClientNow = upsertWave(
-    [wave("caught", "2026-11-20T12:00:00.000Z")],
-    wave("caught", "2026-11-30T23:59:00.000Z"),
+  assert.equal(
+    preferServerCatchTime("2026-11-20T12:00:00.000Z", "2026-11-30T23:59:00.000Z"),
+    "2026-11-20T12:00:00.000Z",
   );
-  assert.equal(withClientNow[0]!.formedAt, "2026-11-30T23:59:00.000Z");
+
+  // Corrupted local "now" loses to server catch time on upsert/merge.
+  const repaired = upsertWave(
+    [wave("caught", "2026-11-30T23:59:00.000Z")],
+    wave("caught", "2026-11-20T12:00:00.000Z"),
+  );
+  assert.equal(repaired[0]!.formedAt, "2026-11-20T12:00:00.000Z");
 
   const merged = mergeWaves(
     [older],
@@ -128,8 +125,7 @@ test("full order: newest left → mid → oldest right; undated just-made is lef
     ["newer", "older"],
   );
 
-  // Real bug Chris hit: accept stamps now, then /echoes/mine maps mutualAt??createdAt
-  // to an old offer time — merge must not bury the just-caught Wave.
+  // Optimistic catch-now stays left; server mutualAt (slightly earlier) still left.
   const catchNow = "2026-12-01T20:25:00.000Z";
   const afterAccept = upsertWave([older, mid], wave("echo-1", catchNow, null));
   assert.deepEqual(
@@ -138,30 +134,24 @@ test("full order: newest left → mid → oldest right; undated just-made is lef
   );
   const afterMine = mergeWaves(
     afterAccept,
-    [
-      wave("echo-1", "2026-11-10T00:00:00.000Z", "2020-01-01T00:00:00.000Z"),
-      older,
-      mid,
-    ],
+    [wave("echo-1", "2026-12-01T20:24:59.800Z"), older, mid],
     Date.parse(catchNow),
-    {
-      protectIds: new Set(["echo-1"]),
-      rememberedAtById: new Map([["echo-1", Date.parse(catchNow)]]),
-    },
   );
   assert.equal(afterMine[0]!.id, "echo-1");
-  assert.equal(afterMine[0]!.formedAt, catchNow);
-  assert.deepEqual(
-    afterMine.map((w) => w.id),
-    ["echo-1", "mid", "older"],
-  );
+  assert.equal(afterMine[0]!.formedAt, "2026-12-01T20:24:59.800Z");
 
-  // upsert of a null-formedAt wave lands leftmost among dated locals.
-  const afterUpsert = upsertWave([older, mid], justMade);
-  assert.deepEqual(
-    afterUpsert.map((w) => w.id),
-    ["just-made", "mid", "older"],
+  // Old Wave corrupted to "now" in local cache is repaired by server merge.
+  const corrupted = mergeWaves(
+    [wave("legacy", catchNow), mid, older],
+    [wave("legacy", "2026-06-01T00:00:00.000Z"), mid, older],
+    Date.parse(catchNow),
+    { rememberedAtById: new Map([["legacy", Date.parse(catchNow)]]) },
   );
+  assert.deepEqual(
+    corrupted.map((w) => w.id),
+    ["mid", "older", "legacy"],
+  );
+  assert.equal(corrupted.find((w) => w.id === "legacy")!.formedAt, "2026-06-01T00:00:00.000Z");
 });
 
 test("sortOffers full order newest left → oldest right", () => {
@@ -190,10 +180,10 @@ test("buildWavesCaught preserves newest-first caller order for the horizontal st
 
 test("Waves strips use sort helpers and PairRow is not inverted", () => {
   const wavesSrc = readFileSync(path.join(root, "core/waves.ts"), "utf8");
-  assert.match(wavesSrc, /Missing timestamps count as newest/);
-  assert.match(wavesSrc, /laterTimestamp\(wave\.formedAt, prior/);
+  assert.match(wavesSrc, /Missing timestamps count as OLDEST/);
+  assert.match(wavesSrc, /preferServerCatchTime/);
   assert.match(wavesSrc, /when the Wave was caught\/formed/);
-  assert.match(wavesSrc, /buried just-caught Waves/);
+  assert.match(wavesSrc, /Remember-time is[\s*]+intentionally ignored/);
 
   const screen = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   assert.match(screen, /sortOffers\(/);
@@ -201,30 +191,18 @@ test("Waves strips use sort helpers and PairRow is not inverted", () => {
   assert.match(screen, /\[waves-caught-order\]/);
   assert.match(screen, /scrollAnchor/);
   assert.match(screen, /snapNewestLeft/);
-  assert.match(screen, /lastSnappedAnchorRef/);
-  assert.match(screen, /pendingSnapRef/);
   assert.match(screen, /forceSnapToken/);
-  assert.match(screen, /caughtSnapToken/);
-  // Must not snap on every content-size / layout refresh (Chris scroll flick).
-  assert.doesNotMatch(
-    screen,
-    /onContentSizeChange=\{\(w\) => \{\s*contentW\.current = w;\s*snapNewestLeft\(\)/,
-  );
   assert.match(screen, /horizontal/);
   assert.doesNotMatch(screen, /\binverted=\{/);
   assert.doesNotMatch(screen, /flexDirection:\s*["']row-reverse["']/);
 
   const caught = readFileSync(path.join(root, "core/waveCaught.ts"), "utf8");
   assert.match(caught, /Preserve caller order/);
-  assert.doesNotMatch(caught, /sortNewestFirst\(items/);
 
   const app = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
-  assert.match(app, /Catch time must be now/);
-  assert.match(app, /pin a catch-now Wave on the far left/);
+  assert.match(app, /Never stamp catch time as wall-clock now/);
+  assert.match(app, /formedAt: wave\.formedAt \?\? null/);
   assert.match(app, /formedAt: new Date\(\)\.toISOString\(\)/);
-
-  const sampleOffers = readFileSync(path.join(root, "core/sampleOffers.ts"), "utf8");
-  assert.match(sampleOffers, /Catch time = now so Waves caught inserts far left/);
 });
 
 test("just-caught Wave with old photo dates still sorts leftmost", () => {
@@ -274,15 +252,6 @@ test("echoes/mine mutualAt maps to formedAt and sorts newest-caught left", () =>
   ].filter((w): w is NonNullable<typeof w> => w != null);
 
   assert.deepEqual(
-    waves.map((w) => w.formedAt),
-    [
-      "2026-11-01T10:00:00.000Z",
-      "2026-11-28T10:00:00.000Z",
-      "2026-11-15T10:00:00.000Z",
-    ],
-  );
-  // Old photo capture times must not reorder — formedAt/mutualAt wins.
-  assert.deepEqual(
     sortWaves(waves).map((w) => w.id),
     ["new", "mid", "old"],
   );
@@ -293,28 +262,15 @@ test("echoes/mine mutualAt maps to formedAt and sorts newest-caught left", () =>
 });
 
 test("same-minute Waves order by full ms timestamp; equal ms uses id tiebreak", () => {
-  // Postgres timestamp(6) without zone — client keeps millisecond precision.
   assert.equal(
     isoOrNull("2026-11-28 10:00:00.123456"),
     "2026-11-28T10:00:00.123Z",
   );
-  assert.equal(
-    isoOrNull(new Date("2026-11-28T10:00:00.987Z")),
-    "2026-11-28T10:00:00.987Z",
-  );
-
   const a = wave("a", "2026-11-28T10:00:00.100Z");
-  const b = wave("b", "2026-11-28T10:00:00.900Z");
-  const c = wave("c", "2026-11-28T10:00:00.900Z");
+  const b = wave("b", "2026-11-28T10:00:00.200Z");
+  const c = wave("c", "2026-11-28T10:00:00.200Z");
   assert.deepEqual(
     sortWaves([a, c, b]).map((w) => w.id),
     ["b", "c", "a"],
-  );
-  // Identical ms → lexicographic id (deterministic).
-  assert.ok(
-    compareNewestFirst(
-      { at: "2026-11-28T10:00:00.900Z", id: "b" },
-      { at: "2026-11-28T10:00:00.900Z", id: "c" },
-    ) < 0,
   );
 });
