@@ -20,13 +20,13 @@ import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
 import { WaveCelebrationOverlay } from "@/components/WaveCelebrationOverlay";
 import { WaveKinshipCelebration } from "@/components/WaveKinshipCelebration";
+import { WaveKinshipDetails } from "@/components/WaveKinshipDetails";
 import { WaveJoin } from "@/components/WaveJoin";
 import { WavePhotoTraceOverlay } from "@/components/WavePhotoTraceOverlay";
 import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
-import { WaveSimilarityLine } from "@/components/WaveSimilarityLine";
 import type { WaveDetail } from "@/backend/types";
-import { describeGap, matchBonuses } from "@/core/bonuses";
+import { describeGap } from "@/core/bonuses";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
 import {
@@ -39,7 +39,12 @@ import {
   setWaveCeremonyMuted,
   subscribeWaveCeremonyMuted,
 } from "@/core/waveCeremonyMute";
-import { kinshipHapticStyle, waveKinship } from "@/core/waveKinship";
+import {
+  KINSHIP_SPLASH_HOLD_MS,
+  kinshipFactsLine,
+  kinshipHapticStyle,
+  waveKinship,
+} from "@/core/waveKinship";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
@@ -209,17 +214,6 @@ export default function WaveScreen() {
     router.replace("/(tabs)/waves");
   }, [fromTab, haltCeremonyAudio, router]);
 
-  const bonuses = useMemo(
-    () =>
-      wave
-        ? matchBonuses(
-            { takenAt: wave.mine.takenAt, countryCode: wave.mine.countryCode },
-            { takenAt: wave.theirs.takenAt, countryCode: wave.theirs.countryCode },
-          )
-        : null,
-    [wave],
-  );
-
   /** Time-primary splash kinship (same day → same planet is the top beat). */
   const kinship = useMemo(
     () =>
@@ -242,6 +236,20 @@ export default function WaveScreen() {
           })
         : { mine: null, theirs: null },
     [wave],
+  );
+
+  /** Persistent kinship facts under Discover (dates + countries). */
+  const kinshipFacts = useMemo(
+    () =>
+      wave
+        ? kinshipFactsLine({
+            mineTakenAt: wave.mine.takenAt,
+            theirsTakenAt: wave.theirs.takenAt,
+            mineCountryLabel: sheetCountries.mine,
+            theirsCountryLabel: sheetCountries.theirs,
+          })
+        : null,
+    [wave, sheetCountries.mine, sheetCountries.theirs],
   );
 
   const mineRipple = useMemo(
@@ -387,6 +395,12 @@ export default function WaveScreen() {
       return;
     }
 
+    // Snappy in/out; hold at full opacity so kinship headline is readable (~3–4s).
+    const splashInMs = Math.round(motion.waveSplash * 0.42);
+    const splashOutMs = Math.round(motion.waveSplash * 0.5);
+    const splashTotalMs = splashInMs + KINSHIP_SPLASH_HOLD_MS + splashOutMs;
+    const splashStartMs = Math.min(motion.waveBuildUp, 1600);
+
     const splashAt = setTimeout(() => {
       setPhase("splash");
       // Branded Wave splash = launch ocean swell (not chime.mp3 / wave.mp3).
@@ -404,18 +418,19 @@ export default function WaveScreen() {
       Animated.sequence([
         Animated.timing(splash, {
           toValue: 1,
-          duration: motion.waveSplash * 0.42,
+          duration: splashInMs,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: NATIVE_DRIVER,
         }),
+        Animated.delay(KINSHIP_SPLASH_HOLD_MS),
         Animated.timing(splash, {
           toValue: 0,
-          duration: motion.waveSplash * 0.68,
+          duration: splashOutMs,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: NATIVE_DRIVER,
         }),
       ]).start();
-    }, Math.min(motion.waveBuildUp, 1600));
+    }, splashStartMs);
 
     // After the splash swell: play top photo's song fully, then the other (no overlap).
     // playClip is single-active; onEnd advances the queue. Manual Discover play
@@ -481,7 +496,7 @@ export default function WaveScreen() {
         );
       };
       playAt(0);
-    }, Math.min(motion.waveBuildUp, 1600) + motion.waveSplash + 200);
+    }, splashStartMs + splashTotalMs + 200);
 
     const revealAt = setTimeout(() => {
       setPhase("reveal");
@@ -491,7 +506,7 @@ export default function WaveScreen() {
         easing: Easing.out(Easing.quad),
         useNativeDriver: NATIVE_DRIVER,
       }).start();
-    }, Math.min(motion.waveBuildUp, 1600) + motion.waveSplash);
+    }, splashStartMs + splashTotalMs);
 
     const headlineAt = setTimeout(() => {
       setPhase("done");
@@ -500,7 +515,7 @@ export default function WaveScreen() {
         duration: motion.fade,
         useNativeDriver: NATIVE_DRIVER,
       }).start();
-    }, Math.min(motion.waveBuildUp, 1600) + motion.waveSplash + motion.waveSharpen + motion.waveHeadlineDelay);
+    }, splashStartMs + splashTotalMs + motion.waveSharpen + motion.waveHeadlineDelay);
 
     timers.current = [splashAt, revealAt, headlineAt, musicAt];
     return () => {
@@ -734,7 +749,13 @@ export default function WaveScreen() {
                 accessibilityHint="Opens Wave details"
                 style={styles.discoverTap}
               >
-                <WaveSimilarityLine headline={bonuses?.headline} surface="photo" />
+                {kinship ? (
+                  <WaveKinshipDetails
+                    kinship={kinship}
+                    facts={kinshipFacts}
+                    surface="photo"
+                  />
+                ) : null}
                 <Scrim kind="light" style={styles.hint}>
                   <View style={styles.up}>
                     <Icon name="chevron" size={16} color={colors.textSecondary} />
@@ -769,11 +790,14 @@ export default function WaveScreen() {
           <Frost kind="card" style={styles.panelFrost} contentStyle={styles.panelInner}>
             <Pressable onPress={() => setDetails(false)}>
               <View style={styles.panelHandle} accessibilityLabel="Hide details" />
-              <WaveSimilarityLine
-                headline={bonuses?.headline}
-                surface="sheet"
-                style={styles.sheetHeadline}
-              />
+              {kinship ? (
+                <WaveKinshipDetails
+                  kinship={kinship}
+                  facts={kinshipFacts}
+                  surface="sheet"
+                  style={styles.sheetHeadline}
+                />
+              ) : null}
               <Side
                 label="You"
                 countryLabel={sheetCountries.mine}

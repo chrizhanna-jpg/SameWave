@@ -7,7 +7,11 @@
 import type { ImageSource } from "expo-image";
 
 import type { Offer, Wave } from "./types";
-import { peekSamplePhotosToggle, testPhotosBuildEnabled } from "./testPhotos";
+import {
+  peekSamplePhotosToggle,
+  shuffleList,
+  testPhotosBuildEnabled,
+} from "./testPhotos";
 import { sortOffers } from "./waves";
 
 const PREVIEW_OFFER_ID_PREFIX = "preview-inbox-offer-";
@@ -147,6 +151,11 @@ const knownPreviewSpecs = new Map<string, PreviewOfferSpec>(
   PREVIEW_OFFER_SPECS.map((s) => [s.id, s]),
 );
 let previewRefillGeneration = 0;
+/** Last resolved sample photo ids — refill must not lead with the same pair. */
+let lastPresentedMinePhotoId: string | null = null;
+let lastPresentedTheirPhotoId: string | null = null;
+/** Injected RNG for deterministic refill tests. */
+let previewRefillRandom: () => number = Math.random;
 
 export function peekPreviewOfferResolution(
   offerId?: string,
@@ -165,6 +174,11 @@ export function resolvePreviewOffer(
   if (!testPhotosBuildEnabled()) return;
   if (!isPreviewOfferId(offerId)) return;
   previewOfferVerdicts.set(offerId, verdict);
+  const spec = specFor(offerId);
+  if (spec) {
+    lastPresentedMinePhotoId = spec.minePhotoId;
+    lastPresentedTheirPhotoId = spec.theirPhotoId;
+  }
 }
 
 /** Test helper — reset between cases (and back to generation 0 templates). */
@@ -174,6 +188,46 @@ export function resetPreviewOfferResolution(): void {
   activePreviewSpecs = PREVIEW_OFFER_SPECS.map((s) => ({ ...s }));
   knownPreviewSpecs.clear();
   for (const s of PREVIEW_OFFER_SPECS) knownPreviewSpecs.set(s.id, s);
+  lastPresentedMinePhotoId = null;
+  lastPresentedTheirPhotoId = null;
+  previewRefillRandom = Math.random;
+}
+
+/** Test helper — deterministic shuffle for refill assertions. */
+export function setPreviewRefillRandom(random: () => number): void {
+  previewRefillRandom = random;
+}
+
+function specSharesLastPresented(spec: PreviewOfferSpec): boolean {
+  const mine = lastPresentedMinePhotoId;
+  const theirs = lastPresentedTheirPhotoId;
+  if (!mine && !theirs) return false;
+  return (
+    (mine != null &&
+      (spec.minePhotoId === mine || spec.theirPhotoId === mine)) ||
+    (theirs != null &&
+      (spec.minePhotoId === theirs || spec.theirPhotoId === theirs))
+  );
+}
+
+/** Shuffle then rotate so the lead offer does not reuse the last shown photos. */
+export function orderPreviewOfferSpecsForRefill(
+  templates: readonly PreviewOfferSpec[],
+  opts?: { random?: () => number },
+): PreviewOfferSpec[] {
+  const shuffled = shuffleList(
+    templates.map((s) => ({ ...s })),
+    opts?.random ?? previewRefillRandom,
+  );
+  if (shuffled.length > 1 && specSharesLastPresented(shuffled[0]!)) {
+    const swapAt = shuffled.findIndex((s) => !specSharesLastPresented(s));
+    if (swapAt > 0) {
+      const head = shuffled[0]!;
+      shuffled[0] = shuffled[swapAt]!;
+      shuffled[swapAt] = head;
+    }
+  }
+  return shuffled;
 }
 
 /** How many times the sample Ripple deck has been refilled this session. */
@@ -183,7 +237,8 @@ export function peekPreviewOfferRefillGeneration(): number {
 
 /**
  * When every active sample offer is accepted/dismissed, mint a new generation
- * with new ids + fresh createdAt, recycling the same JPEG indices/topics.
+ * with new ids + fresh createdAt. Shuffles the seven pairs and avoids leading
+ * with the last-shown photos so Ripples received never repeats consecutively.
  */
 function maybeRefillPreviewOffers(): void {
   if (!testPhotosBuildEnabled()) return;
@@ -193,12 +248,14 @@ function maybeRefillPreviewOffers(): void {
   previewRefillGeneration += 1;
   const gen = previewRefillGeneration;
   const now = Date.now();
-  activePreviewSpecs = PREVIEW_OFFER_SPECS.map((template, i) => {
+  const ordered = orderPreviewOfferSpecsForRefill(PREVIEW_OFFER_SPECS);
+  activePreviewSpecs = ordered.map((template, i) => {
     const baseWave = template.waveId.replace(/^test_wave_/, "");
     const spec: PreviewOfferSpec = {
       ...template,
       id: `${PREVIEW_OFFER_ID_PREFIX}r${gen}-${i + 1}`,
       waveId: `test_wave_r${gen}_${baseWave}`,
+      // Newest-first sort keeps this shuffled lead on the left of Make a wave.
       createdAt: new Date(now - i * 45_000).toISOString(),
     };
     knownPreviewSpecs.set(spec.id, spec);

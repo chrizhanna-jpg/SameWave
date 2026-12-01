@@ -11,16 +11,19 @@ import { fileURLToPath } from "node:url";
 import {
   findOfferIncludingPreview,
   isPreviewOfferId,
+  orderPreviewOfferSpecsForRefill,
   peekPreviewOfferRefillGeneration,
   PREVIEW_OFFER_SPECS,
   previewWaveAfterAccept,
   previewWaveIdForOffer,
   resetPreviewOfferResolution,
   resolvePreviewOffer,
+  setPreviewRefillRandom,
   stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "../core/sampleOffers";
 import {
+  orderSamplePool,
   testPhotosBuildEnabled,
   withOptionalSampleWaves,
   withOptionalTestPhotos,
@@ -214,11 +217,77 @@ test("preview sample offers refill with new ids when all are consumed", () => {
   assert.match(wave!.id, /^test_wave_r1_/);
 });
 
+test("preview refill shuffles and avoids last-shown sample photos", () => {
+  resetPreviewOfferResolution();
+  if (!samplesOn) return;
+  const first = withOptionalSampleOffers([], { useSampleData: true });
+  // Resolve oldest→newest so the last verdict is the leftmost (newest) pair.
+  for (let i = first.length - 1; i >= 0; i--) {
+    resolvePreviewOffer(first[i]!.id, "dismissed");
+  }
+  const blockedMine = first[0]!.myPhotoId;
+  const blockedTheirs = first[0]!.theirPhotoId;
+  // random=0 reverses via Fisher–Yates; without avoid, lead would be the old last
+  // template — still must not reuse the just-shown (newest) photos.
+  setPreviewRefillRandom(() => 0);
+  const refilled = withOptionalSampleOffers([], { useSampleData: true });
+  assert.equal(refilled.length, PREVIEW_OFFER_SPECS.length);
+  const lead = refilled[0]!;
+  assert.notEqual(lead.myPhotoId, blockedMine);
+  assert.notEqual(lead.theirPhotoId, blockedTheirs);
+  assert.notEqual(lead.myPhotoId, blockedTheirs);
+  assert.notEqual(lead.theirPhotoId, blockedMine);
+
+  resetPreviewOfferResolution();
+  const blocked = PREVIEW_OFFER_SPECS[0]!;
+  resolvePreviewOffer(blocked.id, "dismissed");
+  // random=0 keeps index 0 as the first pick before avoid-swap.
+  const ordered = orderPreviewOfferSpecsForRefill(PREVIEW_OFFER_SPECS, {
+    random: () => 0,
+  });
+  assert.notEqual(ordered[0]!.id, blocked.id);
+  assert.notEqual(ordered[0]!.minePhotoId, blocked.minePhotoId);
+  assert.notEqual(ordered[0]!.theirPhotoId, blocked.theirPhotoId);
+});
+
+test("used preview sample drops until the others are used (no early refill)", () => {
+  resetPreviewOfferResolution();
+  if (!samplesOn) return;
+  const seeded = withOptionalSampleOffers([], { useSampleData: true });
+  assert.equal(seeded.length, PREVIEW_OFFER_SPECS.length);
+  resolvePreviewOffer(seeded[0]!.id, "accepted");
+  const remaining = withOptionalSampleOffers([], { useSampleData: true });
+  assert.equal(remaining.length, PREVIEW_OFFER_SPECS.length - 1);
+  assert.equal(peekPreviewOfferRefillGeneration(), 0);
+  assert.ok(!remaining.some((o) => o.id === seeded[0]!.id));
+});
+
 test("preview Match samples recycle when every fixture was already excluded", () => {
   // Catalog pulls React Native — assert the recycle branch in source only.
   const testPhotos = readFileSync(path.join(root, "core/testPhotos.ts"), "utf8");
-  assert.match(testPhotos, /unused\.length > 0 \? unused : catalog/);
+  assert.match(testPhotos, /recycling/);
+  assert.match(testPhotos, /orderSamplePool/);
   assert.match(testPhotos, /never runs out of on-device fixtures/);
+  assert.match(testPhotos, /avoidPhotoId/);
+});
+
+test("orderSamplePool shuffles on recycle and never leads with avoidId", () => {
+  const pool = [
+    { id: "a" },
+    { id: "b" },
+    { id: "c" },
+  ];
+  // random → always swap with index 0 keeps "a" first unless we avoid it.
+  const led = orderSamplePool(pool, {
+    avoidId: "a",
+    shuffle: true,
+    random: () => 0,
+  });
+  assert.equal(led[0]!.id, "b");
+  assert.deepEqual(
+    led.map((r) => r.id).sort(),
+    ["a", "b", "c"],
+  );
 });
 
 test("preview forces sample photos on and Account has no Sample photos toggle", () => {

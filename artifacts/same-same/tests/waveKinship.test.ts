@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  formatKinshipDay,
   isoWeekKey,
+  KINSHIP_SPLASH_HOLD_MS,
+  kinshipFactsLine,
   kinshipHapticStyle,
   kinshipShowsBurst,
   localCalendarDay,
@@ -27,6 +30,24 @@ test("localCalendarDay prefers offset-local date over UTC", () => {
 test("isoWeekKey groups mid-June 2026 days together", () => {
   assert.equal(isoWeekKey("2026-06-15"), isoWeekKey("2026-06-18"));
   assert.notEqual(isoWeekKey("2026-06-15"), isoWeekKey("2026-06-28"));
+});
+
+test("kinship splash hold is long enough to read (~3–4s)", () => {
+  assert.ok(KINSHIP_SPLASH_HOLD_MS >= 3000);
+  assert.ok(KINSHIP_SPLASH_HOLD_MS <= 4000);
+});
+
+test("kinship facts format local days and country labels", () => {
+  assert.equal(formatKinshipDay("2026-11-20T14:30:00.000Z"), "20 Nov 2026");
+  assert.equal(
+    kinshipFactsLine({
+      mineTakenAt: "2026-11-20T14:30:00+01:00",
+      theirsTakenAt: "2026-11-20T18:00:00+01:00",
+      mineCountryLabel: "France",
+      theirsCountryLabel: "Germany",
+    }),
+    "20 Nov 2026 · France  ·  20 Nov 2026 · Germany",
+  );
 });
 
 test("same day always headlines same planet and outranks country-only flavour", () => {

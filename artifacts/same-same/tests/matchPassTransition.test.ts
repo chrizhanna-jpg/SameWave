@@ -39,6 +39,9 @@ test("Match Pass blurs current, keeps outgoing under incoming, never empty black
   const holdAt = onPass.indexOf("beginPassHold(current)");
   const advanceAt = onPass.indexOf("advance(current.id)");
   assert.ok(holdAt >= 0 && advanceAt > holdAt);
+  // Empty / error after Pass must clear “Finding another moment…”.
+  assert.match(match, /load === "empty" \|\| load === "error"/);
+  assert.match(match, /finishPassMorph\(\)/);
 });
 
 test("WaveJoin paints bottomOutgoing under the incoming bottom photo", () => {

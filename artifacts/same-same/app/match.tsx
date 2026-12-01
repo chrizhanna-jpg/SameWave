@@ -366,10 +366,12 @@ export default function MatchScreen() {
       }
       if (gen !== loadGen.current) return;
       const preferTopic = topic ?? ripple.theme ?? null;
+      const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
       const withSamples = withOptionalTestPhotos(ranked, {
         useSamplePhotos: samplesOn,
         excludeIds: [...excludeBase, ...seenRef.current],
         preferTopic,
+        avoidPhotoId: lastSeen,
       });
       setDeck(withSamples);
       setIndex(0);
@@ -378,10 +380,12 @@ export default function MatchScreen() {
       if (gen !== loadGen.current) return;
       // Even when the API fails, sample fixtures can still fill the deck.
       const preferTopic = ripple.topic ?? ripple.theme ?? null;
+      const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
       const samplesOnly = withOptionalTestPhotos([], {
         useSamplePhotos: samplesOn,
         excludeIds: [...excludeBase, ...seenRef.current],
         preferTopic,
+        avoidPhotoId: lastSeen,
       });
       if (samplesOnly.length > 0) {
         setDeck(samplesOnly);
@@ -458,59 +462,68 @@ export default function MatchScreen() {
         setBusy(true);
         const gen = ++loadGen.current;
         const samplesOn = useSamples === true;
-        try {
-          const emotion = ripple?.emotion ?? null;
-          const musicGenre = ripple?.vibe ?? null;
-          const rawTopic = ripple?.topic ?? ripple?.theme ?? null;
-          const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
-          const pageRows = await backend.findCandidates({
-            theme: topic ?? "",
-            tags: ripple?.tags ?? [],
-            subjects: ripple?.subjects ?? [],
-            emotion,
-            musicGenre,
-            voterPhotoId: myPhotoId || null,
-            limit: MATCH.pageSize,
-            excludeIds: [...excludeBase, ...seenRef.current].slice(-200),
-          });
-          const ranked = rankMatchCandidates(pageRows, { emotion, topic }, {
-            excludeIds: [...excludeBase, ...seenRef.current],
-            ownPhotoIds: ownIds,
-            countryCode,
-          });
-          const preferTopic = topic ?? ripple?.theme ?? null;
-          const more = withOptionalTestPhotos(ranked, {
-            useSamplePhotos: samplesOn,
-            excludeIds: [...excludeBase, ...seenRef.current],
-            preferTopic,
-          });
+        const preferTopic =
+          (isTopicSuggestion(ripple?.topic ?? null) ? null : ripple?.topic) ??
+          ripple?.theme ??
+          null;
+        // Preview: rotate samples immediately so Pass never waits on a hung API
+        // (and never re-leads with the card we just skipped).
+        const samplesOnly = withOptionalTestPhotos([], {
+          useSamplePhotos: samplesOn,
+          excludeIds: [...excludeBase, ...seenRef.current],
+          preferTopic,
+          avoidPhotoId: fromId,
+        });
+        const applyDeck = (more: Candidate[]) => {
           if (gen !== loadGen.current) return;
           if (more.length === 0) {
             setDeck([]);
             setIndex(0);
             setLoad("empty");
-          } else {
-            setDeck(more);
-            setIndex(0);
-            setLoad("ready");
+            finishPassMorph();
+            return;
           }
-        } catch {
-          if (gen !== loadGen.current) return;
-          const preferTopic = ripple?.topic ?? ripple?.theme ?? null;
-          const samplesOnly = withOptionalTestPhotos([], {
+          setDeck(more);
+          setIndex(0);
+          setLoad("ready");
+          // Recycled lead matched the outgoing id — release hold or Match spins.
+          if (more[0]?.id === fromId) finishPassMorph();
+        };
+        try {
+          const emotion = ripple?.emotion ?? null;
+          const musicGenre = ripple?.vibe ?? null;
+          const rawTopic = ripple?.topic ?? ripple?.theme ?? null;
+          const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
+          const FIND_MS = 2500;
+          const pageRows = await Promise.race([
+            backend.findCandidates({
+              theme: topic ?? "",
+              tags: ripple?.tags ?? [],
+              subjects: ripple?.subjects ?? [],
+              emotion,
+              musicGenre,
+              voterPhotoId: myPhotoId || null,
+              limit: MATCH.pageSize,
+              excludeIds: [...excludeBase, ...seenRef.current].slice(-200),
+            }),
+            new Promise<never>((_, reject) => {
+              setTimeout(() => reject(new Error("find-timeout")), FIND_MS);
+            }),
+          ]);
+          const ranked = rankMatchCandidates(pageRows, { emotion, topic }, {
+            excludeIds: [...excludeBase, ...seenRef.current],
+            ownPhotoIds: ownIds,
+            countryCode,
+          });
+          const more = withOptionalTestPhotos(ranked, {
             useSamplePhotos: samplesOn,
             excludeIds: [...excludeBase, ...seenRef.current],
-            preferTopic,
+            preferTopic: topic ?? ripple?.theme ?? null,
+            avoidPhotoId: fromId,
           });
-          if (samplesOnly.length > 0) {
-            setDeck(samplesOnly);
-            setIndex(0);
-            setLoad("ready");
-          } else {
-            setDeck([]);
-            setIndex(0);
-            setLoad("empty");
-          }
+          applyDeck(more.length > 0 ? more : samplesOnly);
+        } catch {
+          applyDeck(samplesOnly);
         } finally {
           setBusy(false);
         }
@@ -520,6 +533,7 @@ export default function MatchScreen() {
       backend,
       deck.length,
       excludeBase,
+      finishPassMorph,
       index,
       myPhotoId,
       ownIds,
@@ -898,6 +912,13 @@ export default function MatchScreen() {
     const timer = setTimeout(() => finishPassMorph(), 8_000);
     return () => clearTimeout(timer);
   }, [passOutgoing, candidate, finishPassMorph]);
+
+  // Empty / error after Pass must clear “Finding another moment…” — holdingSame
+  // with a null candidate never fires the soft-ready path above.
+  useEffect(() => {
+    if (!passOutgoing) return;
+    if (load === "empty" || load === "error") finishPassMorph();
+  }, [passOutgoing, load, finishPassMorph]);
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
       <View style={[styles.root, { paddingTop: insets.top + space.md }]}>

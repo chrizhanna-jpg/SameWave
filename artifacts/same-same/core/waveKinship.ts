@@ -163,3 +163,59 @@ export function kinshipHapticStyle(
   if (kinship.time === "week" || kinship.time === "month") return "Medium";
   return "Light";
 }
+
+/**
+ * Hold Wave splash wordmark + kinship copy after the reveal animation so the
+ * headline is readable. Fade-in/out stay snappy; tap-to-skip still jumps ahead.
+ */
+export const KINSHIP_SPLASH_HOLD_MS = 3500;
+
+const MONTH_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/** Local calendar day as `20 Nov 2026` — null when missing/invalid. */
+export function formatKinshipDay(iso: string | null | undefined): string | null {
+  const day = localCalendarDay(iso);
+  if (!day) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const date = Number(m[3]);
+  if (!month || month < 1 || month > 12) return null;
+  return `${date} ${MONTH_SHORT[month - 1]} ${year}`;
+}
+
+/**
+ * Quiet facts under Discover: dates and country names for each side.
+ * Example: `20 Nov 2026 · France  ·  20 Nov 2026 · Germany`
+ */
+export function kinshipFactsLine(input: {
+  mineTakenAt: string | null | undefined;
+  theirsTakenAt: string | null | undefined;
+  mineCountryLabel: string | null | undefined;
+  theirsCountryLabel: string | null | undefined;
+}): string | null {
+  const mineDay = formatKinshipDay(input.mineTakenAt);
+  const theirsDay = formatKinshipDay(input.theirsTakenAt);
+  const mineCountry = input.mineCountryLabel?.trim() || null;
+  const theirsCountry = input.theirsCountryLabel?.trim() || null;
+  const mineParts = [mineDay, mineCountry].filter(Boolean);
+  const theirsParts = [theirsDay, theirsCountry].filter(Boolean);
+  if (mineParts.length === 0 && theirsParts.length === 0) return null;
+  if (mineParts.length === 0) return theirsParts.join(" · ");
+  if (theirsParts.length === 0) return mineParts.join(" · ");
+  return `${mineParts.join(" · ")}  ·  ${theirsParts.join(" · ")}`;
+}

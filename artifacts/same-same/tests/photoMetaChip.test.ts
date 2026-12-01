@@ -40,7 +40,7 @@ test("Match compact PhotoMetaChip wraps up to two lines (no single-line ellipsis
 
 test("Wave Discover sheet shows similarity plus feeling/topic for both sides", () => {
   const waveSrc = readFileSync(join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(waveSrc, /WaveSimilarityLine/);
+  assert.match(waveSrc, /WaveKinshipDetails/);
   assert.match(waveSrc, /surface="sheet"/);
   assert.equal((waveSrc.match(/PhotoMetaChip/g) ?? []).length >= 1, true);
   assert.match(waveSrc, /emotion=\{/);

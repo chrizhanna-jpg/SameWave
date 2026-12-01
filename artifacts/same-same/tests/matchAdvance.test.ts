@@ -7,12 +7,18 @@ import {
   shouldAdvanceBottomAfterVote,
 } from "../core/matchAdvance";
 import {
+  orderSamplePool,
   preferTopicSamples,
   withOptionalTestPhotos,
   testPhotosBuildEnabled,
 } from "../core/testPhotos";
 import type { Candidate } from "../core/types";
 import { TEST_PHOTO_META } from "../assets/test-photos/fixtures";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 test("parseMatchStage defaults to ripple and accepts wave", () => {
   assert.equal(parseMatchStage(undefined), "ripple");
@@ -72,6 +78,27 @@ test("preferTopic leads with coffee then keeps the rest (never exclusive)", () =
   const mountains = preferTopicSamples(TEST_PHOTO_META, "mountains");
   assert.equal(mountains[0]?.theme, "mountains");
   assert.equal(mountains.length, TEST_PHOTO_META.length);
+});
+
+test("Match Pass end-of-deck clears finding hold on empty or same-id recycle", () => {
+  const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
+  assert.match(match, /avoidPhotoId:\s*fromId|avoidPhotoId:\s*lastSeen/);
+  assert.match(match, /finishPassMorph\(\)/);
+  assert.match(match, /find-timeout/);
+  assert.match(match, /load === "empty" \|\| load === "error"/);
+  assert.match(match, /more\[0\]\?\.id === fromId/);
+});
+
+test("orderSamplePool keeps unused order unless shuffle\+avoid", () => {
+  const pool = [{ id: "x" }, { id: "y" }];
+  assert.deepEqual(
+    orderSamplePool(pool, { shuffle: false }).map((r) => r.id),
+    ["x", "y"],
+  );
+  assert.equal(
+    orderSamplePool(pool, { avoidId: "x", shuffle: false })[0]!.id,
+    "y",
+  );
 });
 
 test("preview sample photos stay forced on even if write asks for Off", async () => {

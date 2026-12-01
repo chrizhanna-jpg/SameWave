@@ -6,13 +6,14 @@ import { test } from "node:test";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("WaveSimilarityLine is reused on chrome and Discover sheet", () => {
+test("WaveKinshipDetails is reused on chrome and Discover sheet", () => {
   const waveSrc = readFileSync(join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(waveSrc, /WaveSimilarityLine/);
+  assert.match(waveSrc, /WaveKinshipDetails/);
   assert.match(waveSrc, /surface="photo"/);
   assert.match(waveSrc, /surface="sheet"/);
-  // Still one shared component — not a duplicated Scrim+Txt headline block.
-  assert.equal((waveSrc.match(/WaveSimilarityLine/g) ?? []).length >= 2, true);
+  // Shared kinship readout under Discover — not the old bonuses one-liner.
+  assert.equal((waveSrc.match(/WaveKinshipDetails/g) ?? []).length >= 2, true);
+  assert.doesNotMatch(waveSrc, /WaveSimilarityLine/);
 });
 
 test("Match bottom photo uses blurIn, quiet placeholders, no spinner", () => {

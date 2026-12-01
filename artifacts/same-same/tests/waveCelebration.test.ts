@@ -89,11 +89,23 @@ test("Wave kinship celebration lives inside splash wordmark with scaled haptic",
   assert.match(wave, /<WaveSplashWordmark>/);
   assert.match(wave, /active=\{phase === "splash"/);
   assert.doesNotMatch(wave, /kinshipDismissed/);
+  assert.match(wave, /KINSHIP_SPLASH_HOLD_MS/);
+  assert.match(wave, /Animated\.delay\(KINSHIP_SPLASH_HOLD_MS\)/);
+  assert.match(wave, /WaveKinshipDetails/);
+  assert.match(wave, /kinshipFactsLine/);
   const kinshipUi = readFileSync(path.join(root, "components/WaveKinshipCelebration.tsx"), "utf8");
   assert.match(kinshipUi, /kinshipShowsBurst/);
   assert.match(kinshipUi, /logoWaveGreen/);
   assert.match(kinshipUi, /Easing\.out\(Easing\.back/);
   assert.doesNotMatch(kinshipUi, /playClip|playWaveSwoosh|AsyncStorage/);
+  // Celebration is Wave-splash only — never Match / Ripples received offer views.
+  const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  assert.doesNotMatch(match, /WaveKinshipCelebration|WaveKinshipDetails/);
+  const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
+  assert.doesNotMatch(waves, /WaveKinshipCelebration/);
+  // Sample Make-a-wave taps open Match — never short-circuit to Wave splash.
+  assert.match(waves, /Preview sample Ripples must open Match/);
+  assert.match(waves, /if \(!isPreviewOfferId\(offer\.id\)\)/);
 });
 
 test("no country names on Wave splash photos; Discover sheet keeps capture labels", () => {

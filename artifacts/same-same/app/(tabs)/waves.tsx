@@ -226,10 +226,15 @@ export default function WavesScreen() {
   };
 
   const openOffer = (offer: Offer) => {
-    const mutual = findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
-    if (mutual) {
-      openWave(mutual);
-      return;
+    // Preview sample Ripples must open Match (Offer a Wave / Pass) — never the
+    // Wave splash. Persisted Waves reuse fixture photo ids, so findWaveByPhotos
+    // would wrongly skip straight to kinship celebration on Make a wave taps.
+    if (!isPreviewOfferId(offer.id)) {
+      const mutual = findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
+      if (mutual) {
+        openWave(mutual);
+        return;
+      }
     }
     // UI_SHOTS pads list ids (`__padN`); Match must resolve the bare offer id.
     const offerId = stripUiShotOfferPad(offer.id);

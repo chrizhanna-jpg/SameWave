@@ -220,6 +220,9 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /withOptionalSampleOffers/);
   // Preview samples stay visible even when persisted Waves reuse fixture photo ids.
   assert.match(waves, /isPreviewOfferId\(offer\.id\)\)\s*return true/);
+  // Sample Make-a-wave taps open Match — never Wave splash via findWaveByPhotos.
+  assert.match(waves, /Preview sample Ripples must open Match/);
+  assert.match(waves, /if \(!isPreviewOfferId\(offer\.id\)\)/);
   // Calm canvas: tiled wave mark pattern (no photo scene); Frost panels kept for AA.
   assert.match(waves, /mark="wave"/);
   assert.match(waves, /scene="none"/);
