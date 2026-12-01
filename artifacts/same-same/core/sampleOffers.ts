@@ -13,10 +13,10 @@ import { sortOffers } from "./waves";
 const PREVIEW_OFFER_ID_PREFIX = "preview-inbox-offer-";
 
 /** @deprecated prefer previewWaveIdForOffer — first fixture still maps here. */
-export const PREVIEW_OFFER_WAVE_ID = "test_wave_same_minute";
+export const PREVIEW_OFFER_WAVE_ID = "test_wave_kinship_both";
 export const PREVIEW_OFFER_MY_PHOTO_ID = "test_sample_01";
-/** Their side of offer-1 — second mountains fixture (same topic as mine). */
-export const PREVIEW_OFFER_THEIR_PHOTO_ID = "test_sample_06";
+/** Their side of offer-1 — coffee fixture (same GB day as mountains). */
+export const PREVIEW_OFFER_THEIR_PHOTO_ID = "test_sample_02";
 
 type PreviewOfferResolution = "accepted" | "dismissed";
 
@@ -35,65 +35,71 @@ type PreviewOfferSpec = {
 };
 
 /**
- * Pending sample Ripples — each side a distinct JPEG; pairs share a topic so
- * a correct match is obvious when hand-testing. Five pairs → multiple Passes
- * at step 5 across a few walks. Bundled only; never POSTed.
+ * Seven pairs = all 14 fixtures once. Kinship tiers Chris can open via
+ * Match / Ripples received → Offer a Wave (local calendar day + continent table):
+ *  1) Same day, same country! (GB)
+ *  2) Same day, same continent (FR / DE)
+ *  3) Same week, same country (US)
+ *  4) Same month, same continent (IT / ES)
+ *  5) Same year, same planet (JP / GB)
+ *  6) Same week, same continent (NL / IE)
+ *  7) Same week, same planet (NL / JP)
  */
 export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}1`,
-    waveId: "test_wave_same_minute",
+    waveId: "test_wave_kinship_both",
     mineIdx: 0,
-    theirsIdx: 5,
+    theirsIdx: 1,
     minePhotoId: "test_sample_01",
-    theirPhotoId: "test_sample_06",
-    theirEmotion: "lonely",
-    theirTopic: "mountains",
-    theirCountryCode: "ES",
+    theirPhotoId: "test_sample_02",
+    theirEmotion: "joy",
+    theirTopic: "coffee",
+    theirCountryCode: "GB",
     createdAt: "2026-11-20T14:30:00.000Z",
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}2`,
-    waveId: "test_wave_beaches",
-    mineIdx: 6,
-    theirsIdx: 7,
-    minePhotoId: "test_sample_07",
-    theirPhotoId: "test_sample_08",
-    theirEmotion: "calm",
-    theirTopic: "beach",
-    theirCountryCode: "JP",
+    waveId: "test_wave_kinship_same_day",
+    mineIdx: 2,
+    theirsIdx: 3,
+    minePhotoId: "test_sample_03",
+    theirPhotoId: "test_sample_04",
+    theirEmotion: "gratitude",
+    theirTopic: "countryside",
+    theirCountryCode: "DE",
     createdAt: "2026-11-19T11:05:00.000Z",
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}3`,
-    waveId: "test_wave_weather",
-    mineIdx: 4,
-    theirsIdx: 12,
-    minePhotoId: "test_sample_05",
-    theirPhotoId: "test_sample_13",
-    theirEmotion: "calm",
-    theirTopic: "weather",
-    theirCountryCode: "IE",
+    waveId: "test_wave_kinship_week_country",
+    mineIdx: 6,
+    theirsIdx: 10,
+    minePhotoId: "test_sample_07",
+    theirPhotoId: "test_sample_11",
+    theirEmotion: "joy",
+    theirTopic: "pets",
+    theirCountryCode: "US",
     createdAt: "2026-11-18T18:20:00.000Z",
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}4`,
-    waveId: "test_wave_city_neon",
-    mineIdx: 9,
-    theirsIdx: 11,
-    minePhotoId: "test_sample_10",
-    theirPhotoId: "test_sample_12",
-    theirEmotion: "wonder",
-    theirTopic: "city",
-    theirCountryCode: "JP",
+    waveId: "test_wave_kinship_month_continent",
+    mineIdx: 4,
+    theirsIdx: 5,
+    minePhotoId: "test_sample_05",
+    theirPhotoId: "test_sample_06",
+    theirEmotion: "lonely",
+    theirTopic: "mountains",
+    theirCountryCode: "ES",
     createdAt: "2026-11-17T09:00:00.000Z",
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}5`,
-    waveId: "test_wave_food_market",
-    mineIdx: 8,
+    waveId: "test_wave_kinship_year_planet",
+    mineIdx: 7,
     theirsIdx: 13,
-    minePhotoId: "test_sample_09",
+    minePhotoId: "test_sample_08",
     theirPhotoId: "test_sample_14",
     theirEmotion: "gratitude",
     theirTopic: "dinner",
@@ -102,29 +108,28 @@ export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}6`,
-    waveId: "test_wave_forest_path",
-    mineIdx: 2,
-    theirsIdx: 3,
-    minePhotoId: "test_sample_03",
-    theirPhotoId: "test_sample_04",
-    theirEmotion: "wonder",
-    theirTopic: "walk",
-    theirCountryCode: "CA",
+    waveId: "test_wave_kinship_week_continent",
+    mineIdx: 8,
+    theirsIdx: 12,
+    minePhotoId: "test_sample_09",
+    theirPhotoId: "test_sample_13",
+    theirEmotion: "calm",
+    theirTopic: "weather",
+    theirCountryCode: "IE",
     createdAt: "2026-11-15T10:15:00.000Z",
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}7`,
-    waveId: "test_wave_dog_park",
-    mineIdx: 10,
-    theirsIdx: 1,
-    minePhotoId: "test_sample_11",
-    theirPhotoId: "test_sample_02",
-    theirEmotion: "joy",
-    theirTopic: "pets",
-    theirCountryCode: "US",
+    waveId: "test_wave_kinship_week_planet",
+    mineIdx: 9,
+    theirsIdx: 11,
+    minePhotoId: "test_sample_10",
+    theirPhotoId: "test_sample_12",
+    theirEmotion: "wonder",
+    theirTopic: "city",
+    theirCountryCode: "JP",
     createdAt: "2026-11-14T13:45:00.000Z",
   },
-  // Seven pairs = all 14 bundled fixtures, each JPEG once (uniqueness for flash tests).
 ];
 
 /** In-memory only — preview session; never persisted / never sent to API. */

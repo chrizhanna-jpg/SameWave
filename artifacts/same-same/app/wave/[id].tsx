@@ -19,6 +19,7 @@ import { RippleRings } from "@/components/RippleRings";
 import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
 import { WaveCelebrationOverlay } from "@/components/WaveCelebrationOverlay";
+import { WaveKinshipCelebration } from "@/components/WaveKinshipCelebration";
 import { WaveJoin } from "@/components/WaveJoin";
 import { WavePhotoTraceOverlay } from "@/components/WavePhotoTraceOverlay";
 import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
@@ -38,6 +39,7 @@ import {
   setWaveCeremonyMuted,
   subscribeWaveCeremonyMuted,
 } from "@/core/waveCeremonyMute";
+import { waveKinship } from "@/core/waveKinship";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
@@ -133,6 +135,7 @@ export default function WaveScreen() {
   const [detail, setDetail] = useState<WaveDetail | null>(null);
   const [playing, setPlaying] = useState<"mine" | "theirs" | null>(null);
   const [musicMuted, setMusicMuted] = useState(() => isWaveCeremonyMuted());
+  const [kinshipDismissed, setKinshipDismissed] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reportDone, setReportDone] = useState(false);
 
@@ -217,6 +220,22 @@ export default function WaveScreen() {
         : null,
     [wave],
   );
+
+  /** Same local calendar day and/or same country — layered celebration. */
+  const kinship = useMemo(
+    () =>
+      wave
+        ? waveKinship(
+            { takenAt: wave.mine.takenAt, countryCode: wave.mine.countryCode },
+            { takenAt: wave.theirs.takenAt, countryCode: wave.theirs.countryCode },
+          )
+        : null,
+    [wave],
+  );
+
+  useEffect(() => {
+    setKinshipDismissed(false);
+  }, [wave?.id]);
 
   /** Discover sheet only — never overlaid on splash photos (Chris 29 Nov ~18:16). */
   const sheetCountries = useMemo(
@@ -581,7 +600,16 @@ export default function WaveScreen() {
     }
   };
 
+  const kinshipVisible =
+    Boolean(kinship?.headline) &&
+    !kinshipDismissed &&
+    (phase === "splash" || phase === "reveal" || phase === "done");
+
   const onTapPhotos = () => {
+    if (kinshipVisible) {
+      setKinshipDismissed(true);
+      return;
+    }
     if (phase !== "done") {
       finish();
       showChrome();
@@ -629,6 +657,15 @@ export default function WaveScreen() {
           active={phase === "splash" || phase === "reveal"}
           reduced={reduced}
         />
+
+        {kinship ? (
+          <WaveKinshipCelebration
+            active={kinshipVisible}
+            reduced={reduced}
+            kinship={kinship}
+            onSkip={() => setKinshipDismissed(true)}
+          />
+        ) : null}
 
         <Animated.View
           pointerEvents="none"

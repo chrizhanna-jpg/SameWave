@@ -81,6 +81,19 @@ test("celebration overlay uses brand blues and respects reduced motion", () => {
   assert.match(overlay, /Understated/);
 });
 
+test("Wave screen layers kinship celebration with tap-to-skip and no new sound", () => {
+  const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(wave, /WaveKinshipCelebration/);
+  assert.match(wave, /waveKinship\(/);
+  assert.match(wave, /kinshipDismissed/);
+  assert.match(wave, /if \(kinshipVisible\)/);
+  const kinshipUi = readFileSync(path.join(root, "components/WaveKinshipCelebration.tsx"), "utf8");
+  assert.match(kinshipUi, /kinshipShowsBurst/);
+  assert.match(kinshipUi, /Tap to continue/);
+  assert.match(kinshipUi, /logoWaveGreen/);
+  assert.doesNotMatch(kinshipUi, /playClip|playWaveSwoosh|AsyncStorage/);
+});
+
 test("no country names on Wave splash photos; Discover sheet keeps capture labels", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(wave, /<WaveSplashWordmark\s*\/>/);

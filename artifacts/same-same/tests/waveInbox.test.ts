@@ -265,7 +265,8 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waveScreen, /Play |Stop|onPlay/);
   assert.match(waveScreen, /Discover|setDetails/);
   assert.match(waveScreen, /Hide details/);
-  assert.doesNotMatch(waveScreen, /Wave back|Dismiss|Offer a Wave/);
+  assert.doesNotMatch(waveScreen, /Wave back|label="Dismiss"|Offer a Wave/);
+  assert.doesNotMatch(waveScreen, /accessibilityLabel="Dismiss"/);
 
   const app = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
   assert.doesNotMatch(app, /offersToAccept\(/);
