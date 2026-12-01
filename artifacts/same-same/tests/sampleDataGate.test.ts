@@ -173,14 +173,14 @@ test("local match-back never calls the network path for preview offer ids", () =
   assert.doesNotMatch(previewBlock, /backend\.(accept|dismiss)Offer/);
 });
 
-test("Account Sample data row is preview-only and never in release stub", () => {
+test("Account Sample photos row is preview-only and never in release stub", () => {
   const toggle = readFileSync(
     path.join(root, "assets/test-photos/SamplePhotosToggleRow.tsx"),
     "utf8",
   );
-  assert.match(toggle, /Sample data/);
-  assert.match(toggle, /Ripples, Waves, and Match/);
-  assert.doesNotMatch(toggle, /Sample photos \(preview\)/);
+  assert.match(toggle, /Sample photos \(preview only\)/);
+  assert.match(toggle, /Match and Ripples received/);
+  assert.doesNotMatch(toggle, />\s*Sample data\s*</);
 
   const account = readFileSync(path.join(root, "app/account.tsx"), "utf8");
   assert.match(account, /SamplePhotosToggleRow/);

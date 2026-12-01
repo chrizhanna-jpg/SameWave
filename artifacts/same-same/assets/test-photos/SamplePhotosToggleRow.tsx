@@ -7,7 +7,7 @@ import { writeSamplePhotosToggle } from "@/core/testPhotos";
 import { space } from "@/theme";
 
 /**
- * Account row for preview-only Sample data (Ripples / Waves / Match).
+ * Account row for preview-only sample photos (Match + Ripples received).
  * Lives under `assets/test-photos/` so Metro swaps it for a null stub when
  * EXPO_PUBLIC_TEST_PHOTOS is off — keeping the label out of production.
  */
@@ -19,15 +19,18 @@ export function SamplePhotosToggleRow({
   setOn: (next: boolean) => void;
 }) {
   return (
-    <View style={styles.row}>
+    <View
+      style={styles.row}
+      accessibilityLabel="Sample photos (preview only)"
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+    >
       <View style={styles.fill}>
+        <Txt>Sample photos (preview only)</Txt>
         <Txt variant="quiet" tone="secondary">
-          Sample data
-        </Txt>
-        <Txt>
           {on
-            ? "On — Make a wave gets sample received ripples (local only, never the API)"
-            : "Off"}
+            ? "On — Match and Ripples received use local fixtures (never the API)"
+            : "Off — live API only"}
         </Txt>
       </View>
       <Button

@@ -1046,7 +1046,7 @@ export default function MatchScreen() {
                 </Txt>
                 {empty && testPhotosBuildEnabled() && useSamples === false ? (
                   <Txt center variant="quiet" tone="secondary" style={styles.emptyHint}>
-                    Turn on Sample data in Account to test
+                    Turn on Sample photos (preview only) in Account to test
                   </Txt>
                 ) : null}
                 {empty ? (

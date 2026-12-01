@@ -243,7 +243,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(match, /Offer a Wave/);
   assert.match(match, /Matches back to form a Wave/);
   assert.match(match, /previewWaveIdForOffer/);
-  assert.match(match, /Sample data/);
+  assert.match(match, /Sample photos \(preview only\)/);
   // Step 5 ✕: next pending ripple, else close to Waves.
   assert.match(match, /withOptionalSampleOffers/);
   assert.match(match, /Step 5/);
