@@ -15,6 +15,7 @@ import {
 import { TypeAheadList } from "@/components/TypeAheadList";
 import { Txt } from "@/components/Txt";
 import type { ScreenScroll } from "@/components/Screen";
+import { typeAheadListHeight } from "@/core/typeAheadFit";
 import { useTypeAheadFit } from "@/hooks/useTypeAheadFit";
 import { colors, font, radius, space, type } from "@/theme";
 
@@ -108,17 +109,25 @@ export function TypeAheadPicker({
   }, []);
 
   const trimmed = query.trim();
-  const active = !locked && !disabled && trimmed.length > 0 && (selected ? open : true);
-  const { maxRows } = useTypeAheadFit({
-    active,
+  // Field visible: open after tap-to-edit, or never collapsed when empty.
+  const fieldOpen = !locked && !disabled && (selected ? open : true);
+  // Feeling has no empty browse — only search once the person types. That also
+  // arms useTypeAheadFit when the keyboard is already up so the list scrolls
+  // above it (regression: fit ran on empty focus, then typing never re-measured).
+  const searching = fieldOpen && trimmed.length > 0;
+  const { maxRows, recompute } = useTypeAheadFit({
+    active: searching,
+    layoutKey: trimmed,
     scrollRef,
     fieldRef,
     scrollYRef,
   });
   const matches = useMemo(
-    () => (trimmed ? filter(trimmed, maxRows) : []),
-    [trimmed, maxRows, filter],
+    () => (searching ? filter(trimmed, maxRows) : []),
+    [trimmed, maxRows, filter, searching],
   );
+  const active = searching && matches.length > 0;
+  const listMaxHeight = typeAheadListHeight(maxRows);
 
   const collapse = () => {
     setOpen(false);
@@ -151,7 +160,11 @@ export function TypeAheadPicker({
       <Pressable
         onPress={() => {
           if (locked) return;
-          wantFocus.current = true;
+          // Opening the Feeling (or shared) dropdown must clear any other
+          // field's keyboard (Topic / Something else). Do not auto-focus the
+          // search box — that would bring the keyboard straight back.
+          Keyboard.dismiss();
+          wantFocus.current = false;
           setOpen(true);
           setQuery("");
         }}
@@ -179,7 +192,13 @@ export function TypeAheadPicker({
           inputRef.current = node;
         }}
         value={query}
-        onChangeText={setQuery}
+        onChangeText={(text) => {
+          setQuery(text);
+          // List may mount on this keystroke while the keyboard is already up.
+          if (text.trim().length > 0) {
+            setTimeout(() => recompute(), 80);
+          }
+        }}
         placeholder={placeholder}
         placeholderTextColor={colors.textQuiet}
         autoCorrect={false}
@@ -194,6 +213,8 @@ export function TypeAheadPicker({
             blurTimer.current = null;
           }
           onSearchFocusChange?.(true);
+          // Keyboard is rising — re-measure once matches exist / after show.
+          setTimeout(() => recompute(), 180);
         }}
         onBlur={() => {
           onSearchFocusChange?.(false);
@@ -209,6 +230,7 @@ export function TypeAheadPicker({
         <TypeAheadList
           items={matches}
           selectedId={value}
+          maxHeight={listMaxHeight}
           onPick={(id) => {
             if (blurTimer.current) {
               clearTimeout(blurTimer.current);

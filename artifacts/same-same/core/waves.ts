@@ -1,17 +1,323 @@
 /**
  * Which Waves are new to this person, and which they have already opened.
  */
-import type { Wave } from "./types";
+import type { Offer, Wave, WaveSide } from "./types";
 
-function time(value: string | null): number | null {
+function time(value: string | null | undefined): number | null {
   if (!value) return null;
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? ms : null;
 }
 
-/** Newest first. Waves with no date go last. */
-export function sortWaves(waves: readonly Wave[]): Wave[] {
-  return [...waves].sort((a, b) => (time(b.formedAt) ?? 0) - (time(a.formedAt) ?? 0));
+/**
+ * Newest-first compare for Waves tab strips (and merge).
+ * Uses full `Date.parse` millisecond precision (same-minute Waves still order
+ * by seconds/ms). Missing timestamps count as OLDEST (far right) — never pin
+ * legacy undated Waves to the left. Just-caught rows always carry an explicit
+ * catch stamp from accept. Equal ms → stable `id` tiebreak.
+ */
+export function compareNewestFirst(
+  a: { at: string | null | undefined; id: string },
+  b: { at: string | null | undefined; id: string },
+): number {
+  const ta = time(a.at);
+  const tb = time(b.at);
+  if (ta == null && tb == null) {
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  }
+  // Null / missing → oldest (far right). Never treat as newest.
+  if (ta == null) return 1;
+  if (tb == null) return -1;
+  if (tb !== ta) return tb - ta;
+  // Deterministic when caught in the same millisecond.
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Shared newest-first sort — Waves caught / Make a wave / mergeWaves. */
+export function sortNewestFirst<T extends { id: string }>(
+  items: readonly T[],
+  atOf: (item: T) => string | null | undefined,
+): T[] {
+  return [...items].sort((a, b) =>
+    compareNewestFirst({ at: atOf(a), id: a.id }, { at: atOf(b), id: b.id }),
+  );
+}
+
+/** Prefer the later ISO timestamp (legacy helper; strip order uses catch time). */
+export function laterTimestamp(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null {
+  const ta = time(a);
+  const tb = time(b);
+  if (ta == null && tb == null) return a ?? b ?? null;
+  if (ta == null) return b ?? null;
+  if (tb == null) return a ?? null;
+  return ta >= tb ? (a as string) : (b as string);
+}
+
+/**
+ * Prefer the earlier ISO stamp (legacy helper).
+ */
+export function earlierTimestamp(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null {
+  const ta = time(a);
+  const tb = time(b);
+  if (ta == null && tb == null) return a ?? b ?? null;
+  if (ta == null) return b ?? null;
+  if (tb == null) return a ?? null;
+  return ta <= tb ? (a as string) : (b as string);
+}
+
+/**
+ * Catch time for merge/upsert.
+ * When both sides have a stamp, keep the earlier one so a client "now"
+ * (rememberWave / stale cache) cannot outrank the server's mutualAt/createdAt
+ * and pin old Waves on the far left. A stamp is kept alone when the other
+ * side is missing (optimistic catch-now before /echoes/mine returns).
+ */
+export function preferServerCatchTime(
+  preferred: string | null | undefined,
+  fallback: string | null | undefined,
+): string | null {
+  return earlierTimestamp(preferred, fallback);
+}
+
+/**
+ * Best formation stamp for strip order / merge.
+ * Prefer formedAt (when the Wave was made). Do not prefer photo takenAt here —
+ * an old EXIF capture must not push a just-made Wave to the right; callers that
+ * have remember-time should pass it into sortWaves.
+ */
+export function waveCreatedAt(wave: Wave): string | null {
+  return wave.formedAt ?? null;
+}
+
+/** Legacy fallback when formedAt and remember-time are both missing. */
+export function waveTakenAtFallback(wave: Wave): string | null {
+  return wave.mine.takenAt ?? wave.theirs.takenAt ?? null;
+}
+
+/**
+ * How long a just-caught Wave may stay on-device when a sync response briefly
+ * omits it (server list lag after mutual offer/accept). After this, a missing
+ * Wave is treated as gone from the server.
+ */
+export const LOCAL_WAVE_GRACE_MS = 10 * 60 * 1000;
+
+/**
+ * After the user opens / views a Wave, keep it through stale listWaves() for
+ * much longer so "appear then vanish when I looked at it" cannot recur.
+ */
+export const PROTECTED_WAVE_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Stable key for the two photos in a Wave, order-independent. */
+export function wavePhotoPairKey(wave: Pick<Wave, "mine" | "theirs">): string {
+  const a = wave.mine.photoId;
+  const b = wave.theirs.photoId;
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+/** Prefer on-device file URIs over data/https so ceremony never flashes a stale network bitmap. */
+export function preferWaveUri(a: string | null | undefined, b: string | null | undefined): string | null {
+  const score = (u: string | null | undefined) => {
+    if (!u) return 0;
+    if (/^(file|content):/i.test(u)) return 3;
+    if (u.startsWith("data:")) return 2;
+    return 1;
+  };
+  return score(a) >= score(b) ? (a ?? null) : (b ?? null);
+}
+
+function mergeWaveSide(local: WaveSide | undefined, remote: WaveSide): WaveSide {
+  if (!local) return remote;
+  // Only keep a local file URI when it belongs to the same photo — never let a
+  // newly taken capture stick onto an unrelated Wave's mine/theirs slot.
+  const samePhoto = local.photoId === remote.photoId;
+  return {
+    ...remote,
+    uri: samePhoto ? preferWaveUri(local.uri, remote.uri) : remote.uri,
+    captureCountryCode: remote.captureCountryCode ?? local.captureCountryCode,
+    countrySource: remote.countrySource ?? local.countrySource,
+    countryCode: remote.countryCode ?? local.countryCode,
+    takenAt: remote.takenAt ?? local.takenAt,
+    lat: remote.lat ?? local.lat,
+    lng: remote.lng ?? local.lng,
+    theme: remote.theme ?? local.theme,
+    emotion: remote.emotion ?? local.emotion,
+  };
+}
+
+/**
+ * Insert or refresh one Wave without dropping the rest of the local list.
+ * Same photo-pair replaces the prior row (server id wins).
+ */
+export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
+  const pair = wavePhotoPairKey(wave);
+  let prior: Wave | undefined;
+  const rest: Wave[] = [];
+  for (const existing of waves) {
+    if (existing.id === wave.id || wavePhotoPairKey(existing) === pair) {
+      prior = prior ?? existing;
+      continue;
+    }
+    rest.push(existing);
+  }
+  const next: Wave = prior
+    ? {
+        id: wave.id,
+        // Incoming (usually server / mine) wins over a prior client "now".
+        formedAt: preferServerCatchTime(wave.formedAt, prior.formedAt),
+        mine: mergeWaveSide(prior.mine, wave.mine),
+        theirs: mergeWaveSide(prior.theirs, wave.theirs),
+      }
+    : wave;
+  return sortWaves([...rest, next]);
+}
+
+export type MergeWavesOptions = {
+  /**
+   * Wave ids the user has opened / we just remembered. Stale listWaves() must
+   * not drop these on view (Chris: appear in Waves caught then vanish when opened).
+   */
+  protectIds?: ReadonlySet<string>;
+  /** Optional remember timestamps (ms) — extends grace from rememberWave time. */
+  rememberedAtById?: ReadonlyMap<string, number>;
+  /**
+   * Photo-pair keys (order-independent) that must survive a shorter stale
+   * remote list even when the server id remapped before protectIds migrated.
+   */
+  protectPairKeys?: ReadonlySet<string>;
+  /** Fired when a local id is replaced by a remote id for the same photo pair. */
+  onIdRemap?: (fromId: string, toId: string) => void;
+};
+
+/**
+ * Merge a server Waves list into local state. Remote rows win identity; local
+ * file URIs and recently formed / viewed local-only rows are kept so a stale
+ * `listWaves()` cannot wipe a Wave that just appeared in Waves caught / map.
+ *
+ * Hard floor: never wholesale-replace with a shorter/older remote snapshot for
+ * just-made or protected Waves (Chris: Waves-caught row vanishes after make).
+ */
+export function mergeWaves(
+  local: readonly Wave[],
+  remote: readonly Wave[],
+  nowMs: number = Date.now(),
+  options?: MergeWavesOptions,
+): Wave[] {
+  const byId = new Map<string, Wave>();
+  const pairToId = new Map<string, string>();
+  const protectIds = new Set<string>(options?.protectIds ?? []);
+  const protectPairKeys = new Set<string>(options?.protectPairKeys ?? []);
+  const rememberedAt = options?.rememberedAtById;
+  const onIdRemap = options?.onIdRemap;
+
+  for (const wave of local) {
+    byId.set(wave.id, wave);
+    pairToId.set(wavePhotoPairKey(wave), wave.id);
+  }
+
+  const remoteIds = new Set<string>();
+  const remotePairs = new Set<string>();
+
+  for (const wave of remote) {
+    remoteIds.add(wave.id);
+    const pair = wavePhotoPairKey(wave);
+    remotePairs.add(pair);
+    const priorId = pairToId.get(pair);
+    const prior = byId.get(wave.id) ?? (priorId ? byId.get(priorId) : undefined);
+    if (priorId && priorId !== wave.id) {
+      byId.delete(priorId);
+      // Migrate protection onto the server id so the next stale sync cannot
+      // drop the remapped row (prior protectIds still named the local temp id).
+      if (protectIds.has(priorId)) {
+        protectIds.add(wave.id);
+        protectIds.delete(priorId);
+      }
+      protectPairKeys.add(pair);
+      onIdRemap?.(priorId, wave.id);
+    }
+    byId.set(wave.id, {
+      id: wave.id,
+      // Remote mutualAt/createdAt always beats a local remember/"now" stamp.
+      formedAt: preferServerCatchTime(wave.formedAt, prior?.formedAt),
+      mine: mergeWaveSide(prior?.mine, wave.mine),
+      theirs: mergeWaveSide(prior?.theirs, wave.theirs),
+    });
+    pairToId.set(pair, wave.id);
+  }
+
+  for (const [id, wave] of [...byId.entries()]) {
+    if (remoteIds.has(id) || remotePairs.has(wavePhotoPairKey(wave))) continue;
+    const pair = wavePhotoPairKey(wave);
+    const remembered = rememberedAt?.get(id);
+    const formed = time(wave.formedAt);
+    const anchor = remembered ?? formed ?? nowMs;
+    const age = nowMs - anchor;
+    const protectedKeep = protectIds.has(id) && age <= PROTECTED_WAVE_KEEP_MS;
+    const pairKeep = protectPairKeys.has(pair) && age <= PROTECTED_WAVE_KEEP_MS;
+    const recentKeep = age <= LOCAL_WAVE_GRACE_MS;
+    // Shorter stale remote: never drop a just-made / protected local-only row.
+    if (!protectedKeep && !pairKeep && !recentKeep) byId.delete(id);
+  }
+
+  const merged = sortWaves([...byId.values()], rememberedAt);
+
+  // Absolute floor against wholesale shorter replacement: if remote omitted
+  // every protected/recent local and somehow none survived the loop above,
+  // re-attach them. Defensive — the loop already keeps them; this catches
+  // future regressions of the keep predicates.
+  if (remote.length < local.length) {
+    const have = new Set(merged.map((w) => w.id));
+    const restored: Wave[] = [...merged];
+    for (const wave of local) {
+      if (have.has(wave.id) || remoteIds.has(wave.id)) continue;
+      if (remotePairs.has(wavePhotoPairKey(wave))) continue;
+      const remembered = rememberedAt?.get(wave.id);
+      const formed = time(wave.formedAt);
+      const anchor = remembered ?? formed ?? nowMs;
+      const age = nowMs - anchor;
+      const keep =
+        (protectIds.has(wave.id) && age <= PROTECTED_WAVE_KEEP_MS) ||
+        (protectPairKeys.has(wavePhotoPairKey(wave)) && age <= PROTECTED_WAVE_KEEP_MS) ||
+        age <= LOCAL_WAVE_GRACE_MS;
+      if (keep) {
+        restored.push(wave);
+        have.add(wave.id);
+      }
+    }
+    if (restored.length !== merged.length) {
+      return sortWaves(restored, rememberedAt);
+    }
+  }
+
+  return merged;
+}
+
+/**
+ * Newest first (left) → oldest last (right) by when the Wave was caught/formed.
+ * Primary key: formedAt (server mutualAt / echo createdAt). Remember-time is
+ * intentionally ignored for strip order — opening an old Wave used to stamp
+ * rememberedAt=now and pin it far left. Photo takenAt is last resort only.
+ * `rememberedAtById` is accepted for call-site compat but not used for sort.
+ */
+export function sortWaves(
+  waves: readonly Wave[],
+  _rememberedAtById?: ReadonlyMap<string, number> | null,
+): Wave[] {
+  void _rememberedAtById;
+  return sortNewestFirst(waves, (w) => {
+    if (w.formedAt) return w.formedAt;
+    return waveTakenAtFallback(w);
+  });
+}
+
+/** Newest first for Make a wave (received Ripples). Missing createdAt → leftmost. */
+export function sortOffers(offers: readonly Offer[]): Offer[] {
+  return sortNewestFirst(offers, (o) => o.createdAt);
 }
 
 /**

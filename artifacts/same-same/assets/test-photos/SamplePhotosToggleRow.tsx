@@ -4,12 +4,12 @@ import { StyleSheet, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Txt } from "@/components/Txt";
 import { writeSamplePhotosToggle } from "@/core/testPhotos";
-import { space } from "@/theme";
+import { colors, space } from "@/theme";
 
 /**
- * Account row for preview-only Sample data (Ripples / Waves / Match).
- * Lives under `assets/test-photos/` so Metro swaps it for a null stub when
- * EXPO_PUBLIC_TEST_PHOTOS is off — keeping the label out of production.
+ * Legacy Account toggle UI. Preview now forces samples on via
+ * `EXPO_PUBLIC_TEST_PHOTOS=1` (AsyncStorage ignored); Account no longer mounts
+ * this row. Kept under `assets/test-photos/` so Metro still stubs it in prod.
  */
 export function SamplePhotosToggleRow({
   on,
@@ -19,15 +19,19 @@ export function SamplePhotosToggleRow({
   setOn: (next: boolean) => void;
 }) {
   return (
-    <View style={styles.row}>
+    <View
+      style={styles.row}
+      accessibilityLabel="Sample photos (preview only)"
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on }}
+      testID="sample-photos-toggle"
+    >
       <View style={styles.fill}>
+        <Txt>Sample photos (preview only)</Txt>
         <Txt variant="quiet" tone="secondary">
-          Sample data
-        </Txt>
-        <Txt>
           {on
-            ? "On — Ripples, Waves, and Match use local fixtures"
-            : "Off"}
+            ? "On — Match and Ripples received use local fixtures (never the API)"
+            : "Off — live API only"}
         </Txt>
       </View>
       <Button
@@ -49,6 +53,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.md,
     marginTop: space.md,
+    paddingVertical: space.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
   },
   fill: { flex: 1 },
 });

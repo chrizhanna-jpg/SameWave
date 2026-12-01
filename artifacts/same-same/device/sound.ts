@@ -8,11 +8,16 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-aud
 import { AppState, type NativeEventSubscription } from "react-native";
 
 import {
+  peekLaunchSplashSoundConsumed,
+  tryClaimLaunchSplashSound,
+} from "@/core/launchSplashSession";
+import {
   fadeVolumeAt,
   SWOOSH_FADE_MS,
   SWOOSH_FADE_STEP_MS,
   SWOOSH_FADE_STEPS,
 } from "@/core/volumeFade";
+import { isWaveCeremonyMuted } from "@/core/waveCeremonyMute";
 
 const EFFECTS = {
   chime: require("../assets/sounds/chime.mp3") as number,
@@ -65,13 +70,16 @@ function effectPlayer(effect: Effect): AudioPlayer {
 let swooshPlayer: AudioPlayer | null = null;
 let swooshGeneration = 0;
 let swooshPlaying = false;
-/** True after the launch splash has played the swell once this session. */
-let launchSwooshConsumed = false;
 /**
  * Home may play the swell at most once per cold start, and only when the
  * splash did not already play it. Returns to Home / background stay silent.
  */
 let homeOceanStillAllowed = true;
+
+/** Test helper — reset Home ocean allowance (splash session has its own reset). */
+export function resetHomeOceanSessionForTests(): void {
+  homeOceanStillAllowed = true;
+}
 let swooshFadeTimer: ReturnType<typeof setInterval> | null = null;
 let swooshAppStateSub: NativeEventSubscription | null = null;
 
@@ -246,6 +254,12 @@ export async function playEffect(effect: Effect): Promise<void> {
  * Pass `{ fromLaunch: true }` from the splash so Home can skip the immediate replay.
  */
 export async function playWaveSwoosh(options?: { fromLaunch?: boolean }): Promise<void> {
+  // Launch swell is once per JS session — claim synchronously before any await
+  // so remounts / Strict Mode / Home focus cannot start a second play.
+  if (options?.fromLaunch) {
+    if (!tryClaimLaunchSplashSound()) return;
+    homeOceanStillAllowed = false;
+  }
   // Cancel any in-flight fade so a re-launch never leaves a stuck ramp.
   clearSwooshFade();
   const generation = ++swooshGeneration;
@@ -277,7 +291,6 @@ export async function playWaveSwoosh(options?: { fromLaunch?: boolean }): Promis
     await active.seekTo(0).catch(() => undefined);
     if (generation !== swooshGeneration) return;
     swooshPlaying = true;
-    if (options?.fromLaunch) launchSwooshConsumed = true;
     active.play();
   } catch {
     /* */
@@ -292,7 +305,7 @@ export const playOceanSound = playWaveSwoosh;
  * played the swell. Later Home focuses / resume from background stay silent.
  */
 export function shouldPlayHomeOceanOnFocus(): boolean {
-  if (launchSwooshConsumed) {
+  if (peekLaunchSplashSoundConsumed()) {
     homeOceanStillAllowed = false;
     return false;
   }
@@ -370,14 +383,24 @@ export async function playRipple(): Promise<void> {
   });
 }
 
-/** Match Offer a Wave (match-back) — fuller rolling wave. Not the arrival chime. */
+/**
+ * Ordinary wave.mp3 cue (kept for callers that want the short roll).
+ * Wave ceremony pulse and Match Offer a Wave both use playWaveSwoosh
+ * (assets/sounds/wave-swoosh.mp3 — same file as LaunchSplash).
+ */
 export async function playWave(): Promise<void> {
   await playAsset(ensureWavePlayer, WAVE_VOLUME, () => {
     wavePlayer = null;
   });
 }
 
-let activeClip: { player: AudioPlayer; ended: () => void; gen: number } | null = null;
+let activeClip: {
+  player: AudioPlayer;
+  ended: () => void;
+  gen: number;
+  /** Unmuted target volume — mute zeros playback without forgetting this. */
+  targetVolume: number;
+} | null = null;
 let clipGeneration = 0;
 
 function releaseClip(notify: boolean): void {
@@ -400,10 +423,20 @@ function releaseClip(notify: boolean): void {
 export type ClipSource = number | string | { uri: string };
 
 /**
- * Play a bundled module id, a file URI, or `{ uri }`.
- * Waits until the player reports loaded before play(); surfaces load errors
- * via `onError` instead of swallowing them.
+ * Silence or restore the active Wave pair clip immediately.
+ * Keeps the player running so unmute can resume audible playback in context.
+ * No-op when nothing is playing. Does not touch wave-swoosh / splash.
  */
+export function setClipMuted(muted: boolean): void {
+  const clip = activeClip;
+  if (!clip) return;
+  try {
+    clip.player.volume = muted ? 0 : clip.targetVolume;
+  } catch {
+    /* */
+  }
+}
+
 export async function playClip(
   source: ClipSource,
   onEnd: () => void,
@@ -413,6 +446,8 @@ export async function playClip(
   const gen = ++clipGeneration;
   const fadeInMs = options?.fadeInMs ?? 0;
   const targetVolume = options?.volume ?? 0.9;
+  // Session mute (Wave chrome) — play silently so unmute can restore volume.
+  const startVolume = isWaveCeremonyMuted() ? 0 : targetVolume;
   try {
     await setPlaybackMode();
     const player =
@@ -421,8 +456,8 @@ export async function playClip(
         : typeof source === "string"
           ? createAudioPlayer({ uri: source })
           : createAudioPlayer(source);
-    player.volume = fadeInMs > 0 ? 0 : targetVolume;
-    const clip = { player, ended: onEnd, gen };
+    player.volume = fadeInMs > 0 && startVolume > 0 ? 0 : startVolume;
+    const clip = { player, ended: onEnd, gen, targetVolume };
     activeClip = clip;
 
     let started = false;
@@ -436,7 +471,7 @@ export async function playClip(
         if (activeClip === clip) releaseClip(true);
         return;
       }
-      if (fadeInMs > 0) {
+      if (fadeInMs > 0 && startVolume > 0) {
         const steps = Math.max(6, Math.round(fadeInMs / 50));
         let step = 0;
         const timer = setInterval(() => {
@@ -444,10 +479,20 @@ export async function playClip(
             clearInterval(timer);
             return;
           }
+          // Honour a mute that landed mid-fade.
+          if (isWaveCeremonyMuted()) {
+            try {
+              player.volume = 0;
+            } catch {
+              /* */
+            }
+            clearInterval(timer);
+            return;
+          }
           step += 1;
           const t = Math.min(1, step / steps);
           try {
-            player.volume = targetVolume * t;
+            player.volume = startVolume * t;
           } catch {
             /* */
           }

@@ -57,8 +57,13 @@ export interface RippleUpload {
    * Drives Wave playback clips; never used as the Feeling chip.
    */
   song: string | null;
-  /** Topic id from data/topics.ts → theme on the server. */
+  /** Official Topic id from data/topics.ts → theme on the server. */
   topic: string | null;
+  /**
+   * Free-text Something else suggestion. Never used for photo matching;
+   * queued for maintenance review (stored as theme `s:…` on the server).
+   */
+  topicSuggestion?: string | null;
   recording: { base64: string; mime: string } | null;
   /** The photo on this device. Test backends may read it; the HTTP API uploads the file. */
   localUri: string;
@@ -118,6 +123,8 @@ export interface Backend {
 
   sendRipple(upload: RippleUpload): Promise<SentRipple>;
   deletePhoto(photoId: string): Promise<void>;
+  /** Play-required full account wipe (photos, echoes, push tokens, Clerk). */
+  deleteAccount(): Promise<void>;
   reportPhoto(photoId: string, reason: string): Promise<void>;
 
   /** Photos most like the one described, closest first. */
@@ -133,6 +140,11 @@ export interface Backend {
   acceptOffer(offerId: string): Promise<void>;
   /** Wave tab: Dismiss — POST /echoes/:id/respond { verdict: "different" }. */
   dismissOffer(offerId: string): Promise<void>;
+  /**
+   * Undo Wave, keep Ripple — POST /echoes/:id/undo.
+   * Demotes mutual → pending; pair leaves Waves caught and can return to inbox.
+   */
+  undoWave(waveId: string): Promise<void>;
 
   listWaves(): Promise<Wave[]>;
   /** The feeling and sound each side sent. */

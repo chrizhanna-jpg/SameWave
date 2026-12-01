@@ -14,7 +14,11 @@ import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
-import { PHOTO_BLUR_IN_RADIUS } from "@/core/photoBlurIn";
+import {
+  MATCH_PASS_MORPH_MS,
+  MATCH_PASS_SHARPEN_MS,
+} from "@/core/matchPassTransition";
+import { PHOTO_BLUR_IN_MS, PHOTO_BLUR_IN_RADIUS } from "@/core/photoBlurIn";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { colors, layout, space } from "@/theme";
 
@@ -23,7 +27,8 @@ const CLOSE_SIZE = layout.iconButtonSize;
 
 /**
  * Preview-only: Match full-bleed mid-load (blur, no spinner/copy) vs sharp + soft discs.
- * `/match-blur-shot?phase=mid` | `phase=done` | `phase=fade` (fade kept as mid alias).
+ * `/match-blur-shot?phase=mid` | `phase=done` | `phase=fade` (fade kept as mid alias)
+ * | `phase=after-pass` (short soft hold → settle onto PHOTO_BLUR_IN_MS; must stay sharp).
  */
 export function MatchBlurShotInner() {
   const windowDims = useWindowDimensions();
@@ -42,9 +47,14 @@ export function MatchBlurShotInner() {
     stage?: string;
   }>();
   // "fade" kept as a URL alias of mid — Chris removed the entrance fade.
-  const phase = raw === "done" ? "done" : "mid";
+  const phase =
+    raw === "done" ? "done" : raw === "after-pass" ? "after-pass" : "mid";
   /** `stage=wave` mirrors Ripples-received match-back (Offer a Wave / Pass). */
   const offerWave = rawStage === "wave";
+  // Reproduce Match Pass settle: soft-ready at MATCH_PASS_SHARPEN_MS, then
+  // lengthen holdMs to PHOTO_BLUR_IN_MS on the same uri (must not re-blur).
+  const [passHoldMs, setPassHoldMs] = useState(MATCH_PASS_SHARPEN_MS);
+  const [passSettled, setPassSettled] = useState(false);
 
   const sample = useMemo(() => {
     if (process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return null;
@@ -58,19 +68,33 @@ export function MatchBlurShotInner() {
       }[];
     };
     const rows = catalog.getTestPhotoCandidates();
-    return { top: rows[0] ?? null, bottom: rows[1] ?? null };
+    // after-pass uses a different bottom photo than "first" done shot.
+    return {
+      top: rows[0] ?? null,
+      bottom: rows[1] ?? null,
+      nextBottom: rows[2] ?? rows[1] ?? null,
+    };
   }, []);
-  if (!sample?.top || !sample.bottom) {
+  if (!sample?.top || !sample.bottom || !sample.nextBottom) {
     return <View style={styles.root} />;
   }
 
-  const bottomSoft = phase !== "done";
+  const bottomSoft = phase === "mid";
+  const bottomUri = phase === "after-pass" ? sample.nextBottom.uri : sample.bottom.uri;
+  const bottomMeta = phase === "after-pass" ? sample.nextBottom : sample.bottom;
+  const showActions = phase === "done" || (phase === "after-pass" && passSettled);
 
   return (
     <View
       style={styles.root}
       accessibilityLabel={
-        phase === "mid" ? "Match mid-load shot" : "Match after-load shot"
+        phase === "mid"
+          ? "Match mid-load shot"
+          : phase === "after-pass"
+            ? passSettled
+              ? "Match after-pass sharp shot"
+              : "Match after-pass settling shot"
+            : "Match after-load shot"
       }
       onLayout={(event) => {
         const { width: w, height: h } = event.nativeEvent.layout;
@@ -87,13 +111,32 @@ export function MatchBlurShotInner() {
             quiet: true,
             accessibilityLabel: "Your photo",
           }}
-          bottom={{
-            uri: sample.bottom.uri,
-            quiet: true,
-            // Soft from frame 1 while loading; sharp once "done".
-            blurRadius: bottomSoft ? PHOTO_BLUR_IN_RADIUS : undefined,
-            accessibilityLabel: "Their photo",
-          }}
+          bottom={
+            phase === "after-pass"
+              ? {
+                  uri: bottomUri,
+                  quiet: true,
+                  blurIn: true,
+                  blurInHoldMs: passHoldMs,
+                  onSoftReady: () => {
+                    // Mirror finishPassMorph timing: morph, then settle holdMs.
+                    setTimeout(() => {
+                      setPassHoldMs(PHOTO_BLUR_IN_MS);
+                      setPassSettled(true);
+                    }, MATCH_PASS_MORPH_MS);
+                  },
+                  accessibilityLabel: "Their photo",
+                }
+              : {
+                  uri: bottomUri,
+                  quiet: true,
+                  // Soft from frame 1 while loading; sharp once "done".
+                  blurRadius: bottomSoft ? PHOTO_BLUR_IN_RADIUS : undefined,
+                  // First match uses blurIn settle (default hold) when done.
+                  blurIn: phase === "done",
+                  accessibilityLabel: "Their photo",
+                }
+          }
         />
       </View>
 
@@ -113,7 +156,7 @@ export function MatchBlurShotInner() {
         </SoftIconDisc>
       </View>
 
-      {phase === "done" ? (
+      {showActions ? (
         <View
           style={[
             styles.actions,
@@ -126,14 +169,14 @@ export function MatchBlurShotInner() {
           </SoftIconDisc>
           <PhotoMetaChip
             compact
-            emotion={sample.bottom.emotion}
-            topic={sample.bottom.theme}
+            emotion={bottomMeta.emotion}
+            topic={bottomMeta.theme}
           />
           <SoftIconDisc size={ACTION_SIZE}>
             {offerWave ? (
               <WaveMark width={44} />
             ) : (
-              <RippleMark size={48} color={MATCH_RIPPLE_INK} animated={false} />
+              <RippleMark size={54} color={MATCH_RIPPLE_INK} animated={false} />
             )}
           </SoftIconDisc>
         </View>

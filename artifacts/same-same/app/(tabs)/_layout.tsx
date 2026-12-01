@@ -19,9 +19,16 @@ export default function TabsLayout() {
     <TabBarHeightProvider>
       <Tabs
         tabBar={(props) => <TabBar {...props} />}
+        // Required with `anchor: home` so Back / replace to a non-home tab
+        // (e.g. Ripple splash after send) does not snap to Home.
+        backBehavior="initialRoute"
+        // Keep Map (and other tabs) mounted so WorldMap does not lose its
+        // layout box / region when leaving the tab (Chris: map not drawing).
+        detachInactiveScreens={false}
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: "transparent" },
+          freezeOnBlur: false,
         }}
       >
         <Tabs.Screen name="home" options={{ title: "Home" }} />

@@ -8,11 +8,17 @@ import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
 import { Frost, FrostIconWell } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
-import { RippleRings } from "@/components/RippleRings";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
+import {
+  AI_PHOTO_REJECT_MESSAGE,
+  isAiPhotoRejectedError,
+} from "@/core/aiPhotoReject";
+import {
+  PHOTO_GPS_REQUIRED_MESSAGE,
+  libraryMissingGps,
+} from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
-import { shouldShowHomeWaiting } from "@/core/homeWaiting";
 import { sceneFor } from "@/data/scenes";
 import { chooseFromLibrary } from "@/device/photos";
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
@@ -25,8 +31,11 @@ import { colors, font, layout, space } from "@/theme";
 /**
  * Home tab: brand, topic, send actions, Account. Default launch tab.
  * Ocean swell: once per cold start (splash, or Home once if splash skipped it).
- * Returning to Home from tabs / background stays silent. Post-send waiting
- * shows once after upload.
+ * Returning to Home from tabs / background stays silent.
+ *
+ * Post-send confirmation is only the two-button Ripple splash — never the old
+ * one-button "Send another" waiting card. If waiting flags are still set when
+ * Home focuses, bounce to the Ripple tab.
  *
  * Help + Account sit in a fixed top toolbar (safe-area aware). The two Frost
  * cards pin above the absolute tab bar so they never slide under it.
@@ -41,30 +50,24 @@ export default function HomeScreen() {
     shouldAskForPushes,
     askForPushes,
     postSendWaiting,
-    dismissPostSendWaiting,
+    dismissHomePhotoWaiting,
   } = useAppState();
-  const [sendingAnother, setSendingAnother] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-
-  const waiting = shouldShowHomeWaiting({
-    hasTravellingRipple: travelling !== null,
-    postSendWaiting,
-    sendingAnother,
-  });
   const today = dailyTopicFor();
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
   const tabClearance = useTabBarClearance(space.lg);
 
+  // Two-button splash lives on Ripple — never keep post-send chrome on Home.
   useEffect(() => {
-    setSendingAnother(false);
-  }, [travelling?.photoId]);
+    if (!postSendWaiting || !travelling) return;
+    router.replace("/ripple");
+  }, [postSendWaiting, travelling, router]);
 
   useEffect(() => {
-    if (!waiting || !shouldAskForPushes) return;
+    if (!shouldAskForPushes || !postSendWaiting) return;
     const timer = setTimeout(() => void askForPushes(), 1500);
     return () => clearTimeout(timer);
-  }, [waiting, shouldAskForPushes, askForPushes]);
-
+  }, [postSendWaiting, shouldAskForPushes, askForPushes]);
   const playedForFocus = React.useRef(false);
   /** Deferred so React Strict Mode remounts cancel before waiting is cleared. */
   const dismissTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -92,18 +95,23 @@ export default function HomeScreen() {
       tryPlay();
       return () => {
         cancelled = true;
-        // Leaving Home dismisses post-send waiting so re-entry shows send buttons.
+        // Leaving Home clears photo-only wait so re-entry shows send buttons.
+        // Do not wipe Ripple-sent rings confirmation (Ripple tab owns that).
         dismissTimer.current = setTimeout(() => {
-          dismissPostSendWaiting();
+          dismissHomePhotoWaiting();
           dismissTimer.current = null;
         }, 100);
       };
-    }, [splashReady, dismissPostSendWaiting]),
+    }, [splashReady, dismissHomePhotoWaiting]),
   );
 
   const beginCompose = async (topicId: string | null, locked = false) => {
     setProblem(null);
-    setDraftTopic(topicId, { locked: locked && topicId !== null });
+    setDraftTopic(topicId, {
+      locked: locked && topicId !== null,
+      // Only the Today's topic button sets the reinforcing heading gate.
+      fromTodaysTopic: locked && topicId !== null,
+    });
     if (Platform.OS === "web") {
       try {
         const photo = await chooseFromLibrary();
@@ -111,11 +119,20 @@ export default function HomeScreen() {
           setDraftTopic(null);
           return;
         }
+        if (libraryMissingGps(photo.coords)) {
+          setDraftTopic(null);
+          setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+          return;
+        }
         setDraftPhoto(photo);
         router.replace("/ripple");
-      } catch {
+      } catch (error) {
         setDraftTopic(null);
-        setProblem("That photo couldn't be opened. Try another.");
+        setProblem(
+          isAiPhotoRejectedError(error)
+            ? error.message || AI_PHOTO_REJECT_MESSAGE
+            : "That photo couldn't be opened. Try another.",
+        );
       }
       return;
     }
@@ -167,70 +184,42 @@ export default function HomeScreen() {
           accessibilityLabel="Home cards"
         >
           <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand}>
-            {waiting ? (
-              <>
-                <RippleRings size={160} />
-                <Txt variant="title" center style={styles.brandTitle}>
-                  Your Ripple is out there
-                </Txt>
-                <Txt tone="secondary" center style={styles.tagline}>
-                  We&apos;ll tell you when someone shares your moment.
-                </Txt>
-                <Txt
-                  variant="quiet"
-                  tone="quiet"
-                  center
-                  style={styles.caption}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
-                >
-                  Waves usually arrive within a few days.
-                </Txt>
-              </>
-            ) : (
-              <>
-                <BrandMark size={120} withName />
-                <Txt tone="secondary" center style={styles.tagline}>
-                  Someone, somewhere is having a similar moment.
-                </Txt>
-                <Txt tone="secondary" center style={styles.brandLine}>
-                  Send a Ripple, Catch a Wave
-                </Txt>
-              </>
-            )}
+            <BrandMark size={120} withName />
+            <Txt tone="secondary" center style={styles.tagline}>
+              Someone, somewhere is having a similar moment.
+            </Txt>
+            <Txt tone="secondary" center style={styles.brandLine}>
+              Send a Ripple, Catch a Wave
+            </Txt>
           </Frost>
 
           <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions}>
-            {waiting ? (
-              <Button
-                kind="soft"
-                label="Send another"
-                onPress={() => {
-                  setSendingAnother(true);
-                  dismissPostSendWaiting();
-                }}
-                style={styles.actionGap}
-              />
-            ) : (
-              <>
-                <Button
-                  label="Capture a moment"
-                  onPress={() => void beginCompose(null, false)}
-                  style={styles.actionGap}
-                  accessibilityHint="Opens the camera, then the Ripple tab to upload"
-                />
-                <Button
-                  kind="soft"
-                  label="Today's topic"
-                  detail={today.label}
-                  detailTone="moon"
-                  onPress={() => void beginCompose(today.id, true)}
-                  style={styles.actionGap}
-                  accessibilityHint="Starts a Ripple locked to today's topic"
-                />
-              </>
-            )}
+            <Button
+              label="Capture a moment"
+              tone="white"
+              onPress={() => void beginCompose(null, false)}
+              style={{ ...styles.actionGap, ...styles.captureMoment }}
+              accessibilityHint="Opens the camera, then the Ripple tab to upload"
+            />
+            <Txt
+              variant="quiet"
+              tone="secondary"
+              center
+              style={styles.todayTopic}
+              accessibilityLabel={`Today's topic: ${today.label}`}
+            >
+              Today&apos;s topic:{" "}
+              <Txt variant="quiet" tone="moon" style={styles.todayTopicLabel}>
+                {today.label}
+              </Txt>
+            </Txt>
+            <Button
+              kind="soft"
+              label="Today's topic"
+              onPress={() => void beginCompose(today.id, true)}
+              style={{ ...styles.actionGap, ...styles.todayTopicCta }}
+              accessibilityHint="Starts a Ripple locked to today's topic"
+            />
 
             {problem ? (
               <Txt variant="quiet" tone="ember" center style={styles.actionGap}>
@@ -293,11 +282,9 @@ const styles = StyleSheet.create({
     gap: space.md,
     minHeight: 220,
   },
-  brandTitle: { marginTop: space.sm },
   tagline: { maxWidth: 300 },
   /** Same size/colour as the tagline above; Inter_700Bold. */
   brandLine: { maxWidth: 300, fontFamily: font.bold },
-  caption: { alignSelf: "stretch", maxWidth: 320, paddingHorizontal: space.sm },
   actionsCard: {
     width: "100%",
   },
@@ -308,4 +295,26 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   actionGap: { alignSelf: "stretch" },
+  /** BrandMark icon dominant blue (#28A0F8); ink text for AA. */
+  captureMoment: {
+    backgroundColor: colors.brandBlue,
+    borderColor: colors.brandBlue,
+  },
+  /** "Today's topic: <label>" — one run; topic colour wraps only if needed. */
+  todayTopic: {
+    alignSelf: "stretch",
+    paddingHorizontal: space.sm,
+    paddingTop: space.xs,
+  },
+  todayTopicLabel: {
+    fontFamily: font.bold,
+  },
+  /**
+   * Today's topic CTA — lighter secondary vs Capture (brandBlue): softAccent
+   * fill with default primary ink for AA.
+   */
+  todayTopicCta: {
+    backgroundColor: colors.softAccent,
+    borderColor: colors.softAccent,
+  },
 });

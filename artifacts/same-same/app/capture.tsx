@@ -19,7 +19,16 @@ import { Frost } from "@/components/Frost";
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
+import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
+import {
+  AI_PHOTO_REJECT_MESSAGE,
+  isAiPhotoRejectedError,
+} from "@/core/aiPhotoReject";
+import {
+  PHOTO_GPS_REQUIRED_MESSAGE,
+  libraryMissingGps,
+} from "@/core/captureCountry";
 import {
   ZOOM_1X,
   ZOOM_2X,
@@ -27,9 +36,10 @@ import {
   zoomFromPinchScale,
 } from "@/core/cameraZoom";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
+import { countryHere } from "@/device/location";
 import { chooseFromLibrary, cropToWaveSlot } from "@/device/photos";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
-import { setDraftPhoto, setDraftTopic } from "@/state/draft";
+import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { colors, layout, radius, space } from "@/theme";
 
 /** Some phones never report that the camera is ready; after this long it is treated as ready. */
@@ -95,10 +105,18 @@ export default function CaptureScreen() {
     try {
       const photo = await chooseFromLibrary();
       if (!photo) return;
+      if (libraryMissingGps(photo.coords)) {
+        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+        return;
+      }
       setDraftPhoto(photo);
       router.replace("/ripple");
-    } catch {
-      setProblem("That photo couldn't be opened. Try another.");
+    } catch (error) {
+      setProblem(
+        isAiPhotoRejectedError(error)
+          ? error.message || AI_PHOTO_REJECT_MESSAGE
+          : "That photo couldn't be opened. Try another.",
+      );
     }
   };
 
@@ -107,6 +125,13 @@ export default function CaptureScreen() {
     setBusy(true);
     setProblem(null);
     try {
+      // GPS required — refuse the shot if location is denied or unavailable.
+      const located = await countryHere();
+      if (!located) {
+        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+        setBusy(false);
+        return;
+      }
       const shot = await camera.current.takePictureAsync({
         quality: 0.9,
         base64: false,
@@ -156,7 +181,7 @@ export default function CaptureScreen() {
   }
 
   const abandon = () => {
-    setDraftTopic(null);
+    clearDraft();
     if (router.canGoBack()) router.back();
     else router.replace("/home");
   };
@@ -165,6 +190,7 @@ export default function CaptureScreen() {
     return (
       <Screen scene="softPeaks" style={styles.ask}>
         <Header icon="close" onPress={abandon} />
+        <TodaysTopicHeading />
         <Frost kind="card" style={styles.askCard} contentStyle={styles.askCentre}>
           <Txt variant="title" center>
             Take today&apos;s photo
@@ -204,6 +230,7 @@ export default function CaptureScreen() {
       <StatusBar style="light" />
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <Header icon="close" onPress={abandon} />
+        <TodaysTopicHeading overDark style={styles.topicBanner} />
       </View>
 
       <View style={styles.middle} onLayout={(event) => setRoom(event.nativeEvent.layout.height)}>
@@ -314,6 +341,7 @@ export default function CaptureScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: CAMERA_CHROME },
   header: { paddingHorizontal: space.lg },
+  topicBanner: { marginTop: space.xs, marginBottom: 0 },
   middle: { flex: 1, justifyContent: "center", alignItems: "center" },
   dim: {
     flex: 1,

@@ -13,6 +13,12 @@ export interface WaveSide {
   uri: string | null;
   countryCode: string | null;
   /**
+   * Where the photo was taken (`photos.captureCountryCode`), when known.
+   * Wave-match splash uses this only — never the home/profile country.
+   * Null when capture was never resolved (open design: hide vs nothing).
+   */
+  captureCountryCode?: string | null;
+  /**
    * How the country was chosen (gps / photo / fallback).
    * Server null/missing → clients treat as fallback (approximate).
    */

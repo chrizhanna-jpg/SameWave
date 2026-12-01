@@ -4,7 +4,17 @@ import { Text, type TextProps, type TextStyle } from "react-native";
 import { colors, type } from "@/theme";
 
 type Variant = keyof typeof type;
-type Tone = "primary" | "secondary" | "quiet" | "white" | "ember" | "mist" | "haze" | "moon" | "moonInk";
+type Tone =
+  | "primary"
+  | "secondary"
+  | "quiet"
+  | "white"
+  | "ember"
+  | "mist"
+  | "haze"
+  | "moon"
+  | "moonInk"
+  | "ink";
 
 interface Props extends TextProps {
   variant?: Variant;
@@ -24,6 +34,7 @@ const TONE: Record<Tone, string> = {
   haze: colors.textSecondary,
   moon: colors.waterMid,
   moonInk: colors.textPrimary,
+  ink: colors.ink,
 };
 
 /** All text in the app goes through here so it always uses the theme. */

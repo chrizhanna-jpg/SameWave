@@ -15,12 +15,18 @@ import {
   SUGGESTION_LIMIT as EMOTION_SUGGESTION_LIMIT,
 } from "../data/emotions";
 import {
+  encodeTopicSuggestion,
   filterTopics,
+  isTopicSuggestion,
   POPULAR_TOPICS,
+  setPromotedTopicsCache,
+  SOMETHING_ELSE_ID,
   SUGGESTION_LIMIT as TOPIC_SUGGESTION_LIMIT,
   TOPICS,
   topicAffinity,
+  topicDisplayLabel,
   topicFor,
+  topicSuggestionLabel,
 } from "../data/topics";
 import { VIBES } from "../data/vibes";
 
@@ -62,6 +68,7 @@ const SERVER_MUSIC_GENRES = new Set([
 /** Mirror of artifacts/api-server/src/lib/allowedEmotions.ts — keep in sync. */
 const SERVER_EMOTIONS = new Set([
   "joy",
+  "fun",
   "overjoyed",
   "love",
   "caring",
@@ -73,6 +80,8 @@ const SERVER_EMOTIONS = new Set([
   "wonder",
   "awe",
   "calm",
+  "relaxing",
+  "rest",
   "tired",
   "sad",
   "lonely",
@@ -82,6 +91,8 @@ const SERVER_EMOTIONS = new Set([
   "scared",
   "anger",
   "stress",
+  "stressful",
+  "intense",
   "fear",
 ]);
 
@@ -91,16 +102,27 @@ test("every picker emotion is persisted as photos.emotion", () => {
   }
   assert.deepEqual([...SERVER_EMOTIONS].sort(), [...EMOTION_IDS].sort());
   assert.equal(new Set(EMOTION_IDS).size, EMOTION_IDS.length);
-  // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired
-  assert.ok(EMOTIONS.length >= 21 && EMOTIONS.length <= 24);
+  // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired + Relaxing + Rest
+  // + Stressful + Intense
+  assert.ok(EMOTIONS.length >= 21 && EMOTIONS.length <= 28);
   assert.ok(EMOTIONS.some((e) => e.label === "Calm" && e.id === "calm"));
   assert.ok(EMOTIONS.some((e) => e.label === "Grateful" && e.id === "gratitude"));
   assert.ok(EMOTIONS.some((e) => e.label === "Surprised" && e.id === "wonder"));
   assert.ok(EMOTIONS.some((e) => e.label === "Wonder" && e.id === "awe"));
   assert.ok(EMOTIONS.some((e) => e.label === "Tired" && e.id === "tired"));
-  // Wonder sits immediately after Surprised.
+  assert.ok(EMOTIONS.some((e) => e.label === "Relaxing" && e.id === "relaxing"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Rest" && e.id === "rest"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Stressful" && e.id === "stressful"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Intense" && e.id === "intense"));
+  // Wonder sits immediately after Surprised; Calm → Relaxing → Rest → Tired.
   const wonderIdx = EMOTIONS.findIndex((e) => e.id === "wonder");
   assert.equal(EMOTIONS[wonderIdx + 1]?.id, "awe");
+  const calmIdx = EMOTIONS.findIndex((e) => e.id === "calm");
+  assert.equal(EMOTIONS[calmIdx + 1]?.id, "relaxing");
+  assert.equal(EMOTIONS[calmIdx + 2]?.id, "rest");
+  assert.equal(EMOTIONS[calmIdx + 3]?.id, "tired");
+  assert.equal(EMOTIONS[EMOTIONS.findIndex((e) => e.id === "passion") + 1]?.id, "intense");
+  assert.equal(EMOTIONS[EMOTIONS.findIndex((e) => e.id === "stress") + 1]?.id, "stressful");
 });
 
 test("music-only vibe ids are not treated as Feeling ids", () => {
@@ -125,6 +147,16 @@ test("every emotion maps to a library mood that exists in vibes", () => {
   // Tired uses the existing gentle Tired vibe (identity).
   assert.equal(defaultMusicForEmotion("tired"), "tired");
   assert.equal(EMOTION_TO_MUSIC.tired, "tired");
+  // Feeling Relaxing defaults to the Relaxed music vibe.
+  assert.equal(defaultMusicForEmotion("relaxing"), "relaxed");
+  assert.equal(EMOTION_TO_MUSIC.relaxing, "relaxed");
+  // Feeling Rest defaults to the Content music vibe.
+  assert.equal(defaultMusicForEmotion("rest"), "content");
+  assert.equal(EMOTION_TO_MUSIC.rest, "content");
+  assert.equal(defaultMusicForEmotion("stressful"), "stress");
+  assert.equal(EMOTION_TO_MUSIC.stressful, "stress");
+  assert.equal(defaultMusicForEmotion("intense"), "passion");
+  assert.equal(EMOTION_TO_MUSIC.intense, "passion");
 });
 
 test("related emotions score partially, exact emotions score fully", () => {
@@ -147,13 +179,18 @@ test("related emotions score partially, exact emotions score fully", () => {
   }
 });
 
-test("empty type-ahead shows no popular chips — suggestions only after typing", () => {
-  assert.deepEqual(filterTopics(""), []);
+test("empty Feeling type-ahead stays empty; Topic browse is home & garden", () => {
   assert.deepEqual(filterEmotions(""), []);
-  assert.equal(filterTopics("a").length, TOPIC_SUGGESTION_LIMIT);
   assert.equal(filterEmotions("h").length, EMOTION_SUGGESTION_LIMIT);
-  assert.ok(POPULAR_TOPICS.length === TOPIC_SUGGESTION_LIMIT);
   assert.ok(POPULAR_EMOTIONS.length === EMOTION_SUGGESTION_LIMIT);
+  // Topics: empty query returns the home & garden browse list (not family/friends).
+  const browse = filterTopics("", POPULAR_TOPICS.length);
+  assert.equal(browse.length, POPULAR_TOPICS.length);
+  assert.deepEqual(
+    browse.map((t) => t.id),
+    [...POPULAR_TOPICS],
+  );
+  assert.equal(filterTopics("a").length, TOPIC_SUGGESTION_LIMIT);
 });
 
 test("type-ahead matches descriptions and aliases", () => {
@@ -174,7 +211,7 @@ test("type-ahead matches descriptions and aliases", () => {
 
 test("Topics are everyday moments with type-ahead aliases", () => {
   // Baseline on this branch was 68; lean broad additions keep matching dense.
-  assert.equal(TOPICS.length, 75);
+  assert.equal(TOPICS.length, 93);
   assert.ok(TOPICS.every((t) => t.description.length > 0 && t.id.length > 0));
   assert.equal(filterTopics("dog")[0]?.id, "pets");
   assert.ok(filterTopics("bea").some((t) => t.id === "beach"));
@@ -211,6 +248,41 @@ test("type-ahead never invents a custom Feeling or Topic", () => {
   // Free-text query strings are never themselves a saved id.
   assert.equal(topicFor(nonsense), null);
   assert.equal(emotionFor(nonsense), null);
+});
+
+test("Something else free-text never matches and is not an official Topic", () => {
+  const suggestion = encodeTopicSuggestion("Midnight scrapbooking");
+  assert.ok(suggestion.startsWith("s:"));
+  assert.equal(isTopicSuggestion(suggestion), true);
+  assert.equal(topicSuggestionLabel(suggestion), "Midnight scrapbooking");
+  assert.equal(topicDisplayLabel(suggestion), "Midnight scrapbooking");
+  assert.equal(topicFor(suggestion), null);
+  assert.equal(topicFor(SOMETHING_ELSE_ID), null);
+  assert.equal(topicAffinity(suggestion, suggestion), 0);
+  assert.equal(topicAffinity(suggestion, "pets"), 0);
+  assert.equal(topicAffinity("pets", suggestion), 0);
+  // Official same-id still matches.
+  assert.equal(topicAffinity("pets", "pets"), 1);
+});
+
+test("promoted Topics join the official list and then match", () => {
+  setPromotedTopicsCache([]);
+  assert.equal(topicFor("midnightscrapbooking"), null);
+  setPromotedTopicsCache([
+    {
+      id: "midnightscrapbooking",
+      label: "Midnight scrapbooking",
+      description: "Community topic — promoted from Something else",
+      aliases: [],
+    },
+  ]);
+  try {
+    assert.equal(topicFor("midnightscrapbooking")?.label, "Midnight scrapbooking");
+    assert.equal(topicAffinity("midnightscrapbooking", "midnightscrapbooking"), 1);
+    assert.ok(filterTopics("midnight").some((t) => t.id === "midnightscrapbooking"));
+  } finally {
+    setPromotedTopicsCache([]);
+  }
 });
 
 test("same emotion and Topic outranks emotion alone, which outranks Topic alone", () => {

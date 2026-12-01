@@ -4,13 +4,27 @@
  * and short descriptions. Ids reuse challenge/theme ids the server
  * already scores when a close match exists.
  *
- * Preset-only: typing never saves free text — it only filters this list.
+ * Typing filters this list. "Something else" lets people leave a free-text
+ * suggestion (`s:…`) that queues for review and never matches photos until
+ * a maintenance role promotes it into the official list.
+ *
  * Prefer broad everyday Topics so matching stays dense.
  *
  * Approved by Chris — edit this file only when intentionally changing the list.
  */
 
 import { closestPresets } from "./typeahead";
+
+/** Session cache of maintenance-promoted Topics (filled by topicSuggestions). */
+let promotedExtras: Topic[] = [];
+
+export function setPromotedTopicsCache(topics: readonly Topic[]): void {
+  promotedExtras = [...topics];
+}
+
+export function peekPromotedTopics(): readonly Topic[] {
+  return promotedExtras;
+}
 
 export interface Topic {
   id: string;
@@ -21,16 +35,73 @@ export interface Topic {
   aliases: readonly string[];
 }
 
+/** Last row in the Topic dropdown — expands in place to free-text. */
+export const SOMETHING_ELSE_ID = "__something_else__";
+export const SOMETHING_ELSE_LABEL = "Something else";
+
+/** Free-text suggestion id prefix — never an official matching theme. */
+export const TOPIC_SUGGESTION_PREFIX = "s:";
+
+export function isTopicSuggestion(id: string | null | undefined): boolean {
+  return Boolean(id && id.startsWith(TOPIC_SUGGESTION_PREFIX));
+}
+
+export function encodeTopicSuggestion(label: string): string {
+  const cleaned = label.trim().replace(/\s+/g, " ").slice(0, 60);
+  return `${TOPIC_SUGGESTION_PREFIX}${cleaned}`;
+}
+
+export function topicSuggestionLabel(id: string | null | undefined): string | null {
+  if (!isTopicSuggestion(id)) return null;
+  const label = id!.slice(TOPIC_SUGGESTION_PREFIX.length).trim();
+  return label || null;
+}
+
+export function topicDisplayLabel(id: string | null | undefined): string | null {
+  if (!id) return null;
+  if (id === SOMETHING_ELSE_ID) return SOMETHING_ELSE_LABEL;
+  const suggestion = topicSuggestionLabel(id);
+  if (suggestion) return suggestion;
+  return topicFor(id)?.label ?? null;
+}
+
 export const SUGGESTION_LIMIT = 6;
 
-/** Shown before the person types — everyday starters, not the full list. */
+/**
+ * Chris (29 Nov): first fourteen house / garden Daily prompts — also the
+ * head of the in-app Topic browse list. Order is intentional; do not swap.
+ */
+export const HOUSE_GARDEN_TOPIC_IDS: readonly string[] = [
+  "kitchenlight",
+  "frontstep",
+  "windowview",
+  "houseplant",
+  "gardenchair",
+  "washingline",
+  "doorway",
+  "backyard",
+  "morningmug",
+  "bookshelf",
+  "rainglass",
+  "balconytable",
+  "pethome",
+  "eveninglamp",
+] as const;
+
+/**
+ * Shown in the Topic picker before the person types — home & garden items
+ * (and recent kitchen/home asks). Typing still searches the full TOPICS list.
+ */
 export const POPULAR_TOPICS: readonly string[] = [
-  "family",
-  "friends",
-  "coffee",
+  ...HOUSE_GARDEN_TOPIC_IDS,
+  "lamp",
+  "time",
+  "drinks",
+  "cocktails",
   "home",
-  "walk",
-  "pets",
+  "garden",
+  "plants",
+  "furniture",
 ];
 
 export const TOPICS: readonly Topic[] = [
@@ -44,7 +115,9 @@ export const TOPICS: readonly Topic[] = [
   { id: "lunch", label: "Lunch", description: "The midday meal", aliases: ["midday", "sandwich", "salad", "soup", "noon meal"] },
   { id: "dinner", label: "Dinner", description: "The evening meal at the table", aliases: ["supper", "evening meal", "roast", "takeaway"] },
   { id: "picnic", label: "Picnic", description: "Eating outside on a blanket", aliases: ["outdoor lunch", "blanket meal", "park lunch", "hamper"] },
-  { id: "coffee", label: "Coffee & tea", description: "What's in your cup right now", aliases: ["tea", "latte", "espresso", "cappuccino", "cuppa", "drink", "brew", "coffee"] },
+  { id: "coffee", label: "Coffee & tea", description: "What's in your cup right now", aliases: ["tea", "latte", "espresso", "cappuccino", "cuppa", "brew", "coffee"] },
+  { id: "drinks", label: "Drinks", description: "Something to drink — soft, fizzy, or shared", aliases: ["drink", "beverage", "soft drink", "juice", "soda", "fizzy", "refreshment"] },
+  { id: "cocktails", label: "Cocktails", description: "A mixed drink, bar night, or something shaken", aliases: ["cocktail", "mixed drink", "mocktail", "bar drink", "martini", "spritz", "negroni"] },
   { id: "cafe", label: "Café", description: "The place you go for a drink and a sit", aliases: ["coffee shop", "coffeehouse", "bakery sit-in", "tea room", "patisserie"] },
   { id: "cooking", label: "Cooking", description: "Making food with your own hands", aliases: ["bake", "baking", "kitchen", "recipe", "chopping", "stove", "oven", "meal prep"] },
   { id: "groceries", label: "Groceries", description: "What you bought or brought home", aliases: ["supermarket", "market shop", "food shop", "trolley"] },
@@ -111,23 +184,57 @@ export const TOPICS: readonly Topic[] = [
   { id: "waiting", label: "Waiting", description: "In a queue, on a platform, killing time", aliases: ["queue", "platform wait", "waiting room", "delayed"] },
   { id: "selfcare", label: "Self-care", description: "Bath, skincare, a moment for yourself", aliases: ["bath", "spa", "skincare", "massage", "pamper", "soak"] },
   { id: "phone", label: "On the phone", description: "A call with someone who matters", aliases: ["call", "facetime", "video call", "catching up by phone"] },
+  // House / garden Daily leads (Chris 29 Nov) — also selectable as free Topics.
+  { id: "kitchenlight", label: "Kitchen light", description: "Light on the counter, sink, or window in the kitchen", aliases: ["kitchen", "counter light", "kitchen window"] },
+  { id: "frontstep", label: "Front step", description: "The step, porch, or threshold where you come and go", aliases: ["porch", "stoop", "doorstep", "front porch"] },
+  { id: "windowview", label: "Window view", description: "Looking out from indoors", aliases: ["looking out", "through the window", "window light"] },
+  { id: "houseplant", label: "Houseplant", description: "A plant living with you indoors", aliases: ["indoor plant", "pot plant", "leaf"] },
+  { id: "gardenchair", label: "Garden chair", description: "The outdoor or balcony seat you rest in", aliases: ["patio chair", "deck chair", "outdoor seat"] },
+  { id: "washingline", label: "Washing line", description: "Laundry in the air — pegs, sky, cloth", aliases: ["clothes line", "laundry line", "washing"] },
+  { id: "doorway", label: "Doorway", description: "A frame you pass through at home", aliases: ["threshold", "hall door", "open door"] },
+  { id: "backyard", label: "Backyard patch", description: "Your yard, courtyard, or little outdoor patch", aliases: ["back garden", "yard patch", "courtyard"] },
+  { id: "morningmug", label: "Morning mug at home", description: "First cup of the day at home", aliases: ["morning coffee at home", "mug at home", "first cup"] },
+  { id: "bookshelf", label: "Bookshelf corner", description: "Shelves, spines, a quiet corner of books", aliases: ["bookcase", "shelf corner", "reading corner"] },
+  { id: "rainglass", label: "Rain on the glass", description: "Raindrops on a window or door pane", aliases: ["rainy window", "raindrops", "wet glass"] },
+  { id: "balconytable", label: "Balcony/patio table", description: "The small outdoor table where life happens", aliases: ["patio table", "balcony table", "outdoor table"] },
+  { id: "pethome", label: "Pet at home", description: "Your animal companion in the house", aliases: ["dog at home", "cat at home", "pet indoors"] },
+  { id: "eveninglamp", label: "Evening lamp", description: "Warm indoor light after dark", aliases: ["lamp light", "cosy lamp", "night lamp"] },
+  // Chris (29 Nov): Lamp as a free Topic (and Daily pool after the house/garden head).
+  { id: "lamp", label: "Lamp", description: "A lamp at home — desk, table, bedside, or floor", aliases: ["lamps", "lampshade", "desk lamp", "table lamp", "bedside lamp", "floor lamp", "shade"] },
+  // Chris (29 Nov): one Topic for time — clocks, watches, and similar.
+  { id: "time", label: "Time", description: "Clocks, watches, and the time of day you noticed", aliases: ["clock", "clocks", "watch", "watches", "watchs", "wristwatch", "timepiece", "alarm clock", "wall clock", "pocket watch"] },
 ];
 
+/** Hardcoded presets plus topics promoted on this device. */
+export function allOfficialTopics(): readonly Topic[] {
+  const promoted = peekPromotedTopics();
+  if (promoted.length === 0) return TOPICS;
+  const seen = new Set(TOPICS.map((t) => t.id));
+  const extras = promoted.filter((t) => !seen.has(t.id));
+  return extras.length === 0 ? TOPICS : [...TOPICS, ...extras];
+}
+
 export function topicFor(id: string | null | undefined): Topic | null {
-  if (!id) return null;
-  return TOPICS.find((t) => t.id === id) ?? null;
+  if (!id || isTopicSuggestion(id) || id === SOMETHING_ELSE_ID) return null;
+  return allOfficialTopics().find((t) => t.id === id) ?? null;
 }
 
 /**
- * Type-ahead for Topics. Empty query → no suggestions (compose shows the
- * input alone). Otherwise match label, id, aliases, and description — then
- * keep the top few. Always presets only; never invents a custom Topic. When
- * nothing scores a direct hit, returns the closest presets.
+ * Type-ahead for Topics. Empty query → home & garden browse list.
+ * Typing filters official Topics (including promoted). Never invents a
+ * custom Topic id — use Something else for free text.
  */
 export function filterTopics(query: string, limit = SUGGESTION_LIMIT): Topic[] {
   const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const scored = TOPICS.map((topic) => {
+  const catalog = allOfficialTopics();
+  // Empty query → home & garden browse list (not family/friends starters).
+  if (!q) {
+    const browse = POPULAR_TOPICS.map((id) => topicFor(id)).filter(
+      (t): t is Topic => t != null,
+    );
+    return limit > 0 ? browse.slice(0, limit) : browse;
+  }
+  const scored = catalog.map((topic) => {
     const label = topic.label.toLowerCase();
     const id = topic.id.toLowerCase();
     const description = topic.description.toLowerCase();
@@ -148,16 +255,21 @@ export function filterTopics(query: string, limit = SUGGESTION_LIMIT): Topic[] {
   scored.sort((a, b) => b.score - a.score || a.topic.label.localeCompare(b.topic.label));
   if (scored.length > 0) return scored.slice(0, limit).map((row) => row.topic);
   return closestPresets(
-    TOPICS,
+    catalog,
     q,
     (topic) => [topic.label, topic.id, topic.description, ...topic.aliases],
     limit,
   );
 }
 
-/** Same Topic → 1, otherwise 0 (Topics are presets, not a graded family). */
+/**
+ * Same official Topic → 1, otherwise 0.
+ * Free-text suggestions never match (affinity 0) even if the wording matches.
+ */
 export function topicAffinity(a: string | null | undefined, b: string | null | undefined): number {
   if (!a || !b) return 0;
+  if (isTopicSuggestion(a) || isTopicSuggestion(b)) return 0;
+  if (!topicFor(a) || !topicFor(b)) return 0;
   return a === b ? 1 : 0;
 }
 

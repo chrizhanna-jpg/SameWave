@@ -4,6 +4,7 @@
  */
 export const ALLOWED_EMOTIONS = new Set([
   "joy",
+  "fun",
   "overjoyed",
   "love",
   "caring",
@@ -15,6 +16,8 @@ export const ALLOWED_EMOTIONS = new Set([
   "wonder",
   "awe",
   "calm",
+  "relaxing",
+  "rest",
   // tired: accepted here once this rebuild reaches main / the API deploys;
   // until then live POST /photos still drops unknown emotions (same as awe).
   "tired",
@@ -26,6 +29,8 @@ export const ALLOWED_EMOTIONS = new Set([
   "scared",
   "anger",
   "stress",
+  "stressful",
+  "intense",
   "fear",
 ]);
 

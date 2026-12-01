@@ -8,6 +8,10 @@ import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
 
+import {
+  AiPhotoRejectedError,
+  shouldRejectAiPhoto,
+} from "@/core/aiPhotoReject";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 
@@ -273,6 +277,11 @@ export async function chooseFromLibrary(): Promise<ChosenPhoto | null> {
   const asset = result.assets[0];
   if (!asset?.uri) return null;
   const exif = (asset.exif ?? null) as Exif | null;
+  // Real moments only — reject clear AI Software / DigitalSourceType tags.
+  // Missing Make/Model alone is never enough (see shouldRejectAiPhoto).
+  if (shouldRejectAiPhoto({ exif })) {
+    throw new AiPhotoRejectedError();
+  }
   const uri = await cropToWaveSlot(asset.uri, slot.aspectRatio).catch(() => asset.uri);
   return {
     uri,

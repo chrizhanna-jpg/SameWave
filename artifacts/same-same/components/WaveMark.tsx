@@ -18,9 +18,14 @@ interface Props {
   /** Display width of the wave artwork. Height follows the logo aspect. */
   width?: number;
   style?: StyleProp<ViewStyle>;
+  /**
+   * Optional monochrome tint — used for calm section motifs. Omit on Match
+   * and other places that need the full multi-colour glyph.
+   */
+  tintColor?: string;
 }
 
-export function WaveMark({ width = 44, style }: Props) {
+export function WaveMark({ width = 44, style, tintColor }: Props) {
   const height = Math.round(width / ASPECT);
   return (
     <View style={[styles.wrap, { width, height }, style]} pointerEvents="none">
@@ -28,6 +33,7 @@ export function WaveMark({ width = 44, style }: Props) {
         source={GLYPH}
         style={{ width, height }}
         contentFit="contain"
+        tintColor={tintColor}
         accessibilityLabel="Wave"
       />
     </View>

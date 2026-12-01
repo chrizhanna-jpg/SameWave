@@ -1,6 +1,13 @@
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Platform,
   StyleSheet,
@@ -12,19 +19,33 @@ import { Button } from "@/components/Button";
 import { EmotionPicker } from "@/components/EmotionPicker";
 import { Frost } from "@/components/Frost";
 import { Photo } from "@/components/Photo";
+import { RippleSentSplash } from "@/components/RippleSentSplash";
 import { Screen, type ScreenScroll } from "@/components/Screen";
 import { SongPicker } from "@/components/SongPicker";
 import { SoundRecorder } from "@/components/SoundRecorder";
+import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
+import { RippleMark } from "@/components/RippleMark";
 import { BackendError, errorKind } from "@/backend/types";
+import {
+  AI_PHOTO_REJECT_MESSAGE,
+  isAiPhotoRejectedError,
+} from "@/core/aiPhotoReject";
+import {
+  PHOTO_GPS_REQUIRED_MESSAGE,
+  isPhotoGpsRequiredError,
+  libraryMissingGps,
+} from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
+import { shouldShowRippleSentWaiting } from "@/core/homeWaiting";
+import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { sceneFor } from "@/data/scenes";
 import { defaultMusicForEmotion } from "@/data/emotionMusic";
-import { topicFor } from "@/data/topics";
+import { topicDisplayLabel, topicFor } from "@/data/topics";
 import { chooseFromLibrary } from "@/device/photos";
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
@@ -42,8 +63,16 @@ import {
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, radius, space } from "@/theme";
 
+/** Survives Strict Mode remount so splash dismiss is not fired spuriously. */
+let rippleSentBlurTimer: ReturnType<typeof setTimeout> | null = null;
+
 /** Fixed preview width (pt). Height comes from match-screen slotAspect. */
 const PREVIEW_WIDTH = 128;
+/**
+ * Calm RippleMark beside "Send a ripple" — concentric rings, not the wave glyph.
+ * Sized to sit with the heading (Match Offer a Ripple uses 48).
+ */
+const SEND_RIPPLE_MARK_SIZE = 28;
 
 function useDraft() {
   return useSyncExternalStore(subscribeDraft, getDraft, getDraft);
@@ -71,6 +100,7 @@ function missingHint(photo: boolean, emotion: boolean, topic: boolean): string {
  */
 export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolean }) {
   const router = useRouter();
+  const params = useLocalSearchParams<{ shot?: string }>();
   const windowDims = useWindowDimensions();
   const metrics = useMemo(
     () => waveLayoutMetrics(),
@@ -78,21 +108,77 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   );
   const slotAspect = wavePhotoSlot(metrics.width, metrics.height).aspectRatio;
   const previewHeight = Math.max(1, Math.round(PREVIEW_WIDTH / slotAspect));
-  const { sendRipple } = useAppState();
+  const {
+    sendRipple,
+    travelling,
+    ripples,
+    postSendWaiting,
+    postSendRippleOffered,
+    dismissPostSendWaiting,
+    dismissRippleSentWaiting,
+  } = useAppState();
   const draft = useDraft();
   const recordSound = useRecordSoundEnabled();
   const tabClearance = useTabBarClearance(space.xl);
   const scrollRef = useRef<ScreenScroll | null>(null);
   const scrollYRef = useRef(0);
+  const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const topicLocked = isDraftTopicLocked();
   const lockedTopicId = topicLocked ? draft.topic : null;
-  const lockedLabel = topicFor(lockedTopicId)?.label ?? "Today's topic";
+  const lockedLabel = topicDisplayLabel(lockedTopicId) ?? "Today's topic";
 
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+
+  /** UI-shot only: force Ripple-sent waiting chrome for headless screenshots. */
+  const shotRippleSent =
+    uiShotsBuildEnabled() &&
+    (params.shot === "ripple-sent" || params.shot === "rippleSent");
+
+  const rippleSentWaiting =
+    shotRippleSent ||
+    shouldShowRippleSentWaiting({
+      hasTravellingRipple: travelling !== null,
+      postSendWaiting,
+      rippleOffered: postSendRippleOffered,
+    });
+
+  const openMatchForMoreRipples = () => {
+    const photoId = travelling?.photoId ?? ripples[0]?.photoId ?? null;
+    dismissPostSendWaiting();
+    if (photoId) {
+      router.replace({ pathname: "/match", params: { photoId } });
+      return;
+    }
+    router.replace("/match");
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      // Module-level timer: React Strict Mode remounts lose instance refs and
+      // would otherwise fire dismiss after Offer/upload landed on the splash.
+      if (rippleSentBlurTimer) {
+        clearTimeout(rippleSentBlurTimer);
+        rippleSentBlurTimer = null;
+      }
+      if (dismissTimer.current) {
+        clearTimeout(dismissTimer.current);
+        dismissTimer.current = null;
+      }
+      return () => {
+        // Leaving Ripple after a sent confirmation clears it; do not clear
+        // when only remounting, or when opening Match via "Send more ripples".
+        rippleSentBlurTimer = setTimeout(() => {
+          dismissRippleSentWaiting();
+          rippleSentBlurTimer = null;
+        }, 100);
+        dismissTimer.current = rippleSentBlurTimer;
+      };
+    }, [dismissRippleSentWaiting]),
+  );
 
   // Keep locked Daily topic pinned.
   useEffect(() => {
@@ -137,8 +223,16 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     try {
       const chosen = await chooseFromLibrary();
       if (!chosen) return;
+      if (libraryMissingGps(chosen.coords)) {
+        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+        return;
+      }
       setDraftPhoto(chosen);
-    } catch {
+    } catch (error) {
+      if (isAiPhotoRejectedError(error)) {
+        setProblem(error.message || AI_PHOTO_REJECT_MESSAGE);
+        return;
+      }
       setProblem("That photo couldn't be opened. Try another.");
     } finally {
       setPicking(false);
@@ -161,17 +255,23 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         song: draft.song,
         recording: draft.recording,
       });
-      // Keep draft + "Uploading…" painted until Match is on screen — clearing
-      // first flashed an empty Ripple tab under the old rippleSend delay.
+      // Upload → Match first. Splash ("Your Ripple is out there") arms only after
+      // Offer a Ripple on Match. Close/empty Match returns to /ripple (not /home)
+      // via sentThisSession / travelling — see match.tsx close().
       setSent(true);
+      setSending(false);
       router.replace({
         pathname: "/match",
         params: { photoId: uploaded.photoId },
       });
-      // After Match is on the stack — never clear before replace (empty Ripple flash).
-      setTimeout(() => clearDraft(), 0);
+      // After Match is on the stack — keep Today's topic heading through Match.
+      setTimeout(() => clearDraft({ keepTodaysTopicFlow: true }), 0);
     } catch (error) {
       setSending(false);
+      if (isPhotoGpsRequiredError(error) || isAiPhotoRejectedError(error)) {
+        setProblem(error.message);
+        return;
+      }
       const kind = errorKind(error);
       const status = error instanceof BackendError ? error.status : null;
       const serverMessage =
@@ -188,6 +288,29 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     }
   };
 
+  if (rippleSentWaiting && embeddedInTab) {
+    return (
+      <Screen
+        // Same lake scene as Home — no deep ocean canvas / white marks.
+        scene={sceneFor.home}
+        reserveBottom={tabClearance}
+        style={styles.sentScreen}
+      >
+        <RippleSentSplash
+          showTodaysTopicHeading
+          onUploadNewMoment={() => {
+            dismissPostSendWaiting();
+            clearDraft();
+            setSending(false);
+            setSent(false);
+            setProblem(null);
+          }}
+          onSendMoreRipples={openMatchForMoreRipples}
+        />
+      </Screen>
+    );
+  }
+
   return (
     <Screen
       scroll
@@ -195,14 +318,36 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       onScroll={(event) => onScrollY(scrollYRef, event)}
       reserveBottom={embeddedInTab ? tabClearance : undefined}
       contentBottomPad={embeddedInTab ? undefined : 48}
-      photoUri={photo?.uri ?? null}
-      scene={sceneFor.composeFallback}
+      // Ripple tab: same Home lake scene (not deep ocean + white marks). Compose
+      // outside the tab may still wash the chosen photo behind the form.
+      photoUri={embeddedInTab ? null : (photo?.uri ?? null)}
+      scene={embeddedInTab ? sceneFor.home : sceneFor.composeFallback}
     >
+      <TodaysTopicHeading />
       {/*
-        Stable order: photo (or Add a photo), then feeling / topic / sound.
+        Title bar (Pale moss) sits above the add-photo / photo card (Linen frost)
+        so the heading is visually distinct from the compose body.
         Feeling and topic stay available with no photo so selections survive
         a trip to the camera.
       */}
+      <Frost
+        kind="card"
+        style={styles.titleCard}
+        contentStyle={[styles.titlePad, styles.titleFill]}
+      >
+        <View style={styles.sendHeadingRow} accessibilityRole="header">
+          <View style={styles.sendLogoMark} accessibilityElementsHidden>
+            <RippleMark
+              size={SEND_RIPPLE_MARK_SIZE}
+              animated={false}
+              color={colors.waterMuted}
+            />
+          </View>
+          <Txt variant="heading" style={[styles.sectionBold, styles.sectionTitleRippleType]}>
+            Send a ripple
+          </Txt>
+        </View>
+      </Frost>
       <Frost kind="card" style={styles.photoCard} contentStyle={styles.photoCardPad}>
         {photo ? (
           <>
@@ -223,11 +368,8 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
           </>
         ) : (
           <View style={styles.addPhoto}>
-            <Txt variant="heading" style={styles.sectionBold}>
+            <Txt variant="heading" style={styles.addPhotoLabel}>
               Add a photo
-            </Txt>
-            <Txt tone="secondary" center style={styles.addHint}>
-              Camera or your library — feeling and topic can wait, or come first.
             </Txt>
             {Platform.OS !== "web" ? (
               <Button label="Open camera" onPress={addPhotoCamera} style={styles.addBtn} />
@@ -310,10 +452,13 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       {/* Outside the frost card so a hairline never strikes through the label. */}
       <View style={styles.send}>
         <Button
+          kind={canSend || sending || sent ? "main" : "soft"}
+          tone={canSend || sending || sent ? "white" : "secondary"}
           label={sending || sent ? "Uploading…" : "Upload moment"}
           onPress={() => void send()}
           busy={sending && !sent}
           disabled={!canSend}
+          style={!canSend && !sending ? styles.sendDisabled : styles.sendReady}
           accessibilityHint={canSend ? "Uploads this moment to SameWave" : hint}
         />
         {!canSend && !sending ? (
@@ -333,9 +478,23 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: space.sm, marginBottom: space.md },
+  card: { marginTop: space.sm, marginBottom: space.md, borderRadius: radius.lg },
   cardPad: { paddingHorizontal: space.lg, paddingBottom: space.lg },
-  photoCard: { marginTop: space.sm, marginBottom: space.md },
+  /** Pale moss title bar — left-aligned, separate from the add-photo card. */
+  titleCard: {
+    marginTop: space.sm,
+    marginBottom: space.sm,
+    borderRadius: radius.lg,
+    alignSelf: "stretch",
+  },
+  titlePad: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
+  titleFill: {
+    backgroundColor: colors.niceGreen,
+  },
+  photoCard: { marginTop: 0, marginBottom: space.md, borderRadius: radius.lg },
   photoCardPad: { padding: space.md, alignItems: "center" },
   photoWrap: {
     borderRadius: radius.md,
@@ -345,17 +504,31 @@ const styles = StyleSheet.create({
   photo: { width: "100%", height: "100%" },
   photoActions: { marginTop: space.sm, alignItems: "center", gap: space.xs },
   addPhoto: { alignItems: "center", gap: space.sm, paddingVertical: space.md },
-  addHint: { maxWidth: 280, marginBottom: space.sm },
+  sendHeadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    gap: space.sm,
+  },
+  sendLogoMark: {
+    width: SEND_RIPPLE_MARK_SIZE,
+    height: SEND_RIPPLE_MARK_SIZE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addPhotoLabel: { fontFamily: font.bold, fontWeight: "700" },
   addBtn: { alignSelf: "stretch" },
   section: { marginTop: space.xl, marginBottom: space.sm },
   sectionBold: { fontFamily: font.bold, fontWeight: "700" },
+  /** Shared title typography used by Ripple + Waves section headers. */
+  sectionTitleRippleType: { fontSize: 16, lineHeight: 22, letterSpacing: 0 },
   hint: { marginTop: 0, marginBottom: space.sm },
   lockedChip: {
     marginTop: space.sm,
     paddingVertical: space.md,
     paddingHorizontal: space.md,
     borderRadius: radius.md,
-    backgroundColor: "rgba(222, 242, 254, 0.72)",
+    backgroundColor: colors.surfaceTranslucent,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
     gap: space.xs,
@@ -365,6 +538,17 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     paddingHorizontal: space.lg,
   },
+  /** Inactive Upload — pale fill, grey label, still readable (not opacity-dimmed). */
+  sendDisabled: {
+    backgroundColor: colors.waterPale,
+    borderColor: colors.line,
+    opacity: 1,
+  },
+  sendReady: {
+    backgroundColor: colors.brandBlue,
+    borderColor: colors.brandBlue,
+  },
   missing: { marginTop: space.sm },
   problem: { marginTop: space.md, marginBottom: space.lg, paddingHorizontal: space.lg },
+  sentScreen: { flex: 1 },
 });

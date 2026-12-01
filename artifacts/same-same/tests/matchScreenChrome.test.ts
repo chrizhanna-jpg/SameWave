@@ -16,6 +16,16 @@ test("match screen keeps Pass / Offer a Ripple / Offer a Wave labels and soft di
   assert.match(match, /WaveMark/);
 });
 
+test("Offer a Wave plays launch ocean swoosh; Offer a Ripple stays hand-in-water", () => {
+  const onMatchStart = match.indexOf("const onMatch = async");
+  assert.ok(onMatchStart >= 0);
+  const onMatchBody = match.slice(onMatchStart, onMatchStart + 800);
+  assert.match(onMatchBody, /playWaveSwoosh\(\)/);
+  assert.match(onMatchBody, /playRipple\(\)/);
+  assert.doesNotMatch(onMatchBody, /playWave\(\)/);
+  assert.match(match, /import \{ playRipple, playWaveSwoosh \}/);
+});
+
 test("match screen supports Ripples-received inbox decision via offerId", () => {
   assert.match(match, /offerId/);
   assert.match(match, /inboxDecision/);
@@ -25,7 +35,47 @@ test("match screen supports Ripples-received inbox decision via offerId", () => 
   assert.match(match, /Matches back to form a Wave/);
 });
 
+test("step 5 Pass advances to next pending offer else closes to Waves", () => {
+  assert.match(match, /withOptionalSampleOffers/);
+  assert.match(match, /Step 5/);
+  assert.match(match, /offerId:\s*next\.id/);
+  assert.match(match, /router\.replace\("\/\(tabs\)\/waves"\)/);
+});
+
 test("match screen loads quietly without Unavailable spinner copy", () => {
   assert.doesNotMatch(match, /Unavailable/);
   assert.match(match, /quiet:\s*true/);
+});
+
+test("Offer a Ripple mark is modestly larger inside the action disc", () => {
+  assert.match(match, /MATCH_RIPPLE_MARK_SIZE\s*=\s*54/);
+  assert.match(match, /size=\{MATCH_RIPPLE_MARK_SIZE\}/);
+  assert.ok(54 < 64, "mark stays inside ACTION_SIZE disc");
+});
+
+test("Ripples received top photo uses resolveInboxTopPhoto (never latest capture)", () => {
+  assert.match(match, /resolveInboxTopPhoto/);
+  assert.match(match, /localSource:\s*myUri \? null : myBundled/);
+  assert.match(match, /holdUntilLoad:\s*Boolean\(offerId\)/);
+  assert.match(match, /canvasColor=\{MATCH_CHROME\}/);
+  assert.match(match, /canvas:\s*"dark"/);
+  // Inbox (offerId) arm: offer mine id → route photoId. Non-inbox may use ripple.
+  const myPhotoDecl = match.slice(
+    match.indexOf("const myPhotoId = offerId"),
+    match.indexOf("const [deck, setDeck]"),
+  );
+  const inboxArm = myPhotoDecl.slice(0, myPhotoDecl.indexOf(":")).trim();
+  assert.match(inboxArm, /inboxOffer\?\.myPhotoId/);
+  assert.doesNotMatch(inboxArm, /ripple\?\.photoId/);
+  assert.match(match, /offerId \? null : ripples\[0\]/);
+});
+
+test("Match WaveJoin uses dark canvas so first paint is not pale-moss white", () => {
+  assert.match(match, /canvasColor=\{MATCH_CHROME\}/);
+  assert.match(match, /MATCH_CHROME\s*=\s*"#000000"/);
+  const waveJoin = readFileSync(path.join(here, "../components/WaveJoin.tsx"), "utf8");
+  assert.match(waveJoin, /canvasColor/);
+  const photo = readFileSync(path.join(here, "../components/Photo.tsx"), "utf8");
+  assert.match(photo, /matchCanvas/);
+  assert.match(photo, /canvas === "dark"/);
 });

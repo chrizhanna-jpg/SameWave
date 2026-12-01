@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  HOUSE_GARDEN_DAILY_IDS,
   dailyTopicFor,
   dailyTopicPool,
   isSameUtcDay,
@@ -17,11 +18,28 @@ import { TOPICS } from "../data/topics";
 test("Daily topic pool skips awkward prompts and stays inside TOPICS", () => {
   const pool = dailyTopicPool();
   assert.ok(pool.length >= 40);
-  assert.ok(pool.length < TOPICS.length);
+  assert.ok(pool.length <= TOPICS.length);
   assert.ok(!pool.some((t) => t.id === "selfie"));
   assert.ok(!pool.some((t) => t.id === "chores"));
   assert.ok(pool.some((t) => t.id === "coffee"));
   assert.ok(pool.some((t) => t.id === "holiday"));
+});
+
+test("Daily pool leads with Chris house/garden fourteen in order", () => {
+  const pool = dailyTopicPool();
+  assert.equal(HOUSE_GARDEN_DAILY_IDS.length, 14);
+  const head = pool.slice(0, 14).map((t) => t.id);
+  assert.deepEqual(head, [...HOUSE_GARDEN_DAILY_IDS]);
+  assert.equal(pool[0]!.label, "Kitchen light");
+  assert.equal(pool[13]!.label, "Evening lamp");
+  // No duplicate ids after the head.
+  const ids = pool.map((t) => t.id);
+  assert.equal(ids.length, new Set(ids).size);
+  // Drinks / Cocktails sit in the pool after the house/garden head.
+  assert.ok(pool.some((t) => t.id === "drinks" && t.label === "Drinks"));
+  assert.ok(pool.some((t) => t.id === "cocktails" && t.label === "Cocktails"));
+  assert.ok(pool.findIndex((t) => t.id === "drinks") >= 14);
+  assert.ok(pool.findIndex((t) => t.id === "cocktails") >= 14);
 });
 
 test("the same UTC calendar day always yields the same Daily topic", () => {

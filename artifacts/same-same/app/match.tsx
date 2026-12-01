@@ -1,4 +1,5 @@
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -19,19 +20,31 @@ import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { Scrim } from "@/components/Scrim";
+import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
+import {
+  MATCH_PASS_BLUR_RADIUS,
+  MATCH_PASS_FINDING_AFTER_MS,
+  MATCH_PASS_FINDING_COPY,
+  MATCH_PASS_MORPH_MS,
+  MATCH_PASS_SHARPEN_MS,
+} from "@/core/matchPassTransition";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
 import {
+  asBundledImageSource,
+  bundledSamplePhotoSource,
   findOfferIncludingPreview,
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
   isPreviewOfferId,
   previewWaveIdForOffer,
+  stripUiShotOfferPad,
+  withOptionalSampleOffers,
 } from "@/core/sampleOffers";
 import {
   peekSamplePhotosToggle,
@@ -41,11 +54,16 @@ import {
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
 import type { Candidate } from "@/core/types";
+import { resolveInboxTopPhoto } from "@/core/inboxTopPhoto";
+import { pinMineUriForRemember } from "@/core/waveMineUri";
+import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { findWaveByPhotos } from "@/core/waves";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
-import { playRipple, playWave } from "@/device/sound";
+import { isTopicSuggestion } from "@/data/topics";
+import { playRipple, playWaveSwoosh } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
+import { clearDraft } from "@/state/draft";
 import { colors, layout, motion, space } from "@/theme";
 
 /** Hide the light Android nav/root band while Match is full-bleed. */
@@ -56,6 +74,8 @@ const EMPTY_COPY =
   "You're meant to match a photo here, but there are no photos to match right now. Please come back later.";
 
 const ACTION_SIZE = 64;
+/** Offer a Ripple glyph inside the disc — a bit larger, still fully inside. */
+const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Top-left close disc — same SoftIconDisc fill as the bottom actions. */
 const CLOSE_SIZE = layout.iconButtonSize;
 
@@ -83,8 +103,9 @@ export default function MatchScreen() {
     offerId?: string;
   }>();
   const photoId = typeof rawId === "string" ? rawId : Array.isArray(rawId) ? rawId[0] : "";
-  const offerId =
+  const offerIdRaw =
     typeof rawOfferId === "string" ? rawOfferId : Array.isArray(rawOfferId) ? rawOfferId[0] : "";
+  const offerId = offerIdRaw ? stripUiShotOfferPad(offerIdRaw) : "";
   const stage = parseMatchStage(rawStage);
   const fromWaves =
     (typeof rawFrom === "string" ? rawFrom : Array.isArray(rawFrom) ? rawFrom[0] : "") ===
@@ -110,9 +131,18 @@ export default function MatchScreen() {
     syncNow,
     recordMatchSeen,
     finishMatchLook,
+    markPostSendRippleOffered,
+    postSendRippleOffered,
+    postSendWaiting,
+    sentThisSession,
+    travelling,
     respondToOffer,
+    rememberWave,
     countryCode,
   } = useAppState();
+  /** After upload or offer, Match close/empty returns to Ripple — never Home. */
+  const preferRippleOverHome =
+    postSendRippleOffered || postSendWaiting || sentThisSession || travelling !== null;
   const inboxOffer = useMemo(
     () => (offerId ? findOfferIncludingPreview(offers, offerId) : null),
     [offerId, offers],
@@ -165,18 +195,33 @@ export default function MatchScreen() {
     }, []),
   );
 
-  const ripple = ripples.find((r) => r.photoId === photoId) ?? ripples[0] ?? null;
-  const myPhotoId = inboxOffer?.myPhotoId ?? ripple?.photoId ?? photoId;
+  // When opening from Ripples received, route `photoId` is the offer's mine id.
+  // Never fall back to ripples[0] (latest camera) while the offer list hydrates —
+  // that painted the last capture on the top slot for ~1s (Chris 30 Nov).
+  const ripple =
+    ripples.find((r) => r.photoId === photoId) ??
+    (offerId ? null : ripples[0] ?? null);
+  // Prefer offer → route photoId. Do NOT prefer ripple?.photoId before route
+  // photoId when offerId is set (that selected the last camera).
+  const myPhotoId = offerId
+    ? (inboxOffer?.myPhotoId ?? (typeof photoId === "string" ? photoId : "") ?? "")
+    : (inboxOffer?.myPhotoId ?? ripple?.photoId ?? photoId);
 
   const [deck, setDeck] = useState<Candidate[]>([]);
   const [index, setIndex] = useState(0);
   const [load, setLoad] = useState<LoadState>("loading");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Pass (X): keep this bottom photo blurred until the next one morphs in. */
+  const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
+  const [passFinding, setPassFinding] = useState(false);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
   const loadGen = useRef(0);
   const bottomPulse = useRef(new Animated.Value(1)).current;
+  const passOutgoingOpacity = useRef(new Animated.Value(1)).current;
+  const passMorphing = useRef(false);
+  const passFindingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pulseBottom = useCallback(() => {
     bottomPulse.setValue(0.92);
@@ -186,6 +231,54 @@ export default function MatchScreen() {
       useNativeDriver: NATIVE_DRIVER,
     }).start();
   }, [bottomPulse]);
+
+  const clearPassFindingTimer = useCallback(() => {
+    if (passFindingTimer.current) {
+      clearTimeout(passFindingTimer.current);
+      passFindingTimer.current = null;
+    }
+  }, []);
+
+  const beginPassHold = useCallback(
+    (current: Candidate) => {
+      passMorphing.current = false;
+      passOutgoingOpacity.setValue(1);
+      setPassOutgoing(current);
+      setPassFinding(false);
+      clearPassFindingTimer();
+      passFindingTimer.current = setTimeout(() => {
+        setPassFinding(true);
+        passFindingTimer.current = null;
+      }, MATCH_PASS_FINDING_AFTER_MS);
+    },
+    [clearPassFindingTimer, passOutgoingOpacity],
+  );
+
+  const finishPassMorph = useCallback(() => {
+    clearPassFindingTimer();
+    setPassFinding(false);
+    setPassOutgoing(null);
+    passMorphing.current = false;
+    passOutgoingOpacity.setValue(1);
+  }, [clearPassFindingTimer, passOutgoingOpacity]);
+
+  const onIncomingSoftReady = useCallback(() => {
+    if (!passOutgoing || passMorphing.current) return;
+    passMorphing.current = true;
+    clearPassFindingTimer();
+    setPassFinding(false);
+    Animated.timing(passOutgoingOpacity, {
+      toValue: 0,
+      duration: MATCH_PASS_MORPH_MS,
+      useNativeDriver: NATIVE_DRIVER,
+    }).start(({ finished }) => {
+      if (finished) finishPassMorph();
+    });
+  }, [clearPassFindingTimer, finishPassMorph, passOutgoing, passOutgoingOpacity]);
+
+  useEffect(() => {
+    return () => clearPassFindingTimer();
+  }, [clearPassFindingTimer]);
 
   const ownIds = useMemo(() => ripples.map((r) => r.photoId), [ripples]);
   const offeredIds = ripple?.reach.offeredIds;
@@ -248,12 +341,13 @@ export default function MatchScreen() {
     try {
       const emotion = ripple.emotion ?? null;
       const musicGenre = ripple.vibe ?? null;
-      const topic = ripple.topic ?? ripple.theme ?? null;
+      const rawTopic = ripple.topic ?? ripple.theme ?? null;
+      const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
       const looked: string[] = [];
       let ranked: Candidate[] = [];
       for (let page = 0; page < MATCH.maxPages && ranked.length === 0; page++) {
         const pageRows = await backend.findCandidates({
-          theme: topic ?? ripple.theme,
+          theme: topic ?? "",
           tags: ripple.tags,
           subjects: ripple.subjects,
           emotion,
@@ -272,10 +366,12 @@ export default function MatchScreen() {
       }
       if (gen !== loadGen.current) return;
       const preferTopic = topic ?? ripple.theme ?? null;
+      const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
       const withSamples = withOptionalTestPhotos(ranked, {
         useSamplePhotos: samplesOn,
         excludeIds: [...excludeBase, ...seenRef.current],
         preferTopic,
+        avoidPhotoId: lastSeen,
       });
       setDeck(withSamples);
       setIndex(0);
@@ -284,10 +380,12 @@ export default function MatchScreen() {
       if (gen !== loadGen.current) return;
       // Even when the API fails, sample fixtures can still fill the deck.
       const preferTopic = ripple.topic ?? ripple.theme ?? null;
+      const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
       const samplesOnly = withOptionalTestPhotos([], {
         useSamplePhotos: samplesOn,
         excludeIds: [...excludeBase, ...seenRef.current],
         preferTopic,
+        avoidPhotoId: lastSeen,
       });
       if (samplesOnly.length > 0) {
         setDeck(samplesOnly);
@@ -324,14 +422,30 @@ export default function MatchScreen() {
       finishedRef.current = true;
       finishMatchLook(myPhotoId, seenRef.current);
     }
+    // End Home Today's topic reinforcing heading when leaving Match.
+    clearDraft();
     // Inbox tap opens Match with from=waves — SoftIconDisc X returns there.
     if (fromWaves) {
-      router.replace("/(tabs)/waves");
+      router.replace("/waves");
+      return;
+    }
+    // After upload / Offer a Ripple: return to Ripple — never /home.
+    // (replace→Match leaves no back stack; the old fallback was /home —
+    // Chris's "sends me home" bug.) Splash only shows when postSendWaiting
+    // was armed by Offer a Ripple; otherwise Ripple compose is empty.
+    if (preferRippleOverHome) {
+      router.replace("/ripple");
       return;
     }
     if (router.canGoBack()) router.back();
     else router.replace("/home");
-  }, [finishMatchLook, myPhotoId, router, fromWaves]);
+  }, [
+    finishMatchLook,
+    myPhotoId,
+    router,
+    fromWaves,
+    preferRippleOverHome,
+  ]);
 
   const advance = useCallback(
     (fromId: string) => {
@@ -348,58 +462,68 @@ export default function MatchScreen() {
         setBusy(true);
         const gen = ++loadGen.current;
         const samplesOn = useSamples === true;
-        try {
-          const emotion = ripple?.emotion ?? null;
-          const musicGenre = ripple?.vibe ?? null;
-          const topic = ripple?.topic ?? ripple?.theme ?? null;
-          const pageRows = await backend.findCandidates({
-            theme: topic ?? ripple?.theme ?? "",
-            tags: ripple?.tags ?? [],
-            subjects: ripple?.subjects ?? [],
-            emotion,
-            musicGenre,
-            voterPhotoId: myPhotoId || null,
-            limit: MATCH.pageSize,
-            excludeIds: [...excludeBase, ...seenRef.current].slice(-200),
-          });
-          const ranked = rankMatchCandidates(pageRows, { emotion, topic }, {
-            excludeIds: [...excludeBase, ...seenRef.current],
-            ownPhotoIds: ownIds,
-            countryCode,
-          });
-          const preferTopic = topic ?? ripple?.theme ?? null;
-          const more = withOptionalTestPhotos(ranked, {
-            useSamplePhotos: samplesOn,
-            excludeIds: [...excludeBase, ...seenRef.current],
-            preferTopic,
-          });
+        const preferTopic =
+          (isTopicSuggestion(ripple?.topic ?? null) ? null : ripple?.topic) ??
+          ripple?.theme ??
+          null;
+        // Preview: rotate samples immediately so Pass never waits on a hung API
+        // (and never re-leads with the card we just skipped).
+        const samplesOnly = withOptionalTestPhotos([], {
+          useSamplePhotos: samplesOn,
+          excludeIds: [...excludeBase, ...seenRef.current],
+          preferTopic,
+          avoidPhotoId: fromId,
+        });
+        const applyDeck = (more: Candidate[]) => {
           if (gen !== loadGen.current) return;
           if (more.length === 0) {
             setDeck([]);
             setIndex(0);
             setLoad("empty");
-          } else {
-            setDeck(more);
-            setIndex(0);
-            setLoad("ready");
+            finishPassMorph();
+            return;
           }
-        } catch {
-          if (gen !== loadGen.current) return;
-          const preferTopic = ripple?.topic ?? ripple?.theme ?? null;
-          const samplesOnly = withOptionalTestPhotos([], {
+          setDeck(more);
+          setIndex(0);
+          setLoad("ready");
+          // Recycled lead matched the outgoing id — release hold or Match spins.
+          if (more[0]?.id === fromId) finishPassMorph();
+        };
+        try {
+          const emotion = ripple?.emotion ?? null;
+          const musicGenre = ripple?.vibe ?? null;
+          const rawTopic = ripple?.topic ?? ripple?.theme ?? null;
+          const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
+          const FIND_MS = 2500;
+          const pageRows = await Promise.race([
+            backend.findCandidates({
+              theme: topic ?? "",
+              tags: ripple?.tags ?? [],
+              subjects: ripple?.subjects ?? [],
+              emotion,
+              musicGenre,
+              voterPhotoId: myPhotoId || null,
+              limit: MATCH.pageSize,
+              excludeIds: [...excludeBase, ...seenRef.current].slice(-200),
+            }),
+            new Promise<never>((_, reject) => {
+              setTimeout(() => reject(new Error("find-timeout")), FIND_MS);
+            }),
+          ]);
+          const ranked = rankMatchCandidates(pageRows, { emotion, topic }, {
+            excludeIds: [...excludeBase, ...seenRef.current],
+            ownPhotoIds: ownIds,
+            countryCode,
+          });
+          const more = withOptionalTestPhotos(ranked, {
             useSamplePhotos: samplesOn,
             excludeIds: [...excludeBase, ...seenRef.current],
-            preferTopic,
+            preferTopic: topic ?? ripple?.theme ?? null,
+            avoidPhotoId: fromId,
           });
-          if (samplesOnly.length > 0) {
-            setDeck(samplesOnly);
-            setIndex(0);
-            setLoad("ready");
-          } else {
-            setDeck([]);
-            setIndex(0);
-            setLoad("empty");
-          }
+          applyDeck(more.length > 0 ? more : samplesOnly);
+        } catch {
+          applyDeck(samplesOnly);
         } finally {
           setBusy(false);
         }
@@ -409,6 +533,7 @@ export default function MatchScreen() {
       backend,
       deck.length,
       excludeBase,
+      finishPassMorph,
       index,
       myPhotoId,
       ownIds,
@@ -434,7 +559,7 @@ export default function MatchScreen() {
     setBusy(true);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
 
-    // Ripples received: Pass dismisses the pending offer and returns to Waves.
+    // Step 5 ✕: dismiss this pending ripple → next one, else close Match.
     if (inboxDecision && offerId) {
       try {
         await respondToOffer(offerId, "different");
@@ -445,9 +570,34 @@ export default function MatchScreen() {
       }
       setBusy(false);
       finishedRef.current = true;
-      router.replace("/(tabs)/waves");
+      const remaining = withOptionalSampleOffers(offers, {
+        useSampleData: useSamples === true,
+      }).filter((offer) => {
+        if (offer.id === offerId) return false;
+        // Keep preview fixtures visible even when a prior Wave used the same
+        // sample photo ids (persisted waves must not empty the preview inbox).
+        if (isPreviewOfferId(offer.id)) return true;
+        return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
+      });
+      const next = remaining[0];
+      if (next) {
+        router.replace({
+          pathname: "/match",
+          params: {
+            photoId: next.myPhotoId,
+            from: "waves",
+            stage: "wave",
+            offerId: next.id,
+          },
+        });
+      } else {
+        router.replace("/(tabs)/waves");
+      }
       return;
     }
+
+    // Blur current bottom immediately — never flash the black Match chrome.
+    beginPassHold(current);
 
     if (!isSample(current.id)) {
       try {
@@ -464,8 +614,9 @@ export default function MatchScreen() {
     const current = deck[index];
     if (!current || busy || load !== "ready" || !myPhotoId) return;
     setBusy(true);
-    // Ripple = offer; Wave = match-back. No drop beep; no arrival chime here.
-    if (stage === "wave" || inboxDecision) void playWave();
+    // Ripple = soft hand-in-water. Offer a Wave = same ocean swell as app launch
+    // and Wave ceremony pulse (wave-swoosh.mp3).
+    if (stage === "wave" || inboxDecision) void playWaveSwoosh();
     else void playRipple();
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
 
@@ -496,6 +647,37 @@ export default function MatchScreen() {
         } catch {
           // Offer already accepted; Waves tab will catch up on focus sync.
         }
+        if (formed) {
+          // Pin the mutual Wave before any later stale listWaves can drop it.
+          // pinMineUriForRemember rejects a Match-top uri owned by another Ripple.
+          const pinnedMine = pinMineUriForRemember(
+            formed.mine.photoId,
+            myPhotoId && formed.mine.photoId === myPhotoId ? myUri : null,
+            formed.mine.uri,
+            ripples,
+          );
+          traceWavePhoto("match.offer.remember", {
+            waveId: formed.id,
+            minePhotoId: formed.mine.photoId,
+            uri: pinnedMine,
+            detail: `myUri=${myUri ? "set" : "null"} myPhotoId=${myPhotoId}`,
+            rejected: Boolean(myUri && pinnedMine !== myUri),
+          });
+          rememberWave({
+            ...formed,
+            mine: {
+              ...formed.mine,
+              uri: pinnedMine,
+            },
+            theirs: {
+              ...formed.theirs,
+              uri:
+                current.id && formed.theirs.photoId === current.id && current.uri
+                  ? current.uri
+                  : formed.theirs.uri,
+            },
+          });
+        }
         waveId = formed?.id ?? null;
       }
       setBusy(false);
@@ -507,10 +689,16 @@ export default function MatchScreen() {
       return;
     }
 
-    // Sample fixtures in the normal Match deck: advance only (no server offer).
+    // Sample fixtures: no server offer (won't land in Waves caught), but Offer
+    // still counts as a Ripple send for the Ripple-tab rings confirmation.
     if (isSample(current.id)) {
+      markPostSendRippleOffered();
+      seenRef.current = [...new Set([...seenRef.current, current.id])];
+      recordMatchSeen(myPhotoId, [current.id]);
+      finishedRef.current = true;
+      finishMatchLook(myPhotoId, seenRef.current);
       setBusy(false);
-      advance(current.id);
+      router.replace("/ripple");
       return;
     }
 
@@ -526,52 +714,229 @@ export default function MatchScreen() {
       );
       return;
     }
+    // Offer = send a Ripple — leave Match for Ripple-tab "Your Ripple is out there".
+    markPostSendRippleOffered();
     seenRef.current = [...new Set([...seenRef.current, current.id])];
     recordMatchSeen(myPhotoId, [current.id]);
+    finishedRef.current = true;
+    finishMatchLook(myPhotoId, seenRef.current);
 
     if (result === "wave") {
-      finishedRef.current = true;
-      finishMatchLook(myPhotoId, seenRef.current);
       let formed = findWaveByPhotos(waves, myPhotoId, current.id);
       try {
         await syncNow({ force: true });
         const fresh = await backend.listWaves();
         formed = findWaveByPhotos(fresh, myPhotoId, current.id) ?? formed;
       } catch {
-        // Waves list may still catch up via WaveArrivalHost on home.
+        // Waves list may still catch up via WaveArrivalHost.
+      }
+      if (formed) {
+        const pinnedMine = pinMineUriForRemember(
+          formed.mine.photoId,
+          myPhotoId && formed.mine.photoId === myPhotoId ? myUri : null,
+          formed.mine.uri,
+          ripples,
+        );
+        traceWavePhoto("match.offer.remember", {
+          waveId: formed.id,
+          minePhotoId: formed.mine.photoId,
+          uri: pinnedMine,
+          detail: `myUri=${myUri ? "set" : "null"} myPhotoId=${myPhotoId}`,
+          rejected: Boolean(myUri && pinnedMine !== myUri),
+        });
+        rememberWave({
+          ...formed,
+          mine: {
+            ...formed.mine,
+            uri: pinnedMine,
+          },
+          theirs: {
+            ...formed.theirs,
+            uri:
+              current.id && formed.theirs.photoId === current.id && current.uri
+                ? current.uri
+                : formed.theirs.uri,
+          },
+        });
       }
       setBusy(false);
       if (formed) {
         router.replace({ pathname: "/wave/[id]", params: { id: formed.id } });
       } else {
-        router.replace("/home");
+        router.replace("/ripple");
       }
       return;
     }
 
     setBusy(false);
-    advance(current.id);
+    router.replace("/ripple");
   };
 
   const candidate = load === "ready" ? deck[index] ?? null : null;
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
-  const showActions = load === "ready" && !empty;
-  // Inbox decision can render from the offer alone (preview has no local Ripple ledger).
+  const showActions = load === "ready" && !empty && !passOutgoing;
+  // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOffer ? inboxOfferMyThumbSource(inboxOffer) : null;
-  const myUri =
-    inboxOffer?.myUri ??
-    (myThumb && typeof myThumb === "object" && "uri" in myThumb ? (myThumb.uri as string) : null) ??
-    ripple?.localUri ??
-    null;
+  const myThumbUri =
+    myThumb && typeof myThumb === "object" && myThumb !== null && "uri" in myThumb
+      ? String((myThumb as { uri: string }).uri)
+      : null;
+  const myBundled =
+    myThumb != null && (typeof myThumb === "number" || (typeof myThumb === "object" && !("uri" in myThumb)))
+      ? myThumb
+      : null;
+
+  const inboxTop = useMemo(
+    () =>
+      offerId
+        ? resolveInboxTopPhoto({
+            offerId,
+            offer: inboxOffer,
+            routePhotoId: typeof photoId === "string" ? photoId : null,
+            ripples,
+            thumbUri: myThumbUri,
+          })
+        : null,
+    [offerId, inboxOffer, photoId, ripples, myThumbUri],
+  );
+
+  const myUri = offerId
+    ? (inboxTop?.withhold ? null : (inboxTop?.uri ?? null))
+    : (ripples.find((r) => r.photoId === myPhotoId)?.localUri ??
+      ripple?.localUri ??
+      inboxOffer?.myUri ??
+      myThumbUri ??
+      null);
+
+  // Preview Metro: every top-slot decision for Ripples received (never during render).
+  useEffect(() => {
+    if (!offerId) return;
+    traceWavePhoto("match.inboxTopRender", {
+      waveId: offerId,
+      minePhotoId: myPhotoId || null,
+      uri: myUri,
+      detail: `withhold=${inboxTop?.withhold ?? false} ${inboxTop?.detail ?? "n/a"} bundled=${Boolean(myBundled)}`,
+      rejected: Boolean(
+        myUri &&
+          /^(file|content):/i.test(myUri) &&
+          inboxTop?.detail !== "owned-local" &&
+          inboxTop?.detail !== "thumb",
+      ),
+    });
+  }, [offerId, myPhotoId, myUri, inboxTop?.withhold, inboxTop?.detail, myBundled]);
+
+  // Prefetch top + bottom together so the top is not slower than the bottom.
+  useEffect(() => {
+    if (!offerId || !inboxOffer) return;
+    const their = inboxOfferTheirThumbSource(inboxOffer);
+    const theirUri =
+      inboxOffer.theirUri ??
+      (their && typeof their === "object" && "uri" in their ? String(their.uri) : null);
+    if (myUri && /^(https?:|data:)/i.test(myUri)) void Image.prefetch(myUri);
+    if (theirUri && /^(https?:|data:)/i.test(theirUri)) void Image.prefetch(theirUri);
+    if (!myUri && myPhotoId) {
+      void backend.photoSource(myPhotoId).then((src) => {
+        if (src.uri) void Image.prefetch(src.uri);
+      });
+    }
+    if (!theirUri && inboxOffer.theirPhotoId) {
+      void backend.photoSource(inboxOffer.theirPhotoId).then((src) => {
+        if (src.uri) void Image.prefetch(src.uri);
+      });
+    }
+  }, [offerId, inboxOffer, myUri, myPhotoId, backend]);
+
+  const bottomSideFor = (row: Candidate, opts: { holdBlur?: boolean; incoming?: boolean }) => {
+    const sampleRow = isSample(row.id);
+    const sampleOrInbox = sampleRow || inboxDecision;
+    // Bundled JPEG for sample/inbox their side — mirror top `myBundled` when no uri.
+    const theirBundled = inboxDecision && inboxOffer
+      ? asBundledImageSource(inboxOfferTheirThumbSource(inboxOffer))
+      : sampleRow
+        ? asBundledImageSource(bundledSamplePhotoSource(row.id))
+        : null;
+    const rowUri = row.uri && row.uri.length > 0 ? row.uri : null;
+    const base = sampleOrInbox
+      ? {
+          uri: rowUri,
+          localSource: rowUri ? null : theirBundled,
+          // Live inbox without uri/bundled still fetches by id.
+          ownPhotoId:
+            !rowUri && !theirBundled && inboxDecision ? row.id : undefined,
+          quiet: true as const,
+          accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
+        }
+      : {
+          uri: null as string | null,
+          ownPhotoId: row.id,
+          quiet: true as const,
+          accessibilityLabel: "Their photo",
+        };
+    if (opts.holdBlur) {
+      return { ...base, blurRadius: MATCH_PASS_BLUR_RADIUS, blurIn: false };
+    }
+    if (opts.incoming) {
+      return {
+        ...base,
+        blurIn: true,
+        blurInHoldMs: MATCH_PASS_SHARPEN_MS,
+        onSoftReady: onIncomingSoftReady,
+      };
+    }
+    return { ...base, blurIn: true };
+  };
+
+  // Pass hold: show blurred current until a *new* candidate is soft-ready, then morph.
+  const holdingSame =
+    passOutgoing != null && (!candidate || candidate.id === passOutgoing.id);
+  const bottomPhoto = holdingSame
+    ? bottomSideFor(passOutgoing, { holdBlur: true })
+    : candidate
+      ? bottomSideFor(candidate, { incoming: passOutgoing != null })
+      : passOutgoing
+        ? bottomSideFor(passOutgoing, { holdBlur: true })
+        : {
+            uri: null,
+            quiet: true,
+            accessibilityLabel: "No photo to match",
+          };
+  const bottomOutgoingPhoto =
+    passOutgoing && !holdingSame && candidate && candidate.id !== passOutgoing.id
+      ? bottomSideFor(passOutgoing, { holdBlur: true })
+      : null;
+
+  // If the next photo never soft-reveals, drop the hold so Match is not stuck.
+  useEffect(() => {
+    if (!passOutgoing || !candidate || candidate.id === passOutgoing.id) return;
+    const timer = setTimeout(() => finishPassMorph(), 8_000);
+    return () => clearTimeout(timer);
+  }, [passOutgoing, candidate, finishPassMorph]);
+
+  // Empty / error after Pass must clear “Finding another moment…” — holdingSame
+  // with a null candidate never fires the soft-ready path above.
+  useEffect(() => {
+    if (!passOutgoing) return;
+    if (load === "empty" || load === "error") finishPassMorph();
+  }, [passOutgoing, load, finishPassMorph]);
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
       <View style={[styles.root, { paddingTop: insets.top + space.md }]}>
+        <TodaysTopicHeading overDark />
         <Txt center tone="secondary" style={styles.missing}>
           That Ripple isn&apos;t on this device any more.
         </Txt>
-        <Pressable onPress={() => router.replace("/home")} style={styles.missingBtn}>
-          <Txt tone="moon">Back home</Txt>
+        <Pressable
+          onPress={() => {
+            clearDraft();
+            // Prefer Ripple after a just-sent upload — never dump to Home.
+            router.replace(preferRippleOverHome ? "/ripple" : "/home");
+          }}
+          style={styles.missingBtn}
+        >
+          <Txt tone="moon">
+            {preferRippleOverHome ? "Back to Ripple" : "Back home"}
+          </Txt>
         </Pressable>
       </View>
     );
@@ -590,41 +955,87 @@ export default function MatchScreen() {
       }}
     >
       <StatusBar style="light" />
+      <TodaysTopicHeading
+        overDark
+        insetTop
+        style={styles.topicBanner}
+      />
       <View style={styles.bleed} pointerEvents="none">
-        <WaveJoin
+          <WaveJoin
+          key={offerId ? `inbox-top:${offerId}:${myPhotoId}` : `match-top:${myPhotoId}`}
           width={width}
           height={height}
+          canvasColor={MATCH_CHROME}
           top={{
             uri: myUri,
-            ownPhotoId: myUri ? undefined : myPhotoId || undefined,
+            localSource: myUri ? null : myBundled,
+            // Only fetch over the network when nothing local/bundled is available.
+            // Withhold: no ownPhotoId either — neutral placeholder, never last camera.
+            ownPhotoId:
+              offerId && inboxTop?.withhold
+                ? undefined
+                : myUri || myBundled
+                  ? undefined
+                  : myPhotoId || undefined,
+            recyclingKey: offerId
+              ? `inbox-mine:${offerId}:${myPhotoId || "pending"}`
+              : myPhotoId
+                ? `match-mine:${myPhotoId}`
+                : myUri,
             quiet: true,
+            canvas: "dark",
+            holdUntilLoad: Boolean(offerId),
+            priority: "high",
             accessibilityLabel: "Your photo",
           }}
-          bottom={
-            candidate
-              ? candidate.uri && (isSample(candidate.id) || inboxDecision)
-                ? {
-                    uri: candidate.uri,
-                    blurIn: true,
-                    quiet: true,
-                    accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
-                  }
-                : {
-                    // Relative /api/… URIs need auth — Photo fetches by id.
-                    uri: null,
-                    ownPhotoId: candidate.id,
-                    blurIn: true,
-                    quiet: true,
-                    accessibilityLabel: "Their photo",
-                  }
-              : {
-                  uri: null,
+          bottom={{
+            ...bottomPhoto,
+            quiet: true,
+            canvas: "dark",
+            // No holdUntilLoad on bottom — blurIn + Photo reveal safety (onLoadEnd /
+            // 1.5s timeout). Dark canvas keeps the white-screen fix.
+            priority: "high",
+            recyclingKey:
+              ("ownPhotoId" in bottomPhoto && bottomPhoto.ownPhotoId) ||
+              ("uri" in bottomPhoto && bottomPhoto.uri) ||
+              ("localSource" in bottomPhoto && bottomPhoto.localSource
+                ? `local:${String(bottomPhoto.localSource)}`
+                : null) ||
+              null,
+          }}
+          bottomOutgoing={
+            bottomOutgoingPhoto
+              ? {
+                  ...bottomOutgoingPhoto,
                   quiet: true,
-                  accessibilityLabel: "No photo to match",
+                  canvas: "dark",
+                  recyclingKey:
+                    ("ownPhotoId" in bottomOutgoingPhoto && bottomOutgoingPhoto.ownPhotoId) ||
+                    ("uri" in bottomOutgoingPhoto && bottomOutgoingPhoto.uri) ||
+                    null,
                 }
+              : null
           }
+          bottomOutgoingOpacity={passOutgoingOpacity}
         />
       </View>
+
+      {passFinding && passOutgoing ? (
+        <View
+          style={[
+            styles.findingWrap,
+            {
+              top: height / 2 + space.lg,
+            },
+          ]}
+          pointerEvents="none"
+          accessibilityLabel={MATCH_PASS_FINDING_COPY}
+        >
+          <Txt center tone="secondary" style={styles.findingCopy}>
+            {MATCH_PASS_FINDING_COPY}
+          </Txt>
+        </View>
+      ) : null}
 
       <LinearGradient
         pointerEvents="none"
@@ -656,15 +1067,10 @@ export default function MatchScreen() {
                 <Txt center style={styles.emptyText}>
                   {EMPTY_COPY}
                 </Txt>
-                {empty && testPhotosBuildEnabled() && useSamples === false ? (
-                  <Txt center variant="quiet" tone="secondary" style={styles.emptyHint}>
-                    Turn on Sample data in Account to test
-                  </Txt>
-                ) : null}
                 {empty ? (
                   <Button
                     kind="soft"
-                    label="Back home"
+                    label={preferRippleOverHome ? "Done" : "Back home"}
                     onPress={() => void close()}
                     style={styles.emptyDone}
                   />
@@ -757,7 +1163,7 @@ export default function MatchScreen() {
               {stage === "wave" || inboxDecision ? (
                 <WaveMark width={44} />
               ) : (
-                <RippleMark size={48} color={MATCH_RIPPLE_INK} />
+                <RippleMark size={MATCH_RIPPLE_MARK_SIZE} color={MATCH_RIPPLE_INK} />
               )}
             </SoftIconDisc>
           </Pressable>
@@ -770,8 +1176,28 @@ export default function MatchScreen() {
 const styles = StyleSheet.create({
   // Black fill so any residual system-bar strip isn't baby-blue / white.
   root: { flex: 1, backgroundColor: MATCH_CHROME },
+  topicBanner: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    zIndex: 5,
+  },
   bleed: {
     ...StyleSheet.absoluteFill,
+  },
+  findingWrap: {
+    position: "absolute",
+    left: space.lg,
+    right: space.lg,
+    zIndex: 4,
+    alignItems: "center",
+  },
+  findingCopy: {
+    color: colors.moon,
+    textShadowColor: "rgba(25, 34, 36, 0.55)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   bottomWash: {
     position: "absolute",

@@ -7,6 +7,10 @@
  *   • Wonder (id awe) — separate from Surprised (id wonder); default song is
  *     the existing Wonder music vibe
  *   • Tired — worn out / low energy; default song is the existing Tired vibe
+ *   • Relaxing — unwinding / at ease; default song is the existing Relaxed vibe
+ *   • Rest — taking a break / recuperating; default song is the existing Content vibe
+ *   • Stressful — under pressure / strained (distinct from Frustrated)
+ *   • Intense — high-arousal, charged (distinct from Passionate)
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -31,32 +35,43 @@ export interface Emotion {
 }
 
 /**
- * Happy · Overjoyed · Love · Caring · Connected · Passionate · Hopeful ·
- * Grateful† · Strength · Surprised · Wonder† · Calm† · Tired† · Sad · Lonely ·
- * Loss · Hurt · Shame · Scared · Anger · Frustrated · Disgust
+ * Happy · Overjoyed · Love · Caring · Connected · Passionate · Intense† ·
+ * Hopeful · Grateful† · Strength · Surprised · Wonder† · Calm† · Relaxing† ·
+ * Rest† · Tired† · Sad · Lonely · Loss · Hurt · Shame · Scared · Anger ·
+ * Frustrated · Stressful† · Disgust
  *
  * † Additions beyond Chris's draft.
  *
  * Id notes where the label and feeling id differ:
  *   Happy → joy, Connected → romance, Passionate → passion,
- *   Hopeful → hope, Grateful → gratitude, Strength → pride,
- *   Surprised → wonder, Wonder → awe, Loss → grief, Hurt → heartbroken,
+ *   Intense → intense (song → passion), Hopeful → hope, Grateful → gratitude,
+ *   Strength → pride, Surprised → wonder, Wonder → awe,
+ *   Relaxing → relaxing (song → relaxed), Rest → rest (song → content),
+ *   Loss → grief, Hurt → heartbroken,
  *   Shame → longing (closest allowed self-conscious unease),
- *   Frustrated → stress, Disgust → fear (aversion; Scared already takes scared).
+ *   Frustrated → stress, Stressful → stressful (song → stress),
+ *   Disgust → fear (aversion; Scared already takes scared).
  */
 export const EMOTIONS: readonly Emotion[] = [
   {
     id: "joy",
     label: "Happy",
     description: "A simple, bright good mood",
-    related: ["overjoyed", "hope", "pride", "wonder", "gratitude", "awe"],
+    related: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe"],
     aliases: ["glad", "cheerful", "smiling", "contented", "upbeat", "good mood"],
+  },
+  {
+    id: "fun",
+    label: "Fun",
+    description: "Playful, light, and enjoying it",
+    related: ["joy", "overjoyed", "passion", "hope", "wonder"],
+    aliases: ["playful", "amusing", "entertaining", "lighthearted", "enjoying", "a laugh"],
   },
   {
     id: "overjoyed",
     label: "Overjoyed",
     description: "Bursting with delight",
-    related: ["joy", "passion", "wonder", "hope", "awe"],
+    related: ["joy", "fun", "passion", "wonder", "hope", "awe"],
     aliases: ["ecstatic", "thrilled", "elated", "delighted", "buzzing"],
   },
   {
@@ -84,8 +99,15 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "passion",
     label: "Passionate",
     description: "Fired up and all-in",
-    related: ["overjoyed", "love", "romance", "pride"],
-    aliases: ["intense", "fervent", "driven", "all in", "fired up"],
+    related: ["overjoyed", "love", "romance", "pride", "intense"],
+    aliases: ["fervent", "driven", "all in", "fired up"],
+  },
+  {
+    id: "intense",
+    label: "Intense",
+    description: "Charged, high-energy, fully on",
+    related: ["passion", "overjoyed", "anger", "stressful", "pride"],
+    aliases: ["charged", "heightened", "amped", "full on", "high energy"],
   },
   {
     id: "hope",
@@ -126,14 +148,28 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "calm",
     label: "Calm",
     description: "Peaceful, unhurried, settled",
-    related: ["caring", "romance", "hope", "gratitude", "lonely", "awe", "tired"],
-    aliases: ["peaceful", "relaxed", "serene", "quiet", "still", "settled"],
+    related: ["caring", "romance", "hope", "gratitude", "lonely", "awe", "tired", "relaxing", "rest"],
+    aliases: ["peaceful", "serene", "quiet", "still", "settled"],
+  },
+  {
+    id: "relaxing",
+    label: "Relaxing",
+    description: "Unwinding, at ease, letting go",
+    related: ["calm", "tired", "gratitude", "caring", "romance", "hope", "rest"],
+    aliases: ["relaxed", "unwind", "chill", "easygoing", "laid back"],
+  },
+  {
+    id: "rest",
+    label: "Rest",
+    description: "Taking a break, recuperating",
+    related: ["calm", "relaxing", "tired", "gratitude", "caring"],
+    aliases: ["resting", "recharge", "pause", "break", "downtime", "recuperate"],
   },
   {
     id: "tired",
     label: "Tired",
     description: "Worn out, low on energy",
-    related: ["calm", "stress", "sad", "lonely"],
+    related: ["calm", "stress", "sad", "lonely", "relaxing", "rest"],
     aliases: ["sleepy", "exhausted", "worn out", "weary", "drained", "fatigued"],
   },
   {
@@ -189,8 +225,15 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "stress",
     label: "Frustrated",
     description: "Blocked, tense, or fed up",
-    related: ["anger", "longing", "sad", "scared", "tired"],
-    aliases: ["annoyed", "fed up", "tense", "stressed", "impatient"],
+    related: ["anger", "longing", "sad", "scared", "tired", "stressful"],
+    aliases: ["annoyed", "fed up", "tense", "impatient"],
+  },
+  {
+    id: "stressful",
+    label: "Stressful",
+    description: "Under pressure, strained, wound up",
+    related: ["stress", "anger", "scared", "tired", "intense"],
+    aliases: ["stressed", "under pressure", "wound up", "overwhelmed", "strained"],
   },
   {
     id: "fear",

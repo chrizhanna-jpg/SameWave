@@ -10,12 +10,12 @@
       "echo.samewaveripple.app"
     ],
     "userInterfaceStyle": "light",
-    "backgroundColor": "#E9F6FF",
+    "backgroundColor": "#F3EFE4",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#E9F6FF"
+      "backgroundColor": "#F3EFE4"
     },
     "ios": {
       "supportsTablet": false,
@@ -30,12 +30,12 @@
     },
     "android": {
       "package": "echo.samewaveripple.app",
-      "versionCode": 55,
+      "versionCode": 56,
       "softwareKeyboardLayoutMode": "resize",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
-        "backgroundColor": "#E9F6FF"
+        "backgroundColor": "#F3EFE4"
       },
       "permissions": [
         "android.permission.CAMERA",

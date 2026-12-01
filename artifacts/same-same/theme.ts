@@ -3,39 +3,77 @@
  * colours, spacing, corner radius, type and motion timings from here and
  * nowhere else, so the whole app can be retuned in this file.
  *
- * Mood: soft baby blue sampled from the SameWave app icon — light tints of
- * the logo blue for chrome, the logo blue itself for accents. Photographs
- * and the Wave divider keep their own treatment; chrome stays calm and readable.
+ * Mood: Forest theme — warm linen / moss / bark chrome with the SameWave
+ * logo blues kept as the clear accent (CTAs, badges, active marks, headings).
+ * Photographs and the Wave divider keep their own treatment.
  *
- * Sampled from assets/images/icon.png (also splash / adaptive icon):
- *   #45B4FC top background blue, #28A0F8 dominant mid, #39B6FE top-mid point,
- *   #1068E9 bottom gradient blue, #30B8F8 cyan wave accent, #C1D9FF soft glow.
+ * Forest surfaces: Linen cream, Pale moss, Sunlit sage, Fern, Driftwood, Soft bark.
+ * Logo accents kept: Wave blue #28A0F8, Logo sky #45B4FC, Deep water #1068E9.
  */
 
 export const colors = {
-  /** App canvas — light tint of logo top blue (#45B4FC). */
-  background: "#E9F6FF",
-  /** Sheets, inputs, quiet pills — a touch deeper tint of the same blue. */
-  surface: "#DEF2FE",
+  /** Page canvas — Linen cream. */
+  background: "#F3EFE4",
+  /** Surfaces, tab bar, pills — Pale moss. */
+  surface: "#E6EBE0",
   /** Soft translucent tint for sheets over photographs. */
-  surfaceTranslucent: "rgba(222, 242, 254, 0.92)",
+  surfaceTranslucent: "rgba(230, 235, 224, 0.92)",
+  /** Match full-bleed chrome / photo placeholders — not pale moss (looks white). */
+  matchCanvas: "#000000",
 
-  /** Selected rows, soft fills, map glow — clearer tint of the logo blue. */
-  waterPale: "#C7E8FE",
-  waterSoft: "#9ED4FC",
-  /** Primary actions and active marks — the icon's top logo blue. */
+  /** Soft selected rows / quiet fills — Pale moss lift. */
+  waterPale: "#E6EBE0",
+  /** Soft borders and quiet chrome edges — Fern at light strength. */
+  waterSoft: "#B8C4AE",
+  /** Badges, Play, active marks — Logo sky (kept). */
   waterMid: "#45B4FC",
-  /** Quiet secondary marks — desaturated from the icon's deep blue (#1068E9). */
-  waterMuted: "#6E8099",
+  /**
+   * Capture a moment and other primary CTAs — Wave blue (kept).
+   */
+  brandBlue: "#28A0F8",
+  /**
+   * Logo wave green — sampled from samewave-glyph.png (intertwining ribbons
+   * with brandBlue). Wave splash wordmark / outline use this pair.
+   */
+  logoWaveGreen: "#5EE194",
+  /** Soft bark — primary ink on sage / cream chrome. */
+  ink: "#3C3934",
+  /** Icons, quiet chrome, decorative waves — Fern. */
+  waterMuted: "#7A8C70",
+  /**
+   * Secondary buttons and soft fills — Sunlit sage
+   * (Today's topic, Close, soft Button).
+   */
+  softAccent: "#D5E0C8",
+  /** Nice green title box fill for Ripple/Waves section headers. */
+  niceGreen: "#D5E0C8",
+  /**
+   * Section headings (Make a wave / Waves caught) — Deep water (kept).
+   */
+  rippleHeading: "#1068E9",
+  waveHeading: "#1068E9",
+  /**
+   * Ripple tab canvas — Linen cream so the forest chrome stays airy;
+   * logo blue remains on CTAs and marks, not the full canvas.
+   */
+  rippleCanvas: "#F3EFE4",
+  /**
+   * Map land fill — soft moss so continents read against linen water.
+   */
+  mapLand: "#D5E0C8",
+  /** Map threads: signed-in user's Waves stand out in warm amber. */
+  waveMineLine: "#D4A53A",
+  /** Map threads: other users' Waves in cool forest teal. */
+  waveOtherLine: "#2F7F7A",
 
-  /** Text. Never pure black — dark slate for contrast on blue. */
-  slate: "#3F4A4B",
-  textPrimary: "#3F4A4B",
-  textSecondary: "#5E6E74",
-  textQuiet: "#7E9098",
+  /** Text — Soft bark / Driftwood / Fern quiet. */
+  slate: "#3C3934",
+  textPrimary: "#3C3934",
+  textSecondary: "#6A635A",
+  textQuiet: "#7A8C70",
 
   /** Hairlines and quiet outlines. */
-  line: "rgba(63, 74, 75, 0.14)",
+  line: "rgba(60, 57, 52, 0.14)",
   /**
    * Local scrim behind text over a photograph — stay warm/neutral so photo
    * screens are unchanged in feel.
@@ -50,24 +88,24 @@ export const colors = {
 
   /**
    * Aliases used by older call sites in this rebuild. Prefer the names above
-   * in new code; these keep the screens compiling while the look is mist.
+   * in new code; these keep the screens compiling while the look is forest.
    */
-  pond: "#E9F6FF",
-  pondDeep: "#DEF2FE",
-  pondLift: "#DEF2FE",
-  pondEdge: "rgba(63, 74, 75, 0.14)",
-  mist: "#3F4A4B",
-  haze: "#5E6E74",
+  pond: "#F3EFE4",
+  pondDeep: "#E6EBE0",
+  pondLift: "#E6EBE0",
+  pondEdge: "rgba(60, 57, 52, 0.14)",
+  mist: "#3C3934",
+  haze: "#6A635A",
   water: "#45B4FC",
-  moon: "#C7E8FE",
-  moonInk: "#3F4A4B",
+  moon: "#E6EBE0",
+  moonInk: "#3C3934",
   scrim: "rgba(25, 34, 36, 0.28)",
 } as const;
 
 /**
  * The soft join between the two full-screen photographs on a Wave.
  * Warm white so it stays visible over sky and water; never pale blue.
- * Left unchanged when the chrome shifted to baby blue.
+ * Left unchanged when the chrome shifted to forest.
  */
 export const waveJoin = {
   /** The thin line itself — brief overlayLight. */

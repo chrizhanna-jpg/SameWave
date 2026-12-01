@@ -6,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from "react-native";
@@ -49,8 +50,11 @@ import {
   type CaptureCountrySource,
 } from "@/core/captureCountry";
 import type { Wave } from "@/core/types";
+import { traceWaveMap } from "@/core/waveLoopTrace";
 import { waveListPlace, waveListWhen } from "@/core/waveListMeta";
 import { centroidLonLatForCountry } from "@/data/countryCentroids";
+import { uiShotsBuildEnabled } from "@/core/uiShots";
+import { coordsHere, countryFromLocale } from "@/device/location";
 import { useReducedMotion } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
 import { colors, motion, space, type as typeStyle } from "@/theme";
@@ -100,7 +104,9 @@ const THREAD_STROKE_PX = 2;
 
 interface Props {
   waves: readonly Wave[];
-  /** The map opens centred here when there are no wave pins yet. */
+  /** Wave ids that belong to the signed-in user (for line colour in All waves). */
+  mineWaveIds?: readonly string[];
+  /** Fallback centre when device GPS is unavailable (home / base country). */
   homeCountry: string | null;
   /** Waves whose threads should draw themselves like a travelling ripple. */
   drawingIds?: readonly string[];
@@ -110,13 +116,18 @@ interface Props {
   onOpenPhoto: (waveId: string, photoId: string) => void;
 }
 
+/** Opening zoom around the user (or home country) — regional, not world, not a pin cluster. */
+const OPEN_USER_SCALE = 2.4;
+
 /**
- * Keepsake map: fills the tab, frames the first view on wave pins, pinch-zoom
- * and pan. Pins stay screen-fixed; overlapping ones merge into a count badge
- * at their true geographic spot and split apart as you zoom in.
+ * Keepsake map: fills the tab, opens centred on the user's location (GPS, else
+ * home country), then pinch-zoom and pan. Pins stay screen-fixed; overlapping
+ * ones merge into a count badge at their true geographic spot and split apart
+ * as you zoom in. Opening does not frame wave clusters (e.g. North America demo).
  */
 export function WorldMap({
   waves,
+  mineWaveIds,
   homeCountry,
   drawingIds = [],
   onOpenWave,
@@ -124,17 +135,61 @@ export function WorldMap({
 }: Props) {
   const reduced = useReducedMotion();
   const { ripples } = useAppState();
-  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  /**
+   * Seed a real box before the first onLayout so the SVG is never stuck at
+   * null (blank map) when flex height resolves late or after a tab remount.
+   */
+  const win = useWindowDimensions();
+  const [box, setBox] = useState<{ width: number; height: number }>(() => ({
+    width: Math.max(1, win.width),
+    height: Math.max(220, Math.round(win.height * 0.45)),
+  }));
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) {
+      traceWaveMap("onLayout.zero", {
+        width,
+        height,
+        waveCount: waves.length,
+        rejected: true,
+        detail: "layout reported non-positive size — keeping seeded box",
+      });
+      return;
+    }
     setBox((current) =>
       current && current.width === width && current.height === height ? current : { width, height },
     );
+    traceWaveMap("onLayout", {
+      width,
+      height,
+      waveCount: waves.length,
+      waveIds: waves.map((w) => w.id),
+      region: `seeded→${Math.round(width)}x${Math.round(height)}`,
+    });
   };
 
+  useEffect(() => {
+    traceWaveMap("mount", {
+      width: box.width,
+      height: box.height,
+      waveCount: waves.length,
+      waveIds: waves.map((w) => w.id),
+      mounted: true,
+      region: "seeded",
+    });
+    return () => {
+      traceWaveMap("unmount", {
+        waveCount: waves.length,
+        waveIds: waves.map((w) => w.id),
+        mounted: false,
+        detail: "WorldMap unmounted — tiles/region will rebuild on next mount",
+      });
+    };
+    // Mount/unmount only — wave churn is traced from map screen focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const map = useMemo(() => {
-    if (!box) return null;
     const height = Math.max(box.height, 220);
     const width = Math.max(box.width, Math.round(height * WORLD_ASPECT));
     const fittedHeight = Math.max(box.height, Math.round(width / WORLD_ASPECT));
@@ -149,15 +204,43 @@ export function WorldMap({
       const xy = projection([lonLat[0], lonLat[1]]);
       return xy ? { x: xy[0], y: xy[1] } : null;
     };
+    const landPath = geoPath(projection)(land) ?? "";
     return {
       width,
       height: fittedHeight,
-      landPath: geoPath(projection)(land) ?? "",
+      landPath,
       project,
       projectLonLat,
       loopSize: Math.max(22, fittedHeight * 0.08),
     };
   }, [box]);
+
+  useEffect(() => {
+    if (!map) return;
+    traceWaveMap("projection", {
+      width: map.width,
+      height: map.height,
+      waveCount: waves.length,
+      waveIds: waves.map((w) => w.id),
+      region: map.landPath ? `landPathChars=${map.landPath.length}` : "empty-land",
+      rejected: !map.landPath,
+      detail: `box=${box.width}x${box.height}`,
+    });
+  }, [map, box.width, box.height, waves]);
+
+  /**
+   * Allow pinch-zooming out far enough to frame the whole world on tall screens.
+   * We keep the existing zoom-in ceiling/gesture model unchanged.
+   */
+  const minScale = useMemo(() => {
+    if (!map || !box) return MIN_SCALE;
+    const fitX = box.width / map.width;
+    const fitY = box.height / map.height;
+    // WORLD_ASPECT > phone aspect, so fitX usually governs. Keep a tiny floor.
+    const fitWorld = Math.min(fitX, fitY);
+    // Leave margin so every continent can be framed at once on tall phones.
+    return Math.max(0.12, Math.min(MIN_SCALE, fitWorld * 0.88));
+  }, [map, box]);
 
   const scale = useRef(new Animated.Value(1)).current;
   const translateX = useRef(new Animated.Value(0)).current;
@@ -181,6 +264,8 @@ export function WorldMap({
    * pin transforms + SVG matrix; we commit here on end.
    */
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 });
+  /** SVG paint transform — updated every gesture frame so web still moves land. */
+  const [paint, setPaint] = useState({ scale: 1, x: 0, y: 0 });
   const [clusterList, setClusterList] = useState<MapCluster | null>(null);
 
   const applyMapMatrix = useCallback((s: number, x: number, y: number) => {
@@ -204,6 +289,12 @@ export function WorldMap({
       translateY.setValue(next.y);
       invScale.setValue(1 / Math.max(next.scale, 0.05));
       applyMapMatrix(next.scale, next.x, next.y);
+      // Keep SVG in sync on web where setNativeProps on <G> is a no-op.
+      setPaint((current) =>
+        current.scale === next.scale && current.x === next.x && current.y === next.y
+          ? current
+          : next,
+      );
     },
     [scale, translateX, translateY, invScale, applyMapMatrix],
   );
@@ -220,6 +311,8 @@ export function WorldMap({
     [applyLiveTransform],
   );
 
+  const mineWaveIdSet = useMemo(() => new Set(mineWaveIds ?? waves.map((w) => w.id)), [mineWaveIds, waves]);
+
   const waveInputs = useMemo(
     () =>
       waves.map((wave) => {
@@ -228,6 +321,7 @@ export function WorldMap({
         const theirsApprox = sideApproximate(wave.theirs, null);
         return {
           id: wave.id,
+          ownedByMe: mineWaveIdSet.has(wave.id),
           mine: wave.mine.countryCode,
           theirs: wave.theirs.countryCode,
           mineLonLat:
@@ -242,7 +336,7 @@ export function WorldMap({
           theirsApproximate: theirsApprox,
         };
       }),
-    [waves, ripples],
+    [waves, ripples, mineWaveIdSet],
   );
 
   // Quantise scale so clusters rebuild ~10× per zoom step, not every pan frame.
@@ -300,7 +394,7 @@ export function WorldMap({
         maxX: points[0]!.x + 20,
         maxY: points[0]!.y + 20,
       };
-      const floor = Math.max(live.current.scale * minScaleBump, MIN_SCALE);
+      const floor = Math.max(live.current.scale * minScaleBump, minScale);
       const next = frameTransform(bounds, box, {
         padding: 56,
         minScale: Math.min(MAX_SCALE, floor),
@@ -309,16 +403,64 @@ export function WorldMap({
       const clamped = clampPan(next.scale, next.x, next.y);
       commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
     },
-    [map, box, clampPan, commitView],
+    [map, box, clampPan, commitView, minScale],
   );
 
-  // Frame the first view on the local wave cluster (Europe when home is GB).
-  useEffect(() => {
-    if (!map || !box) return;
-    const key = `${map.width}x${map.height}:${waves.map((w) => w.id).sort().join(",")}`;
-    if (framedFor.current === key) return;
-    framedFor.current = key;
+  const fitWorldView = useCallback(() => {
+    if (!map || !box) return null;
+    const s = minScale;
+    const next = {
+      scale: s,
+      x: (box.width - map.width * s) / 2,
+      y: (box.height - map.height * s) / 2,
+    };
+    const clamped = clampPan(next.scale, next.x, next.y);
+    commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
+    return { scale: next.scale, x: clamped.x, y: clamped.y, minScale };
+  }, [map, box, minScale, clampPan, commitView]);
 
+  /** Centre the viewport on a map point at a fixed regional scale. */
+  const centerOnPoint = useCallback(
+    (point: Point, preferredScale = OPEN_USER_SCALE) => {
+      if (!map || !box) return null;
+      const s = Math.max(minScale, Math.min(MAX_SCALE, preferredScale));
+      const next = {
+        scale: s,
+        x: box.width / 2 - point.x * s,
+        y: box.height / 2 - point.y * s,
+      };
+      const clamped = clampPan(next.scale, next.x, next.y);
+      commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
+      return { scale: next.scale, x: clamped.x, y: clamped.y };
+    },
+    [map, box, minScale, clampPan, commitView],
+  );
+
+  /**
+   * Opening frame: device GPS → home/base country → locale region → world.
+   * Never frames wave pin clusters (preview North America demos must not pull focus).
+   */
+  const fitUserLocationView = useCallback(async () => {
+    if (!map || !box) return null;
+    const coords = await coordsHere();
+    if (coords) {
+      const point = map.projectLonLat([coords.longitude, coords.latitude]);
+      if (point) return centerOnPoint(point);
+    }
+    const fallbackCode = homeCountry ?? countryFromLocale();
+    if (fallbackCode) {
+      const home = map.project(fallbackCode);
+      if (home) return centerOnPoint(home);
+    }
+    return fitWorldView();
+  }, [map, box, homeCountry, centerOnPoint, fitWorldView]);
+
+  /**
+   * Preview/test helper only — frames the densest pin cluster (old opening behaviour).
+   * Not used for the Map tab's first paint.
+   */
+  const fitRegionView = useCallback(() => {
+    if (!map || !box) return null;
     const seed = buildClusteredView(
       waveInputs,
       map.project,
@@ -340,21 +482,50 @@ export function WorldMap({
     if (bounds) {
       next = frameTransform(bounds, box, {
         padding: 48,
-        minScale: MIN_SCALE,
+        minScale,
         maxScale: 5,
       });
+    } else if (home) {
+      return centerOnPoint(home, 2.2);
     } else {
-      const centreX = home ? home.x : map.width / 2;
-      const centreY = home ? home.y : map.height / 2;
-      next = {
-        scale: 2.2,
-        x: box.width / 2 - centreX * 2.2,
-        y: box.height / 2 - centreY * 2.2,
-      };
+      return fitWorldView();
     }
     const clamped = clampPan(next.scale, next.x, next.y);
     commitView({ scale: next.scale, x: clamped.x, y: clamped.y });
-  }, [map, box, waves, waveInputs, homeCountry, clampPan, commitView]);
+    return { scale: next.scale, x: clamped.x, y: clamped.y };
+  }, [map, box, waveInputs, homeCountry, minScale, clampPan, commitView, centerOnPoint, fitWorldView]);
+
+  // Frame once for this map box size. Do NOT re-frame when My/All scope changes —
+  // that was resetting pinch zoom-out back onto a regional Americas cluster.
+  useEffect(() => {
+    if (!map || !box) return;
+    const key = `${map.width}x${map.height}`;
+    if (framedFor.current === key) return;
+    framedFor.current = key;
+    void fitUserLocationView();
+  }, [map, box, fitUserLocationView]);
+
+  // Preview/UI-shot capture helper: force whole-world / region framing from Playwright.
+  useEffect(() => {
+    if (!uiShotsBuildEnabled() || typeof window === "undefined") return;
+    const host = window as Window & {
+      __SAMEWAVE_MAP__?: {
+        fitWorld: () => unknown;
+        fitRegion: () => unknown;
+        fitUser: () => unknown;
+        getView: () => { scale: number; x: number; y: number; minScale: number };
+      };
+    };
+    host.__SAMEWAVE_MAP__ = {
+      fitWorld: () => fitWorldView(),
+      fitRegion: () => fitRegionView(),
+      fitUser: () => fitUserLocationView(),
+      getView: () => ({ ...live.current, minScale }),
+    };
+    return () => {
+      delete host.__SAMEWAVE_MAP__;
+    };
+  }, [fitWorldView, fitRegionView, fitUserLocationView, minScale]);
 
   const onPinchGestureEvent = useCallback(
     (event: PinchGestureHandlerGestureEvent) => {
@@ -363,7 +534,7 @@ export function WorldMap({
         live.current,
         pinchPrev.current,
         { pinchScale, focalX, focalY, numberOfPointers },
-        { minScale: MIN_SCALE, maxScale: MAX_SCALE },
+        { minScale, maxScale: MAX_SCALE },
       );
       if (!stepped.applied) return;
       pinchPrev.current = stepped.prev;
@@ -371,7 +542,7 @@ export function WorldMap({
       // Animated only — no React setState (avoids SVG/cluster flicker).
       applyLiveTransform({ scale: stepped.live.scale, x: pan.x, y: pan.y });
     },
-    [clampPan, applyLiveTransform],
+    [clampPan, applyLiveTransform, minScale],
   );
 
   const onPinchStateChange = useCallback(
@@ -455,8 +626,8 @@ export function WorldMap({
   );
 
   return (
-    <GestureHandlerRootView style={styles.fill} onLayout={onLayout}>
-      {map && box ? (
+    <GestureHandlerRootView style={styles.fill} onLayout={onLayout} collapsable={false}>
+      {map ? (
         <PinchGestureHandler onGestureEvent={onPinchGestureEvent} onHandlerStateChange={onPinchStateChange}>
           <Animated.View style={styles.fill}>
             <PanGestureHandler
@@ -483,8 +654,7 @@ export function WorldMap({
                       upscales it — coastlines shimmer worse the closer you zoom.
                       vectorEffect keeps stroke width screen-constant at max zoom.
                     */}
-                    {box ? (
-                      <Svg
+                    <Svg
                         width={box.width}
                         height={box.height}
                         style={StyleSheet.absoluteFill}
@@ -492,15 +662,17 @@ export function WorldMap({
                       >
                         <G
                           ref={mapGroupRef}
-                          // Identity until applyMapMatrix setNativeProps runs.
-                          transform="matrix(1,0,0,1,0,0)"
+                          // Commit-driven matrix so web (no setNativeProps) still
+                          // paints full-world zoom-out. Native pinch keeps using
+                          // setNativeProps mid-gesture for crisp updates.
+                          transform={`matrix(${paint.scale},0,0,${paint.scale},${paint.x},${paint.y})`}
                         >
                           <Path
                             d={map.landPath}
-                            fill={colors.waterMuted}
-                            fillOpacity={0.55}
-                            stroke={colors.slate}
-                            strokeOpacity={0.35}
+                            fill={colors.mapLand}
+                            fillOpacity={0.78}
+                            stroke={colors.waterSoft}
+                            strokeOpacity={0.55}
                             strokeWidth={LAND_STROKE_PX}
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -516,7 +688,6 @@ export function WorldMap({
                           ))}
                         </G>
                       </Svg>
-                    ) : null}
                     {/*
                       Pins stay on an Animated View (same pan/zoom maths) with
                       invScale so chrome stays screen-fixed.
@@ -768,7 +939,7 @@ function Thread({
       <Path
         d={line.d}
         fill="none"
-        stroke={colors.waterMid}
+        stroke={line.ownedByMe ? colors.waveMineLine : colors.waveOtherLine}
         strokeOpacity={0.001}
         strokeWidth={LINE_TOUCH_SCREEN}
         strokeLinecap="round"
@@ -778,13 +949,13 @@ function Thread({
         cx={line.tip.x}
         cy={line.tip.y}
         r={MIDPOINT_HIT_SCREEN}
-        fill={colors.waterMid}
+        fill={line.ownedByMe ? colors.waveMineLine : colors.waveOtherLine}
         fillOpacity={0.001}
       />
       <Path
         d={line.d}
         fill="none"
-        stroke={colors.waterMid}
+        stroke={line.ownedByMe ? colors.waveMineLine : colors.waveOtherLine}
         strokeOpacity={0.78}
         strokeWidth={THREAD_STROKE_PX}
         strokeLinecap="round"

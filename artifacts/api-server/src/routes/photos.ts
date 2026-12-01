@@ -90,7 +90,8 @@ const router: IRouter = Router();
 // little long.
 const MAX_AUDIO_BYTES = 1 * 1024 * 1024;
 const ALLOWED_AUDIO_MIME_PREFIXES = ["audio/"];
-// Free-tier retention — see `PHOTO_RETENTION_DAYS` (default 90). Pro: null expiresAt.
+// Free-tier retention — see `PHOTO_RETENTION_DAYS` (default 7). Pro: null expiresAt.
+// Echo-attached photos are skipped by purge even after expires_at.
 // Hide any photo flagged by ≥ this many distinct reports — pulled from the
 // candidate pool until a human reviews it (manual moderation phase 2).
 const REPORT_HIDE_THRESHOLD = 3;
@@ -289,6 +290,8 @@ router.post("/photos", async (req, res) => {
       customAudioBase64?: unknown;
       customAudioMime?: unknown;
       theme?: unknown;
+      /** Free-text Something else — stored as theme `s:…`, never used for matching. */
+      topicSuggestion?: unknown;
       tags?: unknown;
       subjects?: unknown;
       shapes?: unknown;
@@ -301,6 +304,26 @@ router.post("/photos", async (req, res) => {
     if (photoExceedsByteCap(b64)) {
       res.status(413).json({ error: PHOTO_TOO_LARGE_ERROR });
       return;
+    }
+    // Real moments only — reject clear AI Software / DigitalSourceType tags
+    // still present in the upload. Missing Make/Model alone never rejects.
+    {
+      const { AI_PHOTO_REJECT_ERROR, shouldRejectAiPhotoBytes } = await import(
+        "../lib/aiPhotoReject"
+      );
+      let decoded: Buffer | null = null;
+      try {
+        decoded = Buffer.from(b64.replace(/^data:[^;]+;base64,/, ""), "base64");
+      } catch {
+        decoded = null;
+      }
+      if (
+        shouldRejectAiPhotoBytes(b64) ||
+        (decoded && shouldRejectAiPhotoBytes(decoded))
+      ) {
+        res.status(400).json({ error: AI_PHOTO_REJECT_ERROR });
+        return;
+      }
     }
     const mimeType =
       typeof body.mimeType === "string" && body.mimeType.startsWith("image/")
@@ -390,6 +413,15 @@ router.post("/photos", async (req, res) => {
     let shapes = userLabels.shapes;
     let subjects = userLabels.subjects;
     const { suggestedTheme, suggestedTags } = userLabels;
+
+    // Something else free-text: queue as theme `s:…` and never treat as an
+    // official matching theme (candidate SQL zeros suggestion themes).
+    const topicSuggestionRaw =
+      typeof body.topicSuggestion === "string" ? body.topicSuggestion.trim() : "";
+    if (topicSuggestionRaw && !theme) {
+      const cleaned = topicSuggestionRaw.replace(/\s+/g, " ").slice(0, 60);
+      if (cleaned) theme = `s:${cleaned}`;
+    }
 
     const labelMode = getPhotoLabelMode();
     if (labelMode === "openai" || labelMode === "hybrid") {
@@ -709,9 +741,12 @@ router.get("/photos/candidates", async (req, res) => {
       return;
     }
 
-    const theme = normalizeChallengeTheme(
-      typeof req.query.theme === "string" ? req.query.theme : "",
-    );
+    // Free-text Something else themes (`s:…`) never participate in matching.
+    const rawThemeQuery =
+      typeof req.query.theme === "string" ? req.query.theme.trim() : "";
+    const theme = rawThemeQuery.toLowerCase().startsWith("s:")
+      ? ""
+      : normalizeChallengeTheme(rawThemeQuery);
     const themeExactVariants =
       theme.length > 0 ? themeExactMatchVariants(theme) : [];
     const themeAdjacent =
@@ -732,6 +767,7 @@ router.get("/photos/candidates", async (req, res) => {
         : sql`ARRAY[]::text[]`;
     const normPhotoTheme = sql.raw(`(
       CASE
+        WHEN lower(trim(p.theme)) LIKE 's:%' THEN ''
         WHEN lower(trim(p.theme)) LIKE 'your %' THEN trim(substring(lower(trim(p.theme)) from 6))
         WHEN lower(trim(p.theme)) LIKE 'an %' THEN trim(substring(lower(trim(p.theme)) from 4))
         WHEN lower(trim(p.theme)) LIKE 'a %' THEN trim(substring(lower(trim(p.theme)) from 3))

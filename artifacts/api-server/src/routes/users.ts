@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
+import { deleteUserAccount } from "../lib/deleteAccount";
+import { isModeratorAuthId } from "../lib/moderator";
 import { resolveUserFromRequest } from "../lib/users";
 
 const router: IRouter = Router();
@@ -18,7 +20,11 @@ router.get("/users/me", async (req, res) => {
       .from(usersTable)
       .where(eq(usersTable.id, user.id))
       .limit(1);
-    res.json({ countryCode: rows[0]?.countryCode ?? null });
+    res.json({
+      countryCode: rows[0]?.countryCode ?? null,
+      // Topic-suggestion promote/merge/leave — Clerk id must be in MODERATOR_USER_IDS.
+      isModerator: isModeratorAuthId(user.authId),
+    });
   } catch (err) {
     console.error("[GET /api/users/me]", err);
     res.status(500).json({ error: "failed to load profile" });
@@ -50,6 +56,27 @@ router.patch("/users/me", async (req, res) => {
   } catch (err) {
     console.error("[PATCH /api/users/me]", err);
     res.status(500).json({ error: "failed to update profile" });
+  }
+});
+
+// DELETE /api/users/me — Play-required account deletion.
+// Removes photos / echoes / push tokens (via FK cascade), R2 objects, and the
+// Clerk user. Keep the public web data-deletion page for store crawlers.
+router.delete("/users/me", async (req, res) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const result = await deleteUserAccount({
+      userId: user.id,
+      authId: user.authId,
+    });
+    res.json({ ok: true, photoCount: result.photoCount });
+  } catch (err) {
+    console.error("[DELETE /api/users/me]", err);
+    res.status(500).json({ error: "failed to delete account" });
   }
 });
 

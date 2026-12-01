@@ -26,26 +26,17 @@ import {
   readNotificationsEnabled,
   writeNotificationsEnabled,
 } from "@/device/notificationPrefs";
-import { readSamplePhotosToggle, testPhotosBuildEnabled } from "@/core/testPhotos";
+import { testPhotosBuildEnabled } from "@/core/testPhotos";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
 
-/** Preview-only Account row — Metro stubs the module when test photos are off. */
-function SamplePhotosAccountRow(props: {
-  on: boolean;
-  setOn: (next: boolean) => void;
-}) {
-  if (process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return null;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { SamplePhotosToggleRow } = require("../assets/test-photos/SamplePhotosToggleRow") as {
-    SamplePhotosToggleRow: React.ComponentType<{
-      on: boolean;
-      setOn: (next: boolean) => void;
-    }>;
-  };
-  return <SamplePhotosToggleRow {...props} />;
-}
+/** Chris-approved confirm copy (29 Nov) before DELETE /api/users/me. */
+export const DELETE_ACCOUNT_CONFIRM_TITLE = "Delete your SameWave account?";
+export const DELETE_ACCOUNT_CONFIRM_BODY =
+  "This permanently deletes your photos, Waves, and sign-in. This can’t be undone.";
+export const DELETE_ACCOUNT_CONFIRM_CANCEL = "Cancel";
+export const DELETE_ACCOUNT_CONFIRM_CONFIRM = "Delete forever";
 
 /** Preview / __DEV__ link to the location diagnostic (stubbed in production exports). */
 function LocationDiagAccountRow() {
@@ -67,6 +58,7 @@ export default function AccountScreen() {
     history,
     waves,
     deletePhoto,
+    deleteAccount,
     askForPushes,
     shouldAskForPushes,
     backend,
@@ -76,7 +68,7 @@ export default function AccountScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [testPushBusy, setTestPushBusy] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
-  const [samplePhotos, setSamplePhotos] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const samplesAvailable = testPhotosBuildEnabled();
 
   const refreshNotificationState = useCallback(async () => {
@@ -94,11 +86,6 @@ export default function AccountScreen() {
     }, [refreshNotificationState]),
   );
 
-  React.useEffect(() => {
-    if (!samplesAvailable) return;
-    void readSamplePhotosToggle().then(setSamplePhotos);
-  }, [samplesAvailable]);
-
   const onDelete = (photoId: string) => {
     Alert.alert("Delete this Ripple?", "It leaves your history on this phone and the server.", [
       { text: "Keep", style: "cancel" },
@@ -115,6 +102,29 @@ export default function AccountScreen() {
               );
             })
             .finally(() => setBusyId(null));
+        },
+      },
+    ]);
+  };
+
+  const onDeleteAccount = () => {
+    if (deleteBusy) return;
+    Alert.alert(DELETE_ACCOUNT_CONFIRM_TITLE, DELETE_ACCOUNT_CONFIRM_BODY, [
+      { text: DELETE_ACCOUNT_CONFIRM_CANCEL, style: "cancel" },
+      {
+        text: DELETE_ACCOUNT_CONFIRM_CONFIRM,
+        style: "destructive",
+        onPress: () => {
+          setDeleteBusy(true);
+          void deleteAccount()
+            .then(() => session.signOut())
+            .catch(() => {
+              Alert.alert(
+                "Couldn't delete account",
+                "Try again in a moment. If this keeps happening, use Data deletion below or email samewaveripple@gmail.com.",
+              );
+            })
+            .finally(() => setDeleteBusy(false));
         },
       },
     ]);
@@ -173,8 +183,9 @@ export default function AccountScreen() {
             Photos you send will live here.
           </Txt>
         ) : (
-          <View style={styles.grid}>
+          <View style={styles.pairList}>
             {history.map((photo) => {
+              // Matching Wave → show both photos. Upload / Ripple with no match → single.
               const paired = waves.find(
                 (w) => w.mine.photoId === photo.photoId || w.theirs.photoId === photo.photoId,
               );
@@ -187,27 +198,57 @@ export default function AccountScreen() {
                     }
                   }}
                   onLongPress={() => onDelete(photo.photoId)}
+                  accessibilityRole={paired ? "button" : undefined}
                   accessibilityLabel={
                     paired
                       ? "Ripple with a Wave. Tap to open the pair. Long press to delete."
-                      : "Ripple. Long press to delete."
+                      : "Photo without a Wave. Long press to delete."
                   }
-                  style={styles.tile}
+                  style={styles.pairRow}
                 >
-                  <Photo
-                    uri={photo.uri}
-                    ownPhotoId={photo.photoId}
-                    onUnavailable={() => {
-                      /* Unavailable label is enough; long-press still deletes. */
-                    }}
-                    style={styles.tilePhoto}
-                  />
-                  {busyId === photo.photoId ? (
-                    <View style={styles.tileBusy}>
-                      <Txt variant="quiet" tone="primary">
-                        …
-                      </Txt>
+                  <View style={styles.pairThumbsWrap}>
+                    <View style={styles.pairThumbs}>
+                      {paired ? (
+                        <>
+                          <Photo
+                            uri={paired.mine.uri}
+                            ownPhotoId={paired.mine.photoId}
+                            onUnavailable={() => {
+                              /* Unavailable label is enough; long-press still deletes. */
+                            }}
+                            style={styles.pairThumb}
+                          />
+                          <Photo
+                            uri={paired.theirs.uri}
+                            onUnavailable={() => {
+                              /* Unavailable label is enough; long-press still deletes. */
+                            }}
+                            style={styles.pairThumb}
+                          />
+                        </>
+                      ) : (
+                        <Photo
+                          uri={photo.uri}
+                          ownPhotoId={photo.photoId}
+                          onUnavailable={() => {
+                            /* Unavailable label is enough; long-press still deletes. */
+                          }}
+                          style={styles.pairThumb}
+                        />
+                      )}
                     </View>
+                    {busyId === photo.photoId ? (
+                      <View style={styles.pairBusy}>
+                        <Txt variant="quiet" tone="primary">
+                          …
+                        </Txt>
+                      </View>
+                    ) : null}
+                  </View>
+                  {paired ? (
+                    <Txt tone="secondary" style={styles.pairOpen}>
+                      Open
+                    </Txt>
                   ) : null}
                 </Pressable>
               );
@@ -216,7 +257,7 @@ export default function AccountScreen() {
         )}
         {history.length > 0 ? (
           <Txt variant="quiet" tone="secondary" style={styles.hint}>
-            Long press a photo to delete it. Tap one with a Wave to open the pair.
+            Long press a photo to delete it. Tap a pair to open the Wave.
           </Txt>
         ) : null}
 
@@ -228,24 +269,24 @@ export default function AccountScreen() {
             When a Ripple finds a match, the pair lives here.
           </Txt>
         ) : (
-          <View style={styles.waveList}>
+          <View style={styles.pairList}>
             {waves.map((wave) => (
               <Pressable
                 key={wave.id}
                 onPress={() => router.push({ pathname: "/wave/[id]", params: { id: wave.id } })}
                 accessibilityRole="button"
                 accessibilityLabel="Open Wave pair"
-                style={styles.waveRow}
+                style={styles.pairRow}
               >
-                <View style={styles.waveThumbs}>
+                <View style={styles.pairThumbs}>
                   <Photo
                     uri={wave.mine.uri}
                     ownPhotoId={wave.mine.photoId}
-                    style={styles.waveThumb}
+                    style={styles.pairThumb}
                   />
-                  <Photo uri={wave.theirs.uri} style={styles.waveThumb} />
+                  <Photo uri={wave.theirs.uri} style={styles.pairThumb} />
                 </View>
-                <Txt tone="secondary" style={styles.waveOpen}>
+                <Txt tone="secondary" style={styles.pairOpen}>
                   Open
                 </Txt>
               </Pressable>
@@ -295,7 +336,6 @@ export default function AccountScreen() {
           />
         </View>
 
-        {samplesAvailable ? <SamplePhotosAccountRow on={samplePhotos} setOn={setSamplePhotos} /> : null}
         {__DEV__ || samplesAvailable ? <LocationDiagAccountRow /> : null}
 
         {/* Expo Go cannot receive remote push — local schedule tests tap → reveal. */}
@@ -383,6 +423,13 @@ export default function AccountScreen() {
           onPress={() => void session.signOut()}
           style={styles.signOut}
         />
+        <Button
+          kind="quiet"
+          label={deleteBusy ? "Deleting…" : "Delete account"}
+          onPress={onDeleteAccount}
+          disabled={deleteBusy}
+          style={styles.deleteAccount}
+        />
       </Frost>
     </Screen>
   );
@@ -404,47 +451,31 @@ const styles = StyleSheet.create({
   sectionFirst: { marginTop: space.lg },
   section: { marginTop: space.xl },
   empty: { marginTop: space.md },
-  grid: {
-    marginTop: space.md,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.sm,
-  },
-  tile: {
-    width: "31%",
-    aspectRatio: 1,
-    borderRadius: radius.sm,
-    overflow: "hidden",
-    backgroundColor: colors.surface,
-  },
-  tilePhoto: { width: "100%", height: "100%" },
-  tileBusy: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: colors.scrim,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  hint: { marginTop: space.sm },
-  waveList: { marginTop: space.md, gap: space.sm },
-  waveRow: {
+  pairList: { marginTop: space.md, gap: space.sm },
+  pairRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
     paddingVertical: space.sm,
   },
-  waveThumbs: { flexDirection: "row", gap: space.xs },
-  waveThumb: {
+  pairThumbsWrap: { position: "relative" },
+  pairThumbs: { flexDirection: "row", gap: space.xs },
+  pairThumb: {
     width: 56,
     height: 56,
     borderRadius: radius.sm,
     overflow: "hidden",
     backgroundColor: colors.surface,
   },
-  waveOpen: { marginLeft: "auto" },
+  pairOpen: { marginLeft: "auto" },
+  pairBusy: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radius.sm,
+    backgroundColor: colors.scrim,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  hint: { marginTop: space.sm },
   legal: {
     marginTop: space.xl,
     flexDirection: "row",
@@ -454,4 +485,5 @@ const styles = StyleSheet.create({
   },
   copyright: { marginTop: space.sm },
   signOut: { marginTop: space.xl, marginBottom: space.sm },
+  deleteAccount: { marginBottom: space.lg },
 });

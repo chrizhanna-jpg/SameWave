@@ -10,6 +10,8 @@ export interface PushTarget {
   photoB: string | null;
   /** Open the full-screen circles + sound + photo ceremony. */
   reveal: boolean;
+  /** Pending ripple — open Waves / Make a wave, not the splash. */
+  pendingInbox: boolean;
 }
 
 /**
@@ -50,10 +52,16 @@ export function targetFromNotificationData(data: unknown): PushTarget {
     bag.state === "mutual" ||
     query.includes("reveal=1");
 
+  const pendingInbox =
+    bag.state === "pending" ||
+    bag.categoryId === "ripple_incoming" ||
+    (typeof bag.deepLink === "string" && bag.deepLink.includes("/(tabs)/waves"));
+
   return {
     waveId: waveId ?? fromPath,
     photoA: read("a"),
     photoB: read("b"),
-    reveal,
+    reveal: pendingInbox ? false : reveal,
+    pendingInbox,
   };
 }

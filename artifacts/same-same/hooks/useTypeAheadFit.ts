@@ -14,12 +14,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ScreenScroll } from "@/components/Screen";
 import {
+  TYPEAHEAD_LIST_MARGIN_TOP,
   TYPEAHEAD_MAX_ROWS,
   typeAheadListHeight,
   typeAheadRowsThatFit,
+  typeAheadVisibleBottom,
 } from "@/core/typeAheadFit";
 
-const INPUT_GAP = 8;
+/** Space between the TextInput bottom and the list content (list marginTop). */
+const INPUT_GAP = TYPEAHEAD_LIST_MARGIN_TOP;
 
 type Measurable = {
   measureInWindow?: (
@@ -29,6 +32,11 @@ type Measurable = {
 
 export function useTypeAheadFit(options: {
   active: boolean;
+  /**
+   * Bumps when the suggestion list appears or query changes so we re-measure
+   * after the panel mounts (Feeling: keyboard often rose before any matches).
+   */
+  layoutKey?: string | number;
   scrollRef?: React.MutableRefObject<ScreenScroll | null>;
   /** Host view around the TextInput — used to measure space above the keyboard. */
   fieldRef?: React.RefObject<Measurable | null> | React.MutableRefObject<Measurable | null>;
@@ -58,26 +66,30 @@ export function useTypeAheadFit(options: {
 
   const recompute = useCallback(() => {
     const field = options.fieldRef?.current;
+    const visibleBottom = typeAheadVisibleBottom(
+      windowHeight,
+      keyboardHeight,
+      insets.bottom,
+    );
     if (!field || !options.active) {
       // No measure yet — leave room for keyboard on a small phone.
-      const visible = windowHeight - keyboardHeight - insets.top - 180;
+      const visible = visibleBottom - insets.top - 180;
       setMaxRows(typeAheadRowsThatFit(visible, TYPEAHEAD_MAX_ROWS));
       return;
     }
     if (typeof field.measureInWindow !== "function") {
-      const visible = windowHeight - keyboardHeight - insets.top - 180;
+      const visible = visibleBottom - insets.top - 180;
       setMaxRows(typeAheadRowsThatFit(visible, TYPEAHEAD_MAX_ROWS));
       return;
     }
     field.measureInWindow((_x, y, _w, h) => {
-      const visibleBottom = windowHeight - keyboardHeight - Math.max(insets.bottom, 6);
       const roomBelow = Math.max(0, visibleBottom - (y + h) - INPUT_GAP);
       let rows = typeAheadRowsThatFit(roomBelow, TYPEAHEAD_MAX_ROWS);
       const listH = typeAheadListHeight(rows);
       const listBottom = y + h + INPUT_GAP + listH;
 
       if (listBottom > visibleBottom && options.scrollRef?.current) {
-        const overflow = listBottom - visibleBottom + 16;
+        const overflow = listBottom - visibleBottom + TYPEAHEAD_LIST_MARGIN_TOP;
         const currentY = options.scrollYRef?.current ?? 0;
         options.scrollRef.current.scrollTo({
           y: Math.max(0, currentY + overflow),
@@ -104,9 +116,18 @@ export function useTypeAheadFit(options: {
       setMaxRows(TYPEAHEAD_MAX_ROWS);
       return;
     }
-    const t = setTimeout(recompute, Platform.OS === "ios" ? 50 : 100);
-    return () => clearTimeout(t);
-  }, [options.active, keyboardHeight, recompute]);
+    // Android Expo Go has no KeyboardAvoidingView padding — scroll is the only
+    // way the Feeling list sits above the keyboard. Re-run when the list mounts
+    // (layoutKey) as well as when the keyboard height changes.
+    const delay = Platform.OS === "ios" ? 50 : 100;
+    const t = setTimeout(recompute, delay);
+    // Second pass after layout settles (list just appeared under an open keyboard).
+    const t2 = setTimeout(recompute, delay + 120);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
+  }, [options.active, options.layoutKey, keyboardHeight, recompute]);
 
   return { maxRows, recompute, keyboardHeight };
 }

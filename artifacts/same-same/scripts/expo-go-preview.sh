@@ -82,11 +82,14 @@ fi
 
 # 6. Metro against the real API. EXPO_PUBLIC_TEST_PHOTOS=1 enables the Account
 #    sample-photo toggle + Waves-map fixtures (never in production/preview APK).
+#    EXPO_PUBLIC_WAVE_PHOTO_TRACE=1 logs [wave-photo-trace] for top-photo bleed
+#    (also on when TEST_PHOTOS=1); production/store builds leave both unset.
 "${TMUX[@]}" new-session -d -s "$METRO_SESSION" -c "$APP_DIR" \
   "EXPO_PUBLIC_API_URL=https://samewave.onrender.com \
 EXPO_PUBLIC_HOSTED_API_URL=https://samewave.onrender.com \
 EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY='$CLERK_KEY' \
 EXPO_PUBLIC_TEST_PHOTOS=1 \
+EXPO_PUBLIC_WAVE_PHOTO_TRACE=1 \
 EXPO_PACKAGER_PROXY_URL=https://$HOST \
 pnpm exec expo start --go --localhost --port $PORT --clear"
 
@@ -125,10 +128,16 @@ fi
 ok "bundle has no seeded sample Wave ids"
 grep -q "Capture a moment" "$BUNDLE_FILE" || fail "bundle is missing the Home capture button"
 ok "bundle has the Ripple send screen"
-grep -q "Your Ripple is out there" "$BUNDLE_FILE" || fail "bundle is missing the waiting screen"
-ok "bundle has the waiting screen"
-grep -q "Today:" "$BUNDLE_FILE" || fail "bundle is missing the Daily topic button"
-ok "bundle has the Daily topic button"
+grep -q "Your Ripple is out there" "$BUNDLE_FILE" || fail "bundle is missing the Ripple-sent waiting copy"
+grep -q "Upload a new moment" "$BUNDLE_FILE" || fail "bundle is missing Upload a new moment"
+grep -q "Send more ripples" "$BUNDLE_FILE" || fail "bundle is missing Send more ripples"
+# One-button Home waiting copy must be gone from the product surface.
+if grep -q "Ripples and Waves arrive in a few days" "$BUNDLE_FILE"; then
+  fail "bundle still has the old one-button Home waiting copy"
+fi
+ok "bundle has the two-button Ripple splash"
+grep -q "Today's topic" "$BUNDLE_FILE" || fail "bundle is missing the Today's topic button"
+ok "bundle has the Today's topic button"
 rm -f "$BUNDLE_FILE"
 
 # 9. The public tunnel must serve the same manifest.

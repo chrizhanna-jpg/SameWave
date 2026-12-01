@@ -6,13 +6,14 @@ import { test } from "node:test";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-test("WaveSimilarityLine is reused on chrome and Discover sheet", () => {
+test("WaveKinshipDetails is reused on chrome and Discover sheet", () => {
   const waveSrc = readFileSync(join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(waveSrc, /WaveSimilarityLine/);
+  assert.match(waveSrc, /WaveKinshipDetails/);
   assert.match(waveSrc, /surface="photo"/);
   assert.match(waveSrc, /surface="sheet"/);
-  // Still one shared component — not a duplicated Scrim+Txt headline block.
-  assert.equal((waveSrc.match(/WaveSimilarityLine/g) ?? []).length >= 2, true);
+  // Shared kinship readout under Discover — not the old bonuses one-liner.
+  assert.equal((waveSrc.match(/WaveKinshipDetails/g) ?? []).length >= 2, true);
+  assert.doesNotMatch(waveSrc, /WaveSimilarityLine/);
 });
 
 test("Match bottom photo uses blurIn, quiet placeholders, no spinner", () => {
@@ -49,6 +50,17 @@ test("Photo blurIn reveals only after soft load — transition 0, quiet placehol
   assert.match(photoSrc, /quiet/);
   assert.match(photoSrc, /waitingForRemote/);
   assert.match(photoSrc, /setRevealed\(true\)/);
+  assert.match(photoSrc, /colors\.surfaceTranslucent/);
+  assert.doesNotMatch(photoSrc, /backgroundColor:\s*"#000000"/);
+});
+
+test("Wave pair uses own-photo fallback + blurIn for both sides", () => {
+  const waveSrc = readFileSync(join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(waveSrc, /top=\{\{[\s\S]*ownPhotoId:\s*wave\.mine\.photoId/);
+  assert.match(waveSrc, /bottom=\{\{[\s\S]*ownPhotoId:\s*wave\.theirs\.photoId/);
+  assert.match(waveSrc, /top=\{\{[\s\S]*blurIn:\s*true/);
+  assert.match(waveSrc, /bottom=\{\{[\s\S]*blurIn:\s*true/);
+  assert.match(waveSrc, /quiet:\s*true/);
 });
 
 test("SoftIconDisc shares one fill constant without elevation hexagon", () => {

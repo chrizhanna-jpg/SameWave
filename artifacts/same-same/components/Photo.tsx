@@ -4,14 +4,27 @@ import { Platform, StyleSheet, View, type ImageStyle, type StyleProp } from "rea
 
 import { Txt } from "@/components/Txt";
 import { PHOTO_BLUR_IN_MS, PHOTO_BLUR_IN_RADIUS, blurInRadiusAt } from "@/core/photoBlurIn";
+import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
 import { useAppState } from "@/state/AppState";
 import { colors } from "@/theme";
 
 interface Props {
   /** A file, data or web address. Null when only the server has the photo. */
   uri: string | null;
+  /**
+   * On-device / bundled Image source (require() number or { uri }). Used first
+   * so Match / Waves never flash a black quiet placeholder while waiting on
+   * the network for a photo that is already local.
+   */
+  localSource?: ExpoImageSource | number | null;
   /** With no `uri`, the user's own photo is fetched from the server by this id. */
   ownPhotoId?: string;
+  /**
+   * Identity for expo-image recycling. When this changes, the native view
+   * clears before loading so a previous bitmap cannot flash. Defaults to
+   * ownPhotoId, then uri.
+   */
+  recyclingKey?: string | null;
   /** Static blur. Ignored while `blurIn` is driving the soft→sharp settle. */
   blurRadius?: number;
   /**
@@ -20,13 +33,30 @@ interface Props {
    * snap sharp with transition 0 — never paint a sharp first frame.
    */
   blurIn?: boolean;
+  /** Override soft-hold duration before snap-sharp (defaults to PHOTO_BLUR_IN_MS). */
+  blurInHoldMs?: number;
   /**
    * Match / full-bleed: never show the "Unavailable" label. Loading and hard
-   * failure both keep a quiet dark placeholder (blurred surface, no copy).
+   * failure both keep a quiet soft placeholder (no copy).
    */
   quiet?: boolean;
+  /**
+   * Placeholder / box fill while loading. Match uses `dark` so holdUntilLoad
+   * does not flash pale-moss "white" over the black Match chrome (Chris 30 Nov).
+   * Default `light` keeps Waves / Account tiles on the forest surface.
+   */
+  canvas?: "light" | "dark";
+  /**
+   * Hold opacity 0 until onLoad for this exact source (neutral placeholder only).
+   * Used for Ripples-received tops so a previous bitmap cannot flash.
+   */
+  holdUntilLoad?: boolean;
+  /** expo-image load priority — inbox tops use high so they keep up with bottom. */
+  priority?: "low" | "normal" | "high";
   /** Called when the image cannot be shown (broken local file / server 404). */
   onUnavailable?: () => void;
+  /** Soft blur frame is on-screen (blurIn reveal) — Match Pass morph starts here. */
+  onSoftReady?: () => void;
   style?: StyleProp<ImageStyle>;
   accessibilityLabel?: string;
 }
@@ -38,53 +68,121 @@ interface Props {
  */
 export function Photo({
   uri,
+  localSource = null,
   ownPhotoId,
+  recyclingKey = null,
   blurRadius,
   blurIn = false,
+  blurInHoldMs = PHOTO_BLUR_IN_MS,
   quiet = false,
+  canvas = "light",
+  holdUntilLoad = false,
+  priority = "normal",
   onUnavailable,
+  onSoftReady,
   style,
   accessibilityLabel,
 }: Props) {
   const { backend } = useAppState();
+  const canvasFill = canvas === "dark" ? colors.matchCanvas : colors.surface;
+  const placeholderFill =
+    canvas === "dark" ? colors.matchCanvas : colors.surfaceTranslucent;
+  /**
+   * Identity includes the live uri so a source change remounts expo-image and
+   * clears any prior bitmap. Callers that must not flash a foreign capture must
+   * not pass that capture as `uri` (see resolveInboxTopPhoto) — pinning file://
+   * was abandoned for Ripples-received (Chris 30 Nov).
+   */
+  const baseIdentity =
+    recyclingKey ||
+    ownPhotoId ||
+    (typeof localSource === "number" ? `asset:${localSource}` : null) ||
+    (localSource && typeof localSource === "object" && "uri" in localSource
+      ? String((localSource as { uri?: string }).uri ?? "local")
+      : null) ||
+    "photo";
+  const sourceIdentity =
+    typeof uri === "string" && uri.length > 0 ? `${baseIdentity}|${uri}` : baseIdentity;
+  const displayUri = uri;
+
   const [remote, setRemote] = useState<ExpoImageSource | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [useRemoteFallback, setUseRemoteFallback] = useState(false);
-  const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : PHOTO_BLUR_IN_MS);
-  /** Hold opacity at 0 until onLoad fires with soft blur already set. */
-  const [revealed, setRevealed] = useState(!blurIn);
+  const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : blurInHoldMs);
+  /** Hold opacity at 0 until onLoad (blurIn and/or holdUntilLoad). */
+  const [revealed, setRevealed] = useState(!(blurIn || holdUntilLoad));
   const sharpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Prevents onLoad → blurRadius change → onLoad loops that flicker soft↔sharp. */
   const sharpenArmed = useRef(false);
   const unavailableNotified = useRef(false);
+  const softReadyNotified = useRef(false);
+  const onSoftReadyRef = useRef(onSoftReady);
+  onSoftReadyRef.current = onSoftReady;
+  const holdMs = Math.max(0, blurInHoldMs);
+  const holding = blurIn || holdUntilLoad;
+  // Reset reveal in the same render as a source identity change so expo-image
+  // cannot paint the previous bitmap for one frame at opacity 1.
+  const identityRef = useRef(sourceIdentity);
+  if (identityRef.current !== sourceIdentity) {
+    identityRef.current = sourceIdentity;
+    if (holding) {
+      if (revealed) setRevealed(false);
+      if (blurIn && blurElapsed !== -1) setBlurElapsed(-1);
+    }
+  }
 
   useEffect(() => {
     setFailed(false);
     setAttempt(0);
     setUseRemoteFallback(false);
     unavailableNotified.current = false;
-    if (blurIn) {
-      setBlurElapsed(-1);
+    softReadyNotified.current = false;
+    sharpenArmed.current = false;
+    if (sharpenTimer.current) {
+      clearTimeout(sharpenTimer.current);
+      sharpenTimer.current = null;
+    }
+    if (holdRevealTimer.current) {
+      clearTimeout(holdRevealTimer.current);
+      holdRevealTimer.current = null;
+    }
+    if (holding) {
+      setBlurElapsed(blurIn ? -1 : blurInHoldMs);
       setRevealed(false);
-      sharpenArmed.current = false;
-      if (sharpenTimer.current) {
-        clearTimeout(sharpenTimer.current);
-        sharpenTimer.current = null;
-      }
     } else {
       setRevealed(true);
     }
-  }, [uri, ownPhotoId, blurIn]);
+  }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn, holdUntilLoad, blurInHoldMs, holding]);
+
+  // Match Pass soft-reveals with a short holdMs, then settles the same uri onto
+  // the default PHOTO_BLUR_IN_MS. Without this, blurElapsed stays at the short
+  // hold while the longer holdMs makes blurInRadiusAt treat the frame as still
+  // soft — bottom photo stuck blurred after the first Pass.
+  useEffect(() => {
+    if (!blurIn || !sharpenArmed.current) return;
+    if (sharpenTimer.current) {
+      clearTimeout(sharpenTimer.current);
+      sharpenTimer.current = null;
+    }
+    setBlurElapsed(holdMs);
+  }, [blurIn, holdMs]);
 
   useEffect(() => {
     return () => {
       if (sharpenTimer.current) clearTimeout(sharpenTimer.current);
+      if (holdRevealTimer.current) clearTimeout(holdRevealTimer.current);
     };
   }, []);
 
   useEffect(() => {
-    const wantRemote = Boolean(ownPhotoId) && (!uri || useRemoteFallback);
+    // Prefer on-device / bundled — never block Match top on a network round-trip.
+    if (localSource != null || (displayUri && !useRemoteFallback)) {
+      setRemote(null);
+      return;
+    }
+    const wantRemote = Boolean(ownPhotoId) && (!displayUri || useRemoteFallback);
     if (!wantRemote || !ownPhotoId) {
       setRemote(null);
       return;
@@ -101,7 +199,7 @@ export function Photo({
     return () => {
       cancelled = true;
     };
-  }, [uri, ownPhotoId, backend, attempt, useRemoteFallback]);
+  }, [displayUri, localSource, ownPhotoId, backend, attempt, useRemoteFallback]);
 
   useEffect(() => {
     if (!failed || unavailableNotified.current) return;
@@ -109,45 +207,91 @@ export function Photo({
     onUnavailable?.();
   }, [failed, onUnavailable]);
 
-  const source: ExpoImageSource | null = useMemo(() => {
-    if (uri && !useRemoteFallback) return { uri };
+  const source: ExpoImageSource | number | null = useMemo(() => {
+    if (localSource != null) return localSource;
+    if (displayUri && !useRemoteFallback) return { uri: displayUri };
     return remote;
-  }, [uri, useRemoteFallback, remote]);
+  }, [localSource, displayUri, useRemoteFallback, remote]);
 
   // Soft from the first painted frame when blurIn; static blurRadius otherwise.
   const effectiveBlur = blurIn
-    ? blurInRadiusAt(blurElapsed)
+    ? blurInRadiusAt(blurElapsed, holdMs)
     : (blurRadius ?? 0);
 
   const beginSharpen = () => {
-    if (!blurIn) return;
+    if (!holding) return;
+    if (holdRevealTimer.current) {
+      clearTimeout(holdRevealTimer.current);
+      holdRevealTimer.current = null;
+    }
     // Reveal only once the soft frame is ready — never show sharp first.
     setRevealed(true);
+    if (!blurIn) return;
+    if (!softReadyNotified.current) {
+      softReadyNotified.current = true;
+      onSoftReadyRef.current?.();
+    }
     // expo-image often re-fires onLoad when blurRadius changes; arm once per source.
     if (sharpenArmed.current) return;
     sharpenArmed.current = true;
     if (sharpenTimer.current) clearTimeout(sharpenTimer.current);
     setBlurElapsed(0);
     sharpenTimer.current = setTimeout(() => {
-      setBlurElapsed(PHOTO_BLUR_IN_MS);
+      setBlurElapsed(holdMs);
       sharpenTimer.current = null;
-    }, PHOTO_BLUR_IN_MS);
+    }, holdMs);
   };
 
+  // Safety: if onLoad never fires (cache / MaskedView), force-reveal after timeout.
+  useEffect(() => {
+    if (!holding || revealed || !source || failed) {
+      if (holdRevealTimer.current) {
+        clearTimeout(holdRevealTimer.current);
+        holdRevealTimer.current = null;
+      }
+      return;
+    }
+    if (holdRevealTimer.current) clearTimeout(holdRevealTimer.current);
+    const started = Date.now();
+    holdRevealTimer.current = setTimeout(() => {
+      holdRevealTimer.current = null;
+      if (
+        shouldForceRevealHold({
+          holding: true,
+          revealed: false,
+          elapsedMs: Date.now() - started,
+          timeoutMs: PHOTO_HOLD_REVEAL_MS,
+        })
+      ) {
+        beginSharpen();
+      }
+    }, PHOTO_HOLD_REVEAL_MS);
+    return () => {
+      if (holdRevealTimer.current) {
+        clearTimeout(holdRevealTimer.current);
+        holdRevealTimer.current = null;
+      }
+    };
+    // beginSharpen closes over latest blurIn/hold state; identity change resets revealed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holding, revealed, source, failed, sourceIdentity]);
+
   const markFailed = () => {
-    // Local file gone → try the server once when we have an id.
-    if (uri && !useRemoteFallback && ownPhotoId) {
+    // Local / uri gone → try the server once when we have an id.
+    if (displayUri && !useRemoteFallback && ownPhotoId) {
       setUseRemoteFallback(true);
       setAttempt(0);
       setFailed(false);
       return;
     }
     // Server signed URL can expire; ask once more for a fresh link.
-    if ((!uri || useRemoteFallback) && ownPhotoId && attempt === 0) {
+    if ((!displayUri || useRemoteFallback) && ownPhotoId && attempt === 0) {
       setAttempt(1);
       return;
     }
+    // Final failure: still clear the hold so Match never stays black forever.
     setFailed(true);
+    setRevealed(true);
   };
 
   // Waiting on remote fetch is not a failure — never flash "Unavailable".
@@ -156,14 +300,22 @@ export function Photo({
   const showLabel = failed && !quiet && !waitingForRemote;
 
   return (
-    <View style={[styles.box, quiet && styles.boxQuiet, style as StyleProp<object>]}>
+    <View
+      style={[
+        styles.box,
+        { backgroundColor: canvasFill },
+        style as StyleProp<object>,
+      ]}
+    >
       {showImage ? (
         <Image
+          // Remount on identity change (web has no recyclingKey clear).
+          key={sourceIdentity}
           source={source}
           style={[
             StyleSheet.absoluteFill,
-            // Hold invisible until soft blur is on the loaded bitmap.
-            { opacity: blurIn && !revealed ? 0 : 1 },
+            // Hold invisible until soft blur / holdUntilLoad onLoad.
+            { opacity: (blurIn || holdUntilLoad) && !revealed ? 0 : 1 },
             // expo-image blurRadius is a no-op on web; CSS filter keeps soft→sharp visible in previews.
             Platform.OS === "web" && effectiveBlur > 0
               ? ({ filter: `blur(${Math.min(effectiveBlur, 24)}px)` } as ImageStyle)
@@ -179,20 +331,28 @@ export function Photo({
           // No fade on reveal or on soft→sharp — Chris wants snap, not soft↔sharp flicker.
           transition={0}
           cachePolicy="memory-disk"
+          priority={priority}
+          // Native: clear previous bitmap when this identity changes (Match Pass /
+          // Wave ceremony / list tiles) so the last photo cannot flash.
+          recyclingKey={sourceIdentity}
           accessibilityLabel={accessibilityLabel}
           onLoad={beginSharpen}
+          onLoadEnd={beginSharpen}
           onError={markFailed}
         />
       ) : showLabel ? (
-        <View style={styles.missing} accessibilityLabel="Photo unavailable">
+        <View
+          style={[styles.missing, { backgroundColor: canvasFill }]}
+          accessibilityLabel="Photo unavailable"
+        >
           <Txt variant="quiet" tone="secondary" center>
             Unavailable
           </Txt>
         </View>
       ) : (
-        // Loading remote, or quiet failure — dark placeholder only.
+        // Loading / holdUntilLoad — sized fill matching canvas (never pale flash on Match).
         <View
-          style={styles.placeholder}
+          style={[styles.placeholder, { backgroundColor: placeholderFill }]}
           accessibilityLabel={failed ? "Photo unavailable" : undefined}
         />
       )}
@@ -201,17 +361,14 @@ export function Photo({
 }
 
 const styles = StyleSheet.create({
-  box: { overflow: "hidden", backgroundColor: colors.surface },
-  boxQuiet: { backgroundColor: "#000000" },
+  box: { overflow: "hidden" },
   missing: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 6,
-    backgroundColor: colors.surface,
   },
   placeholder: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "#000000",
   },
 });

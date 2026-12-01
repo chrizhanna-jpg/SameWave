@@ -289,6 +289,24 @@ test("cluster radius is screen pixels divided by viewScale (not raw map units)",
   assert.deepEqual(split[1]!.point, { x: 130, y: 100 });
 });
 
+test("clustering never merges mine+theirs endpoints of the same Wave", () => {
+  const markers: MapMarker[] = [
+    { waveId: "w1", side: "mine", photoId: "m1", point: { x: 100, y: 100 }, lonLat: [-0.12, 51.5] },
+    // Very close on screen; old behaviour collapsed to one midpoint pin.
+    { waveId: "w1", side: "theirs", photoId: "t1", point: { x: 106, y: 102 }, lonLat: [2.35, 48.85] },
+    { waveId: "w2", side: "mine", photoId: "m2", point: { x: 103, y: 101 }, lonLat: [-0.11, 51.5] },
+  ];
+  const clusters = clusterMarkers(markers, 1, 44, CITY_MERGE_KM);
+  const w1Clusters = clusters.filter((c) => c.members.some((m) => m.waveId === "w1"));
+  // w1 mine/theirs must stay in separate clusters, preserving endpoint countries.
+  assert.ok(w1Clusters.length >= 2);
+  assert.ok(
+    w1Clusters.every(
+      (c) => c.members.filter((m) => m.waveId === "w1").length <= 1,
+    ),
+  );
+});
+
 test("city-level pins stay one stacked badge at every zoom — never a ring", () => {
   const londonA: [number, number] = [-0.1278, 51.5074];
   const londonB: [number, number] = [-0.12, 51.515]; // ~1 km away

@@ -39,9 +39,21 @@ interface RequestOptions {
 
 type Json = Record<string, unknown>;
 
-function isoOrNull(value: unknown): string | null {
+/**
+ * Full instant → ISO-8601 with millisecond precision (JS Date limit).
+ * Postgres `timestamp(6)` may carry microseconds; we keep ms, never date-only.
+ */
+export function isoOrNull(value: unknown): string | null {
   if (value === null || value === undefined || value === "") return null;
-  const ms = value instanceof Date ? value.getTime() : Date.parse(String(value));
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) ? value.toISOString() : null;
+  }
+  const raw = String(value).trim();
+  // node-pg / JSON may send "2026-11-28 10:00:00.123456" (space, no zone).
+  const withT = raw.includes("T") ? raw : raw.replace(" ", "T");
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(withT);
+  const ms = Date.parse(hasZone ? withT : `${withT}Z`);
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
@@ -81,6 +93,8 @@ function waveSide(raw: unknown): WaveSide | null {
     photoId,
     uri: sideImageUri(side.uri),
     countryCode: capture ?? home,
+    // Splash uses capture only; home must not fill in when capture is missing.
+    captureCountryCode: capture,
     // Server null/missing provenance → approximate fallback (incl. legacy rows).
     countrySource: fromServer ?? "fallback",
     takenAt: isoOrNull(side.capturedAt) ?? isoOrNull(side.createdAt),
@@ -296,6 +310,9 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
           ...(upload.emotion ? { emotion: upload.emotion } : {}),
           ...(upload.song ? { musicGenre: upload.song } : {}),
           ...(upload.topic ? { theme: upload.topic } : {}),
+          ...(upload.topicSuggestion
+            ? { topicSuggestion: upload.topicSuggestion }
+            : {}),
           ...(upload.recording
             ? {
                 customAudioBase64: upload.recording.base64,
@@ -317,6 +334,10 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
 
     async deletePhoto(photoId) {
       await call("DELETE", `/photos/${id(photoId)}`, { repeatable: true });
+    },
+
+    async deleteAccount() {
+      await call("DELETE", "/users/me", { timeoutMs: 45_000, repeatable: false });
     },
 
     async reportPhoto(photoId, reason) {
@@ -374,6 +395,13 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     async dismissOffer(offerId) {
       await call("POST", `/echoes/${id(offerId)}/respond`, {
         body: { verdict: "different" },
+        repeatable: true,
+      });
+    },
+
+    async undoWave(waveId) {
+      await call("POST", `/echoes/${id(waveId)}/undo`, {
+        body: {},
         repeatable: true,
       });
     },

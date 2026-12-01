@@ -235,7 +235,11 @@ export function createSampleBackend(
       await save();
       return {
         photoId,
-        theme: upload.topic ?? "sample",
+        theme: upload.topic
+          ? upload.topic
+          : upload.topicSuggestion
+            ? `s:${upload.topicSuggestion.trim().replace(/\s+/g, " ").slice(0, 60)}`
+            : "sample",
         tags: upload.topic ? [upload.topic] : [],
         subjects: [],
       };
@@ -244,6 +248,12 @@ export function createSampleBackend(
     async deletePhoto(photoId) {
       const current = await load();
       current.ripples = current.ripples.filter((r) => r.photoId !== photoId);
+      await save();
+    },
+
+    async deleteAccount() {
+      const current = await load();
+      current.ripples = [];
       await save();
     },
 
@@ -266,6 +276,8 @@ export function createSampleBackend(
     async acceptOffer() {},
 
     async dismissOffer() {},
+
+    async undoWave() {},
 
     async listWaves(): Promise<Wave[]> {
       const current = await load();

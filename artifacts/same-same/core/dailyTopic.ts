@@ -3,7 +3,12 @@
  * data/topics.ts without a server. Topics that make a weak daily prompt
  * are left out of the rotation.
  */
-import { TOPICS, topicFor, type Topic } from "../data/topics";
+import {
+  HOUSE_GARDEN_TOPIC_IDS,
+  TOPICS,
+  topicFor,
+  type Topic,
+} from "../data/topics";
 
 /**
  * Fine as free picks, awkward as "Today: …" prompts — skip these in the
@@ -21,9 +26,25 @@ const SKIP_DAILY_IDS = new Set([
   "wearing",
 ]);
 
+/**
+ * Chris (29 Nov): first fourteen Daily prompts — house / garden moments.
+ * Same ids as the Topic picker browse head (HOUSE_GARDEN_TOPIC_IDS).
+ */
+export const HOUSE_GARDEN_DAILY_IDS: readonly string[] = HOUSE_GARDEN_TOPIC_IDS;
+
 /** Topics that work as a calm daily prompt. */
 export function dailyTopicPool(topics: readonly Topic[] = TOPICS): Topic[] {
-  return topics.filter((t) => !SKIP_DAILY_IDS.has(t.id));
+  const byId = new Map(topics.map((t) => [t.id, t]));
+  const head: Topic[] = [];
+  for (const id of HOUSE_GARDEN_DAILY_IDS) {
+    const topic = byId.get(id);
+    if (topic) head.push(topic);
+  }
+  const headIds = new Set(head.map((t) => t.id));
+  const rest = topics.filter(
+    (t) => !SKIP_DAILY_IDS.has(t.id) && !headIds.has(t.id),
+  );
+  return [...head, ...rest];
 }
 
 /** UTC calendar day as YYYY-MM-DD. */

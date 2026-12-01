@@ -18,7 +18,7 @@ import { AppState as NativeAppState, Platform } from "react-native";
 import { createHttpBackend } from "@/backend/http";
 import { errorKind, type Backend } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
-import { resolveCaptureCountry } from "@/core/captureCountry";
+import { requireGpsCaptureCountry } from "@/core/captureCountry";
 import {
   mergeRipples,
   newRipple,
@@ -37,9 +37,26 @@ import {
   isPreviewOfferId,
   previewWaveAfterAccept,
   resolvePreviewOffer,
+  undoPreviewWave,
 } from "@/core/sampleOffers";
 import type { Candidate, Offer, Ripple, Wave } from "@/core/types";
-import { sortWaves, unseenWaves, unrevealedWaves, withRevealedWaveId } from "@/core/waves";
+import {
+  pinMineUriForRemember,
+  resolveWaveMineDisplayUri,
+  sanitizeMineUriOnMerge,
+  uriBelongsToPhoto,
+} from "@/core/waveMineUri";
+import { traceWaveList, traceWavePhoto } from "@/core/waveLoopTrace";
+import {
+  mergeWaves,
+  sortOffers,
+  sortWaves,
+  unseenWaves,
+  unrevealedWaves,
+  upsertWave,
+  wavePhotoPairKey,
+  withRevealedWaveId,
+} from "@/core/waves";
 import { normalizeCountryCode } from "@/data/countries";
 import { countryAt, countryHere } from "@/device/location";
 import {
@@ -67,7 +84,13 @@ import {
   writeJson,
 } from "@/device/storage";
 import { emotionFor } from "@/data/emotions";
-import { topicFor } from "@/data/topics";
+import {
+  encodeTopicSuggestion,
+  isTopicSuggestion,
+  topicFor,
+  topicSuggestionLabel,
+} from "@/data/topics";
+import { enqueueTopicSuggestion, loadPromotedTopics } from "@/core/topicSuggestions";
 import { withTimeout } from "@/lib/timeout";
 import { useSession } from "@/state/session";
 
@@ -145,6 +168,16 @@ export interface AppStateValue {
   offersKnown: boolean;
   /** Wave tab: accept (verdict same) or dismiss (verdict different). */
   respondToOffer(offerId: string, verdict: "same" | "different"): Promise<void>;
+  /**
+   * Undo Wave, keep Ripple: drop from Waves caught; pending echo returns to
+   * Ripples received / Make a wave when the other side still has a standing offer.
+   */
+  undoWave(waveId: string): Promise<void>;
+  /**
+   * Keep a just-formed Wave in Waves caught / map immediately. Survives a
+   * briefly stale `listWaves()` via mergeWaves grace — does not replace the list.
+   */
+  rememberWave(wave: Wave): void;
   /** Waves that have arrived and not been opened, oldest first. */
   newWaves: Wave[];
   /**
@@ -168,12 +201,29 @@ export interface AppStateValue {
   /** Uploads the photo. Throws a BackendError when it does not reach the server. */
   sendRipple(draft: RippleDraft): Promise<Ripple>;
   /**
-   * True until Home/Ripple dismiss the post-send waiting UI for the Ripple
-   * just sent. Independent of `travelling` so re-entering Home shows buttons.
+   * True until Ripple dismisses the post-send waiting UI after a Match offer.
+   * Independent of `travelling` so re-entering Home shows buttons.
+   * Armed on Match offer — not on photo upload (upload opens Match first).
    */
   postSendWaiting: boolean;
+  /**
+   * True once the user has offered a Ripple on Match (or background reach
+   * has). Gates "Your Ripple is out there" with `postSendWaiting`.
+   */
+  postSendRippleOffered: boolean;
+  /**
+   * True after any successful upload this JS session. Match close/empty uses
+   * this so we return to Ripple (not Home) even before a Ripple was offered.
+   */
+  sentThisSession: boolean;
+  /** Match / background reach: user offered a Ripple — arm splash flags. */
+  markPostSendRippleOffered(): void;
   /** Leave Home waiting / tap Send another — clear until the next send. */
   dismissPostSendWaiting(): void;
+  /** Home blur: clear photo-only wait; keep Ripple-sent rings confirmation. */
+  dismissHomePhotoWaiting(): void;
+  /** Clears waiting only if a Ripple was offered (Ripple-tab confirmation). */
+  dismissRippleSentWaiting(): void;
   syncNow(options?: { force?: boolean }): Promise<void>;
   /** Match screen: remember candidates already shown without counting a background look. */
   recordMatchSeen(myPhotoId: string, theirIds: readonly string[]): void;
@@ -181,6 +231,8 @@ export interface AppStateValue {
   finishMatchLook(myPhotoId: string, theirIds: readonly string[]): void;
   markWaveSeen(waveId: string): void;
   deletePhoto(photoId: string): Promise<void>;
+  /** Full account wipe on the server, then local clear. Caller signs out after. */
+  deleteAccount(): Promise<void>;
   reportWave(wave: Wave, reason: string): Promise<void>;
   /** True once the first Ripple has gone and the notification prompt has not been shown. */
   shouldAskForPushes: boolean;
@@ -292,6 +344,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [pushTarget, setPushTarget] = useState<PushTarget | null>(null);
   const [sentThisSession, setSentThisSession] = useState(false);
   const [postSendWaiting, setPostSendWaiting] = useState(false);
+  const [postSendRippleOffered, setPostSendRippleOffered] = useState(false);
   const [boot, setBoot] = useState<BootStatus>("idle");
   const [bootDetail, setBootDetail] = useState<string | null>(null);
   const [bootAttempt, setBootAttempt] = useState(0);
@@ -321,6 +374,88 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const syncing = useRef<Promise<void> | null>(null);
   const lastSyncAt = useRef(0);
+  /** rememberWave / view timestamps — mergeWaves keeps these through stale listWaves. */
+  const rememberedWaveAtRef = useRef<Map<string, number>>(new Map());
+  /** Photo-pair keys of just-made Waves — survive server id remaps. */
+  const rememberedPairKeysRef = useRef<Set<string>>(new Set());
+
+  const persistRememberedWaves = useCallback(() => {
+    const accountId = dataRef.current.accountId;
+    if (!accountId) return;
+    const rememberedAt = Object.fromEntries(rememberedWaveAtRef.current);
+    const pairKeys = [...rememberedPairKeysRef.current];
+    void writeJson(accountKey(accountId, "rememberedWaves"), {
+      rememberedAt,
+      pairKeys,
+    });
+  }, []);
+
+  const stampRememberedWave = useCallback(
+    (wave: Pick<Wave, "id" | "mine" | "theirs">, atMs: number = Date.now()) => {
+      if (!wave?.id) return;
+      rememberedWaveAtRef.current.set(wave.id, atMs);
+      rememberedPairKeysRef.current.add(wavePhotoPairKey(wave));
+      persistRememberedWaves();
+    },
+    [persistRememberedWaves],
+  );
+
+  const mergeIncomingWaves = useCallback((local: Wave[], remote: Wave[]) => {
+    const protectIds = new Set<string>([
+      ...dataRef.current.seenWaveIds,
+      ...dataRef.current.revealedWaveIds,
+      ...rememberedWaveAtRef.current.keys(),
+    ]);
+    const protectPairKeys = new Set<string>(rememberedPairKeysRef.current);
+    const ripples = dataRef.current.ripples;
+    const beforeIds = local.map((w) => w.id);
+    const remoteIds = remote.map((w) => w.id);
+    const merged = mergeWaves(local, remote, Date.now(), {
+      protectIds,
+      protectPairKeys,
+      rememberedAtById: rememberedWaveAtRef.current,
+      onIdRemap: (fromId, toId) => {
+        const prior = rememberedWaveAtRef.current.get(fromId);
+        if (prior != null) {
+          rememberedWaveAtRef.current.set(toId, prior);
+          rememberedWaveAtRef.current.delete(fromId);
+        }
+        // Pair key stays; stamp already covers the pair.
+        persistRememberedWaves();
+        traceWaveList("idRemap", {
+          waveId: toId,
+          detail: `${fromId} → ${toId}`,
+        });
+      },
+    });
+    const mergedIds = merged.map((w) => w.id);
+    const dropped = beforeIds.filter((id) => !mergedIds.includes(id) && !remoteIds.includes(id));
+    traceWaveList("mergeIncomingWaves", {
+      localIds: beforeIds,
+      remoteIds,
+      mergedIds,
+      protectIds: [...protectIds],
+      rememberedAt: Object.fromEntries(rememberedWaveAtRef.current),
+      detail:
+        remote.length < local.length
+          ? `shorter remote (${remote.length}<${local.length}); droppedLocal=${dropped.join(",") || "none"}`
+          : `droppedLocal=${dropped.join(",") || "none"}`,
+      rejected: dropped.length > 0,
+    });
+    // Strip sticky file:// URIs that belong to a different Ripple (photo bleed).
+    return merged.map((wave) => {
+      const uri = sanitizeMineUriOnMerge(wave.mine.photoId, wave.mine.uri, ripples);
+      if (uri === wave.mine.uri) return wave;
+      traceWavePhoto("mergeIncomingWaves.sanitize", {
+        waveId: wave.id,
+        minePhotoId: wave.mine.photoId,
+        uri: wave.mine.uri,
+        detail: `cleared foreign file → ${uri ?? "null"}`,
+        rejected: true,
+      });
+      return { ...wave, mine: { ...wave.mine, uri } };
+    });
+  }, [persistRememberedWaves]);
 
   /** Looks once for a match for the latest Ripple, if it is time to. */
   const reach = useCallback(
@@ -336,11 +471,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const looked: string[] = [];
       let targets: Candidate[] = [];
       for (let page = 0; page < MATCH.maxPages && targets.length === 0; page++) {
-        const topic = ripple.topic ?? ripple.theme ?? null;
+        const rawTopic = ripple.topic ?? ripple.theme ?? null;
+        // Suggestions never drive theme matching.
+        const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
         const emotion = ripple.emotion ?? null;
         const musicGenre = ripple.vibe ?? null;
         const candidates = await backend.findCandidates({
-          theme: topic ?? ripple.theme,
+          theme: topic ?? "",
           tags: ripple.tags,
           subjects: ripple.subjects,
           emotion,
@@ -371,6 +508,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (dataRef.current.accountId !== forAccount) return false;
+      if (offered.length > 0) setPostSendRippleOffered(true);
       commit((current) => ({
         ...current,
         ripples: current.ripples.map((r) =>
@@ -403,14 +541,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (!stillCurrent()) return;
       commit((current) => ({
         ...current,
-        offers,
+        // Newest received Ripple first — same helper as Waves tab strips.
+        offers: sortOffers(offers),
         offersKnown: true,
       }));
 
       const store = async (list: Wave[]) => {
+        // Cache remote bytes first, then merge into whatever the UI already
+        // shows — never replace the whole list with a lagging server snapshot.
         const cached = await withCachedPhotos(list);
         if (!stillCurrent()) return;
-        commit((current) => ({ ...current, waves: cached, wavesKnown: true }));
+        commit((current) => ({
+          ...current,
+          waves: mergeIncomingWaves(current.waves, cached),
+          wavesKnown: true,
+        }));
         save("waves");
       };
       await store(waves);
@@ -428,7 +573,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setNow(Date.now());
     }
-  }, [backend, commit, reach, save]);
+  }, [backend, commit, mergeIncomingWaves, reach, save]);
 
   const syncNow = useCallback(
     async (options?: { force?: boolean }) => {
@@ -495,7 +640,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
     void (async () => {
       try {
-        const [savedProfile, savedRipples, seenWaveIds, revealedWaveIds, hidden, savedWaves] =
+        const [savedProfile, savedRipples, seenWaveIds, revealedWaveIds, hidden, savedWaves, savedRemembered] =
           await Promise.all([
             readJson<Profile | null>(accountKey(accountId, "profile"), null),
             readJson<Ripple[]>(accountKey(accountId, "ripples"), []),
@@ -503,6 +648,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             readJson<string[]>(accountKey(accountId, "revealed"), []),
             readJson<Hidden>(accountKey(accountId, "hidden"), { photoIds: [], waveIds: [] }),
             readJson<Wave[] | null>(accountKey(accountId, "waves"), null),
+            readJson<{
+              rememberedAt?: Record<string, number>;
+              pairKeys?: string[];
+            } | null>(accountKey(accountId, "rememberedWaves"), null),
+            // Warm promoted Topics into the picker before compose mounts.
+            loadPromotedTopics().catch(() => []),
           ]);
         let profile: Profile = { ...freshProfile(), ...(savedProfile ?? {}) };
         let ripples = Array.isArray(savedRipples) ? savedRipples : [];
@@ -516,6 +667,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           };
         }
         if (cancelled) return;
+        // Restore protect stamps across Fast Refresh / process death so a
+        // stale shorter listWaves cannot wipe Waves caught after make.
+        rememberedWaveAtRef.current = new Map(
+          Object.entries(savedRemembered?.rememberedAt ?? {}).filter(
+            (entry): entry is [string, number] =>
+              typeof entry[0] === "string" && typeof entry[1] === "number",
+          ),
+        );
+        rememberedPairKeysRef.current = new Set(
+          Array.isArray(savedRemembered?.pairKeys) ? savedRemembered.pairKeys : [],
+        );
+        if (Array.isArray(savedWaves)) {
+          for (const wave of savedWaves) {
+            if (rememberedWaveAtRef.current.has(wave.id)) {
+              rememberedPairKeysRef.current.add(wavePhotoPairKey(wave));
+            }
+          }
+        }
         commit((current) => ({
           ...current,
           ready: true,
@@ -656,10 +825,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const visibleWaves = useMemo(() => {
     const hiddenWaves = new Set(data.hidden.waveIds);
     const hiddenPhotos = new Set(data.hidden.photoIds);
-    return sortWaves(
-      data.waves.filter((w) => !hiddenWaves.has(w.id) && !hiddenPhotos.has(w.mine.photoId)),
-    );
-  }, [data.waves, data.hidden]);
+    const next = data.waves
+      .filter((w) => !hiddenWaves.has(w.id) && !hiddenPhotos.has(w.mine.photoId))
+      .map((wave) => {
+        const uri = resolveWaveMineDisplayUri(wave, data.ripples);
+        if (uri === wave.mine.uri) return wave;
+        // Trace after commit — calling during useMemo tripped WavePhotoTraceOverlay.
+        if (
+          wave.mine.uri &&
+          !uriBelongsToPhoto(wave.mine.uri, wave.mine.photoId, data.ripples)
+        ) {
+          queueMicrotask(() => {
+            traceWavePhoto("visibleWaves.stripBleed", {
+              waveId: wave.id,
+              minePhotoId: wave.mine.photoId,
+              uri: wave.mine.uri,
+              detail: `display → ${uri ?? "null"}`,
+              rejected: true,
+            });
+          });
+        }
+        return { ...wave, mine: { ...wave.mine, uri } };
+      });
+    return sortWaves(next, rememberedWaveAtRef.current);
+  }, [data.waves, data.hidden, data.ripples]);
 
   const newWaves = useMemo(
     () => unseenWaves(visibleWaves, data.seenWaveIds, data.profile.baselineAt),
@@ -718,11 +907,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const sendRipple = useCallback(
     async (draft: RippleDraft): Promise<Ripple> => {
-      // Preset-only: never upload a free-text Feeling or Topic.
+      // Feeling is preset-only. Topic may be official or a Something else suggestion.
       const emotion = emotionFor(draft.emotion)?.id ?? null;
-      const topic = topicFor(draft.topic)?.id ?? null;
-      if (!emotion || !topic) {
+      const officialTopic = topicFor(draft.topic)?.id ?? null;
+      const suggestionLabel = isTopicSuggestion(draft.topic)
+        ? topicSuggestionLabel(draft.topic)
+        : null;
+      if (!emotion || (!officialTopic && !suggestionLabel)) {
         throw new Error("Choose a Feeling and a Topic from the list before uploading.");
+      }
+      if (suggestionLabel) {
+        await enqueueTopicSuggestion(suggestionLabel).catch(() => undefined);
       }
       const forAccount = dataRef.current.accountId;
       const countryCode = dataRef.current.profile.countryCode;
@@ -739,11 +934,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               .catch(() => null)
           : Promise.resolve(null),
       ]);
-      const { captureCountryCode, captureCountrySource } = resolveCaptureCountry({
+      // GPS required — never fall back to profile home for capture country.
+      const { captureCountryCode, captureCountrySource } = requireGpsCaptureCountry({
         photoSource: draft.photo.source,
         hasCoords: Boolean(draft.photo.coords),
         locatedCountryCode,
-        homeCountryCode: countryCode,
       });
       const localUri = await keepRipplePhoto(encoded);
       let sent;
@@ -757,7 +952,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           capturedAt: draft.photo.takenAt,
           emotion,
           song: draft.song,
-          topic,
+          // Official theme only — suggestions travel as topicSuggestion so they
+          // never score in candidate matching.
+          topic: officialTopic,
+          topicSuggestion: suggestionLabel,
           recording,
           localUri: localUri ?? draft.photo.uri,
         });
@@ -765,6 +963,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         await removeRipplePhoto(localUri);
         throw error;
       }
+      const localTopic =
+        officialTopic ??
+        (suggestionLabel ? encodeTopicSuggestion(suggestionLabel) : null);
       const ripple = newRipple({
         photoId: sent.photoId,
         sentAt: new Date().toISOString(),
@@ -772,10 +973,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         countryCode: captureCountryCode ?? countryCode,
         captureCountrySource,
         emotion,
-        topic,
+        topic: localTopic,
         vibe: draft.song ?? emotion,
         hasRecording: recording !== null,
-        theme: topic ?? sent.theme,
+        // Matching theme is official only; suggestions keep empty server theme.
+        theme: officialTopic ?? "",
         tags: sent.tags,
         subjects: sent.subjects,
       });
@@ -784,7 +986,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         save("ripples");
         setNow(Date.now());
         setSentThisSession(true);
-        setPostSendWaiting(true);
+        // Upload opens Match next — do not arm "Your Ripple is out there" yet.
+        // Splash flags arm in markPostSendRippleOffered when they Offer a Ripple.
         void syncNow({ force: true });
       }
       return ripple;
@@ -792,7 +995,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [backend, commit, save, syncNow],
   );
 
-  const dismissPostSendWaiting = useCallback(() => setPostSendWaiting(false), []);
+  const markPostSendRippleOffered = useCallback(() => {
+    setPostSendRippleOffered(true);
+    setPostSendWaiting(true);
+  }, []);
+
+  const dismissPostSendWaiting = useCallback(() => {
+    setPostSendWaiting(false);
+    setPostSendRippleOffered(false);
+  }, []);
+
+  /** Home blur: clear photo-only wait; never wipe Ripple-sent rings confirmation. */
+  const dismissHomePhotoWaiting = useCallback(() => {
+    setPostSendRippleOffered((offered) => {
+      if (offered) return true;
+      setPostSendWaiting(false);
+      return false;
+    });
+  }, []);
+
+  const dismissRippleSentWaiting = useCallback(() => {
+    setPostSendRippleOffered((offered) => {
+      if (!offered) return false;
+      setPostSendWaiting(false);
+      return false;
+    });
+  }, []);
 
   const recordMatchSeen = useCallback(
     (myPhotoId: string, theirIds: readonly string[]) => {
@@ -829,6 +1057,60 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [commit, save],
   );
 
+  const rememberWave = useCallback(
+    (wave: Wave) => {
+      if (!wave?.id || !wave.mine?.photoId || !wave.theirs?.photoId) return;
+      stampRememberedWave(wave);
+      const ripples = dataRef.current.ripples;
+      // Reject candidate URIs owned by a different Ripple (last-capture bleed).
+      const mineUri = pinMineUriForRemember(
+        wave.mine.photoId,
+        wave.mine.uri,
+        wave.mine.uri,
+        ripples,
+      );
+      if (
+        wave.mine.uri &&
+        mineUri !== wave.mine.uri &&
+        !uriBelongsToPhoto(wave.mine.uri, wave.mine.photoId, ripples)
+      ) {
+        traceWavePhoto("rememberWave.rejectForeignUri", {
+          waveId: wave.id,
+          minePhotoId: wave.mine.photoId,
+          uri: wave.mine.uri,
+          detail: `pinned → ${mineUri ?? "null"}`,
+          rejected: true,
+        });
+      } else {
+        traceWavePhoto("rememberWave", {
+          waveId: wave.id,
+          minePhotoId: wave.mine.photoId,
+          uri: mineUri,
+        });
+      }
+      const enriched: Wave = {
+        ...wave,
+        // Never stamp catch time as wall-clock now for existing Waves —
+        // that pinned old Waves far left after open/remember. Grace keep
+        // uses rememberedWaveAtRef; strip order uses server formedAt only.
+        formedAt: wave.formedAt ?? null,
+        mine: { ...wave.mine, uri: mineUri },
+      };
+      commit((current) => ({
+        ...current,
+        waves: upsertWave(current.waves, enriched),
+        wavesKnown: true,
+      }));
+      save("waves");
+      traceWaveList("rememberWave", {
+        waveId: wave.id,
+        mergedIds: [wave.id],
+        detail: `formedAt=${enriched.formedAt ?? "null"}`,
+      });
+    },
+    [commit, save, stampRememberedWave],
+  );
+
   const respondToOffer = useCallback(
     async (offerId: string, verdict: "same" | "different") => {
       // Preview inbox fixture — no server write; local Wave after match-back.
@@ -839,19 +1121,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         );
         const formed =
           verdict === "same" ? previewWaveAfterAccept(offerId) : null;
+        if (formed) stampRememberedWave(formed);
         commit((current) => {
           const without = current.offers.filter((o) => o.id !== offerId);
           if (!formed) {
             return { ...current, offers: without, offersKnown: true };
           }
-          const waves = current.waves.some((w) => w.id === formed.id)
-            ? current.waves
-            : [formed, ...current.waves];
+          // Catch time must be now — fixture dates must not bury a just-made Wave.
+          const enriched: Wave = {
+            ...formed,
+            formedAt: new Date().toISOString(),
+          };
           return {
             ...current,
             offers: without,
             offersKnown: true,
-            waves,
+            waves: upsertWave(current.waves, enriched),
             wavesKnown: true,
           };
         });
@@ -859,39 +1144,164 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const offerSnapshot =
+        dataRef.current.offers.find((o) => o.id === offerId) ?? null;
       if (verdict === "same") await backend.acceptOffer(offerId);
       else await backend.dismissOffer(offerId);
-      // Optimistic removal; sync refreshes mutual Waves after Wave-back.
-      commit((current) => ({
-        ...current,
-        offers: current.offers.filter((o) => o.id !== offerId),
-      }));
+      // Optimistic: drop the offer and pin a catch-now Wave on the far left
+      // before /echoes/mine returns (echo id survives pending → mutual).
+      let optimistic: Wave | null = null;
+      if (verdict === "same" && offerSnapshot) {
+        const pinned: Wave = {
+          id: offerId,
+          formedAt: new Date().toISOString(),
+          mine: {
+            photoId: offerSnapshot.myPhotoId,
+            uri: offerSnapshot.myUri ?? null,
+            countryCode: null,
+            captureCountryCode: null,
+            countrySource: null,
+            takenAt: null,
+            theme: null,
+            emotion: null,
+          },
+          theirs: {
+            photoId: offerSnapshot.theirPhotoId,
+            uri: offerSnapshot.theirUri ?? null,
+            countryCode: offerSnapshot.theirCountryCode ?? null,
+            captureCountryCode: offerSnapshot.theirCountryCode ?? null,
+            countrySource: null,
+            takenAt: null,
+            theme: offerSnapshot.theirTopic ?? null,
+            emotion: offerSnapshot.theirEmotion ?? null,
+          },
+        };
+        optimistic = pinned;
+        stampRememberedWave(pinned);
+      }
+      const pinnedWave = optimistic;
+      commit((current) => {
+        const without = current.offers.filter((o) => o.id !== offerId);
+        if (!pinnedWave) return { ...current, offers: without };
+        return {
+          ...current,
+          offers: without,
+          waves: upsertWave(current.waves, pinnedWave),
+          wavesKnown: true,
+        };
+      });
       if (verdict === "same") {
         try {
           const waves = await backend.listWaves();
           const cached = await withCachedPhotos(waves);
-          commit((current) => ({ ...current, waves: cached, wavesKnown: true }));
+          // Stamp every newly present remote Wave so a follow-up stale shorter
+          // listWaves cannot wipe the just-accepted row from Waves caught.
+          for (const wave of cached) {
+            if (!dataRef.current.waves.some((w) => w.id === wave.id)) {
+              stampRememberedWave(wave);
+            }
+          }
+          commit((current) => ({
+            ...current,
+            waves: mergeIncomingWaves(current.waves, cached),
+            wavesKnown: true,
+          }));
           save("waves");
         } catch {
-          // Offer already removed; next sync will pick up the Wave.
+          // Offer already removed; optimistic Wave stays until next sync.
+          save("waves");
         }
       }
     },
-    [backend, commit, save],
+    [backend, commit, mergeIncomingWaves, save, stampRememberedWave],
+  );
+
+  const undoWave = useCallback(
+    async (waveId: string) => {
+      if (!waveId) return;
+      const existing = dataRef.current.waves.find((w) => w.id === waveId) ?? null;
+      const pairKey = existing ? wavePhotoPairKey(existing) : null;
+
+      // Preview sample Wave — local only; restore Make a wave row.
+      const previewOfferId = undoPreviewWave(waveId);
+      if (previewOfferId) {
+        rememberedWaveAtRef.current.delete(waveId);
+        if (pairKey) rememberedPairKeysRef.current.delete(pairKey);
+        persistRememberedWaves();
+        commit((current) => ({
+          ...current,
+          waves: current.waves.filter((w) => w.id !== waveId),
+          wavesKnown: true,
+          offersKnown: true,
+        }));
+        save("waves");
+        return;
+      }
+
+      await backend.undoWave(waveId);
+
+      // Drop local protect stamps so mergeWaves cannot resurrect the Wave.
+      rememberedWaveAtRef.current.delete(waveId);
+      if (pairKey) rememberedPairKeysRef.current.delete(pairKey);
+      persistRememberedWaves();
+
+      commit((current) => ({
+        ...current,
+        waves: current.waves.filter((w) => w.id !== waveId),
+        wavesKnown: true,
+      }));
+      save("waves");
+
+      try {
+        const [offers, waves] = await Promise.all([
+          backend.listOffers(),
+          backend.listWaves(),
+        ]);
+        const cached = await withCachedPhotos(waves);
+        commit((current) => ({
+          ...current,
+          offers: sortOffers(offers),
+          offersKnown: true,
+          // Force-drop again after merge so grace/protect cannot bring it back.
+          waves: mergeIncomingWaves(
+            current.waves.filter((w) => w.id !== waveId),
+            cached.filter((w) => w.id !== waveId),
+          ).filter((w) => w.id !== waveId),
+          wavesKnown: true,
+        }));
+        save("waves");
+      } catch {
+        // Local drop already applied; next sync refreshes inbox.
+      }
+    },
+    [backend, commit, mergeIncomingWaves, persistRememberedWaves, save],
   );
 
   const markWaveSeen = useCallback(
     (waveId: string) => {
+      if (!waveId) return;
+      const existing = dataRef.current.waves.find((w) => w.id === waveId);
+      if (existing) stampRememberedWave(existing);
+      else {
+        rememberedWaveAtRef.current.set(waveId, Date.now());
+        persistRememberedWaves();
+      }
       if (dataRef.current.seenWaveIds.includes(waveId)) return;
       commit((current) => ({ ...current, seenWaveIds: [...current.seenWaveIds, waveId] }));
       save("seen");
     },
-    [commit, save],
+    [commit, persistRememberedWaves, save, stampRememberedWave],
   );
 
   const markWaveRevealed = useCallback(
     (waveId: string) => {
       if (!waveId) return;
+      const existing = dataRef.current.waves.find((w) => w.id === waveId);
+      if (existing) stampRememberedWave(existing);
+      else {
+        rememberedWaveAtRef.current.set(waveId, Date.now());
+        persistRememberedWaves();
+      }
       if (dataRef.current.revealedWaveIds.includes(waveId)) return;
       commit((current) => ({
         ...current,
@@ -904,7 +1314,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       save("revealed");
       save("seen");
     },
-    [commit, save],
+    [commit, persistRememberedWaves, save, stampRememberedWave],
   );
 
   const shouldRevealWaveId = useCallback(
@@ -941,6 +1351,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     },
     [backend, commit, save],
   );
+
+  const deleteAccount = useCallback(async () => {
+    await backend.deleteAccount();
+    const localUris = dataRef.current.ripples.map((r) => r.localUri);
+    commit((current) => ({
+      ...current,
+      ripples: [],
+      waves: [],
+      offers: [],
+      wavesKnown: true,
+      offersKnown: true,
+      seenWaveIds: [],
+      revealedWaveIds: [],
+      hidden: { photoIds: [], waveIds: [] },
+      postSendWaiting: false,
+      postSendRippleOffered: false,
+    }));
+    save("ripples");
+    save("waves");
+    save("seen");
+    save("revealed");
+    save("hidden");
+    await Promise.all(localUris.map((uri) => removeRipplePhoto(uri ?? null)));
+  }, [backend, commit, save]);
 
   const reportWave = useCallback(
     async (wave: Wave, reason: string) => {
@@ -985,6 +1419,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       offers: data.offers,
       offersKnown: data.offersKnown,
       respondToOffer,
+      undoWave,
+      rememberWave,
       newWaves,
       unrevealedWaves: pendingReveal,
       markWaveRevealed,
@@ -999,12 +1435,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setCountry,
       sendRipple,
       postSendWaiting,
+      postSendRippleOffered,
+      sentThisSession,
+      markPostSendRippleOffered,
       dismissPostSendWaiting,
+      dismissHomePhotoWaiting,
+      dismissRippleSentWaiting,
       syncNow,
       recordMatchSeen,
       finishMatchLook,
       markWaveSeen,
       deletePhoto,
+      deleteAccount,
       reportWave,
       shouldAskForPushes: data.ready && !data.profile.pushAsked && sentThisSession,
       askForPushes,
@@ -1020,11 +1462,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       retryBoot,
       sentThisSession,
       postSendWaiting,
+      postSendRippleOffered,
+      markPostSendRippleOffered,
       dismissPostSendWaiting,
+      dismissHomePhotoWaiting,
+      dismissRippleSentWaiting,
       data.wavesKnown,
       data.offers,
       data.offersKnown,
       data.sync,
+      respondToOffer,
+      undoWave,
+      rememberWave,
       visibleWaves,
       newWaves,
       pendingReveal,
@@ -1040,9 +1489,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       syncNow,
       recordMatchSeen,
       finishMatchLook,
-      respondToOffer,
       markWaveSeen,
       deletePhoto,
+      deleteAccount,
       reportWave,
       askForPushes,
     ],

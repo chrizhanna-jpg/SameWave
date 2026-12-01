@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  PHOTO_GPS_REQUIRED_MESSAGE,
   isApproximateCountrySource,
+  isPhotoGpsRequiredError,
+  libraryMissingGps,
   parseCaptureCountrySource,
+  requireGpsCaptureCountry,
   resolveCaptureCountry,
 } from "../core/captureCountry";
 import { waveListPlace } from "../core/waveListMeta";
@@ -36,6 +40,49 @@ test("camera GPS → gps source; gallery coords → photo; none → fallback", (
     }),
     { captureCountryCode: "GB", captureCountrySource: "fallback" },
   );
+});
+
+test("requireGpsCaptureCountry rejects missing location; never uses home", () => {
+  assert.deepEqual(
+    requireGpsCaptureCountry({
+      photoSource: "camera",
+      hasCoords: false,
+      locatedCountryCode: "FR",
+    }),
+    { captureCountryCode: "FR", captureCountrySource: "gps" },
+  );
+  assert.deepEqual(
+    requireGpsCaptureCountry({
+      photoSource: "library",
+      hasCoords: true,
+      locatedCountryCode: "IT",
+    }),
+    { captureCountryCode: "IT", captureCountrySource: "photo" },
+  );
+  assert.throws(
+    () =>
+      requireGpsCaptureCountry({
+        photoSource: "camera",
+        hasCoords: false,
+        locatedCountryCode: null,
+      }),
+    (error: unknown) =>
+      isPhotoGpsRequiredError(error) && error.message === PHOTO_GPS_REQUIRED_MESSAGE,
+  );
+  assert.throws(
+    () =>
+      requireGpsCaptureCountry({
+        photoSource: "library",
+        hasCoords: false,
+        locatedCountryCode: null,
+      }),
+    (error: unknown) => isPhotoGpsRequiredError(error),
+  );
+});
+
+test("libraryMissingGps is true without coords (screenshots / stripped EXIF)", () => {
+  assert.equal(libraryMissingGps(null), true);
+  assert.equal(libraryMissingGps({ latitude: 51.5, longitude: -0.1 }), false);
 });
 
 test("fallback is approximate; gps/photo are not", () => {

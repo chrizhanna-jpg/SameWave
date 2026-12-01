@@ -14,3 +14,9 @@ Licence: [Unsplash License](https://unsplash.com/license) — free to use.
 | `06-starry-mountain.jpg` | Photo by Benjamin Voros / Unsplash | https://unsplash.com/photos/phIFdC6lA4E |
 | `07-beach.jpg` | Photo by Sean Oulashin / Unsplash | https://unsplash.com/photos/KMn4VEeEPR8 |
 | `08-ocean-wave.jpg` | Photo by Silas Baisch / Unsplash | https://unsplash.com/photos/K785Da4A_18 |
+| `09-street-food.jpg` | Photo by Brooke Lark / Unsplash | https://unsplash.com/photos/08bOYnH_r_E |
+| `10-city-bike.jpg` | Photo by Mika Baumeister / Unsplash | https://unsplash.com/photos/7fyWKwNYv1c |
+| `11-dog-park.jpg` | Photo by Jamie Street / Unsplash | https://unsplash.com/photos/uNNCs5o4Yp0 |
+| `12-night-neon.jpg` | Photo by Andre Benz / Unsplash | https://unsplash.com/photos/cXU6tNxhub0 |
+| `13-rain-street.jpg` | Photo by Hiroyuki Arai / Unsplash | https://unsplash.com/photos/8e0EHPUx3Mo |
+| `14-market-stall.jpg` | Photo by Jay Wennington / Unsplash | https://unsplash.com/photos/N_Y88TWmGwA |

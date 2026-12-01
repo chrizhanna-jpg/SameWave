@@ -9,18 +9,15 @@ import { useSSO } from "@clerk/expo";
 import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import * as AuthSession from "expo-auth-session";
 import Constants from "expo-constants";
-import * as Linking from "expo-linking";
-import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import React, { useEffect, useState } from "react";
-import { Platform, StyleSheet, TextInput, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Keyboard, Platform, StyleSheet, TextInput, View } from "react-native";
 
-import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
-import { Screen } from "@/components/Screen";
+import { Screen, type ScreenScroll } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
-import { apiOrigin, isExpoGo, LEGAL_LINKS } from "@/config/env";
+import { isExpoGo } from "@/config/env";
 import { sceneFor } from "@/data/scenes";
 import { clerkErrorCode, clerkErrorMessage } from "@/lib/clerkError";
 import { colors, radius, space, type } from "@/theme";
@@ -64,7 +61,6 @@ type EmailStep = "email" | "code";
 type EmailFlow = "signIn" | "signUp";
 
 export default function SignInScreen() {
-  const router = useRouter();
   const { startSSOFlow } = useSSO();
   const { isLoaded: signInLoaded, signIn, setActive: setActiveFromSignIn } = useSignIn();
   const { isLoaded: signUpLoaded, signUp, setActive: setActiveFromSignUp } = useSignUp();
@@ -78,6 +74,9 @@ export default function SignInScreen() {
   const [emailStep, setEmailStep] = useState<EmailStep>("email");
   const [emailFlow, setEmailFlow] = useState<EmailFlow>("signIn");
   const [showEmail, setShowEmail] = useState(false);
+  /** Android Expo Go ignores app.json adjustResize — pad the bottom-pinned card up. */
+  const [androidKeyboardPad, setAndroidKeyboardPad] = useState(0);
+  const scrollRef = useRef<ScreenScroll | null>(null);
   const inExpoGo = isExpoGo();
 
   // Android opens the sign-in page faster if the browser is already awake.
@@ -86,6 +85,24 @@ export default function SignInScreen() {
     void WebBrowser.warmUpAsync().catch(() => undefined);
     return () => {
       void WebBrowser.coolDownAsync().catch(() => undefined);
+    };
+  }, []);
+
+  // Expo Go Android: lift the flex-end card by the keyboard height and scroll it into view.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const show = Keyboard.addListener("keyboardDidShow", (event) => {
+      setAndroidKeyboardPad(event.endCoordinates.height);
+      requestAnimationFrame(() => {
+        scrollRef.current?.scrollTo({ y: 99999, animated: true });
+      });
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      setAndroidKeyboardPad(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
     };
   }, []);
 
@@ -241,20 +258,19 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen scene={sceneFor.signIn} style={styles.screen} scroll contentBottomPad={48}>
-      <Frost kind="card" style={styles.brandCard} contentStyle={styles.top}>
-        <BrandMark size={104} withName />
-        <Txt tone="secondary" center style={styles.line}>
-          Someone, somewhere is having a similar moment.
-        </Txt>
-      </Frost>
-
+    <Screen
+      scene={sceneFor.signIn}
+      style={styles.screen}
+      scroll
+      scrollRef={scrollRef}
+      // Expo Go Android ignores adjustResize; keyboardDidShow pad lifts the
+      // flex-end card. keyboardAvoid (KAV padding) left off here to avoid a
+      // double-offset with that pad — Screen still gets iOS KAV by default.
+      contentBottomPad={androidKeyboardPad > 0 ? androidKeyboardPad : 24}
+    >
       <Frost kind="card" style={styles.formCard} contentStyle={styles.formPad}>
         <Txt variant="heading" center style={styles.heading}>
           Sign in to continue
-        </Txt>
-        <Txt tone="secondary" center style={styles.sub}>
-          One account. Pick the option that suits you.
         </Txt>
 
         {problem ? (
@@ -267,13 +283,13 @@ export default function SignInScreen() {
 
         {!showEmail && emailStep === "email" ? (
           <Button
-            kind="quiet"
+            kind="soft"
             label="Use email instead"
             onPress={() => {
               setShowEmail(true);
               setProblem(null);
             }}
-            style={styles.secondary}
+            style={styles.emailInstead}
           />
         ) : null}
 
@@ -296,6 +312,11 @@ export default function SignInScreen() {
                   style={styles.input}
                   editable={!busy}
                   accessibilityLabel="Email address"
+                  onFocus={() => {
+                    requestAnimationFrame(() => {
+                      scrollRef.current?.scrollTo({ y: 99999, animated: true });
+                    });
+                  }}
                 />
                 <Button
                   kind="soft"
@@ -305,11 +326,6 @@ export default function SignInScreen() {
                   disabled={!isLoaded}
                   style={styles.emailBtn}
                 />
-                {inExpoGo ? (
-                  <Txt variant="quiet" tone="quiet" center style={styles.hint}>
-                    In Expo Go, email is the reliable path if Google opens the installed Play app.
-                  </Txt>
-                ) : null}
               </>
             ) : (
               <>
@@ -326,6 +342,11 @@ export default function SignInScreen() {
                   style={styles.input}
                   editable={!busy}
                   accessibilityLabel="Email code"
+                  onFocus={() => {
+                    requestAnimationFrame(() => {
+                      scrollRef.current?.scrollTo({ y: 99999, animated: true });
+                    });
+                  }}
                 />
                 <Button
                   kind="soft"
@@ -349,57 +370,24 @@ export default function SignInScreen() {
             )}
           </View>
         ) : null}
-
-        <Button
-          kind="quiet"
-          label="How SameWave works"
-          onPress={() => router.push("/how-it-works")}
-          style={styles.quiet}
-        />
-        <Txt variant="quiet" tone="secondary" center style={styles.legal}>
-          By continuing you agree to the{" "}
-          <Txt
-            variant="quiet"
-            tone="primary"
-            accessibilityRole="link"
-            onPress={() => void Linking.openURL(apiOrigin() + LEGAL_LINKS.terms)}
-          >
-            Terms
-          </Txt>{" "}
-          and{" "}
-          <Txt
-            variant="quiet"
-            tone="primary"
-            accessibilityRole="link"
-            onPress={() => void Linking.openURL(apiOrigin() + LEGAL_LINKS.privacy)}
-          >
-            Privacy Policy
-          </Txt>
-          .
-        </Txt>
       </Frost>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { justifyContent: "space-between" },
-  brandCard: { marginBottom: space.md },
-  top: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingTop: space.xl,
-    paddingBottom: space.lg,
-    paddingHorizontal: space.lg,
-  },
-  formCard: { marginBottom: space.lg },
+  /** Pin the card to the bottom; Screen already pads safe-area + keyboard. */
+  screen: { flexGrow: 1, justifyContent: "flex-end" },
+  formCard: { marginBottom: 0 },
   formPad: { paddingHorizontal: space.lg, paddingVertical: space.lg },
-  line: { marginTop: space.md, maxWidth: 300 },
-  heading: { marginBottom: space.xs },
-  sub: { marginBottom: space.lg, maxWidth: 300, alignSelf: "center" },
+  heading: { marginBottom: space.lg },
   problem: { marginBottom: space.md },
-  hint: { marginTop: space.md, maxWidth: 320, alignSelf: "center" },
-  secondary: { marginTop: space.md },
+  /** Same pill chrome as Google (soft base = main height/radius); white fill. */
+  emailInstead: {
+    marginTop: space.md,
+    backgroundColor: colors.white,
+    borderColor: colors.line,
+  },
   emailBlock: { marginTop: space.md },
   or: { marginBottom: space.sm },
   input: {
@@ -415,5 +403,4 @@ const styles = StyleSheet.create({
   emailBtn: { marginTop: space.md },
   codeHint: { marginBottom: space.sm },
   quiet: { marginTop: space.md },
-  legal: { marginTop: space.md },
 });

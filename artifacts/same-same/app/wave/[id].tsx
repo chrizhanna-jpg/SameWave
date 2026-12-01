@@ -1,6 +1,8 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import * as Haptics from "expo-haptics";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Easing,
   PanResponder,
@@ -17,31 +19,60 @@ import { Icon } from "@/components/Icon";
 import { RippleRings } from "@/components/RippleRings";
 import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
+import { WaveCelebrationOverlay } from "@/components/WaveCelebrationOverlay";
+import { WaveKinshipCelebration } from "@/components/WaveKinshipCelebration";
+import { WaveKinshipDetails } from "@/components/WaveKinshipDetails";
 import { WaveJoin } from "@/components/WaveJoin";
+import { WavePhotoTraceOverlay } from "@/components/WavePhotoTraceOverlay";
+import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
-import { WaveSimilarityLine } from "@/components/WaveSimilarityLine";
 import type { WaveDetail } from "@/backend/types";
-import { describeGap, matchBonuses } from "@/core/bonuses";
+import { describeGap } from "@/core/bonuses";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
-import { flagFor, nameFor } from "@/data/countries";
+import {
+  ceremonyAutoplayClips,
+  nextCeremonyClipIndex,
+  type CeremonyClip,
+} from "@/core/waveCeremonyMusic";
+import {
+  isWaveCeremonyMuted,
+  setWaveCeremonyMuted,
+  subscribeWaveCeremonyMuted,
+} from "@/core/waveCeremonyMute";
+import {
+  KINSHIP_SPLASH_HOLD_MS,
+  kinshipFactsLine,
+  kinshipHapticStyle,
+  waveKinship,
+} from "@/core/waveKinship";
+import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
+import { traceWavePhoto } from "@/core/wavePhotoTrace";
+import { uiShotsBuildEnabled } from "@/core/uiShots";
+import { waveSplashCountryPair } from "@/core/waveSplashCountry";
+import { flagFor } from "@/data/countries";
 import { NATIVE_DRIVER, useReducedMotion } from "@/device/motion";
 import {
-  fadeStopClip,
   playClip,
-  playEffect,
   playWaveSwoosh,
+  setClipMuted,
   stopClip,
-  stopWaveSwoosh,
   type ClipSource,
 } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { colors, layout, motion, space } from "@/theme";
 
+/** Top photograph on the ceremony is `wave.mine` (WaveJoin top slot). */
+const CEREMONY_TOP_SIDE = "mine" as const;
+
 type Phase = "pulse" | "build" | "splash" | "reveal" | "done";
 
-/** Matches the baked swoosh length (~2.2s) plus a short breath before photos. */
-const PULSE_MS = 2300;
+/**
+ * Short breath before photos (visual rings only). The branded Wave splash
+ * cue is wave-swoosh.mp3 via playWaveSwoosh — same file as LaunchSplash —
+ * not chime.mp3 and not wave.mp3.
+ */
+const PULSE_MS = 2000;
 const PULSE_RINGS = 340;
 /** Top-left close — same SoftIconDisc as Match. */
 const CLOSE_SIZE = layout.iconButtonSize;
@@ -55,11 +86,35 @@ const CLOSE_SIZE = layout.iconButtonSize;
  */
 export default function WaveScreen() {
   const router = useRouter();
-  const { id, reveal } = useLocalSearchParams<{ id: string; reveal?: string }>();
+  const { id, reveal, shot, from: rawFrom } = useLocalSearchParams<{
+    id: string;
+    reveal?: string;
+    shot?: string;
+    from?: string;
+  }>();
+  const fromTab =
+    (typeof rawFrom === "string" ? rawFrom : Array.isArray(rawFrom) ? rawFrom[0] : "") ||
+    "";
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { waves, ripples, markWaveSeen, markWaveRevealed, shouldRevealWave, reportWave, backend } =
-    useAppState();
+  const {
+    waves,
+    ripples,
+    markWaveSeen,
+    markWaveRevealed,
+    shouldRevealWave,
+    reportWave,
+    undoWave,
+    backend,
+  } = useAppState();
+  const [undoing, setUndoing] = useState(false);
+
+  /** UI-shot only: hold the blue/green Wave wordmark box for screenshots. */
+  const shotWaveSplash =
+    uiShotsBuildEnabled() && (shot === "wave-splash" || shot === "waveSplash");
+  /** UI-shot: Discover sheet open (countries live only in the sheet). */
+  const shotWaveDiscover =
+    uiShotsBuildEnabled() && (shot === "wave-discover" || shot === "waveDiscover");
   const isSampleWave = (waveId: string) => {
     if (process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return false;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -84,13 +139,17 @@ export default function WaveScreen() {
   }, [waves, id]);
   const reduced = useReducedMotion();
   // Persist across push-tap + auto-reveal so the ceremony never double-plays.
-  const wantsPulse = reveal === "1" && Boolean(id) && shouldRevealWave(id ?? "");
+  const wantsPulse =
+    !shotWaveSplash && reveal === "1" && Boolean(id) && shouldRevealWave(id ?? "");
 
-  const [phase, setPhase] = useState<Phase>(wantsPulse ? "pulse" : "build");
-  const [details, setDetails] = useState(false);
-  const [chrome, setChrome] = useState(true);
+  const [phase, setPhase] = useState<Phase>(
+    shotWaveSplash || shotWaveDiscover ? "splash" : wantsPulse ? "pulse" : "build",
+  );
+  const [details, setDetails] = useState(shotWaveDiscover);
+  const [chrome, setChrome] = useState(shotWaveDiscover);
   const [detail, setDetail] = useState<WaveDetail | null>(null);
   const [playing, setPlaying] = useState<"mine" | "theirs" | null>(null);
+  const [musicMuted, setMusicMuted] = useState(() => isWaveCeremonyMuted());
   const [reporting, setReporting] = useState(false);
   const [reportDone, setReportDone] = useState(false);
 
@@ -98,7 +157,7 @@ export default function WaveScreen() {
   const splash = useRef(new Animated.Value(0)).current;
   const sharpen = useRef(new Animated.Value(0)).current;
   const headline = useRef(new Animated.Value(0)).current;
-  const chromeOpacity = useRef(new Animated.Value(1)).current;
+  const chromeOpacity = useRef(new Animated.Value(0)).current;
   const panel = useRef(new Animated.Value(0)).current;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const chromeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,11 +167,68 @@ export default function WaveScreen() {
   detailRef.current = detail;
   const ripplesRef = useRef(ripples);
   ripplesRef.current = ripples;
+  /** Discover sheet play/stop — stops the autoplay chain from fighting manual control. */
+  const manualClipOverrideRef = useRef(false);
+  const autoplayClipsRef = useRef<CeremonyClip[]>([]);
+  const autoplayIndexRef = useRef(0);
 
-  const bonuses = useMemo(
+  /**
+   * Feeling songs / recordings on this screen (playClip). Immediate stop + unload —
+   * never leave audio running after close, back, tab switch, or unmount.
+   * Does not touch playWaveSwoosh / LaunchSplash.
+   */
+  const haltCeremonyAudio = useCallback(() => {
+    manualClipOverrideRef.current = true;
+    autoplayClipsRef.current = [];
+    autoplayIndexRef.current = 0;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    if (chromeTimer.current) {
+      clearTimeout(chromeTimer.current);
+      chromeTimer.current = null;
+    }
+    stopClip();
+    setPlaying(null);
+  }, []);
+
+  /** Any leave path (X, hardware back, blur, unmount) must kill clip playback. */
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        haltCeremonyAudio();
+      };
+    }, [haltCeremonyAudio]),
+  );
+
+  useEffect(() => subscribeWaveCeremonyMuted(setMusicMuted), []);
+
+  /** Mute / unmute pair music for this JS session; splash swoosh is untouched. */
+  const toggleMusicMute = useCallback(() => {
+    const next = !isWaveCeremonyMuted();
+    setWaveCeremonyMuted(next);
+    setMusicMuted(next);
+    setClipMuted(next);
+  }, []);
+
+  /** Map → Wave → Map; Waves → Wave → Waves. Prefer history so map zoom is kept. */
+  const closeToOrigin = useCallback(() => {
+    haltCeremonyAudio();
+    if (typeof router.canGoBack === "function" && router.canGoBack()) {
+      router.back();
+      return;
+    }
+    if (fromTab === "map") {
+      router.replace("/(tabs)/map");
+      return;
+    }
+    router.replace("/(tabs)/waves");
+  }, [fromTab, haltCeremonyAudio, router]);
+
+  /** Time-primary splash kinship (same day → same planet is the top beat). */
+  const kinship = useMemo(
     () =>
       wave
-        ? matchBonuses(
+        ? waveKinship(
             { takenAt: wave.mine.takenAt, countryCode: wave.mine.countryCode },
             { takenAt: wave.theirs.takenAt, countryCode: wave.theirs.countryCode },
           )
@@ -120,10 +236,56 @@ export default function WaveScreen() {
     [wave],
   );
 
+  /** Discover sheet only — never overlaid on splash photos (Chris 29 Nov ~18:16). */
+  const sheetCountries = useMemo(
+    () =>
+      wave
+        ? waveSplashCountryPair({
+            mineCaptureCountryCode: wave.mine.captureCountryCode,
+            theirsCaptureCountryCode: wave.theirs.captureCountryCode,
+          })
+        : { mine: null, theirs: null },
+    [wave],
+  );
+
+  /** Persistent kinship facts under Discover (dates + countries). */
+  const kinshipFacts = useMemo(
+    () =>
+      wave
+        ? kinshipFactsLine({
+            mineTakenAt: wave.mine.takenAt,
+            theirsTakenAt: wave.theirs.takenAt,
+            mineCountryLabel: sheetCountries.mine,
+            theirsCountryLabel: sheetCountries.theirs,
+          })
+        : null,
+    [wave, sheetCountries.mine, sheetCountries.theirs],
+  );
+
   const mineRipple = useMemo(
     () => (wave ? ripples.find((r) => r.photoId === wave.mine.photoId) ?? null : null),
     [wave, ripples],
   );
+
+  const topMineUri = useMemo(() => {
+    if (!wave) return null;
+    return resolveWaveMineDisplayUri(wave, ripples);
+  }, [wave, ripples]);
+
+  useEffect(() => {
+    if (!wave) return;
+    traceWavePhoto("waveScreen.topMineUri", {
+      waveId: wave.id,
+      minePhotoId: wave.mine.photoId,
+      uri: topMineUri,
+      detail: `stored=${wave.mine.uri ?? "null"} rippleLocal=${mineRipple?.localUri ?? "null"}`,
+      rejected: Boolean(
+        wave.mine.uri &&
+          topMineUri !== wave.mine.uri &&
+          mineRipple?.localUri !== wave.mine.uri,
+      ),
+    });
+  }, [wave, topMineUri, mineRipple?.localUri]);
 
   const sampleMeta = useMemo(() => {
     if (!wave || process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return null;
@@ -146,14 +308,19 @@ export default function WaveScreen() {
     }).start();
     if (chromeTimer.current) clearTimeout(chromeTimer.current);
     chromeTimer.current = setTimeout(() => {
-      Animated.timing(chromeOpacity, {
-        toValue: 0,
-        duration: motion.slow,
-        useNativeDriver: NATIVE_DRIVER,
-      }).start(({ finished }) => {
-        if (finished) setChrome(false);
-      });
+      hideChrome();
     }, motion.chromeHide);
+  };
+
+  const hideChrome = () => {
+    if (chromeTimer.current) clearTimeout(chromeTimer.current);
+    Animated.timing(chromeOpacity, {
+      toValue: 0,
+      duration: motion.slow,
+      useNativeDriver: NATIVE_DRIVER,
+    }).start(({ finished }) => {
+      if (finished) setChrome(false);
+    });
   };
 
   const finish = () => {
@@ -164,7 +331,6 @@ export default function WaveScreen() {
     sharpen.setValue(1);
     headline.setValue(1);
     setPhase("done");
-    showChrome();
   };
 
   useEffect(() => {
@@ -195,7 +361,8 @@ export default function WaveScreen() {
     };
   }, [wave, backend]);
 
-  // Circles + ocean swoosh before the photo ceremony (push / first arrival only).
+  // Circles before the photo ceremony (push / first arrival only). Splash audio
+  // plays later with the wordmark — not here (avoids double swoosh).
   useEffect(() => {
     if (!wave || phase !== "pulse") return;
     markWaveRevealed(wave.id);
@@ -203,11 +370,9 @@ export default function WaveScreen() {
       setPhase("build");
       return;
     }
-    void playWaveSwoosh();
     const done = setTimeout(() => setPhase("build"), PULSE_MS);
     return () => {
       clearTimeout(done);
-      stopWaveSwoosh();
     };
   }, [wave, phase, reduced, markWaveRevealed]);
 
@@ -224,58 +389,124 @@ export default function WaveScreen() {
       useNativeDriver: NATIVE_DRIVER,
     }).start();
 
+    if (shotWaveSplash || shotWaveDiscover) {
+      fade.setValue(1);
+      splash.setValue(shotWaveSplash ? 1 : 0);
+      if (shotWaveDiscover) {
+        chromeOpacity.setValue(1);
+        panel.setValue(1);
+        headline.setValue(1);
+      }
+      return;
+    }
+
     if (reduced) {
       finish();
       return;
     }
 
+    // Snappy in/out; hold at full opacity so kinship headline is readable (~3–4s).
+    const splashInMs = Math.round(motion.waveSplash * 0.42);
+    const splashOutMs = Math.round(motion.waveSplash * 0.5);
+    const splashTotalMs = splashInMs + KINSHIP_SPLASH_HOLD_MS + splashOutMs;
+    const splashStartMs = Math.min(motion.waveBuildUp, 1600);
+
     const splashAt = setTimeout(() => {
       setPhase("splash");
-      void playEffect("chime");
+      // Branded Wave splash = launch ocean swell (not chime.mp3 / wave.mp3).
+      void playWaveSwoosh();
+      // Kinship-scaled haptic (expo-haptics) — Heavy for same day, else lighter.
+      const haptic =
+        kinshipHapticStyle(
+          waveKinship(
+            { takenAt: wave.mine.takenAt, countryCode: wave.mine.countryCode },
+            { takenAt: wave.theirs.takenAt, countryCode: wave.theirs.countryCode },
+          ),
+        );
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle[haptic]).catch(() => undefined);
       splash.setValue(0);
       Animated.sequence([
         Animated.timing(splash, {
           toValue: 1,
-          duration: motion.waveSplash * 0.45,
+          duration: splashInMs,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: NATIVE_DRIVER,
         }),
+        Animated.delay(KINSHIP_SPLASH_HOLD_MS),
         Animated.timing(splash, {
           toValue: 0,
-          duration: motion.waveSplash * 0.55,
-          easing: Easing.in(Easing.quad),
+          duration: splashOutMs,
+          easing: Easing.inOut(Easing.quad),
           useNativeDriver: NATIVE_DRIVER,
         }),
       ]).start();
-    }, Math.min(motion.waveBuildUp, 1600));
+    }, splashStartMs);
 
-    // After the chime: autoplay the original rippler's song/recording (mine when
-    // this device owns that Ripple; otherwise theirs). Gentle fade-in; no Match music.
+    // After the splash swell: play top photo's song fully, then the other (no overlap).
+    // playClip is single-active; onEnd advances the queue. Manual Discover play
+    // sets manualClipOverrideRef so autoplay does not restart under the user.
     const musicAt = setTimeout(() => {
       if (!wave) return;
+      manualClipOverrideRef.current = false;
       const liveDetail =
         detailRef.current ??
         (isSampleWave(wave.id) ? sampleWaveDetail(wave) : null);
-      const mineOwned = ripplesRef.current.some((r) => r.photoId === wave.mine.photoId);
-      const preferMine = mineOwned || reveal === "1";
-      const order: Array<"mine" | "theirs"> = preferMine ? ["mine", "theirs"] : ["theirs", "mine"];
-      for (const side of order) {
+      const clipFor = (side: "mine" | "theirs"): ClipSource | null => {
         const recording =
           side === "mine" ? liveDetail?.mine.recordingUri : liveDetail?.theirs.recordingUri;
         const vibe = side === "mine" ? liveDetail?.mine.vibe : liveDetail?.theirs.vibe;
         const photoId = side === "mine" ? wave.mine.photoId : wave.theirs.photoId;
-        const source: ClipSource | null = recording
-          ? recording
-          : clipSourceFor(vibe ?? null, photoId);
-        if (source == null) continue;
-        setPlaying(side);
-        void playClip(source, () => setPlaying(null), {
-          fadeInMs: 1200,
-          onError: () => setPlaying(null),
-        });
-        break;
-      }
-    }, Math.min(motion.waveBuildUp, 1600) + motion.waveSplash + 200);
+        return recording ? recording : clipSourceFor(vibe ?? null, photoId);
+      };
+      const clips = ceremonyAutoplayClips({
+        topSide: CEREMONY_TOP_SIDE,
+        mine: clipFor("mine"),
+        theirs: clipFor("theirs"),
+      });
+      autoplayClipsRef.current = clips;
+      autoplayIndexRef.current = 0;
+      const playAt = (index: number) => {
+        if (manualClipOverrideRef.current) return;
+        const clip = clips[index];
+        if (!clip) {
+          setPlaying(null);
+          return;
+        }
+        autoplayIndexRef.current = index;
+        setPlaying(clip.side);
+        void playClip(
+          clip.source,
+          () => {
+            if (manualClipOverrideRef.current) {
+              setPlaying(null);
+              return;
+            }
+            const next = nextCeremonyClipIndex(clips, index);
+            if (next == null) {
+              setPlaying(null);
+              return;
+            }
+            playAt(next);
+          },
+          {
+            fadeInMs: index === 0 ? 1200 : 400,
+            onError: () => {
+              if (manualClipOverrideRef.current) {
+                setPlaying(null);
+                return;
+              }
+              const next = nextCeremonyClipIndex(clips, index);
+              if (next == null) {
+                setPlaying(null);
+                return;
+              }
+              playAt(next);
+            },
+          },
+        );
+      };
+      playAt(0);
+    }, splashStartMs + splashTotalMs + 200);
 
     const revealAt = setTimeout(() => {
       setPhase("reveal");
@@ -285,7 +516,7 @@ export default function WaveScreen() {
         easing: Easing.out(Easing.quad),
         useNativeDriver: NATIVE_DRIVER,
       }).start();
-    }, Math.min(motion.waveBuildUp, 1600) + motion.waveSplash);
+    }, splashStartMs + splashTotalMs);
 
     const headlineAt = setTimeout(() => {
       setPhase("done");
@@ -294,15 +525,12 @@ export default function WaveScreen() {
         duration: motion.fade,
         useNativeDriver: NATIVE_DRIVER,
       }).start();
-      showChrome();
-    }, Math.min(motion.waveBuildUp, 1600) + motion.waveSplash + motion.waveSharpen + motion.waveHeadlineDelay);
+    }, splashStartMs + splashTotalMs + motion.waveSharpen + motion.waveHeadlineDelay);
 
     timers.current = [splashAt, revealAt, headlineAt, musicAt];
     return () => {
-      timers.current.forEach(clearTimeout);
-      timers.current = [];
-      if (chromeTimer.current) clearTimeout(chromeTimer.current);
-      fadeStopClip(700);
+      // Immediate stop — do not fade (audio must not linger after leave).
+      haltCeremonyAudio();
     };
     // Ceremony runs once for this Wave after any pulse phase.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -335,7 +563,7 @@ export default function WaveScreen() {
         <Button
           kind="soft"
           label="Back"
-          onPress={() => router.replace("/(tabs)/waves")}
+          onPress={() => closeToOrigin()}
           style={styles.back}
         />
       </View>
@@ -346,6 +574,10 @@ export default function WaveScreen() {
     return (
       <View style={[styles.root, styles.pulse]} accessibilityLabel="Wave arriving">
         <View style={styles.pulseStage}>
+          {/* SoftAccent under waterMid — two calm brand blues expanding together. */}
+          <View style={styles.pulseUnder} pointerEvents="none">
+            <RippleRings size={PULSE_RINGS} rings={3} color={colors.softAccent} />
+          </View>
           <RippleRings size={PULSE_RINGS} rings={4} color={colors.waterMid} />
         </View>
       </View>
@@ -370,6 +602,8 @@ export default function WaveScreen() {
 
   const playSide = (side: "mine" | "theirs", source: ClipSource | null) => {
     if (source == null) return;
+    // Manual Discover control wins over the ceremony autoplay queue.
+    manualClipOverrideRef.current = true;
     if (playing === side) {
       stopClip();
       setPlaying(null);
@@ -387,26 +621,25 @@ export default function WaveScreen() {
     try {
       await reportWave(wave, "inappropriate");
       setReportDone(true);
-      stopClip();
-      router.replace("/(tabs)/waves");
+      closeToOrigin();
     } catch {
       setReporting(false);
     }
   };
 
-  const closeToWaves = () => {
-    stopClip();
-    // Inbox entry point — Match-style SoftIconDisc X always returns here.
-    router.replace("/(tabs)/waves");
-  };
-
   const onTapPhotos = () => {
+    // Tap during splash / build skips ahead (splash + kinship flourish together).
     if (phase !== "done") {
       finish();
+      showChrome();
+      return;
+    }
+    if (details) {
+      setDetails(false);
       return;
     }
     if (!chrome) showChrome();
-    else setDetails((d) => !d);
+    else hideChrome();
   };
 
   return (
@@ -414,20 +647,35 @@ export default function WaveScreen() {
       <Animated.View style={[styles.fill, { opacity: fade }]}>
         <Pressable style={styles.fill} onPress={onTapPhotos}>
           <WaveJoin
+            key={wave.id}
             width={width}
             height={height}
             blurRadius={blur}
             top={{
-              uri: wave.mine.uri,
+              // Ownership-checked display URI — never a file owned by another Ripple.
+              // recyclingKey is photo-stable (no uri) so file→https cannot remount.
+              uri: topMineUri,
               ownPhotoId: wave.mine.photoId,
+              recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}`,
+              blurIn: true,
+              quiet: true,
               accessibilityLabel: "Your photo",
             }}
             bottom={{
               uri: wave.theirs.uri,
+              ownPhotoId: wave.theirs.photoId,
+              recyclingKey: `wave-theirs:${wave.id}:${wave.theirs.photoId}`,
+              blurIn: true,
+              quiet: true,
               accessibilityLabel: "Their photo",
             }}
           />
         </Pressable>
+
+        <WaveCelebrationOverlay
+          active={phase === "splash" || phase === "reveal"}
+          reduced={reduced}
+        />
 
         <Animated.View
           pointerEvents="none"
@@ -439,63 +687,97 @@ export default function WaveScreen() {
                 {
                   scale: splash.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [0.9, 1.04],
+                    outputRange: [0.92, 1.03],
                   }),
                 },
               ],
             },
           ]}
         >
-          <Scrim>
-            <Txt variant="hero" tone="white" center overPhoto>
-              Wave
-            </Txt>
-          </Scrim>
+          {/*
+            Kinship lives in the splash box with the Wave wordmark + swoosh
+            while photos stay blurred behind — not a later separate overlay.
+          */}
+          <WaveSplashWordmark>
+            {kinship ? (
+              <WaveKinshipCelebration
+                active={phase === "splash" || shotWaveSplash}
+                reduced={reduced}
+                kinship={kinship}
+              />
+            ) : null}
+          </WaveSplashWordmark>
         </Animated.View>
 
-        {/* Always-visible Match-style close — not part of the fading chrome. */}
-        <View
-          style={[styles.closeChrome, { paddingTop: insets.top + space.sm }]}
-          pointerEvents="box-none"
-        >
-          <Pressable
-            onPress={closeToWaves}
-            hitSlop={layout.hitSlop}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            accessibilityHint="Returns to the Waves inbox"
+        {chrome ? (
+          <Animated.View
+            pointerEvents={!details ? "auto" : "none"}
+            style={[
+              styles.chrome,
+              {
+                paddingTop: insets.top + space.sm,
+                paddingBottom: insets.bottom + space.lg,
+                opacity: chromeOpacity,
+              },
+            ]}
           >
-            <SoftIconDisc size={CLOSE_SIZE}>
-              <Icon name="close" color={colors.slate} />
-            </SoftIconDisc>
-          </Pressable>
-        </View>
+            <View style={styles.topRow}>
+              <Pressable
+                onPress={closeToOrigin}
+                hitSlop={layout.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                accessibilityHint="Returns to the Waves inbox"
+              >
+                <SoftIconDisc size={CLOSE_SIZE}>
+                  <Icon name="close" color={colors.slate} />
+                </SoftIconDisc>
+              </Pressable>
+              <Pressable
+                onPress={toggleMusicMute}
+                hitSlop={layout.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel={musicMuted ? "Unmute music" : "Mute music"}
+                accessibilityState={{ checked: musicMuted }}
+                accessibilityHint="Silences or restores Wave pair music for this session"
+              >
+                <SoftIconDisc size={CLOSE_SIZE}>
+                  <Icon
+                    name={musicMuted ? "speakerMuted" : "speaker"}
+                    color={colors.slate}
+                  />
+                </SoftIconDisc>
+              </Pressable>
+            </View>
 
-        <Animated.View
-          pointerEvents={chrome && !details ? "box-none" : "none"}
-          style={[
-            styles.chrome,
-            {
-              paddingTop: insets.top + space.sm,
-              paddingBottom: insets.bottom + space.lg,
-              opacity: chromeOpacity,
-            },
-          ]}
-        >
-          <View style={styles.topRow} />
-
-          <Animated.View style={{ opacity: headline }}>
-            <WaveSimilarityLine headline={bonuses?.headline} surface="photo" />
-            <Scrim kind="light" style={styles.hint}>
-              <View style={styles.up}>
-                <Icon name="chevron" size={16} color={colors.textSecondary} />
-              </View>
-              <Txt variant="quiet" tone="primary" center>
-                Discover
-              </Txt>
-            </Scrim>
+            <Animated.View style={{ opacity: headline }}>
+              <Pressable
+                onPress={() => setDetails(true)}
+                hitSlop={layout.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel="Discover"
+                accessibilityHint="Opens Wave details"
+                style={styles.discoverTap}
+              >
+                {kinship ? (
+                  <WaveKinshipDetails
+                    kinship={kinship}
+                    facts={kinshipFacts}
+                    surface="photo"
+                  />
+                ) : null}
+                <Scrim kind="light" style={styles.hint}>
+                  <View style={styles.up}>
+                    <Icon name="chevron" size={16} color={colors.textSecondary} />
+                  </View>
+                  <Txt variant="quiet" tone="primary" center>
+                    Discover
+                  </Txt>
+                </Scrim>
+              </Pressable>
+            </Animated.View>
           </Animated.View>
-        </Animated.View>
+        ) : null}
 
         <Animated.View
           pointerEvents={details ? "auto" : "none"}
@@ -518,14 +800,18 @@ export default function WaveScreen() {
           <Frost kind="card" style={styles.panelFrost} contentStyle={styles.panelInner}>
             <Pressable onPress={() => setDetails(false)}>
               <View style={styles.panelHandle} accessibilityLabel="Hide details" />
-              <WaveSimilarityLine
-                headline={bonuses?.headline}
-                surface="sheet"
-                style={styles.sheetHeadline}
-              />
+              {kinship ? (
+                <WaveKinshipDetails
+                  kinship={kinship}
+                  facts={kinshipFacts}
+                  surface="sheet"
+                  style={styles.sheetHeadline}
+                />
+              ) : null}
               <Side
                 label="You"
-                country={wave.mine.countryCode}
+                countryLabel={sheetCountries.mine}
+                captureCountryCode={wave.mine.captureCountryCode}
                 emotion={
                   mineRipple?.emotion ??
                   detail?.mine.emotion ??
@@ -547,7 +833,8 @@ export default function WaveScreen() {
               />
               <Side
                 label="Them"
-                country={wave.theirs.countryCode}
+                countryLabel={sheetCountries.theirs}
+                captureCountryCode={wave.theirs.captureCountryCode}
                 emotion={detail?.theirs.emotion ?? sampleMeta?.theirs?.emotion ?? null}
                 topic={detail?.theirs.topic ?? sampleMeta?.theirs?.theme ?? null}
                 vibe={detail?.theirs.vibe ?? null}
@@ -570,17 +857,62 @@ export default function WaveScreen() {
                 disabled={reportDone}
                 style={styles.report}
               />
+              <Pressable
+                onPress={() => {
+                  if (undoing || !wave?.id) return;
+                  Alert.alert(
+                    "Undo Wave?",
+                    "This pair leaves Waves caught. The Ripple stays so you can find it again under Ripples received.",
+                    [
+                      { text: "Keep Wave", style: "cancel" },
+                      {
+                        text: "Undo Wave",
+                        style: "destructive",
+                        onPress: () => {
+                          setUndoing(true);
+                          void (async () => {
+                            try {
+                              await undoWave(wave.id);
+                              setDetails(false);
+                              router.replace("/(tabs)/waves");
+                            } catch {
+                              Alert.alert(
+                                "Couldn't undo",
+                                "The Wave is still here. Try again in a moment.",
+                              );
+                            } finally {
+                              setUndoing(false);
+                            }
+                          })();
+                        },
+                      },
+                    ],
+                  );
+                }}
+                disabled={undoing}
+                accessibilityRole="button"
+                accessibilityLabel="Undo Wave"
+                accessibilityHint="Turns this Wave back into a Ripple in Ripples received"
+                hitSlop={layout.hitSlop}
+                style={styles.undoWave}
+              >
+                <Txt variant="quiet" center style={styles.undoWaveText}>
+                  {undoing ? "Undoing…" : "Undo Wave"}
+                </Txt>
+              </Pressable>
             </Pressable>
           </Frost>
         </Animated.View>
       </Animated.View>
+      <WavePhotoTraceOverlay />
     </View>
   );
 }
 
 function Side({
   label,
-  country,
+  countryLabel,
+  captureCountryCode,
   emotion,
   topic,
   vibe,
@@ -590,7 +922,9 @@ function Side({
   onPlay,
 }: {
   label: string;
-  country: string | null;
+  /** Full capture-country name from splash helper — null hides the line (no home fallback). */
+  countryLabel: string | null;
+  captureCountryCode: string | null | undefined;
   emotion: string | null;
   topic: string | null;
   vibe: string | null;
@@ -599,15 +933,16 @@ function Side({
   playing: boolean;
   onPlay: () => void;
 }) {
-  const place = nameFor(country);
   return (
     <View style={styles.side}>
       <Txt variant="quiet" tone="quiet">
         {label}
       </Txt>
-      <Txt>
-        {flagFor(country)} {place ?? "Somewhere"}
-      </Txt>
+      {countryLabel ? (
+        <Txt>
+          {flagFor(captureCountryCode ?? null)} {countryLabel}
+        </Txt>
+      ) : null}
       <PhotoMetaChip emotion={emotion} topic={topic} style={styles.sideMeta} />
       {vibe || hasClip ? (
         <Pressable
@@ -648,6 +983,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  pulseUnder: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+  },
   missing: { alignItems: "center", justifyContent: "center", padding: space.xl },
   splash: {
     position: "absolute", left: 0, right: 0, top: 0, bottom: 0,
@@ -659,21 +999,26 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: space.lg,
   },
-  closeChrome: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    paddingHorizontal: space.lg,
-    zIndex: 4,
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: layout.iconButtonSize,
+    marginHorizontal: -space.sm,
   },
-  topRow: { minHeight: layout.iconButtonSize, marginHorizontal: -space.sm },
   sheetHeadline: { marginTop: space.xs, marginBottom: space.md },
   hint: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
     alignSelf: "center",
+  },
+  discoverTap: {
+    alignSelf: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: space.sm,
   },
   up: { transform: [{ rotate: "-90deg" }] },
   panel: {
@@ -701,5 +1046,8 @@ const styles = StyleSheet.create({
   vibeText: { flex: 1, gap: 2 },
   gap: { marginTop: space.sm },
   report: { marginTop: space.md },
+  /** Subtle text link under Report — muted ember, not a button chrome. */
+  undoWave: { marginTop: space.md, paddingVertical: space.sm },
+  undoWaveText: { color: colors.ember },
   back: { marginTop: space.xl, alignSelf: "center", minWidth: 180 },
 });

@@ -1,6 +1,8 @@
 import MaskedViewImport from "@react-native-masked-view/masked-view";
+import type { ImageSource } from "expo-image";
 import React, { useEffect, useId, useMemo, useState, type ComponentType } from "react";
 import {
+  Animated,
   Platform,
   StyleSheet,
   View,
@@ -26,18 +28,35 @@ import {
   waveClipAbove,
   waveClipBelow,
 } from "@/core/waveJoin";
-import { waveJoin } from "@/theme";
+import { colors, waveJoin } from "@/theme";
 
 interface PhotoSide {
   uri: string | null;
+  /** Bundled / on-device Image source — prefer over network ownPhotoId. */
+  localSource?: ImageSource | number | null;
   ownPhotoId?: string;
+  /** Stable id for expo-image recycling — clears stale bitmaps on change. */
+  recyclingKey?: string | null;
   accessibilityLabel?: string;
   /** Soft→sharp load (Wave reveal / Match candidate). */
   blurIn?: boolean;
+  /** Override soft-hold before snap-sharp when blurIn is set. */
+  blurInHoldMs?: number;
   /** Static soft focus for this side only (overrides blurIn once set). */
   blurRadius?: number;
   /** Suppress "Unavailable" — Match uses quiet dark placeholders. */
   quiet?: boolean;
+  /** Soft frame ready (blurIn) — Match Pass morph. */
+  onSoftReady?: () => void;
+  /** Opacity 0 until onLoad — Ripples-received top must not flash a prior bitmap. */
+  holdUntilLoad?: boolean;
+  priority?: "low" | "normal" | "high";
+  /** Match uses dark so loading placeholders are not pale-moss white. */
+  canvas?: "light" | "dark";
+}
+
+function sideRecyclingKey(side: PhotoSide): string | null {
+  return side.recyclingKey || side.ownPhotoId || side.uri || null;
 }
 
 interface Props {
@@ -49,7 +68,19 @@ interface Props {
   top: PhotoSide;
   /** Bottom photograph (theirs). */
   bottom: PhotoSide;
+  /**
+   * Previous bottom photo kept under the incoming one during Match Pass —
+   * prevents the black quiet placeholder from flashing through.
+   */
+  bottomOutgoing?: PhotoSide | null;
+  /** Opacity of `bottomOutgoing` (1 → 0 during morph). */
+  bottomOutgoingOpacity?: Animated.Value | number;
   blurRadius?: number;
+  /**
+   * Full-bleed fill behind both photos. Match passes black so the first paint
+   * is not pale moss (Chris: "a lot of white" on first matching attempt).
+   */
+  canvasColor?: string;
 }
 
 /**
@@ -57,7 +88,16 @@ interface Props {
  * measures itself so a short Dimensions height cannot leave a black band under
  * the photos — clips and stroke stay aligned to the live box.
  */
-export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, blurRadius }: Props) {
+export function WaveJoin({
+  width: widthProp,
+  height: heightProp,
+  top,
+  bottom,
+  bottomOutgoing = null,
+  bottomOutgoingOpacity = 1,
+  blurRadius,
+  canvasColor = colors.surface,
+}: Props) {
   const reactId = useId().replace(/:/g, "");
   const [box, setBox] = useState({ width: widthProp, height: heightProp });
   useEffect(() => {
@@ -82,7 +122,7 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
   if (width <= 0 || height <= 0) {
     return (
       <View
-        style={[styles.root, styles.fill, { backgroundColor: "#000000" }]}
+        style={[styles.root, styles.fill, { backgroundColor: canvasColor }]}
         onLayout={(event) => {
           const { width: w, height: h } = event.nativeEvent.layout;
           if (w < 1 || h < 1) return;
@@ -92,17 +132,40 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
     );
   }
 
-  // SVG clip can't animate blurIn / static blur — MaskedView + Photo does.
+  // SVG clip can't animate blurIn / static blur — MaskedView + Photo does on
+  // native. On web, @react-native-masked-view's stub only mounts maskElement
+  // (white Path) and drops children, so use ClippedSvgPhoto only when the side
+  // does not need Photo (no soft blur-in / static blur / local / own id).
+  // Never skip Photo when blurIn is set: Match Pass onSoftReady depends on it,
+  // including sample/inbox uri photos on web preview.
   const bottomNeedsPhoto = Boolean(
-    blurRadius || bottom.blurRadius || bottom.blurIn || bottom.ownPhotoId || !bottom.uri,
+    blurRadius ||
+      bottom.blurRadius ||
+      bottom.blurIn ||
+      bottom.holdUntilLoad ||
+      bottom.localSource != null ||
+      bottom.ownPhotoId ||
+      !bottom.uri,
   );
   const topNeedsPhoto = Boolean(
-    blurRadius || top.blurRadius || top.blurIn || top.ownPhotoId || !top.uri,
+    blurRadius ||
+      top.blurRadius ||
+      top.blurIn ||
+      top.holdUntilLoad ||
+      top.localSource != null ||
+      top.ownPhotoId ||
+      !top.uri,
   );
+  const bottomUseSvg = Boolean(bottom.uri) && !bottomNeedsPhoto;
+  const topUseSvg = Boolean(top.uri) && !topNeedsPhoto;
+
+  const topCanvas = top.canvas ?? (canvasColor === colors.matchCanvas ? "dark" : "light");
+  const bottomCanvas =
+    bottom.canvas ?? (canvasColor === colors.matchCanvas ? "dark" : "light");
 
   return (
     <View
-      style={[styles.root, styles.fill, { backgroundColor: "#000000" }]}
+      style={[styles.root, styles.fill, { backgroundColor: canvasColor }]}
       pointerEvents="box-none"
       onLayout={(event) => {
         const { width: w, height: h } = event.nativeEvent.layout;
@@ -111,7 +174,43 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
       }}
     >
       <View style={[styles.bottomBox, { height: bottomBox }]}>
-        {!bottomNeedsPhoto && bottom.uri ? (
+        {bottomOutgoing ? (
+          <Animated.View
+            style={[styles.outgoingLayer, { opacity: bottomOutgoingOpacity }]}
+            pointerEvents="none"
+          >
+            {Platform.OS === "web" ? (
+              <Photo
+                uri={bottomOutgoing.uri}
+                localSource={bottomOutgoing.localSource}
+                ownPhotoId={bottomOutgoing.ownPhotoId}
+                recyclingKey={sideRecyclingKey(bottomOutgoing)}
+                blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
+                blurIn={false}
+                quiet={bottomOutgoing.quiet}
+                canvas={bottomOutgoing.canvas ?? bottomCanvas}
+                style={styles.photo}
+                accessibilityLabel={bottomOutgoing.accessibilityLabel}
+              />
+            ) : (
+              <MaskedClip width={width} height={bottomBox} clipD={below}>
+                <Photo
+                  uri={bottomOutgoing.uri}
+                  localSource={bottomOutgoing.localSource}
+                  ownPhotoId={bottomOutgoing.ownPhotoId}
+                  recyclingKey={sideRecyclingKey(bottomOutgoing)}
+                  blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
+                  blurIn={false}
+                  quiet={bottomOutgoing.quiet}
+                  canvas={bottomOutgoing.canvas ?? bottomCanvas}
+                  style={styles.photo}
+                  accessibilityLabel={bottomOutgoing.accessibilityLabel}
+                />
+              </MaskedClip>
+            )}
+          </Animated.View>
+        ) : null}
+        {bottomUseSvg && bottom.uri ? (
           <ClippedSvgPhoto
             uri={bottom.uri}
             width={width}
@@ -120,14 +219,39 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
             clipD={below}
             accessibilityLabel={bottom.accessibilityLabel}
           />
+        ) : Platform.OS === "web" ? (
+          // MaskedView web stub paints only the white mask — show Photo unclipped.
+          <Photo
+            uri={bottom.uri}
+            localSource={bottom.localSource}
+            ownPhotoId={bottom.ownPhotoId}
+            recyclingKey={sideRecyclingKey(bottom)}
+            blurRadius={bottom.blurRadius ?? blurRadius}
+            blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
+            blurInHoldMs={bottom.blurInHoldMs}
+            holdUntilLoad={bottom.holdUntilLoad}
+            priority={bottom.priority}
+            quiet={bottom.quiet}
+            canvas={bottomCanvas}
+            onSoftReady={bottom.onSoftReady}
+            style={styles.photo}
+            accessibilityLabel={bottom.accessibilityLabel}
+          />
         ) : (
           <MaskedClip width={width} height={bottomBox} clipD={below}>
             <Photo
               uri={bottom.uri}
+              localSource={bottom.localSource}
               ownPhotoId={bottom.ownPhotoId}
+              recyclingKey={sideRecyclingKey(bottom)}
               blurRadius={bottom.blurRadius ?? blurRadius}
-              blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
+              blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
+              blurInHoldMs={bottom.blurInHoldMs}
+              holdUntilLoad={bottom.holdUntilLoad}
+              priority={bottom.priority}
               quiet={bottom.quiet}
+              canvas={bottomCanvas}
+              onSoftReady={bottom.onSoftReady}
               style={styles.photo}
               accessibilityLabel={bottom.accessibilityLabel}
             />
@@ -136,7 +260,7 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
       </View>
 
       <View style={[styles.topBox, { height: topBox }]}>
-        {!topNeedsPhoto && top.uri ? (
+        {topUseSvg && top.uri ? (
           <ClippedSvgPhoto
             uri={top.uri}
             width={width}
@@ -145,14 +269,34 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
             clipD={above}
             accessibilityLabel={top.accessibilityLabel}
           />
+        ) : Platform.OS === "web" ? (
+          <Photo
+            uri={top.uri}
+            localSource={top.localSource}
+            ownPhotoId={top.ownPhotoId}
+            recyclingKey={sideRecyclingKey(top)}
+            blurRadius={top.blurRadius ?? blurRadius}
+            blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
+            holdUntilLoad={top.holdUntilLoad}
+            priority={top.priority}
+            quiet={top.quiet}
+            canvas={topCanvas}
+            style={styles.photo}
+            accessibilityLabel={top.accessibilityLabel}
+          />
         ) : (
           <MaskedClip width={width} height={topBox} clipD={above}>
             <Photo
               uri={top.uri}
+              localSource={top.localSource}
               ownPhotoId={top.ownPhotoId}
+              recyclingKey={sideRecyclingKey(top)}
               blurRadius={top.blurRadius ?? blurRadius}
-              blurIn={top.blurRadius != null ? false : top.blurIn}
+              blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
+              holdUntilLoad={top.holdUntilLoad}
+              priority={top.priority}
               quiet={top.quiet}
+              canvas={topCanvas}
               style={styles.photo}
               accessibilityLabel={top.accessibilityLabel}
             />
@@ -203,6 +347,7 @@ function ClippedSvgPhoto({
 }) {
   return (
     <Svg
+      key={uri}
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
@@ -276,6 +421,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     overflow: "hidden",
+  },
+  outgoingLayer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 1,
   },
   strokeWrap: {
     position: "absolute",

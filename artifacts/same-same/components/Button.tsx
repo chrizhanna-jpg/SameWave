@@ -30,7 +30,7 @@ interface Props {
    * Use "moon" (colors.waterMid) to highlight topic names on a soft button.
    */
   detailTone?: "secondary" | "primary" | "moon";
-  tone?: "secondary" | "primary" | "ember" | "haze" | "mist" | "white";
+  tone?: "secondary" | "primary" | "ember" | "haze" | "mist" | "white" | "ink";
   disabled?: boolean;
   busy?: boolean;
   style?: ViewStyle;
@@ -86,18 +86,25 @@ export function Button({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={colors.textPrimary} />
+        <ActivityIndicator
+          color={tone === "white" ? colors.white : tone === "ink" ? colors.ink : colors.textPrimary}
+        />
       ) : detail ? (
         <View style={styles.row}>
-          <Txt variant="button" tone="primary" numberOfLines={1}>
+          <Txt variant="button" tone={tone ?? "primary"} numberOfLines={1}>
             {label}
           </Txt>
-          <Txt variant="button" tone="secondary" style={styles.sep} numberOfLines={1}>
+          <Txt
+            variant="button"
+            tone={tone === "white" ? "white" : "secondary"}
+            style={styles.sep}
+            numberOfLines={1}
+          >
             {" · "}
           </Txt>
           <Txt
             variant="quiet"
-            tone={detailTone}
+            tone={tone === "white" ? "white" : detailTone}
             numberOfLines={1}
             ellipsizeMode="tail"
             style={styles.detail}
@@ -106,7 +113,7 @@ export function Button({
           </Txt>
         </View>
       ) : (
-        <Txt variant="button" tone="primary" center style={styles.label}>
+        <Txt variant="button" tone={tone ?? "primary"} center style={styles.label}>
           {label}
         </Txt>
       )}
@@ -123,9 +130,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     alignSelf: "stretch",
   },
-  main: { backgroundColor: colors.waterMid },
+  /** Wave blue — primary CTAs (Capture overrides with brandBlue where needed). */
+  main: { backgroundColor: colors.brandBlue },
+  /** Sunlit sage — secondary / soft fills (Today's topic, Close). */
   soft: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.softAccent,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
   },

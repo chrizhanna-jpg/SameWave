@@ -17,6 +17,13 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
 import { Waiting } from "@/components/Waiting";
 import { bootFeatures } from "@/core/features";
+import {
+  launchSplashLimitRemainingMs,
+  launchSplashMinRemainingMs,
+  markLaunchSplashUiConsumed,
+  noteLaunchSplashStarted,
+  peekLaunchSplashUiConsumed,
+} from "@/core/launchSplashSession";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { findWaveByPhotos } from "@/core/waves";
 import { prepareEffects, stopWaveSwoosh } from "@/device/sound";
@@ -63,6 +70,13 @@ function OpenWaveFromPush() {
 
   useEffect(() => {
     if (!pushTarget) return;
+
+    // Ripple-arrival push → Make a wave section (not the mutual splash).
+    if (pushTarget.pendingInbox) {
+      clearPushTarget();
+      router.push("/(tabs)/waves");
+      return;
+    }
 
     if (pushTarget.waveId) {
       const id = pushTarget.waveId;
@@ -197,6 +211,7 @@ function Routes() {
           />
           <Stack.Screen name="wave/[id]" />
           <Stack.Screen name="account" />
+          <Stack.Screen name="topic-review" />
           <Stack.Screen name="change-country" />
           <Stack.Screen name="echo-pair" />
         </Stack.Protected>
@@ -240,20 +255,40 @@ export default function RootLayout() {
     Inter_700Bold,
   });
   const [fontWaitOver, setFontWaitOver] = useState(false);
-  const [minSplashDone, setMinSplashDone] = useState(false);
-  const [splashForcedOff, setSplashForcedOff] = useState(false);
+  const [minSplashDone, setMinSplashDone] = useState(() => peekLaunchSplashUiConsumed());
+  const [splashForcedOff, setSplashForcedOff] = useState(() => peekLaunchSplashUiConsumed());
   const [overlayReady, setOverlayReady] = useState(false);
   const fontsReady = fontsLoaded || fontError !== null || fontWaitOver;
-  const splashDone = splashForcedOff || (fontsReady && minSplashDone);
+  // Session gate wins: after the first dismiss, remounts skip the overlay.
+  const splashDone =
+    peekLaunchSplashUiConsumed() || splashForcedOff || (fontsReady && minSplashDone);
 
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
     prepareEffects();
     // Remote flags (e.g. FEATURE_RECORD_SOUND) — fail closed if the endpoint is missing.
     void bootFeatures();
+    // Splash already finished this JS session — skip timers and overlay.
+    if (peekLaunchSplashUiConsumed()) {
+      setFontWaitOver(true);
+      setMinSplashDone(true);
+      setSplashForcedOff(true);
+      return;
+    }
+    // Remount mid-splash: reuse the same start clock so min/limit do not reset.
+    noteLaunchSplashStarted();
+    const minLeft = launchSplashMinRemainingMs(SPLASH_MIN_MS);
+    const limitLeft = launchSplashLimitRemainingMs(SPLASH_LIMIT_MS);
+    if (limitLeft === 0) {
+      markLaunchSplashUiConsumed();
+      setFontWaitOver(true);
+      setMinSplashDone(true);
+      setSplashForcedOff(true);
+      return;
+    }
     const fontTimer = setTimeout(() => setFontWaitOver(true), FONT_WAIT_MS);
-    const minTimer = setTimeout(() => setMinSplashDone(true), SPLASH_MIN_MS);
-    const splashTimer = setTimeout(() => setSplashForcedOff(true), SPLASH_LIMIT_MS);
+    const minTimer = setTimeout(() => setMinSplashDone(true), minLeft);
+    const splashTimer = setTimeout(() => setSplashForcedOff(true), limitLeft);
     return () => {
       clearTimeout(fontTimer);
       clearTimeout(minTimer);
@@ -267,7 +302,9 @@ export default function RootLayout() {
   }, [overlayReady]);
 
   useEffect(() => {
-    if (splashDone) stopWaveSwoosh();
+    if (!splashDone) return;
+    markLaunchSplashUiConsumed();
+    stopWaveSwoosh();
   }, [splashDone]);
 
   return (

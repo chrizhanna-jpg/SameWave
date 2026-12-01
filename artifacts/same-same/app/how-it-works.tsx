@@ -13,11 +13,11 @@ import { space } from "@/theme";
 const STEPS = [
   {
     title: "Capture a moment",
-    body: "One photo of your day, an emotion, and a Topic. Or tap Today for the shared Daily topic.",
+    body: "One photo of your day, a moment. A feeling. Or tap Today's topic to post a moment related to the daily topic.",
   },
   {
     title: "Wait",
-    body: "Your Ripple travels quietly. People who share today's Daily topic are more likely to find each other the same day.",
+    body: "Your Ripple travels quietly. People who share Today's topic are more likely to find each other the same day.",
   },
   {
     title: "A Wave arrives",
@@ -33,6 +33,11 @@ export default function HowItWorksScreen() {
       <Header />
       <Frost kind="card" style={styles.card} contentStyle={styles.pad}>
         <Txt variant="title">How it works</Txt>
+        <Txt style={styles.mission}>
+          SameWave shows you someone on the other side of the world who captured a
+          moment similar to yours. Send them a ripple, and if they agree it's a
+          match, you've made a wave. Send a ripple, catch a wave.
+        </Txt>
         <Txt tone="secondary" style={styles.line}>
           A match is a ripple, and a match back is a wave.
         </Txt>
@@ -56,6 +61,7 @@ export default function HowItWorksScreen() {
 const styles = StyleSheet.create({
   card: { marginBottom: space.lg },
   pad: { paddingHorizontal: space.lg, paddingVertical: space.lg },
+  mission: { marginTop: space.md },
   line: { marginTop: space.md, marginBottom: space.sm },
   step: { marginTop: space.lg },
   stepPad: { paddingHorizontal: space.md, paddingVertical: space.md },

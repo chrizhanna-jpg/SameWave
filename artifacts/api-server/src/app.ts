@@ -1,4 +1,5 @@
 import express, { type Express, type Request, type Response } from "express";
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
@@ -12,6 +13,9 @@ import legalRouter, {
   sendPrivacyPage,
   sendTermsPage,
 } from "./routes/legal";
+import moderationPageRouter, {
+  sendModerationPage,
+} from "./routes/moderationPage";
 import { resolveAndroidLatest, getAndroidLatestDebugInfo } from "./androidLatest";
 import { logger } from "./lib/logger";
 import {
@@ -43,6 +47,10 @@ app.get("/api/health", sendHealthOk);
 app.get("/", (_req, res) => {
   res.redirect(302, "/api/healthz");
 });
+
+// Moderator web screen (HTML). Data APIs still require an individual login.
+app.get("/moderation", sendModerationPage);
+app.get("/api/moderation", sendModerationPage);
 
 // Public read-only config — must run before clerkMiddleware so it still works
 // when Clerk env is missing or misconfigured (middleware can return 500 otherwise).
@@ -183,6 +191,7 @@ app.use(
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
 app.use(cors({ credentials: true, origin: true }));
+app.use(cookieParser());
 // Upload route parses itself first (5 MB original, with base64 headroom) and
 // answers 413 in JSON. Other routes keep the 12 MB JSON limit.
 app.use(photoUploadBodyParser);
@@ -195,6 +204,10 @@ app.use("/api", analyzeRouter);
 
 // Play / store policy pages — before clerkMiddleware so crawlers always get HTML 200.
 app.use("/api", legalRouter);
+
+// Moderator login / audit / HTML helpers (session cookie). Dashboard data is
+// gated inside these handlers and the /api/admin/* routes.
+app.use("/api", moderationPageRouter);
 
 // Resolve the publishable key from the incoming request host so the same
 // server can serve multiple Clerk custom domains. Falls back to
