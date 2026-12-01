@@ -103,3 +103,29 @@ test("Wave pair music stops immediately on close, blur, and unmount", () => {
   // Splash / launch swell stays on its own player — do not stopWaveSwoosh here.
   assert.doesNotMatch(src, /stopWaveSwoosh/);
 });
+
+test("Wave chrome mute mirrors close SoftIconDisc and uses session mute state", () => {
+  const src = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(src, /toggleMusicMute/);
+  assert.match(src, /accessibilityLabel=\{musicMuted \? "Unmute music" : "Mute music"\}/);
+  assert.match(src, /speakerMuted/);
+  assert.match(src, /setWaveCeremonyMuted/);
+  assert.match(src, /setClipMuted/);
+  assert.match(src, /justifyContent:\s*"space-between"/);
+  // Mute must not stop the splash swoosh path.
+  assert.match(src, /void playWaveSwoosh\(\)/);
+  assert.doesNotMatch(src, /AsyncStorage/);
+
+  const mute = readFileSync(path.join(root, "core/waveCeremonyMute.ts"), "utf8");
+  assert.match(mute, /Session-only/);
+  assert.match(mute, /not AsyncStorage/);
+  assert.doesNotMatch(mute, /from "@react-native-async-storage/);
+
+  const sound = readFileSync(path.join(root, "device/sound.ts"), "utf8");
+  assert.match(sound, /export function setClipMuted/);
+  assert.match(sound, /isWaveCeremonyMuted/);
+
+  const icon = readFileSync(path.join(root, "components/Icon.tsx"), "utf8");
+  assert.match(icon, /"speaker"/);
+  assert.match(icon, /"speakerMuted"/);
+});

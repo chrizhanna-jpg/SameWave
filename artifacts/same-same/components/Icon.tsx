@@ -16,7 +16,9 @@ export type IconName =
   | "help"
   | "account"
   | "history"
-  | "wave";
+  | "wave"
+  | "speaker"
+  | "speakerMuted";
 
 interface Props {
   name: IconName;
@@ -105,6 +107,19 @@ export function Icon({ name, size = 24, color = colors.textPrimary }: Props) {
             strokeLinejoin="round"
             fill="none"
           />
+        </>
+      )}
+      {name === "speaker" && (
+        <>
+          <Path d="M4.5 9.5h3.2L12 6.2v11.6L7.7 14.5H4.5z" {...stroke} />
+          <Path d="M15 9.2a3.4 3.4 0 0 1 0 5.6" {...stroke} />
+          <Path d="M17.2 7a5.6 5.6 0 0 1 0 10" {...stroke} />
+        </>
+      )}
+      {name === "speakerMuted" && (
+        <>
+          <Path d="M4.5 9.5h3.2L12 6.2v11.6L7.7 14.5H4.5z" {...stroke} />
+          <Path d="M15.5 9.5l5 5M20.5 9.5l-5 5" {...stroke} />
         </>
       )}
     </Svg>

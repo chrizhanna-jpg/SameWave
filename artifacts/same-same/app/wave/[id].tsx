@@ -33,6 +33,11 @@ import {
   nextCeremonyClipIndex,
   type CeremonyClip,
 } from "@/core/waveCeremonyMusic";
+import {
+  isWaveCeremonyMuted,
+  setWaveCeremonyMuted,
+  subscribeWaveCeremonyMuted,
+} from "@/core/waveCeremonyMute";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
@@ -42,6 +47,7 @@ import { NATIVE_DRIVER, useReducedMotion } from "@/device/motion";
 import {
   playClip,
   playWaveSwoosh,
+  setClipMuted,
   stopClip,
   type ClipSource,
 } from "@/device/sound";
@@ -126,6 +132,7 @@ export default function WaveScreen() {
   const [chrome, setChrome] = useState(shotWaveDiscover);
   const [detail, setDetail] = useState<WaveDetail | null>(null);
   const [playing, setPlaying] = useState<"mine" | "theirs" | null>(null);
+  const [musicMuted, setMusicMuted] = useState(() => isWaveCeremonyMuted());
   const [reporting, setReporting] = useState(false);
   const [reportDone, setReportDone] = useState(false);
 
@@ -175,6 +182,16 @@ export default function WaveScreen() {
       };
     }, [haltCeremonyAudio]),
   );
+
+  useEffect(() => subscribeWaveCeremonyMuted(setMusicMuted), []);
+
+  /** Mute / unmute pair music for this JS session; splash swoosh is untouched. */
+  const toggleMusicMute = useCallback(() => {
+    const next = !isWaveCeremonyMuted();
+    setWaveCeremonyMuted(next);
+    setMusicMuted(next);
+    setClipMuted(next);
+  }, []);
 
   /** Map → Wave → Map; Waves → Wave → Waves. Prefer history so map zoom is kept. */
   const closeToOrigin = useCallback(() => {
@@ -658,6 +675,21 @@ export default function WaveScreen() {
                   <Icon name="close" color={colors.slate} />
                 </SoftIconDisc>
               </Pressable>
+              <Pressable
+                onPress={toggleMusicMute}
+                hitSlop={layout.hitSlop}
+                accessibilityRole="button"
+                accessibilityLabel={musicMuted ? "Unmute music" : "Mute music"}
+                accessibilityState={{ checked: musicMuted }}
+                accessibilityHint="Silences or restores Wave pair music for this session"
+              >
+                <SoftIconDisc size={CLOSE_SIZE}>
+                  <Icon
+                    name={musicMuted ? "speakerMuted" : "speaker"}
+                    color={colors.slate}
+                  />
+                </SoftIconDisc>
+              </Pressable>
             </View>
 
             <Animated.View style={{ opacity: headline }}>
@@ -858,10 +890,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     minHeight: layout.iconButtonSize,
     marginHorizontal: -space.sm,
-    alignItems: "flex-start",
-    justifyContent: "flex-start",
   },
   sheetHeadline: { marginTop: space.xs, marginBottom: space.md },
   hint: {
