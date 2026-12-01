@@ -74,23 +74,26 @@ test("preferTopic leads with coffee then keeps the rest (never exclusive)", () =
   assert.equal(mountains.length, TEST_PHOTO_META.length);
 });
 
-test("sample toggle cache publishes to subscribers without remount", async () => {
-  const { writeSamplePhotosToggle, peekSamplePhotosToggle, subscribeSamplePhotosToggle } =
-    await import("../core/testPhotos");
-  if (!process.env.EXPO_PUBLIC_TEST_PHOTOS) {
-    // Unit tests run without the build flag — writing is a no-op for storage,
-    // but publish still happens only when the flag is on. Skip when off.
+test("preview sample photos stay forced on even if write asks for Off", async () => {
+  const {
+    writeSamplePhotosToggle,
+    peekSamplePhotosToggle,
+    readSamplePhotosToggle,
+    subscribeSamplePhotosToggle,
+  } = await import("../core/testPhotos");
+  if (process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") {
+    assert.equal(peekSamplePhotosToggle(), false);
+    assert.equal(await readSamplePhotosToggle(), false);
     return;
   }
   let seen: boolean | null = null;
   const stop = subscribeSamplePhotosToggle((on) => {
     seen = on;
   });
-  await writeSamplePhotosToggle(true);
+  assert.equal(peekSamplePhotosToggle(), true);
+  assert.equal(await readSamplePhotosToggle(), true);
+  await writeSamplePhotosToggle(false);
   assert.equal(peekSamplePhotosToggle(), true);
   assert.equal(seen, true);
-  await writeSamplePhotosToggle(false);
-  assert.equal(peekSamplePhotosToggle(), false);
-  assert.equal(seen, false);
   stop();
 });

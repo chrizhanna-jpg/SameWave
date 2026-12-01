@@ -1044,11 +1044,6 @@ export default function MatchScreen() {
                 <Txt center style={styles.emptyText}>
                   {EMPTY_COPY}
                 </Txt>
-                {empty && testPhotosBuildEnabled() && useSamples === false ? (
-                  <Txt center variant="quiet" tone="secondary" style={styles.emptyHint}>
-                    Turn on Sample photos (preview only) in Account to test
-                  </Txt>
-                ) : null}
                 {empty ? (
                   <Button
                     kind="soft"

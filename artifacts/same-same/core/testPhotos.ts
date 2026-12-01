@@ -1,13 +1,14 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-
 import type { Candidate, Wave } from "./types";
-
-const TOGGLE_KEY = "samewave.testPhotos.enabled";
 
 /**
  * Build-time gate. Expo inlines `EXPO_PUBLIC_*` at bundle time.
  * When the flag is not exactly `"1"`, the require of the asset catalog is
  * unreachable and Metro omits the JPEG modules from the export.
+ *
+ * Expo Go preview (`EXPO_PUBLIC_TEST_PHOTOS=1`) always uses sample photos —
+ * the old AsyncStorage key `samewave.testPhotos.enabled` is ignored so a
+ * prior Off cannot empty Match / Ripples received. Production / AAB builds
+ * leave the env unset and never load samples.
  */
 export function testPhotosBuildEnabled(): boolean {
   return process.env.EXPO_PUBLIC_TEST_PHOTOS === "1";
@@ -56,8 +57,8 @@ export function preferTopicSamples<T extends { theme?: string | null }>(
 
 /**
  * Merge live ranked candidates with optional local test samples.
- * Samples append when the build includes them AND the user toggle is on.
- * Topic-matched samples lead; other samples always follow (never zero when on).
+ * Samples append when the preview build includes them (`EXPO_PUBLIC_TEST_PHOTOS=1`)
+ * and the caller asks for them (preview always does). Topic-matched samples lead.
  */
 export function withOptionalTestPhotos(
   live: readonly Candidate[],
@@ -94,13 +95,16 @@ export function withOptionalSampleWaves(
   return [...live];
 }
 
-/** In-memory mirror so Match can react without remount / re-send. */
-let cachedToggle: boolean | null = null;
+/** Listeners kept so Match / TabBar still refresh if something calls write. */
 const toggleListeners = new Set<(on: boolean) => void>();
 
-/** Last known toggle (null until first read/write this session). */
+/**
+ * Preview: always on (ignores AsyncStorage). Production build flag off → false.
+ * Never returns null in a TEST_PHOTOS preview so Match does not wait on storage.
+ */
 export function peekSamplePhotosToggle(): boolean | null {
-  return cachedToggle;
+  if (!testPhotosBuildEnabled()) return false;
+  return true;
 }
 
 export function subscribeSamplePhotosToggle(listener: (on: boolean) => void): () => void {
@@ -111,35 +115,21 @@ export function subscribeSamplePhotosToggle(listener: (on: boolean) => void): ()
 }
 
 function publishToggle(on: boolean): void {
-  cachedToggle = on;
   for (const listener of toggleListeners) listener(on);
 }
 
+/** Preview always enabled; does not read `samewave.testPhotos.enabled`. */
 export async function readSamplePhotosToggle(): Promise<boolean> {
   if (!testPhotosBuildEnabled()) return false;
-  try {
-    const raw = await AsyncStorage.getItem(TOGGLE_KEY);
-    // First launch in a sample-enabled preview: default ON so Match never
-    // opens empty after Metro/ngrok restarts with EXPO_PUBLIC_TEST_PHOTOS=1.
-    if (raw === null) {
-      publishToggle(true);
-      await AsyncStorage.setItem(TOGGLE_KEY, "1");
-      return true;
-    }
-    const on = raw === "1";
-    cachedToggle = on;
-    return on;
-  } catch {
-    return cachedToggle !== false;
-  }
+  return true;
 }
 
-export async function writeSamplePhotosToggle(on: boolean): Promise<void> {
+/**
+ * Preview forces samples on — writes are ignored (including a prior Off in
+ * AsyncStorage). Production no-ops because the build flag is off.
+ */
+export async function writeSamplePhotosToggle(_on: boolean): Promise<void> {
   if (!testPhotosBuildEnabled()) return;
-  publishToggle(on);
-  try {
-    await AsyncStorage.setItem(TOGGLE_KEY, on ? "1" : "0");
-  } catch {
-    /* */
-  }
+  void _on;
+  publishToggle(true);
 }

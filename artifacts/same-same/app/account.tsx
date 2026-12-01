@@ -26,7 +26,7 @@ import {
   readNotificationsEnabled,
   writeNotificationsEnabled,
 } from "@/device/notificationPrefs";
-import { readSamplePhotosToggle, testPhotosBuildEnabled } from "@/core/testPhotos";
+import { testPhotosBuildEnabled } from "@/core/testPhotos";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 import { colors, radius, space } from "@/theme";
@@ -37,22 +37,6 @@ export const DELETE_ACCOUNT_CONFIRM_BODY =
   "This permanently deletes your photos, Waves, and sign-in. This can’t be undone.";
 export const DELETE_ACCOUNT_CONFIRM_CANCEL = "Cancel";
 export const DELETE_ACCOUNT_CONFIRM_CONFIRM = "Delete forever";
-
-/** Preview-only Account row — Metro stubs the module when test photos are off. */
-function SamplePhotosAccountRow(props: {
-  on: boolean;
-  setOn: (next: boolean) => void;
-}) {
-  if (process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return null;
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { SamplePhotosToggleRow } = require("../assets/test-photos/SamplePhotosToggleRow") as {
-    SamplePhotosToggleRow: React.ComponentType<{
-      on: boolean;
-      setOn: (next: boolean) => void;
-    }>;
-  };
-  return <SamplePhotosToggleRow {...props} />;
-}
 
 /** Preview / __DEV__ link to the location diagnostic (stubbed in production exports). */
 function LocationDiagAccountRow() {
@@ -85,7 +69,6 @@ export default function AccountScreen() {
   const [testPushBusy, setTestPushBusy] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [samplePhotos, setSamplePhotos] = useState(false);
   const samplesAvailable = testPhotosBuildEnabled();
 
   const refreshNotificationState = useCallback(async () => {
@@ -102,11 +85,6 @@ export default function AccountScreen() {
       void refreshNotificationState();
     }, [refreshNotificationState]),
   );
-
-  React.useEffect(() => {
-    if (!samplesAvailable) return;
-    void readSamplePhotosToggle().then(setSamplePhotos);
-  }, [samplesAvailable]);
 
   const onDelete = (photoId: string) => {
     Alert.alert("Delete this Ripple?", "It leaves your history on this phone and the server.", [
@@ -194,22 +172,10 @@ export default function AccountScreen() {
   return (
     <Screen scroll scene={sceneFor.account}>
       <Header />
-      {/*
-        Preview-only Sample photos toggle sits at the top of Account whenever
-        EXPO_PUBLIC_TEST_PHOTOS=1 — never nested under Notifications (that row
-        can be easy to miss / feel absent in Expo Go where remote push is off).
-        Metro stubs the row to null in production / EAS preview APKs.
-      */}
-      {samplesAvailable ? (
-        <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
-          <Txt variant="title">Account</Txt>
-          <SamplePhotosAccountRow on={samplePhotos} setOn={setSamplePhotos} />
-        </Frost>
-      ) : null}
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
-        {samplesAvailable ? null : <Txt variant="title">Account</Txt>}
+        <Txt variant="title">Account</Txt>
 
-        <Txt variant="heading" style={samplesAvailable ? styles.sectionFirstTight : styles.sectionFirst}>
+        <Txt variant="heading" style={styles.sectionFirst}>
           Your Ripples
         </Txt>
         {history.length === 0 ? (
@@ -483,7 +449,6 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   sectionFirst: { marginTop: space.lg },
-  sectionFirstTight: { marginTop: space.md },
   section: { marginTop: space.xl },
   empty: { marginTop: space.md },
   pairList: { marginTop: space.md, gap: space.sm },

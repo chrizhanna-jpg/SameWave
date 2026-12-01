@@ -7,10 +7,9 @@ import { writeSamplePhotosToggle } from "@/core/testPhotos";
 import { colors, space } from "@/theme";
 
 /**
- * Account row for preview-only sample photos (Match + Ripples received).
- * Lives under `assets/test-photos/` so Metro swaps it for a null stub when
- * EXPO_PUBLIC_TEST_PHOTOS is off — keeping the label out of production.
- * Rendered near the top of Account (own card), not under Notifications.
+ * Legacy Account toggle UI. Preview now forces samples on via
+ * `EXPO_PUBLIC_TEST_PHOTOS=1` (AsyncStorage ignored); Account no longer mounts
+ * this row. Kept under `assets/test-photos/` so Metro still stubs it in prod.
  */
 export function SamplePhotosToggleRow({
   on,

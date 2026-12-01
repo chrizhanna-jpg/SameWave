@@ -1,7 +1,8 @@
 /**
  * Preview-only inbox fixtures so Make a wave / Waves caught can be exercised
  * without production or Neon writes. Gated by testPhotosBuildEnabled() —
- * never in release builds. User toggle: Account → Sample data.
+ * Expo preview always enables samples (ignores AsyncStorage; no Account toggle).
+ * Never in release builds.
  */
 import type { ImageSource } from "expo-image";
 
@@ -407,7 +408,7 @@ function offerFromSpec(spec: PreviewOfferSpec): Offer {
 function sampleDataWanted(explicit?: boolean): boolean {
   if (!testPhotosBuildEnabled()) return false;
   if (typeof explicit === "boolean") return explicit;
-  // Default ON once the toggle has been read (preview convenience).
+  // Preview build: always on (peek ignores AsyncStorage Off).
   return peekSamplePhotosToggle() !== false;
 }
 

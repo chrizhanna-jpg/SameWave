@@ -173,29 +173,17 @@ test("local match-back never calls the network path for preview offer ids", () =
   assert.doesNotMatch(previewBlock, /backend\.(accept|dismiss)Offer/);
 });
 
-test("Account Sample photos row is preview-only and never in release stub", () => {
-  const toggle = readFileSync(
-    path.join(root, "assets/test-photos/SamplePhotosToggleRow.tsx"),
-    "utf8",
-  );
-  assert.match(toggle, /Sample photos \(preview only\)/);
-  assert.match(toggle, /Match and Ripples received/);
-  assert.doesNotMatch(toggle, />\s*Sample data\s*</);
+test("preview forces sample photos on and Account has no Sample photos toggle", () => {
+  const testPhotos = readFileSync(path.join(root, "core/testPhotos.ts"), "utf8");
+  assert.match(testPhotos, /samewave\.testPhotos\.enabled/);
+  assert.match(testPhotos, /ignored|ignore/);
+  assert.match(testPhotos, /return true/);
+  assert.doesNotMatch(testPhotos, /AsyncStorage\.getItem\(TOGGLE_KEY\)/);
+  assert.doesNotMatch(testPhotos, /AsyncStorage\.setItem\(TOGGLE_KEY/);
 
   const account = readFileSync(path.join(root, "app/account.tsx"), "utf8");
-  assert.match(account, /SamplePhotosToggleRow/);
-  assert.match(account, /EXPO_PUBLIC_TEST_PHOTOS/);
-  assert.match(account, /samplesAvailable/);
-  // Own top card — not nested under the Notifications row / push prefs.
-  const sampleIdx = account.indexOf("<SamplePhotosAccountRow");
-  const notifRowIdx = account.indexOf(">\n              Notifications\n");
-  assert.ok(sampleIdx > 0, "Sample photos row must render on Account");
-  assert.ok(notifRowIdx > 0, "Notifications row still present later on Account");
-  assert.ok(
-    sampleIdx < notifRowIdx,
-    "Sample photos must appear before Notifications so Expo Go still shows it",
-  );
-  assert.match(account, /never nested under Notifications/);
+  assert.doesNotMatch(account, /SamplePhotosToggleRow|SamplePhotosAccountRow/);
+  assert.doesNotMatch(account, /Sample photos \(preview only\)/);
 
   const stub = readFileSync(
     path.join(root, "assets/test-photos/stub.disabled.js"),
