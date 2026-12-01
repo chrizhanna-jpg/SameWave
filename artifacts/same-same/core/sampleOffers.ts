@@ -130,6 +130,19 @@ export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
 /** In-memory only — preview session; never persisted / never sent to API. */
 const previewOfferVerdicts = new Map<string, PreviewOfferResolution>();
 
+/**
+ * Active pending generation of sample offers. Starts as the template specs;
+ * when every active id has a verdict, {@link maybeRefillPreviewOffers} clones
+ * a new generation with fresh ids/timestamps (same bundled images). On-device
+ * only — never written to Neon.
+ */
+let activePreviewSpecs: PreviewOfferSpec[] = PREVIEW_OFFER_SPECS.map((s) => ({ ...s }));
+/** Every generation kept so accept → Wave can still resolve an older id. */
+const knownPreviewSpecs = new Map<string, PreviewOfferSpec>(
+  PREVIEW_OFFER_SPECS.map((s) => [s.id, s]),
+);
+let previewRefillGeneration = 0;
+
 export function peekPreviewOfferResolution(
   offerId?: string,
 ): PreviewOfferResolution | null {
@@ -149,9 +162,43 @@ export function resolvePreviewOffer(
   previewOfferVerdicts.set(offerId, verdict);
 }
 
-/** Test helper — reset between cases. */
+/** Test helper — reset between cases (and back to generation 0 templates). */
 export function resetPreviewOfferResolution(): void {
   previewOfferVerdicts.clear();
+  previewRefillGeneration = 0;
+  activePreviewSpecs = PREVIEW_OFFER_SPECS.map((s) => ({ ...s }));
+  knownPreviewSpecs.clear();
+  for (const s of PREVIEW_OFFER_SPECS) knownPreviewSpecs.set(s.id, s);
+}
+
+/** How many times the sample Ripple deck has been refilled this session. */
+export function peekPreviewOfferRefillGeneration(): number {
+  return previewRefillGeneration;
+}
+
+/**
+ * When every active sample offer is accepted/dismissed, mint a new generation
+ * with new ids + fresh createdAt, recycling the same JPEG indices/topics.
+ */
+function maybeRefillPreviewOffers(): void {
+  if (!testPhotosBuildEnabled()) return;
+  if (activePreviewSpecs.length === 0) return;
+  if (activePreviewSpecs.some((s) => !previewOfferVerdicts.has(s.id))) return;
+
+  previewRefillGeneration += 1;
+  const gen = previewRefillGeneration;
+  const now = Date.now();
+  activePreviewSpecs = PREVIEW_OFFER_SPECS.map((template, i) => {
+    const baseWave = template.waveId.replace(/^test_wave_/, "");
+    const spec: PreviewOfferSpec = {
+      ...template,
+      id: `${PREVIEW_OFFER_ID_PREFIX}r${gen}-${i + 1}`,
+      waveId: `test_wave_r${gen}_${baseWave}`,
+      createdAt: new Date(now - i * 45_000).toISOString(),
+    };
+    knownPreviewSpecs.set(spec.id, spec);
+    return spec;
+  });
 }
 
 /**
@@ -167,11 +214,12 @@ export function isPreviewOfferId(id: string): boolean {
 }
 
 export function previewWaveIdForOffer(offerId: string): string | null {
-  return PREVIEW_OFFER_SPECS.find((s) => s.id === offerId)?.waveId ?? null;
+  return specFor(offerId)?.waveId ?? null;
 }
 
 function specFor(offerId: string): PreviewOfferSpec | null {
-  return PREVIEW_OFFER_SPECS.find((s) => s.id === offerId) ?? null;
+  const bare = stripUiShotOfferPad(offerId);
+  return knownPreviewSpecs.get(bare) ?? null;
 }
 
 /**
@@ -415,6 +463,7 @@ function sampleDataWanted(explicit?: boolean): boolean {
 /**
  * Pending sample Ripples for Expo preview when Sample data is on.
  * Never written to the API. Live offers stay; samples append when missing.
+ * Exhausted generations auto-refill (new ids / timestamps, same images).
  */
 export function withOptionalSampleOffers(
   offers: readonly Offer[],
@@ -424,11 +473,12 @@ export function withOptionalSampleOffers(
   if (!sampleDataWanted(opts?.useSampleData)) {
     return offers.filter((o) => !isPreviewOfferId(o.id));
   }
+  maybeRefillPreviewOffers();
   const live = offers.filter((o) => !isPreviewOfferId(o.id));
   const liveIds = new Set(live.map((o) => o.id));
-  const samples = PREVIEW_OFFER_SPECS.filter(
-    (s) => !previewOfferVerdicts.has(s.id) && !liveIds.has(s.id),
-  ).map(offerFromSpec);
+  const samples = activePreviewSpecs
+    .filter((s) => !previewOfferVerdicts.has(s.id) && !liveIds.has(s.id))
+    .map(offerFromSpec);
   // Newest received Ripple on the left — not sample-then-live raw append order.
   return sortOffers([...samples, ...live]);
 }

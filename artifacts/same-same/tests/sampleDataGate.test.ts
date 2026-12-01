@@ -11,8 +11,10 @@ import { fileURLToPath } from "node:url";
 import {
   findOfferIncludingPreview,
   isPreviewOfferId,
+  peekPreviewOfferRefillGeneration,
   PREVIEW_OFFER_SPECS,
   previewWaveAfterAccept,
+  previewWaveIdForOffer,
   resetPreviewOfferResolution,
   resolvePreviewOffer,
   stripUiShotOfferPad,
@@ -171,6 +173,46 @@ test("local match-back never calls the network path for preview offer ids", () =
   assert.match(previewBlock, /resolvePreviewOffer/);
   assert.match(previewBlock, /previewWaveAfterAccept\(offerId\)/);
   assert.doesNotMatch(previewBlock, /backend\.(accept|dismiss)Offer/);
+});
+
+test("preview sample offers refill with new ids when all are consumed", () => {
+  resetPreviewOfferResolution();
+  if (!samplesOn) {
+    assert.equal(peekPreviewOfferRefillGeneration(), 0);
+    return;
+  }
+  const first = withOptionalSampleOffers([], { useSampleData: true });
+  assert.equal(first.length, PREVIEW_OFFER_SPECS.length);
+  assert.equal(peekPreviewOfferRefillGeneration(), 0);
+  for (const offer of first) {
+    resolvePreviewOffer(offer.id, "dismissed");
+  }
+  // Still generation 0 until the next list; then auto-refill.
+  assert.equal(peekPreviewOfferRefillGeneration(), 0);
+  const refilled = withOptionalSampleOffers([], { useSampleData: true });
+  assert.equal(peekPreviewOfferRefillGeneration(), 1);
+  assert.equal(refilled.length, PREVIEW_OFFER_SPECS.length);
+  for (const offer of refilled) {
+    assert.ok(isPreviewOfferId(offer.id));
+    assert.match(offer.id, /preview-inbox-offer-r1-\d+/);
+    assert.ok(offer.myPhotoId.startsWith("test_sample_"));
+    assert.ok(findOfferIncludingPreview([], offer.id));
+  }
+  assert.ok(!refilled.some((o) => o.id === "preview-inbox-offer-1"));
+  // Accept a refilled offer → Wave uses the new wave id (still on-device).
+  const acceptId = refilled[0]!.id;
+  resolvePreviewOffer(acceptId, "accepted");
+  const wave = previewWaveAfterAccept(acceptId);
+  assert.ok(wave);
+  assert.equal(wave!.id, previewWaveIdForOffer(acceptId));
+  assert.match(wave!.id, /^test_wave_r1_/);
+});
+
+test("preview Match samples recycle when every fixture was already excluded", () => {
+  // Catalog pulls React Native — assert the recycle branch in source only.
+  const testPhotos = readFileSync(path.join(root, "core/testPhotos.ts"), "utf8");
+  assert.match(testPhotos, /unused\.length > 0 \? unused : catalog/);
+  assert.match(testPhotos, /never runs out of on-device fixtures/);
 });
 
 test("preview forces sample photos on and Account has no Sample photos toggle", () => {

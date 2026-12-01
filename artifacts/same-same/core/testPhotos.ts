@@ -72,8 +72,12 @@ export function withOptionalTestPhotos(
     return [...live];
   }
   const excluded = new Set(opts.excludeIds ?? []);
-  const all = loadTestPhotoCandidates().filter((c) => !excluded.has(c.id) && Boolean(c.uri));
-  const samples = preferTopicSamples(all, opts.preferTopic);
+  const catalog = loadTestPhotoCandidates().filter((c) => Boolean(c.uri));
+  const unused = catalog.filter((c) => !excluded.has(c.id));
+  // Preview: if every sample was already seen/matched, recycle the full set
+  // so Match never runs out of on-device fixtures (never hits Neon).
+  const pool = unused.length > 0 ? unused : catalog;
+  const samples = preferTopicSamples(pool, opts.preferTopic);
   const liveIds = new Set(live.map((c) => c.id));
   return [...samples.filter((c) => !liveIds.has(c.id)), ...live];
 }
