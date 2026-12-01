@@ -4,7 +4,7 @@
  * does not appear here. Does not change server Wave formation or push.
  */
 import type { Offer, Wave } from "./types";
-import { sortNewestFirst } from "./waves";
+import { waveCreatedAt, waveTakenAtFallback } from "./waves";
 
 export type WaveCaughtKind = "they_waved" | "mutual";
 
@@ -64,6 +64,8 @@ export function buildWavesCaught(opts: {
 
   // Mutual Waves only — Chris: closing / viewing Ripples received must not
   // move them here; a Wave forms only when both agree.
+  // Preserve caller order (AppState / Waves tab already newest-first). Do not
+  // re-sort on takenAt — that pushed just-made Waves with old EXIF to the right.
   for (const wave of opts.waves) {
     items.push({
       kind: "mutual",
@@ -72,14 +74,13 @@ export function buildWavesCaught(opts: {
       theirPhotoId: wave.theirs.photoId,
       myUri: wave.mine.uri,
       theirUri: wave.theirs.uri,
-      at: wave.formedAt ?? wave.mine.takenAt,
+      at: waveCreatedAt(wave) ?? waveTakenAtFallback(wave),
       waveId: wave.id,
     });
   }
 
   void opts.pendingOffers;
-  // Newest-formed Wave on the left of the horizontal strip (stable id tiebreak).
-  return sortNewestFirst(items, (item) => item.at);
+  return items;
 }
 
 export function waveCaughtLabel(kind: WaveCaughtKind): string {

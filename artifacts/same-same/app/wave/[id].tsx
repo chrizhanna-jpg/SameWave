@@ -41,7 +41,6 @@ import { flagFor } from "@/data/countries";
 import { NATIVE_DRIVER, useReducedMotion } from "@/device/motion";
 import {
   playClip,
-  playEffect,
   playWaveSwoosh,
   stopClip,
   type ClipSource,
@@ -55,8 +54,9 @@ const CEREMONY_TOP_SIDE = "mine" as const;
 type Phase = "pulse" | "build" | "splash" | "reveal" | "done";
 
 /**
- * Short breath before photos. Pulse uses the same launch ocean swell
- * (wave-swoosh.mp3 via playWaveSwoosh) as LaunchSplash — not wave.mp3.
+ * Short breath before photos (visual rings only). The branded Wave splash
+ * cue is wave-swoosh.mp3 via playWaveSwoosh — same file as LaunchSplash —
+ * not chime.mp3 and not wave.mp3.
  */
 const PULSE_MS = 2000;
 const PULSE_RINGS = 340;
@@ -312,7 +312,8 @@ export default function WaveScreen() {
     };
   }, [wave, backend]);
 
-  // Circles + launch ocean swell before the photo ceremony (push / first arrival only).
+  // Circles before the photo ceremony (push / first arrival only). Splash audio
+  // plays later with the wordmark — not here (avoids double swoosh).
   useEffect(() => {
     if (!wave || phase !== "pulse") return;
     markWaveRevealed(wave.id);
@@ -320,7 +321,6 @@ export default function WaveScreen() {
       setPhase("build");
       return;
     }
-    void playWaveSwoosh();
     const done = setTimeout(() => setPhase("build"), PULSE_MS);
     return () => {
       clearTimeout(done);
@@ -358,7 +358,8 @@ export default function WaveScreen() {
 
     const splashAt = setTimeout(() => {
       setPhase("splash");
-      void playEffect("chime");
+      // Branded Wave splash = launch ocean swell (not chime.mp3 / wave.mp3).
+      void playWaveSwoosh();
       // Soft celebration cue — light so it stays calm on every Wave reveal.
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
       splash.setValue(0);
@@ -378,7 +379,7 @@ export default function WaveScreen() {
       ]).start();
     }, Math.min(motion.waveBuildUp, 1600));
 
-    // After the chime: play top photo's song fully, then the other (no overlap).
+    // After the splash swell: play top photo's song fully, then the other (no overlap).
     // playClip is single-active; onEnd advances the queue. Manual Discover play
     // sets manualClipOverrideRef so autoplay does not restart under the user.
     const musicAt = setTimeout(() => {

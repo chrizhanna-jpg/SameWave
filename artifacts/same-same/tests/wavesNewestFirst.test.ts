@@ -89,6 +89,21 @@ test("full order: newest left → mid → oldest right; undated just-made is lef
     ["remembered-only", "mid", "older"],
   );
 
+  // Remember-time beats old photo takenAt (just-made Wave must stay leftmost).
+  const oldCapture = wave("old-capture", null, "2020-01-01T00:00:00.000Z");
+  const rememberedFresh = new Map<string, number>([
+    ["old-capture", Date.parse("2026-11-30T22:00:00.000Z")],
+  ]);
+  assert.deepEqual(
+    sortWaves([older, oldCapture, mid], rememberedFresh).map((w) => w.id),
+    ["old-capture", "mid", "older"],
+  );
+  // Without remember-time, takenAt is last-resort only (old capture → right).
+  assert.deepEqual(
+    sortWaves([older, oldCapture, mid]).map((w) => w.id),
+    ["mid", "older", "old-capture"],
+  );
+
   const merged = mergeWaves(
     [older],
     [newer, older],
@@ -118,14 +133,13 @@ test("sortOffers full order newest left → oldest right", () => {
   );
 });
 
-test("buildWavesCaught full order newest-first for the horizontal strip", () => {
-  const items = buildWavesCaught({
-    waves: [
-      wave("w-old", "2026-11-01T12:00:00.000Z"),
-      wave("w-new", "2026-11-28T12:00:00.000Z"),
-      wave("w-mid", "2026-11-15T12:00:00.000Z"),
-    ],
-  });
+test("buildWavesCaught preserves newest-first caller order for the horizontal strip", () => {
+  const ordered = sortWaves([
+    wave("w-old", "2026-11-01T12:00:00.000Z"),
+    wave("w-new", "2026-11-28T12:00:00.000Z"),
+    wave("w-mid", "2026-11-15T12:00:00.000Z"),
+  ]);
+  const items = buildWavesCaught({ waves: ordered });
   assert.deepEqual(
     items.map((i) => i.id),
     ["w-new", "w-mid", "w-old"],
@@ -136,13 +150,21 @@ test("Waves strips use sort helpers and PairRow is not inverted", () => {
   const wavesSrc = readFileSync(path.join(root, "core/waves.ts"), "utf8");
   assert.match(wavesSrc, /Missing timestamps count as newest/);
   assert.match(wavesSrc, /laterTimestamp/);
+  assert.match(wavesSrc, /Remember-time must beat takenAt/);
 
   const screen = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   assert.match(screen, /sortOffers\(/);
-  assert.match(screen, /sortWaves\(/);
+  // Do not re-sort Waves caught without remember-times (AppState already sorted).
+  assert.doesNotMatch(screen, /import \{[^}]*\bsortWaves\b/);
+  assert.doesNotMatch(screen, /\bsortWaves\s*\(/);
   assert.match(screen, /scrollAnchor/);
+  assert.match(screen, /snapNewestLeft/);
   assert.match(screen, /scrollTo\(\{\s*x:\s*0/);
   assert.match(screen, /horizontal/);
   assert.doesNotMatch(screen, /\binverted=\{/);
   assert.doesNotMatch(screen, /flexDirection:\s*["']row-reverse["']/);
+
+  const caught = readFileSync(path.join(root, "core/waveCaught.ts"), "utf8");
+  assert.match(caught, /Preserve caller order/);
+  assert.doesNotMatch(caught, /sortNewestFirst\(items/);
 });

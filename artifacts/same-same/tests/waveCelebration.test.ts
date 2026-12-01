@@ -18,12 +18,22 @@ test("Wave ceremony mounts the calm celebration overlay and light haptic", () =>
   assert.doesNotMatch(wave, /splashMarkHalo/);
 });
 
-test("Wave pulse plays the same launch ocean swell as LaunchSplash", () => {
+test("Wave splash plays the same launch ocean swell as LaunchSplash", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   const sound = readFileSync(path.join(root, "device/sound.ts"), "utf8");
   const splash = readFileSync(path.join(root, "components/LaunchSplash.tsx"), "utf8");
-  assert.match(wave, /void playWaveSwoosh\(\)/);
+  // Splash phase (wordmark) — not the pre-photo pulse rings.
+  const splashAt = wave.slice(wave.indexOf("const splashAt = setTimeout"));
+  assert.match(splashAt, /void playWaveSwoosh\(\)/);
+  assert.doesNotMatch(splashAt, /playEffect\(\s*["']chime["']\s*\)/);
   assert.doesNotMatch(wave, /void playWave\(\)/);
+  assert.doesNotMatch(wave, /playEffect\(\s*["']chime["']\s*\)/);
+  // Pulse rings stay silent so splash is the single branded swell.
+  const pulse = wave.slice(
+    wave.indexOf("Circles before the photo ceremony"),
+    wave.indexOf("const ceremonyReady"),
+  );
+  assert.doesNotMatch(pulse, /playWaveSwoosh/);
   assert.match(splash, /playWaveSwoosh\(\{\s*fromLaunch:\s*true\s*\}\)/);
   assert.match(sound, /assets\/sounds\/wave-swoosh\.mp3/);
   assert.match(sound, /export async function playWaveSwoosh/);

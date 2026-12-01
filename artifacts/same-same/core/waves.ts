@@ -54,9 +54,19 @@ export function laterTimestamp(
   return ta >= tb ? (a as string) : (b as string);
 }
 
-/** Best creation stamp for a Wave — formedAt, else either side's takenAt. */
+/**
+ * Best formation stamp for strip order / merge.
+ * Prefer formedAt (when the Wave was made). Do not prefer photo takenAt here —
+ * an old EXIF capture must not push a just-made Wave to the right; callers that
+ * have remember-time should pass it into sortWaves.
+ */
 export function waveCreatedAt(wave: Wave): string | null {
-  return wave.formedAt ?? wave.mine.takenAt ?? wave.theirs.takenAt ?? null;
+  return wave.formedAt ?? null;
+}
+
+/** Legacy fallback when formedAt and remember-time are both missing. */
+export function waveTakenAtFallback(wave: Wave): string | null {
+  return wave.mine.takenAt ?? wave.theirs.takenAt ?? null;
 }
 
 /**
@@ -258,18 +268,18 @@ export function mergeWaves(
 
 /**
  * Newest first (left) → oldest last (right).
- * `rememberedAtById` (ms) fills in when formedAt/takenAt are missing so a
- * just-made Wave stays leftmost after sync.
+ * Order: formedAt → remember-time → photo takenAt (last resort only).
+ * Remember-time must beat takenAt so a new Wave with an old capture stays left.
  */
 export function sortWaves(
   waves: readonly Wave[],
   rememberedAtById?: ReadonlyMap<string, number> | null,
 ): Wave[] {
   return sortNewestFirst(waves, (w) => {
-    const stamped = waveCreatedAt(w);
-    if (stamped) return stamped;
+    if (w.formedAt) return w.formedAt;
     const remembered = rememberedAtById?.get(w.id);
-    return remembered != null ? new Date(remembered).toISOString() : null;
+    if (remembered != null) return new Date(remembered).toISOString();
+    return waveTakenAtFallback(w);
   });
 }
 

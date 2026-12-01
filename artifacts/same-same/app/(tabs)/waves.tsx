@@ -46,7 +46,7 @@ import {
 } from "@/core/waveCaught";
 import { traceWaveList } from "@/core/waveLoopTrace";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
-import { findWaveByPhotos, sortOffers, sortWaves } from "@/core/waves";
+import { findWaveByPhotos, sortOffers } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, layout, radius, space } from "@/theme";
@@ -170,10 +170,11 @@ export default function WavesScreen() {
     return padOffersForUiShot(pendingOffers);
   }, [pendingOffers]);
 
+  // `waves` from AppState is already newest-first (with remember-times). Do not
+  // re-sort here without remember-times — that used photo takenAt and put
+  // just-made Waves on the right.
   const mutualWaves = useMemo(() => {
-    return sortWaves(
-      withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
-    );
+    return withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData });
   }, [waves, useSampleData]);
 
   const caughtItems = useMemo(() => {
@@ -594,12 +595,16 @@ function PairRow({
     refreshHint();
   };
 
-  // Newest is children[0] on the left — keep the row pinned there after inserts.
-  useEffect(() => {
+  const snapNewestLeft = useCallback(() => {
     offsetX.current = 0;
     scrollRef.current?.scrollTo({ x: 0, animated: false });
     refreshHint();
-  }, [scrollAnchor, refreshHint]);
+  }, [refreshHint]);
+
+  // Newest is children[0] on the left — keep the row pinned there after inserts.
+  useEffect(() => {
+    snapNewestLeft();
+  }, [scrollAnchor, snapNewestLeft]);
 
   return (
     <View
@@ -620,6 +625,8 @@ function PairRow({
             scrollRef.current = node
               ? { scrollTo: (opts) => node.scrollTo(opts) }
               : null;
+            // Ref can attach after the anchor effect — snap once the host exists.
+            if (node) snapNewestLeft();
           }}
           horizontal
           // Not inverted / not row-reverse: children[0] is the left edge, so
@@ -632,11 +639,11 @@ function PairRow({
           scrollEventThrottle={16}
           onLayout={(event) => {
             layoutW.current = event.nativeEvent.layout.width;
-            refreshHint();
+            snapNewestLeft();
           }}
           onContentSizeChange={(w) => {
             contentW.current = w;
-            refreshHint();
+            snapNewestLeft();
           }}
           accessibilityLabel={accessibilityLabel}
         >
