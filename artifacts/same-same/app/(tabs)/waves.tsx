@@ -146,6 +146,8 @@ export default function WavesScreen() {
     return subscribeSamplePhotosToggle(setUseSampleData);
   }, []);
 
+  // Sync once on focus only — do not re-run when `waves` changes or an
+  // optimistic catch-now insert races a second /echoes/mine merge.
   useFocusEffect(
     useCallback(() => {
       traceWaveList("wavesTab.focus", {
@@ -154,7 +156,9 @@ export default function WavesScreen() {
         detail: `wavesKnown=${wavesKnown} sync=${sync} caughtBeforeSync=${waves.length}`,
       });
       void syncNow({ force: true });
-    }, [syncNow, waves, wavesKnown, sync]),
+      // Intentionally omit waves / sync from deps — identity churn re-fired sync.
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only sync
+    }, [syncNow]),
   );
 
   const pendingOffers = useMemo(() => {

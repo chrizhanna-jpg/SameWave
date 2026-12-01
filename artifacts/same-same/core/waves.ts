@@ -154,8 +154,10 @@ export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
   const next: Wave = prior
     ? {
         id: wave.id,
-        // Catch time = earlier of local/server stamps (mutualAt beats client "now").
-        formedAt: earlierTimestamp(wave.formedAt, prior.formedAt),
+        // Keep the later catch stamp. earlierTimestamp buried just-caught Waves
+        // when /echoes/mine fell back to echo.createdAt (offer time) because
+        // mutualAt was missing/null on the wire — optimistic "now" lost.
+        formedAt: laterTimestamp(wave.formedAt, prior.formedAt),
         mine: mergeWaveSide(prior.mine, wave.mine),
         theirs: mergeWaveSide(prior.theirs, wave.theirs),
       }
@@ -228,8 +230,10 @@ export function mergeWaves(
     }
     byId.set(wave.id, {
       id: wave.id,
-      // Remote mutualAt / createdAt wins over a later local remember "now".
-      formedAt: earlierTimestamp(wave.formedAt, prior?.formedAt),
+      // Prefer the later catch stamp so optimistic accept "now" is not buried
+      // by echo.createdAt when mutualAt is absent. rememberWave only fills
+      // null formedAt (never overwrites a real mutualAt with wall-clock now).
+      formedAt: laterTimestamp(wave.formedAt, prior?.formedAt),
       mine: mergeWaveSide(prior?.mine, wave.mine),
       theirs: mergeWaveSide(prior?.theirs, wave.theirs),
     });

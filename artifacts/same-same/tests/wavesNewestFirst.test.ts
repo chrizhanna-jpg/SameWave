@@ -106,16 +106,17 @@ test("full order: newest left → mid → oldest right; undated just-made is lef
     ["mid", "older", "old-capture"],
   );
 
-  // Catch/formed time wins over a later client remember "now" on merge.
+  // laterTimestamp keeps catch-now; earlierTimestamp is still used elsewhere.
   assert.equal(
     earlierTimestamp("2026-11-20T00:00:00.000Z", "2026-11-30T23:00:00.000Z"),
     "2026-11-20T00:00:00.000Z",
   );
+  // Optimistic catch-now must win over a stale remote formedAt (createdAt fallback).
   const withClientNow = upsertWave(
     [wave("caught", "2026-11-20T12:00:00.000Z")],
     wave("caught", "2026-11-30T23:59:00.000Z"),
   );
-  assert.equal(withClientNow[0]!.formedAt, "2026-11-20T12:00:00.000Z");
+  assert.equal(withClientNow[0]!.formedAt, "2026-11-30T23:59:00.000Z");
 
   const merged = mergeWaves(
     [older],
@@ -125,6 +126,34 @@ test("full order: newest left → mid → oldest right; undated just-made is lef
   assert.deepEqual(
     merged.map((w) => w.id),
     ["newer", "older"],
+  );
+
+  // Real bug Chris hit: accept stamps now, then /echoes/mine maps mutualAt??createdAt
+  // to an old offer time — merge must not bury the just-caught Wave.
+  const catchNow = "2026-12-01T20:25:00.000Z";
+  const afterAccept = upsertWave([older, mid], wave("echo-1", catchNow, null));
+  assert.deepEqual(
+    afterAccept.map((w) => w.id),
+    ["echo-1", "mid", "older"],
+  );
+  const afterMine = mergeWaves(
+    afterAccept,
+    [
+      wave("echo-1", "2026-11-10T00:00:00.000Z", "2020-01-01T00:00:00.000Z"),
+      older,
+      mid,
+    ],
+    Date.parse(catchNow),
+    {
+      protectIds: new Set(["echo-1"]),
+      rememberedAtById: new Map([["echo-1", Date.parse(catchNow)]]),
+    },
+  );
+  assert.equal(afterMine[0]!.id, "echo-1");
+  assert.equal(afterMine[0]!.formedAt, catchNow);
+  assert.deepEqual(
+    afterMine.map((w) => w.id),
+    ["echo-1", "mid", "older"],
   );
 
   // upsert of a null-formedAt wave lands leftmost among dated locals.
@@ -162,8 +191,9 @@ test("buildWavesCaught preserves newest-first caller order for the horizontal st
 test("Waves strips use sort helpers and PairRow is not inverted", () => {
   const wavesSrc = readFileSync(path.join(root, "core/waves.ts"), "utf8");
   assert.match(wavesSrc, /Missing timestamps count as newest/);
-  assert.match(wavesSrc, /earlierTimestamp/);
+  assert.match(wavesSrc, /laterTimestamp\(wave\.formedAt, prior/);
   assert.match(wavesSrc, /when the Wave was caught\/formed/);
+  assert.match(wavesSrc, /buried just-caught Waves/);
 
   const screen = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   assert.match(screen, /sortOffers\(/);
