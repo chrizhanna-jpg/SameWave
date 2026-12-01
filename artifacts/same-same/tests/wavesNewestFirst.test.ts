@@ -173,6 +173,8 @@ test("Waves strips use sort helpers and PairRow is not inverted", () => {
   assert.match(screen, /snapNewestLeft/);
   assert.match(screen, /lastSnappedAnchorRef/);
   assert.match(screen, /pendingSnapRef/);
+  assert.match(screen, /forceSnapToken/);
+  assert.match(screen, /caughtSnapToken/);
   // Must not snap on every content-size / layout refresh (Chris scroll flick).
   assert.doesNotMatch(
     screen,
@@ -185,6 +187,34 @@ test("Waves strips use sort helpers and PairRow is not inverted", () => {
   const caught = readFileSync(path.join(root, "core/waveCaught.ts"), "utf8");
   assert.match(caught, /Preserve caller order/);
   assert.doesNotMatch(caught, /sortNewestFirst\(items/);
+
+  const app = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
+  assert.match(app, /Catch time must be now/);
+  assert.match(app, /pin a catch-now Wave on the far left/);
+  assert.match(app, /formedAt: new Date\(\)\.toISOString\(\)/);
+
+  const sampleOffers = readFileSync(path.join(root, "core/sampleOffers.ts"), "utf8");
+  assert.match(sampleOffers, /Catch time = now so Waves caught inserts far left/);
+});
+
+test("just-caught Wave with old photo dates still sorts leftmost", () => {
+  const older = wave("older", "2026-11-01T00:00:00.000Z");
+  const mid = wave("mid", "2026-11-15T00:00:00.000Z");
+  const justCaught = wave(
+    "just-caught",
+    "2026-12-01T18:45:00.000Z",
+    "2020-01-01T00:00:00.000Z",
+  );
+  assert.deepEqual(
+    sortWaves([older, justCaught, mid]).map((w) => w.id),
+    ["just-caught", "mid", "older"],
+  );
+  assert.deepEqual(
+    buildWavesCaught({
+      waves: sortWaves([older, justCaught, mid]),
+    }).map((i) => i.id),
+    ["just-caught", "mid", "older"],
+  );
 });
 
 test("echoes/mine mutualAt maps to formedAt and sorts newest-caught left", () => {

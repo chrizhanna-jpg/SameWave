@@ -1119,10 +1119,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           if (!formed) {
             return { ...current, offers: without, offersKnown: true };
           }
-          // Anchor created-at so the new Wave sorts leftmost even if fixture dates are old.
+          // Catch time must be now — fixture dates must not bury a just-made Wave.
           const enriched: Wave = {
             ...formed,
-            formedAt: formed.formedAt ?? new Date().toISOString(),
+            formedAt: new Date().toISOString(),
           };
           return {
             ...current,
@@ -1136,13 +1136,52 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const offerSnapshot =
+        dataRef.current.offers.find((o) => o.id === offerId) ?? null;
       if (verdict === "same") await backend.acceptOffer(offerId);
       else await backend.dismissOffer(offerId);
-      // Optimistic removal; sync refreshes mutual Waves after Wave-back.
-      commit((current) => ({
-        ...current,
-        offers: current.offers.filter((o) => o.id !== offerId),
-      }));
+      // Optimistic: drop the offer and pin a catch-now Wave on the far left
+      // before /echoes/mine returns (echo id survives pending → mutual).
+      let optimistic: Wave | null = null;
+      if (verdict === "same" && offerSnapshot) {
+        const pinned: Wave = {
+          id: offerId,
+          formedAt: new Date().toISOString(),
+          mine: {
+            photoId: offerSnapshot.myPhotoId,
+            uri: offerSnapshot.myUri ?? null,
+            countryCode: null,
+            captureCountryCode: null,
+            countrySource: null,
+            takenAt: null,
+            theme: null,
+            emotion: null,
+          },
+          theirs: {
+            photoId: offerSnapshot.theirPhotoId,
+            uri: offerSnapshot.theirUri ?? null,
+            countryCode: offerSnapshot.theirCountryCode ?? null,
+            captureCountryCode: offerSnapshot.theirCountryCode ?? null,
+            countrySource: null,
+            takenAt: null,
+            theme: offerSnapshot.theirTopic ?? null,
+            emotion: offerSnapshot.theirEmotion ?? null,
+          },
+        };
+        optimistic = pinned;
+        stampRememberedWave(pinned);
+      }
+      const pinnedWave = optimistic;
+      commit((current) => {
+        const without = current.offers.filter((o) => o.id !== offerId);
+        if (!pinnedWave) return { ...current, offers: without };
+        return {
+          ...current,
+          offers: without,
+          waves: upsertWave(current.waves, pinnedWave),
+          wavesKnown: true,
+        };
+      });
       if (verdict === "same") {
         try {
           const waves = await backend.listWaves();
@@ -1161,7 +1200,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           }));
           save("waves");
         } catch {
-          // Offer already removed; next sync will pick up the Wave.
+          // Offer already removed; optimistic Wave stays until next sync.
+          save("waves");
         }
       }
     },

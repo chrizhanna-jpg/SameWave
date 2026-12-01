@@ -330,7 +330,9 @@ export function previewWaveAfterAccept(offerId?: string): Wave | null {
   const theirsCapture = theirsMeta?.countryCode ?? spec.theirCountryCode;
   return {
     id: spec.waveId,
-    formedAt: spec.createdAt,
+    // Catch time = now so Waves caught inserts far left. Fixture createdAt is
+    // kinship/demo chronology only (photo takenAt), not strip order.
+    formedAt: new Date().toISOString(),
     mine: {
       photoId: spec.minePhotoId,
       uri: mineUri,

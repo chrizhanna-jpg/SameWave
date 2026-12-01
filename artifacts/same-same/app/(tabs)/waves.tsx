@@ -187,6 +187,26 @@ export default function WavesScreen() {
     return buildWavesCaught({ waves: mutualWaves });
   }, [mutualWaves]);
 
+  const caughtLeftId = caughtItems[0]?.id ?? "";
+  /** Bumped when leftmost Wave changes while this tab is blurred — force snap on focus. */
+  const [caughtSnapToken, setCaughtSnapToken] = useState(0);
+  const leftIdOnBlurRef = useRef(caughtLeftId);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (
+        caughtLeftId &&
+        leftIdOnBlurRef.current &&
+        leftIdOnBlurRef.current !== caughtLeftId
+      ) {
+        setCaughtSnapToken((n) => n + 1);
+      }
+      return () => {
+        leftIdOnBlurRef.current = caughtLeftId;
+      };
+    }, [caughtLeftId]),
+  );
+
   // Preview / Chris verify: log catch timestamps and final left→right order.
   useEffect(() => {
     if (process.env.EXPO_PUBLIC_TEST_PHOTOS !== "1") return;
@@ -404,7 +424,8 @@ export default function WavesScreen() {
         ) : (
           <PairRow
             accessibilityLabel="Waves caught list"
-            scrollAnchor={caughtItems[0]?.id ?? ""}
+            scrollAnchor={caughtLeftId}
+            forceSnapToken={caughtSnapToken}
           >
             {caughtItems.map((item) => {
               const mySource =
@@ -589,11 +610,14 @@ function PairRow({
   children,
   accessibilityLabel,
   scrollAnchor = "",
+  forceSnapToken = 0,
 }: {
   children: React.ReactNode;
   accessibilityLabel: string;
   /** Newest tile id — snap left only when this id changes (new Wave) or first mount. */
   scrollAnchor?: string;
+  /** Extra snap (e.g. Waves tab focused after a Wave was caught while away). */
+  forceSnapToken?: number;
 }) {
   const [showHint, setShowHint] = useState(false);
   const [tileSize, setTileSize] = useState(TILE_MIN);
@@ -607,6 +631,7 @@ function PairRow({
   const lastSnappedAnchorRef = useRef<string | null>(null);
   /** Pending snap if ScrollView ref was not ready when the anchor changed. */
   const pendingSnapRef = useRef(false);
+  const lastForceSnapRef = useRef(0);
 
   const refreshHint = useCallback(() => {
     if (layoutW.current <= 0 || contentW.current <= 0) {
@@ -641,6 +666,15 @@ function PairRow({
     lastSnappedAnchorRef.current = scrollAnchor;
     snapNewestLeft();
   }, [scrollAnchor, snapNewestLeft]);
+
+  // Re-snap when returning to Waves after a new leftmost catch (scrollTo while
+  // blurred is unreliable on device).
+  useEffect(() => {
+    if (!forceSnapToken || forceSnapToken === lastForceSnapRef.current) return;
+    lastForceSnapRef.current = forceSnapToken;
+    if (scrollAnchor) lastSnappedAnchorRef.current = scrollAnchor;
+    snapNewestLeft();
+  }, [forceSnapToken, scrollAnchor, snapNewestLeft]);
 
   return (
     <View
