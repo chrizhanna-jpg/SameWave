@@ -277,6 +277,8 @@ export function createSampleBackend(
 
     async dismissOffer() {},
 
+    async undoWave() {},
+
     async listWaves(): Promise<Wave[]> {
       const current = await load();
       const now = clock();

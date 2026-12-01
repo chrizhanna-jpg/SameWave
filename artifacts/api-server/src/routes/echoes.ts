@@ -572,7 +572,9 @@ router.get("/echoes/mine", async (req, res) => {
         e.state,
         e.theme,
         e.created_at AS "createdAt",
-        e.mutual_at AS "mutualAt",
+        -- Prefer true catch time; legacy mutual rows with null mutual_at fall
+        -- back to echo created_at so clients never sort on photo EXIF alone.
+        COALESCE(e.mutual_at, e.created_at) AS "mutualAt",
         e.photo_low_id AS "photoLowId",
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
@@ -721,6 +723,149 @@ router.post("/echoes/:id/respond", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "echo respond failed");
     res.status(500).json({ error: "respond failed" });
+  }
+});
+
+// ---- POST /api/echoes/:id/undo --------------------------------------------
+// Undo Wave, keep Ripple: demote mutual → pending so the pair leaves Waves
+// caught and returns to the recipient's inbox (Ripples received / Make a wave).
+// Does NOT delete the echo (unlike Pass / respond "different").
+router.post("/echoes/:id/undo", async (req, res) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const echoId = String(req.params.id ?? "");
+    if (!echoId) {
+      res.status(400).json({ error: "missing echo id" });
+      return;
+    }
+
+    const result = await db.transaction(async (tx) => {
+      const rows = await tx
+        .select({
+          id: echoesTable.id,
+          photoLowId: echoesTable.photoLowId,
+          photoHighId: echoesTable.photoHighId,
+          userLowId: echoesTable.userLowId,
+          userHighId: echoesTable.userHighId,
+          state: echoesTable.state,
+          pendingFromUserId: echoesTable.pendingFromUserId,
+        })
+        .from(echoesTable)
+        .where(eq(echoesTable.id, echoId))
+        .for("update");
+      const echo = rows[0];
+      if (!echo) return { status: 404 as const, error: "echo not found" };
+
+      const isParticipant =
+        echo.userLowId === user.id || echo.userHighId === user.id;
+      if (!isParticipant) {
+        return { status: 403 as const, error: "not your echo" };
+      }
+
+      const otherUserId =
+        echo.userLowId === user.id ? echo.userHighId : echo.userLowId;
+      const myPhotoId =
+        echo.userLowId === user.id ? echo.photoLowId : echo.photoHighId;
+      const theirPhotoId =
+        echo.userLowId === user.id ? echo.photoHighId : echo.photoLowId;
+
+      // Already pending with the other side as offerer — idempotent keep-Ripple.
+      if (echo.state === "pending") {
+        if (echo.pendingFromUserId === otherUserId) {
+          return {
+            status: 200 as const,
+            body: { ok: true, state: "pending" as const, id: echo.id },
+          };
+        }
+        return { status: 409 as const, error: "echo is not a Wave" };
+      }
+
+      if (echo.state !== "mutual") {
+        return { status: 409 as const, error: "echo is not a Wave" };
+      }
+
+      // Prefer the original offerer: standing "same" vote on my photo, else
+      // any standing "same" on either photo. Inbox accept often leaves only
+      // the offerer's vote; vote↔vote mutual may have both.
+      let offererUserId: string | null = null;
+      const otherOnMine = await tx
+        .select({ id: votesTable.id })
+        .from(votesTable)
+        .where(
+          and(
+            eq(votesTable.voterUserId, otherUserId),
+            eq(votesTable.photoId, myPhotoId),
+            eq(votesTable.verdict, "same"),
+          ),
+        )
+        .limit(1);
+      if (otherOnMine.length > 0) {
+        offererUserId = otherUserId;
+      } else {
+        const meOnTheirs = await tx
+          .select({ id: votesTable.id })
+          .from(votesTable)
+          .where(
+            and(
+              eq(votesTable.voterUserId, user.id),
+              eq(votesTable.photoId, theirPhotoId),
+              eq(votesTable.verdict, "same"),
+            ),
+          )
+          .limit(1);
+        if (meOnTheirs.length > 0) {
+          // I was the offerer; undoing as offerer still returns the Ripple to
+          // the other person as a pending offer from me.
+          offererUserId = user.id;
+        }
+      }
+
+      if (!offererUserId) {
+        // No standing Ripple vote to restore — refuse rather than delete.
+        return {
+          status: 409 as const,
+          error: "no standing Ripple to restore",
+        };
+      }
+
+      // Drop my same-vote on their photo when present (no-op for inbox accept).
+      await tx
+        .delete(votesTable)
+        .where(
+          and(
+            eq(votesTable.voterUserId, user.id),
+            eq(votesTable.photoId, theirPhotoId),
+            eq(votesTable.verdict, "same"),
+          ),
+        );
+
+      await tx
+        .update(echoesTable)
+        .set({
+          state: "pending",
+          pendingFromUserId: offererUserId,
+          mutualAt: null,
+        })
+        .where(eq(echoesTable.id, echo.id));
+
+      return {
+        status: 200 as const,
+        body: { ok: true, state: "pending" as const, id: echo.id },
+      };
+    });
+
+    if (result.status !== 200) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result.body);
+  } catch (err) {
+    req.log.error({ err }, "echo undo failed");
+    res.status(500).json({ error: "undo failed" });
   }
 });
 

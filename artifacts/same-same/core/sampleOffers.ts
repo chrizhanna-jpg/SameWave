@@ -181,6 +181,20 @@ export function resolvePreviewOffer(
   }
 }
 
+/**
+ * Undo a sample Wave: clear the accept verdict so the Ripple returns to
+ * Make a wave. No network. Returns the offer id when a preview Wave matched.
+ */
+export function undoPreviewWave(waveId: string): string | null {
+  if (!testPhotosBuildEnabled()) return null;
+  for (const spec of knownPreviewSpecs.values()) {
+    if (spec.waveId !== waveId) continue;
+    previewOfferVerdicts.delete(spec.id);
+    return spec.id;
+  }
+  return null;
+}
+
 /** Test helper — reset between cases (and back to generation 0 templates). */
 export function resetPreviewOfferResolution(): void {
   previewOfferVerdicts.clear();

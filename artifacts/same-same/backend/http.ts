@@ -399,6 +399,13 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       });
     },
 
+    async undoWave(waveId) {
+      await call("POST", `/echoes/${id(waveId)}/undo`, {
+        body: {},
+        repeatable: true,
+      });
+    },
+
     /** Completed Waves — live path `/echoes/mine`. */
     async listWaves(): Promise<Wave[]> {
       const body = await call("GET", "/echoes/mine", { repeatable: true });

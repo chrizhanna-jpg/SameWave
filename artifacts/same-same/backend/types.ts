@@ -140,6 +140,11 @@ export interface Backend {
   acceptOffer(offerId: string): Promise<void>;
   /** Wave tab: Dismiss — POST /echoes/:id/respond { verdict: "different" }. */
   dismissOffer(offerId: string): Promise<void>;
+  /**
+   * Undo Wave, keep Ripple — POST /echoes/:id/undo.
+   * Demotes mutual → pending; pair leaves Waves caught and can return to inbox.
+   */
+  undoWave(waveId: string): Promise<void>;
 
   listWaves(): Promise<Wave[]>;
   /** The feeling and sound each side sent. */

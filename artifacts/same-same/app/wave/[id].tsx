@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Easing,
   PanResponder,
@@ -96,8 +97,17 @@ export default function WaveScreen() {
     "";
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { waves, ripples, markWaveSeen, markWaveRevealed, shouldRevealWave, reportWave, backend } =
-    useAppState();
+  const {
+    waves,
+    ripples,
+    markWaveSeen,
+    markWaveRevealed,
+    shouldRevealWave,
+    reportWave,
+    undoWave,
+    backend,
+  } = useAppState();
+  const [undoing, setUndoing] = useState(false);
 
   /** UI-shot only: hold the blue/green Wave wordmark box for screenshots. */
   const shotWaveSplash =
@@ -847,6 +857,49 @@ export default function WaveScreen() {
                 disabled={reportDone}
                 style={styles.report}
               />
+              <Pressable
+                onPress={() => {
+                  if (undoing || !wave?.id) return;
+                  Alert.alert(
+                    "Undo Wave?",
+                    "This pair leaves Waves caught. The Ripple stays so you can find it again under Ripples received.",
+                    [
+                      { text: "Keep Wave", style: "cancel" },
+                      {
+                        text: "Undo Wave",
+                        style: "destructive",
+                        onPress: () => {
+                          setUndoing(true);
+                          void (async () => {
+                            try {
+                              await undoWave(wave.id);
+                              setDetails(false);
+                              router.replace("/(tabs)/waves");
+                            } catch {
+                              Alert.alert(
+                                "Couldn't undo",
+                                "The Wave is still here. Try again in a moment.",
+                              );
+                            } finally {
+                              setUndoing(false);
+                            }
+                          })();
+                        },
+                      },
+                    ],
+                  );
+                }}
+                disabled={undoing}
+                accessibilityRole="button"
+                accessibilityLabel="Undo Wave"
+                accessibilityHint="Turns this Wave back into a Ripple in Ripples received"
+                hitSlop={layout.hitSlop}
+                style={styles.undoWave}
+              >
+                <Txt variant="quiet" center style={styles.undoWaveText}>
+                  {undoing ? "Undoing…" : "Undo Wave"}
+                </Txt>
+              </Pressable>
             </Pressable>
           </Frost>
         </Animated.View>
@@ -993,5 +1046,8 @@ const styles = StyleSheet.create({
   vibeText: { flex: 1, gap: 2 },
   gap: { marginTop: space.sm },
   report: { marginTop: space.md },
+  /** Subtle text link under Report — muted ember, not a button chrome. */
+  undoWave: { marginTop: space.md, paddingVertical: space.sm },
+  undoWaveText: { color: colors.ember },
   back: { marginTop: space.xl, alignSelf: "center", minWidth: 180 },
 });

@@ -37,6 +37,7 @@ import {
   isPreviewOfferId,
   previewWaveAfterAccept,
   resolvePreviewOffer,
+  undoPreviewWave,
 } from "@/core/sampleOffers";
 import type { Candidate, Offer, Ripple, Wave } from "@/core/types";
 import {
@@ -167,6 +168,11 @@ export interface AppStateValue {
   offersKnown: boolean;
   /** Wave tab: accept (verdict same) or dismiss (verdict different). */
   respondToOffer(offerId: string, verdict: "same" | "different"): Promise<void>;
+  /**
+   * Undo Wave, keep Ripple: drop from Waves caught; pending echo returns to
+   * Ripples received / Make a wave when the other side still has a standing offer.
+   */
+  undoWave(waveId: string): Promise<void>;
   /**
    * Keep a just-formed Wave in Waves caught / map immediately. Survives a
    * briefly stale `listWaves()` via mergeWaves grace — does not replace the list.
@@ -1208,6 +1214,67 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [backend, commit, mergeIncomingWaves, save, stampRememberedWave],
   );
 
+  const undoWave = useCallback(
+    async (waveId: string) => {
+      if (!waveId) return;
+      const existing = dataRef.current.waves.find((w) => w.id === waveId) ?? null;
+      const pairKey = existing ? wavePhotoPairKey(existing) : null;
+
+      // Preview sample Wave — local only; restore Make a wave row.
+      const previewOfferId = undoPreviewWave(waveId);
+      if (previewOfferId) {
+        rememberedWaveAtRef.current.delete(waveId);
+        if (pairKey) rememberedPairKeysRef.current.delete(pairKey);
+        persistRememberedWaves();
+        commit((current) => ({
+          ...current,
+          waves: current.waves.filter((w) => w.id !== waveId),
+          wavesKnown: true,
+          offersKnown: true,
+        }));
+        save("waves");
+        return;
+      }
+
+      await backend.undoWave(waveId);
+
+      // Drop local protect stamps so mergeWaves cannot resurrect the Wave.
+      rememberedWaveAtRef.current.delete(waveId);
+      if (pairKey) rememberedPairKeysRef.current.delete(pairKey);
+      persistRememberedWaves();
+
+      commit((current) => ({
+        ...current,
+        waves: current.waves.filter((w) => w.id !== waveId),
+        wavesKnown: true,
+      }));
+      save("waves");
+
+      try {
+        const [offers, waves] = await Promise.all([
+          backend.listOffers(),
+          backend.listWaves(),
+        ]);
+        const cached = await withCachedPhotos(waves);
+        commit((current) => ({
+          ...current,
+          offers: sortOffers(offers),
+          offersKnown: true,
+          // Force-drop again after merge so grace/protect cannot bring it back.
+          waves: mergeIncomingWaves(
+            current.waves.filter((w) => w.id !== waveId),
+            cached.filter((w) => w.id !== waveId),
+          ).filter((w) => w.id !== waveId),
+          wavesKnown: true,
+        }));
+        save("waves");
+      } catch {
+        // Local drop already applied; next sync refreshes inbox.
+      }
+    },
+    [backend, commit, mergeIncomingWaves, persistRememberedWaves, save],
+  );
+
   const markWaveSeen = useCallback(
     (waveId: string) => {
       if (!waveId) return;
@@ -1350,6 +1417,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       offers: data.offers,
       offersKnown: data.offersKnown,
       respondToOffer,
+      undoWave,
       rememberWave,
       newWaves,
       unrevealedWaves: pendingReveal,
@@ -1402,6 +1470,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       data.offersKnown,
       data.sync,
       respondToOffer,
+      undoWave,
       rememberWave,
       visibleWaves,
       newWaves,
