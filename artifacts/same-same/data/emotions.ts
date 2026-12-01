@@ -9,6 +9,8 @@
  *   • Tired — worn out / low energy; default song is the existing Tired vibe
  *   • Relaxing — unwinding / at ease; default song is the existing Relaxed vibe
  *   • Rest — taking a break / recuperating; default song is the existing Content vibe
+ *   • Stressful — under pressure / strained (distinct from Frustrated)
+ *   • Intense — high-arousal, charged (distinct from Passionate)
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -33,20 +35,22 @@ export interface Emotion {
 }
 
 /**
- * Happy · Overjoyed · Love · Caring · Connected · Passionate · Hopeful ·
- * Grateful† · Strength · Surprised · Wonder† · Calm† · Relaxing† · Rest† ·
- * Tired† · Sad · Lonely · Loss · Hurt · Shame · Scared · Anger · Frustrated ·
- * Disgust
+ * Happy · Overjoyed · Love · Caring · Connected · Passionate · Intense† ·
+ * Hopeful · Grateful† · Strength · Surprised · Wonder† · Calm† · Relaxing† ·
+ * Rest† · Tired† · Sad · Lonely · Loss · Hurt · Shame · Scared · Anger ·
+ * Frustrated · Stressful† · Disgust
  *
  * † Additions beyond Chris's draft.
  *
  * Id notes where the label and feeling id differ:
  *   Happy → joy, Connected → romance, Passionate → passion,
- *   Hopeful → hope, Grateful → gratitude, Strength → pride,
- *   Surprised → wonder, Wonder → awe, Relaxing → relaxing (song → relaxed),
- *   Rest → rest (song → content), Loss → grief, Hurt → heartbroken,
+ *   Intense → intense (song → passion), Hopeful → hope, Grateful → gratitude,
+ *   Strength → pride, Surprised → wonder, Wonder → awe,
+ *   Relaxing → relaxing (song → relaxed), Rest → rest (song → content),
+ *   Loss → grief, Hurt → heartbroken,
  *   Shame → longing (closest allowed self-conscious unease),
- *   Frustrated → stress, Disgust → fear (aversion; Scared already takes scared).
+ *   Frustrated → stress, Stressful → stressful (song → stress),
+ *   Disgust → fear (aversion; Scared already takes scared).
  */
 export const EMOTIONS: readonly Emotion[] = [
   {
@@ -95,8 +99,15 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "passion",
     label: "Passionate",
     description: "Fired up and all-in",
-    related: ["overjoyed", "love", "romance", "pride"],
-    aliases: ["intense", "fervent", "driven", "all in", "fired up"],
+    related: ["overjoyed", "love", "romance", "pride", "intense"],
+    aliases: ["fervent", "driven", "all in", "fired up"],
+  },
+  {
+    id: "intense",
+    label: "Intense",
+    description: "Charged, high-energy, fully on",
+    related: ["passion", "overjoyed", "anger", "stressful", "pride"],
+    aliases: ["charged", "heightened", "amped", "full on", "high energy"],
   },
   {
     id: "hope",
@@ -214,8 +225,15 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "stress",
     label: "Frustrated",
     description: "Blocked, tense, or fed up",
-    related: ["anger", "longing", "sad", "scared", "tired"],
-    aliases: ["annoyed", "fed up", "tense", "stressed", "impatient"],
+    related: ["anger", "longing", "sad", "scared", "tired", "stressful"],
+    aliases: ["annoyed", "fed up", "tense", "impatient"],
+  },
+  {
+    id: "stressful",
+    label: "Stressful",
+    description: "Under pressure, strained, wound up",
+    related: ["stress", "anger", "scared", "tired", "intense"],
+    aliases: ["stressed", "under pressure", "wound up", "overwhelmed", "strained"],
   },
   {
     id: "fear",

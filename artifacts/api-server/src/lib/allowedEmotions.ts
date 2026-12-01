@@ -29,6 +29,8 @@ export const ALLOWED_EMOTIONS = new Set([
   "scared",
   "anger",
   "stress",
+  "stressful",
+  "intense",
   "fear",
 ]);
 

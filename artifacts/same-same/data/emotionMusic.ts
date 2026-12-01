@@ -28,6 +28,9 @@ const EMOTION_MUSIC_OVERRIDES: Readonly<Record<string, string>> = Object.freeze(
   relaxing: "relaxed",
   // Feeling Rest defaults to the existing Content music vibe.
   rest: "content",
+  // Stressful / Intense reuse existing high-arousal mood clips.
+  stressful: "stress",
+  intense: "passion",
 });
 
 /** emotion id → vibe id in data/vibes.ts */
