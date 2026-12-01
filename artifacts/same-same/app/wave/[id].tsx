@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
@@ -40,7 +40,6 @@ import { waveSplashCountryPair } from "@/core/waveSplashCountry";
 import { flagFor } from "@/data/countries";
 import { NATIVE_DRIVER, useReducedMotion } from "@/device/motion";
 import {
-  fadeStopClip,
   playClip,
   playEffect,
   playWaveSwoosh,
@@ -87,19 +86,6 @@ export default function WaveScreen() {
   const { waves, ripples, markWaveSeen, markWaveRevealed, shouldRevealWave, reportWave, backend } =
     useAppState();
 
-  /** Map → Wave → Map; Waves → Wave → Waves. Prefer history so map zoom is kept. */
-  const closeToOrigin = useCallback(() => {
-    stopClip();
-    if (typeof router.canGoBack === "function" && router.canGoBack()) {
-      router.back();
-      return;
-    }
-    if (fromTab === "map") {
-      router.replace("/(tabs)/map");
-      return;
-    }
-    router.replace("/(tabs)/waves");
-  }, [fromTab, router]);
   /** UI-shot only: hold the blue/green Wave wordmark box for screenshots. */
   const shotWaveSplash =
     uiShotsBuildEnabled() && (shot === "wave-splash" || shot === "waveSplash");
@@ -161,6 +147,48 @@ export default function WaveScreen() {
   const manualClipOverrideRef = useRef(false);
   const autoplayClipsRef = useRef<CeremonyClip[]>([]);
   const autoplayIndexRef = useRef(0);
+
+  /**
+   * Feeling songs / recordings on this screen (playClip). Immediate stop + unload —
+   * never leave audio running after close, back, tab switch, or unmount.
+   * Does not touch playWaveSwoosh / LaunchSplash.
+   */
+  const haltCeremonyAudio = useCallback(() => {
+    manualClipOverrideRef.current = true;
+    autoplayClipsRef.current = [];
+    autoplayIndexRef.current = 0;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    if (chromeTimer.current) {
+      clearTimeout(chromeTimer.current);
+      chromeTimer.current = null;
+    }
+    stopClip();
+    setPlaying(null);
+  }, []);
+
+  /** Any leave path (X, hardware back, blur, unmount) must kill clip playback. */
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        haltCeremonyAudio();
+      };
+    }, [haltCeremonyAudio]),
+  );
+
+  /** Map → Wave → Map; Waves → Wave → Waves. Prefer history so map zoom is kept. */
+  const closeToOrigin = useCallback(() => {
+    haltCeremonyAudio();
+    if (typeof router.canGoBack === "function" && router.canGoBack()) {
+      router.back();
+      return;
+    }
+    if (fromTab === "map") {
+      router.replace("/(tabs)/map");
+      return;
+    }
+    router.replace("/(tabs)/waves");
+  }, [fromTab, haltCeremonyAudio, router]);
 
   const bonuses = useMemo(
     () =>
@@ -437,10 +465,8 @@ export default function WaveScreen() {
 
     timers.current = [splashAt, revealAt, headlineAt, musicAt];
     return () => {
-      timers.current.forEach(clearTimeout);
-      timers.current = [];
-      if (chromeTimer.current) clearTimeout(chromeTimer.current);
-      fadeStopClip(700);
+      // Immediate stop — do not fade (audio must not linger after leave).
+      haltCeremonyAudio();
     };
     // Ceremony runs once for this Wave after any pulse phase.
     // eslint-disable-next-line react-hooks/exhaustive-deps

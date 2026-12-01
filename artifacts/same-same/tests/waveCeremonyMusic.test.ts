@@ -90,3 +90,16 @@ test("playClip remains single-active (starting another stops the first)", () => 
   const playClip = sound.slice(sound.indexOf("export async function playClip"));
   assert.match(playClip, /releaseClip\(true\)/);
 });
+
+test("Wave pair music stops immediately on close, blur, and unmount", () => {
+  const src = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(src, /haltCeremonyAudio/);
+  assert.match(src, /useFocusEffect/);
+  assert.match(src, /stopClip\(\)/);
+  // Close and focus-blur must halt — not a lingering fade.
+  assert.match(src, /closeToOrigin[\s\S]*?haltCeremonyAudio\(\)/);
+  assert.match(src, /useFocusEffect\(\s*useCallback\(\(\) => \{\s*return \(\) => \{\s*haltCeremonyAudio\(\);/);
+  assert.doesNotMatch(src, /fadeStopClip/);
+  // Splash / launch swell stays on its own player — do not stopWaveSwoosh here.
+  assert.doesNotMatch(src, /stopWaveSwoosh/);
+});

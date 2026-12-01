@@ -28,4 +28,6 @@ test("Wave close prefers router.back then from=map / waves", () => {
   assert.doesNotMatch(wave, /const closeToWaves/);
   // SoftIconDisc close uses closeToOrigin (not a hard-coded Waves replace).
   assert.match(wave, /onPress=\{closeToOrigin\}/);
+  // Closing must stop feeling-song / recording playback before navigating.
+  assert.match(wave, /haltCeremonyAudio\(\)/);
 });
