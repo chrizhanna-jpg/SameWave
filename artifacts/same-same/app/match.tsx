@@ -558,11 +558,13 @@ export default function MatchScreen() {
       finishedRef.current = true;
       const remaining = withOptionalSampleOffers(offers, {
         useSampleData: useSamples === true,
-      }).filter(
-        (offer) =>
-          offer.id !== offerId &&
-          !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId),
-      );
+      }).filter((offer) => {
+        if (offer.id === offerId) return false;
+        // Keep preview fixtures visible even when a prior Wave used the same
+        // sample photo ids (persisted waves must not empty the preview inbox).
+        if (isPreviewOfferId(offer.id)) return true;
+        return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
+      });
       const next = remaining[0];
       if (next) {
         router.replace({

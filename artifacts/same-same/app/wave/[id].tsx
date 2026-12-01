@@ -39,7 +39,7 @@ import {
   setWaveCeremonyMuted,
   subscribeWaveCeremonyMuted,
 } from "@/core/waveCeremonyMute";
-import { waveKinship } from "@/core/waveKinship";
+import { kinshipHapticStyle, waveKinship } from "@/core/waveKinship";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
@@ -135,7 +135,6 @@ export default function WaveScreen() {
   const [detail, setDetail] = useState<WaveDetail | null>(null);
   const [playing, setPlaying] = useState<"mine" | "theirs" | null>(null);
   const [musicMuted, setMusicMuted] = useState(() => isWaveCeremonyMuted());
-  const [kinshipDismissed, setKinshipDismissed] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reportDone, setReportDone] = useState(false);
 
@@ -221,7 +220,7 @@ export default function WaveScreen() {
     [wave],
   );
 
-  /** Same local calendar day and/or same country — layered celebration. */
+  /** Time-primary splash kinship (same day → same planet is the top beat). */
   const kinship = useMemo(
     () =>
       wave
@@ -232,10 +231,6 @@ export default function WaveScreen() {
         : null,
     [wave],
   );
-
-  useEffect(() => {
-    setKinshipDismissed(false);
-  }, [wave?.id]);
 
   /** Discover sheet only — never overlaid on splash photos (Chris 29 Nov ~18:16). */
   const sheetCountries = useMemo(
@@ -396,8 +391,15 @@ export default function WaveScreen() {
       setPhase("splash");
       // Branded Wave splash = launch ocean swell (not chime.mp3 / wave.mp3).
       void playWaveSwoosh();
-      // Soft celebration cue — light so it stays calm on every Wave reveal.
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+      // Kinship-scaled haptic (expo-haptics) — Heavy for same day, else lighter.
+      const haptic =
+        kinshipHapticStyle(
+          waveKinship(
+            { takenAt: wave.mine.takenAt, countryCode: wave.mine.countryCode },
+            { takenAt: wave.theirs.takenAt, countryCode: wave.theirs.countryCode },
+          ),
+        );
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle[haptic]).catch(() => undefined);
       splash.setValue(0);
       Animated.sequence([
         Animated.timing(splash, {
@@ -600,16 +602,8 @@ export default function WaveScreen() {
     }
   };
 
-  const kinshipVisible =
-    Boolean(kinship?.headline) &&
-    !kinshipDismissed &&
-    (phase === "splash" || phase === "reveal" || phase === "done");
-
   const onTapPhotos = () => {
-    if (kinshipVisible) {
-      setKinshipDismissed(true);
-      return;
-    }
+    // Tap during splash / build skips ahead (splash + kinship flourish together).
     if (phase !== "done") {
       finish();
       showChrome();
@@ -658,15 +652,6 @@ export default function WaveScreen() {
           reduced={reduced}
         />
 
-        {kinship ? (
-          <WaveKinshipCelebration
-            active={kinshipVisible}
-            reduced={reduced}
-            kinship={kinship}
-            onSkip={() => setKinshipDismissed(true)}
-          />
-        ) : null}
-
         <Animated.View
           pointerEvents="none"
           style={[
@@ -684,8 +669,19 @@ export default function WaveScreen() {
             },
           ]}
         >
-          {/* Wordmark only — no country names on photos or in the box (Chris 29 Nov). */}
-          <WaveSplashWordmark />
+          {/*
+            Kinship lives in the splash box with the Wave wordmark + swoosh
+            while photos stay blurred behind — not a later separate overlay.
+          */}
+          <WaveSplashWordmark>
+            {kinship ? (
+              <WaveKinshipCelebration
+                active={phase === "splash" || shotWaveSplash}
+                reduced={reduced}
+                kinship={kinship}
+              />
+            ) : null}
+          </WaveSplashWordmark>
         </Animated.View>
 
         {chrome ? (

@@ -11,7 +11,7 @@ test("Wave ceremony mounts the calm celebration overlay and light haptic", () =>
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(wave, /WaveCelebrationOverlay/);
   assert.match(wave, /Haptics\.impactAsync/);
-  assert.match(wave, /ImpactFeedbackStyle\.Light/);
+  assert.match(wave, /ImpactFeedbackStyle\[haptic\]|kinshipHapticStyle/);
   assert.match(wave, /phase === "splash" \|\| phase === "reveal"/);
   assert.match(wave, /WaveSplashWordmark/);
   assert.doesNotMatch(wave, /tintColor=\{colors\.waveHeading\}/);
@@ -81,22 +81,24 @@ test("celebration overlay uses brand blues and respects reduced motion", () => {
   assert.match(overlay, /Understated/);
 });
 
-test("Wave screen layers kinship celebration with tap-to-skip and no new sound", () => {
+test("Wave kinship celebration lives inside splash wordmark with scaled haptic", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(wave, /WaveKinshipCelebration/);
   assert.match(wave, /waveKinship\(/);
-  assert.match(wave, /kinshipDismissed/);
-  assert.match(wave, /if \(kinshipVisible\)/);
+  assert.match(wave, /kinshipHapticStyle/);
+  assert.match(wave, /<WaveSplashWordmark>/);
+  assert.match(wave, /active=\{phase === "splash"/);
+  assert.doesNotMatch(wave, /kinshipDismissed/);
   const kinshipUi = readFileSync(path.join(root, "components/WaveKinshipCelebration.tsx"), "utf8");
   assert.match(kinshipUi, /kinshipShowsBurst/);
-  assert.match(kinshipUi, /Tap to continue/);
   assert.match(kinshipUi, /logoWaveGreen/);
+  assert.match(kinshipUi, /Easing\.out\(Easing\.back/);
   assert.doesNotMatch(kinshipUi, /playClip|playWaveSwoosh|AsyncStorage/);
 });
 
 test("no country names on Wave splash photos; Discover sheet keeps capture labels", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(wave, /<WaveSplashWordmark\s*\/>/);
+  assert.match(wave, /<WaveSplashWordmark>/);
   assert.doesNotMatch(wave, /accessibilityLabel="Photo countries"/);
   assert.doesNotMatch(wave, /countriesOpacity/);
   assert.match(wave, /countryLabel=\{sheetCountries\.mine\}/);

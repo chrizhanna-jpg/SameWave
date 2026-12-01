@@ -1,12 +1,12 @@
 /**
- * Wave pair kinship celebration tiers.
+ * Wave splash kinship — time-primary celebration tiers.
  *
- * Place (closest wins): country → continent → planet (always).
- * Time from each photo's local calendar date (offset ISO date prefix; `Z` → UTC day):
- * day → week → month → year (closest wins; null if unknown / different years).
+ * Mission: everybody lives on the same planet. The biggest moment is two
+ * people sharing the **same local calendar day** anywhere on Earth
+ * ("Same day, same planet"). Country/continent only flavour within a time tier.
  *
- * Headline joins the closest time + closest place ("Same week, same continent").
- * Same day + same country gets a bang. Intensity scales for the overlay burst.
+ * Local calendar day: offset ISO date prefix (`2026-06-15T…+01:00`); `Z` → UTC day.
+ * Continents: `continentFor` (static country table in data/countries).
  */
 import { continentFor, normalizeCountryCode } from "../data/countries";
 
@@ -21,39 +21,29 @@ export type WaveKinshipMoment = {
 export type WaveKinship = {
   place: PlaceTier;
   time: TimeTier | null;
-  /** Always set — at least "Same planet". */
+  /** Primary splash line — same day always foregrounds the planet. */
   headline: string;
+  /** Optional quieter place nicety (e.g. same country under same-day planet). */
+  placeNote: string | null;
   /**
-   * 0 = planet-only (gentle, no burst).
-   * Higher = closer place/time. Max 6 = same day + same country.
+   * Visual / haptic weight. Time dominates:
+   * day ≈ 40–43, week ≈ 30–33, month ≈ 20–23, year ≈ 10–13, planet-only = 0.
    */
   intensity: number;
 };
 
-const PLACE_WORDS: Record<PlaceTier, string> = {
-  planet: "same planet",
-  continent: "same continent",
-  country: "same country",
+const TIME_BASE: Record<TimeTier, number> = {
+  day: 40,
+  week: 30,
+  month: 20,
+  year: 10,
 };
 
-const TIME_WORDS: Record<TimeTier, string> = {
-  year: "same year",
-  month: "same month",
-  week: "same week",
-  day: "same day",
-};
-
-const PLACE_SCORE: Record<PlaceTier, number> = {
+/** Modest flavour inside a time tier — never outranks a closer day. */
+const PLACE_BOOST: Record<PlaceTier, number> = {
   planet: 0,
-  continent: 1,
-  country: 2,
-};
-
-const TIME_SCORE: Record<TimeTier, number> = {
-  year: 1,
-  month: 2,
-  week: 3,
-  day: 4,
+  continent: 2,
+  country: 3,
 };
 
 /**
@@ -71,7 +61,7 @@ export function localCalendarDay(iso: string | null | undefined): string | null 
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** ISO week key `YYYY-Www` from a local `YYYY-MM-DD` (UTC date parts). */
+/** ISO week key `YYYY-Www` from a local `YYYY-MM-DD`. */
 export function isoWeekKey(day: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!m) return null;
@@ -79,7 +69,6 @@ export function isoWeekKey(day: string): string | null {
   const month = Number(m[2]);
   const date = Number(m[3]);
   const utc = new Date(Date.UTC(year, month - 1, date));
-  // ISO: Thursday-based week year.
   const dayNum = utc.getUTCDay() || 7;
   utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
   const weekYear = utc.getUTCFullYear();
@@ -109,32 +98,68 @@ function closestPlace(a: string | null | undefined, b: string | null | undefined
   return "planet";
 }
 
-function sentence(parts: string[], bang = false): string {
-  const joined = parts.join(", ");
-  const base = joined.charAt(0).toUpperCase() + joined.slice(1);
-  return bang ? `${base}!` : base;
+function capitalize(line: string): string {
+  return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
 export function waveKinship(a: WaveKinshipMoment, b: WaveKinshipMoment): WaveKinship {
   const place = closestPlace(a.countryCode, b.countryCode);
   const time = closestTime(localCalendarDay(a.takenAt), localCalendarDay(b.takenAt));
 
-  const parts: string[] = [];
-  if (time) parts.push(TIME_WORDS[time]);
-  parts.push(PLACE_WORDS[place]);
+  let headline: string;
+  let placeNote: string | null = null;
 
-  const bang = time === "day" && place === "country";
-  const headline =
-    time || place !== "planet"
-      ? sentence(parts, bang)
-      : "Same planet";
+  if (time === "day") {
+    // Top mission beat — always foreground the planet on same day.
+    headline = "Same day, same planet!";
+    if (place === "country") placeNote = "Same country too";
+    else if (place === "continent") placeNote = "Same continent too";
+  } else if (time === "week") {
+    headline =
+      place === "country"
+        ? "Same week, same country"
+        : place === "continent"
+          ? "Same week, same continent"
+          : "Same week, same planet";
+  } else if (time === "month") {
+    headline =
+      place === "country"
+        ? "Same month, same country"
+        : place === "continent"
+          ? "Same month, same continent"
+          : "Same month, same planet";
+  } else if (time === "year") {
+    headline =
+      place === "country"
+        ? "Same year, same country"
+        : place === "continent"
+          ? "Same year, same continent"
+          : "Same year, same planet";
+  } else {
+    headline = "Same planet";
+  }
 
-  const intensity = PLACE_SCORE[place] + (time ? TIME_SCORE[time] : 0);
+  const intensity = (time ? TIME_BASE[time] : 0) + PLACE_BOOST[place];
 
-  return { place, time, headline, intensity };
+  return {
+    place,
+    time,
+    headline: capitalize(headline.replace(/^Same/, "Same")),
+    placeNote,
+    intensity,
+  };
 }
 
-/** Burst / shimmer when more than gentle same-planet. */
+/** Green+blue burst during splash when closer than gentle planet-only. */
 export function kinshipShowsBurst(kinship: WaveKinship): boolean {
-  return kinship.intensity >= 2;
+  return kinship.intensity >= TIME_BASE.year;
+}
+
+/** expo-haptics style name for splash — scaled by time tier. */
+export function kinshipHapticStyle(
+  kinship: WaveKinship,
+): "Light" | "Medium" | "Heavy" {
+  if (kinship.time === "day") return "Heavy";
+  if (kinship.time === "week" || kinship.time === "month") return "Medium";
+  return "Light";
 }

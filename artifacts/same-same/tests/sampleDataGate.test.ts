@@ -175,6 +175,12 @@ test("local match-back never calls the network path for preview offer ids", () =
   assert.doesNotMatch(previewBlock, /backend\.(accept|dismiss)Offer/);
 });
 
+test("Waves tab keeps preview sample offers despite Waves sharing fixture photo ids", () => {
+  const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
+  assert.match(waves, /isPreviewOfferId\(offer\.id\)\)\s*return true/);
+  assert.match(waves, /findWaveByPhotos would empty/);
+});
+
 test("preview sample offers refill with new ids when all are consumed", () => {
   resetPreviewOfferResolution();
   if (!samplesOn) {

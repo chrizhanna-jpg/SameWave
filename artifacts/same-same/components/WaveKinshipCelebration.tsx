@@ -1,7 +1,6 @@
-import React, { useEffect, useRef } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import React, { useEffect, useMemo, useRef } from "react";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 
-import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
 import {
   kinshipShowsBurst,
@@ -11,200 +10,189 @@ import { NATIVE_DRIVER } from "@/device/motion";
 import { colors, motion, space } from "@/theme";
 
 interface Props {
+  /** True while the Wave splash wordmark is on screen. */
   active: boolean;
   reduced: boolean;
   kinship: WaveKinship;
-  onSkip: () => void;
 }
 
 /**
- * Layered on the Wave ceremony. Intensity scales bloom size/opacity; planet-only
- * stays a quiet headline (no burst). Tap skips. No sound — mute stays as-is.
+ * Lives inside the Wave splash box (under the "Wave" wordmark) while photos
+ * stay blurred behind. Anticipation → ease-out scale → short green/blue motes
+ * for stronger tiers; planet-only is typography only. No sound.
  */
-export function WaveKinshipCelebration({
-  active,
-  reduced,
-  kinship,
-  onSkip,
-}: Props) {
-  const bloom = useRef(new Animated.Value(0)).current;
-  const ring = useRef(new Animated.Value(0)).current;
+export function WaveKinshipCelebration({ active, reduced, kinship }: Props) {
   const copy = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.92)).current;
+  const particleVals = useMemo(
+    () => [0, 1, 2, 3, 4, 5].map(() => new Animated.Value(0)),
+    [],
+  );
   const burst = kinshipShowsBurst(kinship);
-  const intensity = Math.min(6, Math.max(0, kinship.intensity));
-  const bloomPeak = 0.16 + intensity * 0.04;
-  const bloomScale = 1.15 + intensity * 0.12;
-  const ringScale = 1.4 + intensity * 0.14;
+  const particleCount =
+    kinship.time === "day" ? 6 : kinship.time === "week" ? 4 : burst ? 3 : 0;
 
   useEffect(() => {
     if (!active) {
-      bloom.setValue(0);
-      ring.setValue(0);
       copy.setValue(0);
+      scale.setValue(0.92);
+      particleVals.forEach((v) => v.setValue(0));
       return;
     }
     if (reduced) {
-      bloom.setValue(0);
-      ring.setValue(0);
       copy.setValue(1);
+      scale.setValue(1);
+      particleVals.forEach((v) => v.setValue(0));
       return;
     }
-    bloom.setValue(0);
-    ring.setValue(0);
     copy.setValue(0);
-    const parts: Animated.CompositeAnimation[] = [
-      Animated.timing(copy, {
-        toValue: 1,
-        duration: motion.fade,
-        delay: burst ? 160 : 40,
-        useNativeDriver: NATIVE_DRIVER,
-      }),
-    ];
-    if (burst) {
-      parts.push(
-        Animated.sequence([
-          Animated.timing(bloom, {
-            toValue: 1,
-            duration: motion.waveSplash * 0.5,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: NATIVE_DRIVER,
-          }),
-          Animated.timing(bloom, {
-            toValue: 0.3,
-            duration: motion.waveSplash * 0.8,
-            easing: Easing.inOut(Easing.quad),
-            useNativeDriver: NATIVE_DRIVER,
-          }),
-        ]),
-        Animated.timing(ring, {
+    scale.setValue(0.88);
+    particleVals.forEach((v) => v.setValue(0));
+
+    // Anticipation (~120ms) then ease-out-back-ish pop (<2s total with splash).
+    const reveal = Animated.sequence([
+      Animated.delay(90),
+      Animated.parallel([
+        Animated.timing(copy, {
           toValue: 1,
-          duration: motion.waveSplash + 420,
+          duration: 420,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: NATIVE_DRIVER,
+        }),
+        Animated.timing(scale, {
+          toValue: 1,
+          duration: 520,
+          easing: Easing.out(Easing.back(1.4)),
+          useNativeDriver: NATIVE_DRIVER,
+        }),
+      ]),
+    ]);
+
+    const drifts = particleVals.slice(0, particleCount).map((value, index) =>
+      Animated.sequence([
+        Animated.delay(140 + index * 45),
+        Animated.timing(value, {
+          toValue: 1,
+          duration: 700 + kinship.intensity * 4,
           easing: Easing.out(Easing.quad),
           useNativeDriver: NATIVE_DRIVER,
         }),
-      );
-    }
-    const anim = Animated.parallel(parts);
-    anim.start();
-    return () => anim.stop();
-  }, [active, reduced, burst, bloom, ring, copy, kinship.intensity]);
+      ]),
+    );
+
+    const all = Animated.parallel([reveal, ...drifts]);
+    all.start();
+    return () => all.stop();
+  }, [active, reduced, burst, particleCount, kinship.intensity, copy, scale, particleVals]);
 
   if (!active) return null;
 
+  const specs = PARTICLE_SPECS.slice(0, particleCount);
+
   return (
-    <Pressable
-      style={styles.root}
-      onPress={onSkip}
-      accessibilityRole="button"
-      accessibilityLabel={kinship.headline}
-      accessibilityHint="Tap to dismiss this celebration"
-    >
-      {!reduced && burst ? (
-        <>
+    <View style={styles.root} pointerEvents="none" accessibilityElementsHidden>
+      {specs.map((spec, index) => {
+        const value = particleVals[index]!;
+        return (
           <Animated.View
-            pointerEvents="none"
+            key={index}
             style={[
-              styles.bloomGreen,
+              styles.mote,
               {
-                opacity: bloom.interpolate({
-                  inputRange: [0, 0.35, 1],
-                  outputRange: [0, bloomPeak, bloomPeak * 0.35],
+                width: spec.size,
+                height: spec.size,
+                borderRadius: spec.size / 2,
+                backgroundColor: spec.color,
+                marginLeft: spec.x,
+                marginTop: spec.y,
+                opacity: value.interpolate({
+                  inputRange: [0, 0.2, 0.75, 1],
+                  outputRange: [0, 0.85, 0.4, 0],
                 }),
                 transform: [
                   {
-                    scale: bloom.interpolate({
+                    translateX: value.interpolate({
                       inputRange: [0, 1],
-                      outputRange: [0.22, bloomScale],
+                      outputRange: [0, spec.dx],
+                    }),
+                  },
+                  {
+                    translateY: value.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0, spec.dy],
+                    }),
+                  },
+                  {
+                    scale: value.interpolate({
+                      inputRange: [0, 0.25, 1],
+                      outputRange: [0.3, 1.05, 0.6],
                     }),
                   },
                 ],
               },
             ]}
           />
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.bloomBlue,
-              {
-                opacity: ring.interpolate({
-                  inputRange: [0, 0.25, 1],
-                  outputRange: [0, Math.min(0.42, bloomPeak + 0.08), 0],
-                }),
-                transform: [
-                  {
-                    scale: ring.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [0.35, ringScale],
-                    }),
-                  },
-                ],
-              },
-            ]}
-          />
-        </>
-      ) : null}
-      <Animated.View style={[styles.copyWrap, { opacity: copy }]}>
-        <Scrim kind="light" style={[styles.copyScrim, !burst && styles.copyGentle]}>
-          <Txt
-            variant={burst ? "heading" : "body"}
-            center
-            overPhoto
-            style={styles.headline}
-          >
-            {kinship.headline}
+        );
+      })}
+      <Animated.View
+        style={[
+          styles.copy,
+          {
+            opacity: copy,
+            transform: [{ scale }],
+          },
+        ]}
+      >
+        <Txt
+          variant={kinship.time === "day" ? "heading" : "body"}
+          center
+          tone="white"
+          style={styles.headline}
+        >
+          {kinship.headline}
+        </Txt>
+        {kinship.placeNote ? (
+          <Txt variant="quiet" tone="white" center style={styles.note}>
+            {kinship.placeNote}
           </Txt>
-          {burst && kinship.place !== "planet" ? (
-            <Txt variant="quiet" tone="secondary" center overPhoto>
-              Everybody lives on the same planet
-            </Txt>
-          ) : null}
-          <Txt variant="quiet" tone="quiet" center style={styles.skipHint}>
-            Tap to continue
-          </Txt>
-        </Scrim>
+        ) : null}
       </Animated.View>
-    </Pressable>
+    </View>
   );
 }
 
+const PARTICLE_SPECS = [
+  { x: -36, y: 4, size: 6, color: colors.logoWaveGreen, dx: -42, dy: -36, delay: 0 },
+  { x: 40, y: -2, size: 5, color: colors.brandBlue, dx: 46, dy: -32, delay: 40 },
+  { x: -8, y: 10, size: 7, color: colors.waterMid, dx: -10, dy: -48, delay: 80 },
+  { x: 18, y: 8, size: 5, color: colors.logoWaveGreen, dx: 28, dy: -40, delay: 60 },
+  { x: -52, y: -6, size: 4, color: colors.brandBlue, dx: -56, dy: -24, delay: 100 },
+  { x: 56, y: 6, size: 6, color: colors.logoWaveGreen, dx: 52, dy: -28, delay: 120 },
+] as const;
+
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFill,
+    marginTop: space.sm,
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 3,
+    minHeight: 44,
+    alignSelf: "stretch",
   },
-  bloomGreen: {
-    position: "absolute",
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: colors.logoWaveGreen,
-  },
-  bloomBlue: {
-    position: "absolute",
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: colors.brandBlue,
-  },
-  copyWrap: {
-    maxWidth: 320,
-    paddingHorizontal: space.lg,
-  },
-  copyScrim: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    gap: space.xs,
+  copy: {
     alignItems: "center",
-  },
-  copyGentle: {
-    paddingVertical: space.sm,
+    gap: 2,
+    paddingHorizontal: space.sm,
+    zIndex: 1,
   },
   headline: {
-    color: colors.ink,
+    textAlign: "center",
   },
-  skipHint: {
-    marginTop: space.sm,
+  note: {
+    opacity: 0.85,
+  },
+  mote: {
+    position: "absolute",
+    left: "50%",
+    top: "40%",
   },
 });

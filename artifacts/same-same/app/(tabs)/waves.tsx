@@ -26,6 +26,7 @@ import { WaveMark } from "@/components/WaveMark";
 import {
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
+  isPreviewOfferId,
   stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
@@ -158,10 +159,14 @@ export default function WavesScreen() {
 
   const pendingOffers = useMemo(() => {
     // Newest-first after sample merge + filter (leftmost = most recently created).
+    // Preview fixtures stay listed even when a persisted Wave reused the same
+    // sample photo ids (refill recycles images; findWaveByPhotos would empty
+    // Make a wave after earlier accepts).
     return sortOffers(
-      withOptionalSampleOffers(offers, { useSampleData }).filter(
-        (offer) => !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId),
-      ),
+      withOptionalSampleOffers(offers, { useSampleData }).filter((offer) => {
+        if (isPreviewOfferId(offer.id)) return true;
+        return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
+      }),
     );
   }, [offers, waves, useSampleData]);
 

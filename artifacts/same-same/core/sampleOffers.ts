@@ -13,10 +13,10 @@ import { sortOffers } from "./waves";
 const PREVIEW_OFFER_ID_PREFIX = "preview-inbox-offer-";
 
 /** @deprecated prefer previewWaveIdForOffer — first fixture still maps here. */
-export const PREVIEW_OFFER_WAVE_ID = "test_wave_kinship_both";
-export const PREVIEW_OFFER_MY_PHOTO_ID = "test_sample_01";
-/** Their side of offer-1 — coffee fixture (same GB day as mountains). */
-export const PREVIEW_OFFER_THEIR_PHOTO_ID = "test_sample_02";
+export const PREVIEW_OFFER_WAVE_ID = "test_wave_kinship_same_day_planet";
+export const PREVIEW_OFFER_MY_PHOTO_ID = "test_sample_03";
+/** Their side of offer-1 — hills fixture (same local day, different country). */
+export const PREVIEW_OFFER_THEIR_PHOTO_ID = "test_sample_04";
 
 type PreviewOfferResolution = "accepted" | "dismissed";
 
@@ -35,10 +35,10 @@ type PreviewOfferSpec = {
 };
 
 /**
- * Seven pairs = all 14 fixtures once. Kinship tiers Chris can open via
- * Match / Ripples received → Offer a Wave (local calendar day + continent table):
- *  1) Same day, same country! (GB)
- *  2) Same day, same continent (FR / DE)
+ * Seven pairs = all 14 fixtures once. Kinship tiers (time-primary) via
+ * Match / Ripples received → Offer a Wave:
+ *  1) Same day, same planet! (FR/DE) — top mission beat
+ *  2) Same day, same planet! + same-country nicety (GB)
  *  3) Same week, same country (US)
  *  4) Same month, same continent (IT / ES)
  *  5) Same year, same planet (JP / GB)
@@ -48,19 +48,7 @@ type PreviewOfferSpec = {
 export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}1`,
-    waveId: "test_wave_kinship_both",
-    mineIdx: 0,
-    theirsIdx: 1,
-    minePhotoId: "test_sample_01",
-    theirPhotoId: "test_sample_02",
-    theirEmotion: "joy",
-    theirTopic: "coffee",
-    theirCountryCode: "GB",
-    createdAt: "2026-11-20T14:30:00.000Z",
-  },
-  {
-    id: `${PREVIEW_OFFER_ID_PREFIX}2`,
-    waveId: "test_wave_kinship_same_day",
+    waveId: "test_wave_kinship_same_day_planet",
     mineIdx: 2,
     theirsIdx: 3,
     minePhotoId: "test_sample_03",
@@ -68,6 +56,18 @@ export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
     theirEmotion: "gratitude",
     theirTopic: "countryside",
     theirCountryCode: "DE",
+    createdAt: "2026-11-20T14:30:00.000Z",
+  },
+  {
+    id: `${PREVIEW_OFFER_ID_PREFIX}2`,
+    waveId: "test_wave_kinship_same_day_country",
+    mineIdx: 0,
+    theirsIdx: 1,
+    minePhotoId: "test_sample_01",
+    theirPhotoId: "test_sample_02",
+    theirEmotion: "joy",
+    theirTopic: "coffee",
+    theirCountryCode: "GB",
     createdAt: "2026-11-19T11:05:00.000Z",
   },
   {
