@@ -22,6 +22,7 @@ import {
   getMatchingConfig,
   matchingConfigPublicBody,
 } from "./lib/matchingConfig";
+import { getDailyTopicOverride } from "./lib/dailyTopicOverride";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -98,6 +99,20 @@ app.get("/api/config/matching", async (_req, res) => {
     logger.warn({ err }, "matching config resolve failed; serving defaults");
     res.set("Cache-Control", "public, max-age=30");
     res.json(matchingConfigPublicBody(DEFAULT_MATCHING_CONFIG));
+  }
+});
+
+// Daily topic override — public, read-only. Build 57 ignores this endpoint.
+// Shape: { overrideTopicId: string | null }. Cache-Control 30s; server ~20s.
+app.get("/api/config/daily-topic", async (_req, res) => {
+  try {
+    const body = await getDailyTopicOverride();
+    res.set("Cache-Control", "public, max-age=30");
+    res.json(body);
+  } catch (err) {
+    logger.warn({ err }, "daily topic override resolve failed; serving null");
+    res.set("Cache-Control", "public, max-age=30");
+    res.json({ overrideTopicId: null });
   }
 });
 

@@ -164,6 +164,23 @@ const PAGE = `<!doctype html>
         </section>
       </div>
 
+      <section class="panel">
+        <h2>Daily topic override</h2>
+        <p class="sub">Pick any Topic as Today&apos;s topic for everyone. Stays until you clear it — then the UTC rotation returns. Public read: <span class="mono">GET /api/config/daily-topic</span>.</p>
+        <div class="field">
+          <label for="dailyTopicSelect">Override topic</label>
+          <select id="dailyTopicSelect" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;background:#fff;color:var(--ink);margin-bottom:12px;">
+            <option value="">— UTC rotation (no override) —</option>
+          </select>
+          <div class="hint" id="dailyTopicHint" style="font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;color:var(--muted);margin-bottom:10px;">Loading…</div>
+          <div class="row">
+            <button id="dailyTopicSave" type="button">Save override</button>
+            <button id="dailyTopicClear" class="soft" type="button">Clear override</button>
+            <span id="dailyTopicStatus" class="status"></span>
+          </div>
+        </div>
+      </section>
+
       <section class="panel new-posts">
         <div class="meta" style="margin-bottom:8px">
           <h2 style="margin:0">New posts</h2>
@@ -285,6 +302,63 @@ const PAGE = `<!doctype html>
       document.getElementById("pToday").textContent = (t.photosSent ?? 0) + " / " + (t.requests ?? 0);
       document.getElementById("pWeek").textContent = (w.photosSent ?? 0) + " / " + (w.requests ?? 0);
       document.getElementById("pTotal").textContent = (tot.photosSent ?? 0) + " · avg " + (avg ?? 0);
+    }
+
+    function fillDailyTopic(body) {
+      const select = document.getElementById("dailyTopicSelect");
+      const hint = document.getElementById("dailyTopicHint");
+      const topics = body.topics || [];
+      const current = body.overrideTopicId || "";
+      const prev = select.value;
+      select.innerHTML = '<option value="">— UTC rotation (no override) —</option>' +
+        topics.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.label) + " (" + esc(t.id) + ")</option>").join("");
+      select.value = current || prev || "";
+      if (current) {
+        hint.textContent = "Active override: " + (body.label || current) + (body.updatedAt ? (" · set " + when(body.updatedAt)) : "");
+      } else {
+        hint.textContent = "No override — everyone sees the UTC Daily topic rotation.";
+      }
+    }
+
+    async function saveDailyTopic() {
+      const status = document.getElementById("dailyTopicStatus");
+      const topicId = document.getElementById("dailyTopicSelect").value;
+      status.textContent = "Saving…";
+      status.className = "status";
+      try {
+        if (!topicId) {
+          const body = await api("/api/admin/daily-topic", { method: "DELETE" });
+          fillDailyTopic(body);
+          status.textContent = "Cleared — UTC rotation.";
+        } else {
+          const body = await api("/api/admin/daily-topic", {
+            method: "PUT",
+            body: JSON.stringify({ topicId }),
+          });
+          fillDailyTopic(body);
+          status.textContent = "Override saved.";
+        }
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = e.message || "Save failed";
+        status.className = "status err";
+      }
+    }
+
+    async function clearDailyTopic() {
+      const status = document.getElementById("dailyTopicStatus");
+      status.textContent = "Clearing…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/daily-topic", { method: "DELETE" });
+        fillDailyTopic(body);
+        document.getElementById("dailyTopicSelect").value = "";
+        status.textContent = "Cleared — UTC rotation.";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = e.message || "Clear failed";
+        status.className = "status err";
+      }
     }
 
     async function saveMatching() {
@@ -498,12 +572,13 @@ const PAGE = `<!doctype html>
     async function refresh() {
       liveStatus.textContent = "Refreshing…";
       liveStatus.className = "status";
-      const [activity, suggestions, audit, matching, presentation] = await Promise.all([
+      const [activity, suggestions, audit, matching, presentation, dailyTopic] = await Promise.all([
         api("/api/admin/activity"),
         api("/api/admin/topic-suggestions"),
         api("/api/moderation/audit"),
         api("/api/admin/matching"),
         api("/api/admin/match-presentation"),
+        api("/api/admin/daily-topic"),
       ]);
       latestPosts = activity.posts || [];
       renderNewPosts();
@@ -513,6 +588,7 @@ const PAGE = `<!doctype html>
       if (matching && matching.defaults) matchDefaults = matching.defaults;
       fillMatching(matching);
       renderPresentation(presentation);
+      fillDailyTopic(dailyTopic || { topics: [] });
       liveStatus.textContent = "Updated " + when(activity.fetchedAt || new Date().toISOString()) + " · auto-refresh 8s";
       liveStatus.className = "status ok";
     }
@@ -526,6 +602,8 @@ const PAGE = `<!doctype html>
     }));
     document.getElementById("matchSave").addEventListener("click", () => saveMatching());
     document.getElementById("matchReset").addEventListener("click", () => resetMatching());
+    document.getElementById("dailyTopicSave").addEventListener("click", () => saveDailyTopic());
+    document.getElementById("dailyTopicClear").addEventListener("click", () => clearDailyTopic());
     document.getElementById("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
     document.querySelectorAll("[data-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
