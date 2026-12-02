@@ -228,7 +228,7 @@ export default function HomeScreen() {
             </Txt>
             <Button
               kind="soft"
-              label="Topical moment"
+              label="Capture today's topic"
               onPress={() => void beginCompose(today.id, true)}
               style={{ ...styles.actionGap, ...styles.todayTopicCta }}
               accessibilityHint={`Starts a Ripple locked to today's topic: ${today.label}`}

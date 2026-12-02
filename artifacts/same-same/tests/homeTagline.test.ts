@@ -29,29 +29,31 @@ test("Home pins the two cards above the tab bar (no scroll under the bar)", () =
 
 test("Home has no standalone Choose from your photos (library lives on Capture)", () => {
   assert.match(home, /label="Capture a moment"/);
-  assert.match(home, /label="Topical moment"/);
+  assert.match(home, /label="Capture today's topic"/);
   assert.doesNotMatch(home, /label="Choose from your photos"/);
   assert.doesNotMatch(home, /pickFromLibrary/);
   assert.doesNotMatch(home, /label="Capture this moment"/);
   assert.doesNotMatch(home, /label="Post about today"/);
+  assert.doesNotMatch(home, /label="Topical moment"/);
 });
 
-test("Home shows today's topic above the soft Topical moment CTA", () => {
+test("Home shows today's topic above the soft Capture today's topic CTA", () => {
   assert.match(home, /Today&apos;s topic:/);
   assert.match(home, /\{today\.label\}/);
   assert.match(home, /styles\.todayTopic/);
-  // Capture matches BrandMark icon blue; Topical moment is lighter softAccent.
+  // Capture matches BrandMark icon blue; Capture today's topic is lighter softAccent.
   assert.match(home, /styles\.captureMoment/);
   assert.match(home, /colors\.brandBlue/);
   assert.match(home, /tone="white"/);
   assert.match(home, /styles\.todayTopicCta/);
   assert.match(home, /colors\.softAccent/);
-  assert.match(home, /label="Topical moment"/);
+  assert.match(home, /label="Capture today's topic"/);
   assert.doesNotMatch(home, /label="Today's topic"/);
+  assert.doesNotMatch(home, /label="Topical moment"/);
   // Topic must not be crammed into Button detail (that ellipsizes on one line).
   assert.doesNotMatch(home, /detail=\{today\.label\}/);
   const topicBlock = home.indexOf("styles.todayTopic");
-  const cta = home.indexOf('label="Topical moment"');
+  const cta = home.indexOf('label="Capture today\'s topic"');
   assert.ok(topicBlock >= 0 && cta > topicBlock);
   assert.match(home, /fetchDailyTopicOverride/);
 });

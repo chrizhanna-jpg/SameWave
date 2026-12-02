@@ -93,7 +93,8 @@ test("Home / Match / Compose fetch daily-topic override with short timeout", () 
 
   const home = readFileSync(path.join(root, "app/(tabs)/home.tsx"), "utf8");
   assert.match(home, /fetchDailyTopicOverride/);
-  assert.match(home, /label="Topical moment"/);
+  assert.match(home, /label="Capture today's topic"/);
+  assert.doesNotMatch(home, /label="Topical moment"/);
 
   const compose = readFileSync(path.join(root, "components/ComposeRipple.tsx"), "utf8");
   assert.match(compose, /fetchDailyTopicOverride/);
