@@ -18,6 +18,13 @@ import {
   setDailyTopicOverride,
 } from "../lib/dailyTopicOverride";
 import {
+  getPresetCatalogAdmin,
+  setCatalogEmotionActive,
+  setCatalogTopicActive,
+  upsertCatalogEmotion,
+  upsertCatalogTopic,
+} from "../lib/presetCatalog";
+import {
   moderatorUsernameFromRequest,
   recordModerationAudit,
 } from "../lib/moderationAuth";
@@ -412,6 +419,123 @@ router.delete("/admin/daily-topic", async (req, res) => {
     username: who,
     action: "daily-topic-clear",
     detail: "cleared",
+  });
+  res.set("Cache-Control", "private, no-store");
+  res.json(result);
+});
+
+// ---- GET /api/admin/catalog -----------------------------------------------
+// Extra Topics + Feelings (no seed — Chris adds entries).
+router.get("/admin/catalog", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const body = await getPresetCatalogAdmin();
+    res.set("Cache-Control", "private, no-store");
+    res.json(body);
+  } catch (err) {
+    req.log.error({ err }, "admin catalog get failed");
+    res.status(500).json({ error: "catalog failed" });
+  }
+});
+
+// ---- PUT /api/admin/catalog/topics ----------------------------------------
+router.put("/admin/catalog/topics", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const result = await upsertCatalogTopic({
+    id: typeof body.id === "string" ? body.id : "",
+    label: typeof body.label === "string" ? body.label : "",
+    description: typeof body.description === "string" ? body.description : "",
+    aliases: body.aliases,
+    active: body.active !== false,
+  });
+  if ("error" in result) {
+    const status =
+      result.error === "invalid id" ||
+      result.error === "invalid label" ||
+      result.error === "builtin id"
+        ? 400
+        : 500;
+    res.status(status).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: "catalog-topic-save",
+    detail: typeof body.id === "string" ? body.id.trim().toLowerCase() : "",
+    label: typeof body.label === "string" ? body.label : undefined,
+  });
+  res.set("Cache-Control", "private, no-store");
+  res.json(result);
+});
+
+// ---- PUT /api/admin/catalog/topics/:id/active -----------------------------
+router.put("/admin/catalog/topics/:id/active", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const active = (req.body as { active?: unknown })?.active !== false;
+  const result = await setCatalogTopicActive(req.params.id ?? "", active);
+  if ("error" in result) {
+    res.status(result.error === "not found" ? 404 : 400).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: active ? "catalog-topic-save" : "catalog-topic-deactivate",
+    detail: String(req.params.id ?? ""),
+  });
+  res.set("Cache-Control", "private, no-store");
+  res.json(result);
+});
+
+// ---- PUT /api/admin/catalog/emotions --------------------------------------
+router.put("/admin/catalog/emotions", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const result = await upsertCatalogEmotion({
+    id: typeof body.id === "string" ? body.id : "",
+    label: typeof body.label === "string" ? body.label : "",
+    description: typeof body.description === "string" ? body.description : "",
+    aliases: body.aliases,
+    related: body.related,
+    active: body.active !== false,
+  });
+  if ("error" in result) {
+    const status =
+      result.error === "invalid id" ||
+      result.error === "invalid label" ||
+      result.error === "builtin id"
+        ? 400
+        : 500;
+    res.status(status).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: "catalog-emotion-save",
+    detail: typeof body.id === "string" ? body.id.trim().toLowerCase() : "",
+    label: typeof body.label === "string" ? body.label : undefined,
+  });
+  res.set("Cache-Control", "private, no-store");
+  res.json(result);
+});
+
+// ---- PUT /api/admin/catalog/emotions/:id/active ---------------------------
+router.put("/admin/catalog/emotions/:id/active", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const active = (req.body as { active?: unknown })?.active !== false;
+  const result = await setCatalogEmotionActive(req.params.id ?? "", active);
+  if ("error" in result) {
+    res.status(result.error === "not found" ? 404 : 400).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: active ? "catalog-emotion-save" : "catalog-emotion-deactivate",
+    detail: String(req.params.id ?? ""),
   });
   res.set("Cache-Control", "private, no-store");
   res.json(result);

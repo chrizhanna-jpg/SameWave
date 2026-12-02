@@ -9,3 +9,5 @@ export * from "./themeCatalog";
 export * from "./matchingSettings";
 export * from "./matchPresentationDaily";
 export * from "./dailyTopicOverride";
+export * from "./catalogTopics";
+export * from "./catalogEmotions";
