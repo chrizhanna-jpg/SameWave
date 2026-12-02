@@ -39,8 +39,8 @@ export function EmotionPicker({
       selectedLabel={selected?.label ?? emotionDisplayLabel(value)}
       onChange={onChange}
       filter={filter}
-      placeholder="This feels…"
-      searchAccessibilityLabel="This feels…"
+      placeholder="Type how it feels…"
+      searchAccessibilityLabel="Type how it feels…"
       valueKind="Feeling"
       onSearchFocusChange={onSearchFocusChange}
       locked={locked}

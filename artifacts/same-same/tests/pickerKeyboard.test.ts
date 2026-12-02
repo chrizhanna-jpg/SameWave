@@ -30,7 +30,9 @@ test("TypeAheadPicker (Feeling) dismisses keyboard on open without auto-focus", 
   // EmotionPicker is the Feeling entry — still shared TypeAheadPicker.
   const emotion = readFileSync(path.join(root, "components/EmotionPicker.tsx"), "utf8");
   assert.match(emotion, /TypeAheadPicker/);
-  assert.match(emotion, /This feels/);
+  assert.match(emotion, /placeholder="Type how it feels…"/);
+  assert.match(emotion, /searchAccessibilityLabel="Type how it feels…"/);
+  assert.doesNotMatch(emotion, /placeholder="This feels…"/);
 });
 
 test("TopicPicker dismisses keyboard on open without auto-focus", () => {
