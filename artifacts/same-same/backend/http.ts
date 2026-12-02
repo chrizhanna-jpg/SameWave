@@ -1,8 +1,8 @@
 /**
- * The SameWave API, exactly as the server already exposes it.
- * Nothing on the server was changed for this client.
+ * The SameWave HTTP API client.
  */
 import { parseCaptureCountrySource } from "../core/captureCountry";
+import { pastMomentsFromPayload } from "../core/pastMoments";
 import { normalizeCountryCode } from "../data/countries";
 import type { Candidate, Offer, Wave, WaveSide } from "../core/types";
 import {
@@ -11,6 +11,7 @@ import {
   type CandidateQuery,
   type ImageSource,
   type OfferResult,
+  type ReactivatedPhoto,
   type RippleUpload,
   type SentRipple,
   type VibeDetail,
@@ -438,6 +439,32 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       return {
         uri: `${origin}/api/photos/${id(photoId)}/image`,
         headers: await headers(false),
+      };
+    },
+
+    async listPastMoments() {
+      const body = await call("GET", "/photos/mine", { repeatable: true });
+      return pastMomentsFromPayload(body);
+    },
+
+    async reactivatePhoto(photoId): Promise<ReactivatedPhoto> {
+      const body = await call("POST", `/photos/${id(photoId)}/reactivate`, {
+        body: {},
+        repeatable: true,
+      });
+      const nextId = typeof body.id === "string" ? body.id : "";
+      if (!nextId) {
+        throw new BackendError("server", "Reactivate returned no photo id");
+      }
+      return {
+        id: nextId,
+        theme: typeof body.theme === "string" ? body.theme : "",
+        tags: stringList(body.tags),
+        subjects: stringList(body.subjects),
+        musicGenre:
+          typeof body.musicGenre === "string" && body.musicGenre.trim()
+            ? body.musicGenre.trim()
+            : null,
       };
     },
   };

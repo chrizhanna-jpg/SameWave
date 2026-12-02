@@ -7,7 +7,18 @@
  * Nothing here returns null, [] or false to hide a failure.
  */
 import type { CaptureCountrySource } from "../core/captureCountry";
+import type { PastMoment } from "../core/pastMoments";
 import type { Candidate, Offer, Wave } from "../core/types";
+
+export type { PastMoment };
+
+export interface ReactivatedPhoto {
+  id: string;
+  theme: string;
+  tags: string[];
+  subjects: string[];
+  musicGenre: string | null;
+}
 
 export type BackendErrorKind =
   /** No connection, or the server did not answer in time. */
@@ -160,4 +171,16 @@ export interface Backend {
 
   /** How to load one of the user's own photos straight from the server. */
   photoSource(photoId: string): Promise<ImageSource>;
+
+  /**
+   * Owner's rematchable uploads (Past moments). Older servers without
+   * GET /photos/mine throw — callers should fall back to device history.
+   */
+  listPastMoments(): Promise<PastMoment[]>;
+
+  /**
+   * Extend retention / re-activate for Match again — no re-upload.
+   * POST /photos/:id/reactivate.
+   */
+  reactivatePhoto(photoId: string): Promise<ReactivatedPhoto>;
 }

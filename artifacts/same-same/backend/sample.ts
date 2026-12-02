@@ -2,10 +2,12 @@
  * In-memory stand-in server used only by unit tests. The app never imports
  * this module — production and Expo Go always talk to the real HTTP API.
  */
+import type { PastMoment } from "../core/pastMoments";
 import type { Wave } from "../core/types";
 import {
   BackendError,
   type Backend,
+  type ReactivatedPhoto,
   type RippleUpload,
   type SentRipple,
   type WaveDetail,
@@ -332,6 +334,35 @@ export function createSampleBackend(
       const ripple = (await load()).ripples.find((r) => r.photoId === photoId);
       if (!ripple) throw new BackendError("not-found", "No such sample photo", 404);
       return { uri: ripple.uri };
+    },
+
+    async listPastMoments(): Promise<PastMoment[]> {
+      const current = await load();
+      return current.ripples.map((r) => ({
+        id: r.photoId,
+        createdAt: r.takenAt,
+        theme: r.topic,
+        tags: r.topic ? [r.topic] : [],
+        subjects: [],
+        emotion: r.emotion,
+        musicGenre: r.vibe,
+        expiresAt: null,
+        expired: false,
+        echoAttached: false,
+        waveId: null,
+      }));
+    },
+
+    async reactivatePhoto(photoId): Promise<ReactivatedPhoto> {
+      const ripple = (await load()).ripples.find((r) => r.photoId === photoId);
+      if (!ripple) throw new BackendError("not-found", "No such sample photo", 404);
+      return {
+        id: ripple.photoId,
+        theme: ripple.topic ?? "",
+        tags: ripple.topic ? [ripple.topic] : [],
+        subjects: [],
+        musicGenre: ripple.vibe,
+      };
     },
 
     async arriveNow() {

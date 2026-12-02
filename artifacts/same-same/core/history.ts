@@ -1,7 +1,7 @@
 /**
- * The account's photo history. The server has no "my photos" list, so the
- * device keeps one: every Ripple sent from here, plus the user's photos that
- * appear in their Waves, plus photos carried over from the previous app.
+ * Device-side photo history (ripples + Waves). Account Past moments prefer
+ * GET /api/photos/mine; this ledger remains the Match reach cache and offline
+ * fallback when the mine endpoint is unavailable.
  */
 import { normalizeCountryCode } from "../data/countries";
 import type { Ripple, Wave } from "./types";

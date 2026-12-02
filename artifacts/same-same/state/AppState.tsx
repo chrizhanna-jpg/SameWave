@@ -239,6 +239,19 @@ export interface AppStateValue {
   askForPushes(): Promise<PushPermission>;
   /** Sent Ripples on this device (newest first) — Match screen needs the active one. */
   ripples: Ripple[];
+  /**
+   * Ensure a local Ripple stub exists so Match can load a deck for photoId
+   * (Past moments → Match again). Does not re-upload.
+   */
+  ensureRippleForMatch(input: {
+    photoId: string;
+    sentAt?: string | null;
+    theme?: string | null;
+    tags?: readonly string[];
+    subjects?: readonly string[];
+    emotion?: string | null;
+    musicGenre?: string | null;
+  }): void;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
@@ -1323,6 +1336,81 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const ensureRippleForMatch = useCallback(
+    (input: {
+      photoId: string;
+      sentAt?: string | null;
+      theme?: string | null;
+      tags?: readonly string[];
+      subjects?: readonly string[];
+      emotion?: string | null;
+      musicGenre?: string | null;
+    }) => {
+      const photoId = input.photoId.trim();
+      if (!photoId) return;
+      const existing = dataRef.current.ripples.find((r) => r.photoId === photoId);
+      if (existing) {
+        // Refresh matching metadata from the server when present; keep reach + localUri.
+        const theme = input.theme?.trim() || existing.theme;
+        const tags = input.tags ? [...input.tags] : existing.tags;
+        const subjects = input.subjects ? [...input.subjects] : existing.subjects;
+        const emotion = input.emotion ?? existing.emotion;
+        const vibe = input.musicGenre ?? existing.vibe;
+        if (
+          theme === existing.theme &&
+          emotion === existing.emotion &&
+          vibe === existing.vibe &&
+          tags.join("\0") === existing.tags.join("\0") &&
+          subjects.join("\0") === existing.subjects.join("\0")
+        ) {
+          return;
+        }
+        commit((current) => ({
+          ...current,
+          ripples: current.ripples.map((r) =>
+            r.photoId === photoId
+              ? {
+                  ...r,
+                  theme,
+                  tags,
+                  subjects,
+                  emotion,
+                  topic: theme || r.topic,
+                  vibe,
+                }
+              : r,
+          ),
+        }));
+        save("ripples");
+        return;
+      }
+      const ripple = newRipple({
+        photoId,
+        sentAt: input.sentAt?.trim() || new Date().toISOString(),
+        localUri: null,
+        countryCode: dataRef.current.profile.countryCode,
+        emotion: input.emotion ?? null,
+        topic: input.theme?.trim() || null,
+        vibe: input.musicGenre ?? input.emotion ?? null,
+        hasRecording: false,
+        theme: input.theme?.trim() || "",
+        tags: input.tags ? [...input.tags] : [],
+        subjects: input.subjects ? [...input.subjects] : [],
+      });
+      commit((current) => ({
+        ...current,
+        ripples: mergeRipples([ripple], current.ripples),
+        hidden: {
+          ...current.hidden,
+          photoIds: current.hidden.photoIds.filter((id) => id !== photoId),
+        },
+      }));
+      save("ripples");
+      save("hidden");
+    },
+    [commit, save],
+  );
+
   const deletePhoto = useCallback(
     async (photoId: string) => {
       let serverGone = false;
@@ -1445,6 +1533,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       recordMatchSeen,
       finishMatchLook,
       markWaveSeen,
+      ensureRippleForMatch,
       deletePhoto,
       deleteAccount,
       reportWave,
@@ -1490,6 +1579,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       recordMatchSeen,
       finishMatchLook,
       markWaveSeen,
+      ensureRippleForMatch,
       deletePhoto,
       deleteAccount,
       reportWave,

@@ -47,6 +47,7 @@ import {
 import { sendPhotoImageBytes } from "../lib/photoImageHeaders";
 import { photoContentHashSql } from "../lib/photoContentHash";
 import { fetchMyJourneyRows } from "../lib/myJourney";
+import { fetchPastMomentRows } from "../lib/fetchPastMoments";
 import {
   contentPrefixMd5,
   deletePhotoObjects,
@@ -2233,6 +2234,24 @@ router.get("/photos/atlas/:countryCode", async (req, res) => {
   }
 });
 
+// ---- GET /api/photos/mine -------------------------------------------------
+// Thin owned-active (or echo-kept) list for Account Past moments + Match again.
+// New in this PR — build 57 ignores it. Does not change candidates or retention.
+router.get("/photos/mine", async (req, res) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const photos = await fetchPastMomentRows(user.id);
+    res.json({ photos });
+  } catch (err) {
+    req.log.error({ err }, "past-moments list failed");
+    res.status(500).json({ error: "past-moments failed" });
+  }
+});
+
 // ---- GET /api/photos/my-journey -------------------------------------------
 // Cloud backup of My Journey (ripples + passes) for reinstall / new device.
 router.get("/photos/my-journey", async (req, res) => {
@@ -2290,6 +2309,8 @@ router.get("/photos/:id/image", async (req, res) => {
       // empty, so an R2 row does not detoast a null-or-legacy original.
       // Bytes are proxied (not 302'd): old builds send Authorization, expect
       // image bytes plus ETag / 304, and pass ?w= for a server-side resize.
+      // Owners may load their own photo after expires_at (echo-kept thumbs /
+      // Match again before reactivate). Non-owners still need a fresh expiry.
       const rows = await db.execute(sql`
         SELECT
           mime_type,
@@ -2305,7 +2326,11 @@ router.get("/photos/:id/image", async (req, res) => {
         WHERE id::text = ${photoId}
           AND status = 'active'
           AND report_count < ${REPORT_HIDE_THRESHOLD}
-          AND (expires_at IS NULL OR expires_at > now())
+          AND (
+            user_id = ${user.id}
+            OR expires_at IS NULL
+            OR expires_at > now()
+          )
         LIMIT 1
       `);
       const r = rows.rows[0] as Record<string, unknown> | undefined;
@@ -2392,7 +2417,11 @@ router.get("/photos/:id/image", async (req, res) => {
         WHERE id::text = ${photoId}
           AND status = 'active'
           AND report_count < ${REPORT_HIDE_THRESHOLD}
-          AND (expires_at IS NULL OR expires_at > now())
+          AND (
+            user_id = ${user.id}
+            OR expires_at IS NULL
+            OR expires_at > now()
+          )
         LIMIT 1
       `);
       const original = originalRows.rows[0] as Record<string, unknown> | undefined;
