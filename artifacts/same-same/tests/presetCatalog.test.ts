@@ -39,6 +39,9 @@ test("topicDisplayLabel falls back for unknown ids (build 57 style)", () => {
   assert.equal(topicDisplayLabel("coffee"), "Coffee & tea");
   assert.equal(topicDisplayLabel("newborn"), "Newborn");
   assert.equal(emotionDisplayLabel("nope"), "Nope");
+  // Built-in Weird uses the catalog label; unknown ids stay title-cased.
+  assert.equal(emotionDisplayLabel("weird"), "Weird");
+  assert.equal(humanizePresetId("weird"), "Weird");
 });
 
 test("applyExtraTopics merges without replacing built-ins", () => {

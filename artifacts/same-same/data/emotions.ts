@@ -11,6 +11,7 @@
  *   • Rest — taking a break / recuperating; default song is the existing Content vibe
  *   • Stressful — under pressure / strained (distinct from Frustrated)
  *   • Intense — high-arousal, charged (distinct from Passionate)
+ *   • Weird — odd / strange / a bit off (near Surprised · Wonder)
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -36,10 +37,10 @@ export interface Emotion {
 }
 
 /**
- * Happy · Overjoyed · Love · Caring · Connected · Passionate · Intense† ·
- * Hopeful · Grateful† · Strength · Surprised · Wonder† · Calm† · Relaxing† ·
- * Rest† · Tired† · Sad · Lonely · Loss · Hurt · Shame · Scared · Anger ·
- * Frustrated · Stressful† · Disgust
+ * Happy · Fun† · Overjoyed · Love · Caring · Connected · Passionate · Intense† ·
+ * Hopeful · Grateful† · Strength · Surprised · Wonder† · Weird† · Calm† ·
+ * Relaxing† · Rest† · Tired† · Sad · Lonely · Loss · Hurt · Shame · Scared ·
+ * Anger · Frustrated · Stressful† · Disgust
  *
  * † Additions beyond Chris's draft.
  *
@@ -47,6 +48,7 @@ export interface Emotion {
  *   Happy → joy, Connected → romance, Passionate → passion,
  *   Intense → intense (song → passion), Hopeful → hope, Grateful → gratitude,
  *   Strength → pride, Surprised → wonder, Wonder → awe,
+ *   Weird → weird (song → wonder),
  *   Relaxing → relaxing (song → relaxed), Rest → rest (song → content),
  *   Loss → grief, Hurt → heartbroken,
  *   Shame → longing (closest allowed self-conscious unease),
@@ -65,7 +67,7 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "fun",
     label: "Fun",
     description: "Playful, light, and enjoying it",
-    related: ["joy", "overjoyed", "passion", "hope", "wonder"],
+    related: ["joy", "overjoyed", "passion", "hope", "wonder", "weird"],
     aliases: ["playful", "amusing", "entertaining", "lighthearted", "enjoying", "a laugh"],
   },
   {
@@ -135,15 +137,31 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "wonder",
     label: "Surprised",
     description: "Caught off guard — unexpected",
-    related: ["overjoyed", "joy", "fear", "scared", "awe"],
+    related: ["overjoyed", "joy", "fear", "scared", "awe", "weird"],
     aliases: ["astonished", "shocked", "startled", "unexpected", "wow"],
   },
   {
     id: "awe",
     label: "Wonder",
     description: "Struck by beauty or mystery",
-    related: ["joy", "overjoyed", "hope", "calm", "wonder"],
+    related: ["joy", "overjoyed", "hope", "calm", "wonder", "weird"],
     aliases: ["awe", "amazed", "marvel", "magical", "breathtaking", "sublime"],
+  },
+  {
+    id: "weird",
+    label: "Weird",
+    description: "Odd, strange or just a bit off",
+    related: ["wonder", "fun", "awe"],
+    aliases: [
+      "odd",
+      "strange",
+      "bizarre",
+      "quirky",
+      "peculiar",
+      "unusual",
+      "surreal",
+      "funny peculiar",
+    ],
   },
   {
     id: "calm",
