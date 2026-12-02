@@ -88,6 +88,8 @@ test("public matching route and candidates counter are wired", () => {
   assert.match(app, /matchingConfigPublicBody/);
   const photos = readFileSync(path.join(here, "../routes/photos.ts"), "utf8");
   assert.match(photos, /recordMatchPresentationFireAndForget/);
+  assert.match(photos, /getMatchingConfig/);
+  assert.match(photos, /candidateScorePoints/);
   const admin = readFileSync(path.join(here, "../routes/admin.ts"), "utf8");
   assert.match(admin, /\/admin\/matching/);
   assert.match(admin, /\/admin\/match-presentation/);

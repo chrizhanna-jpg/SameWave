@@ -19,7 +19,10 @@ import {
 import { recordEchoOffer, revokeEchoForUnvote } from "./echoes";
 import { normalizeEmotion } from "../lib/allowedEmotions";
 import { normalizeMusicGenre } from "../lib/allowedMusicGenres";
+import { candidateScorePoints } from "../lib/candidateScorePoints";
+import { getMatchingConfig } from "../lib/matchingConfig";
 import { recordMatchPresentationFireAndForget } from "../lib/matchPresentation";
+import { relatedEmotionIds } from "../lib/relatedEmotions";
 import { sendPhotoReportAlert } from "../lib/moderationEmail";
 import {
   BANNED_PHOTO_PREFIX_MD5,
@@ -712,12 +715,13 @@ router.post("/photos", async (req, res) => {
 //   vibe_score  = least(tag_overlap, 5) * 2 → 0..10. Lifestyle / vibe
 //                 tags share the photo's mood; capped at 5 so a long
 //                 tag list can't overpower a strong theme match.
-//   theme_score = 10 if exact match, 4 if either string contains the
-//                 other, 0 otherwise — the daily challenge / theme is
-//                 still a strong signal in the primary deck.
+//   theme_score = scaled topic weight × legacy 10/7/6 (exact/contains/adjacent).
+//                 At default topic weight (45) equals today's hard-coded points.
 //   shape_score = least(shape_overlap, 5) * 2 → 0..10. Visual-form
 //                 (circles, vertical, layered…) overlap.
-//   emotion_score = 8 if same feeling (`emotion` query vs p.emotion).
+//   emotion_score = scaled feeling weight × legacy 8 on exact match; related
+//                 feelings only when relatedEmotionFactor is customized.
+//   same_day_topic = optional boost when same-day topic slider is customized.
 //   music_score = 5 if same musicGenre as the requester's photo, else 0.
 //   jitter      = tiny random factor (0..0.3) so two consecutive calls
 //                 don't return the exact same ordering.
@@ -875,6 +879,43 @@ router.get("/photos/candidates", async (req, res) => {
           )}]::text[]`
         : sql`ARRAY[]::text[]`;
 
+    // Dashboard Match weights (DB → env → defaults, cached). At defaults the
+    // point values equal today's hard-coded 8 / 10 / 7 / 6 so ordering is
+    // unchanged until Chris saves different slider values.
+    const matching = await getMatchingConfig();
+    const pts = candidateScorePoints(matching.weights);
+    const relatedIds =
+      pts.emotionRelated > 0 && emotion ? relatedEmotionIds(emotion) : [];
+    const relatedEmotionsExpr =
+      relatedIds.length > 0
+        ? sql`ARRAY[${sql.join(
+            relatedIds.map((id) => sql`${id}`),
+            sql`, `,
+          )}]::text[]`
+        : sql`ARRAY[]::text[]`;
+
+    // Same-day topic boost needs the voter's Ripple capture/share time.
+    let voterAtIso: string | null = null;
+    if (pts.sameDayTopic > 0 && voterPhotoId) {
+      try {
+        const voterRows = await db.execute(sql`
+          SELECT coalesce(captured_at, created_at) AS at
+          FROM photos
+          WHERE id::text = ${voterPhotoId}
+            AND user_id = ${user.id}
+          LIMIT 1
+        `);
+        const at = (voterRows.rows[0] as { at?: Date | string } | undefined)?.at;
+        if (at instanceof Date) voterAtIso = at.toISOString();
+        else if (typeof at === "string" && at.trim()) voterAtIso = at;
+      } catch (voterAtErr) {
+        req.log.warn({ err: voterAtErr }, "voter photo time for same-day boost failed");
+      }
+    }
+    const voterAtExpr = voterAtIso
+      ? sql`${voterAtIso}::timestamptz`
+      : sql`NULL::timestamptz`;
+
     // Content-hash-based dedupe. We hash a 4 KB prefix of the base64 bytes
     // (cheap, near-zero collision risk for distinct JPEGs since the prefix
     // includes header + entropy-rich early scanlines). This catches:
@@ -940,16 +981,19 @@ router.get("/photos/candidates", async (req, res) => {
           cardinality(ARRAY(SELECT unnest(p.subjects) INTERSECT SELECT unnest(${subjectsExpr}))) AS subject_overlap,
           CASE
             WHEN ${theme} = '' THEN 0
-            WHEN ${normPhotoTheme} = ${theme} THEN 10
-            WHEN ${normPhotoTheme} = ANY(${themeExactExpr}) THEN 10
-            WHEN ${normPhotoTheme} = ANY(${themeAdjacentExpr}) THEN 6
+            WHEN ${normPhotoTheme} = ${theme} THEN ${pts.themeExact}
+            WHEN ${normPhotoTheme} = ANY(${themeExactExpr}) THEN ${pts.themeExact}
+            WHEN ${normPhotoTheme} = ANY(${themeAdjacentExpr}) THEN ${pts.themeAdjacent}
             WHEN ${theme} ILIKE '%' || ${normPhotoTheme} || '%'
-              OR ${normPhotoTheme} ILIKE '%' || ${theme} || '%' THEN 7
+              OR ${normPhotoTheme} ILIKE '%' || ${theme} || '%' THEN ${pts.themeContains}
             ELSE 0
           END AS theme_score,
           CASE
             WHEN ${emotion} = '' THEN 0
-            WHEN lower(trim(coalesce(p.emotion, ''))) = ${emotion} THEN 8
+            WHEN lower(trim(coalesce(p.emotion, ''))) = ${emotion} THEN ${pts.emotionExact}
+            WHEN cardinality(${relatedEmotionsExpr}) > 0
+              AND lower(trim(coalesce(p.emotion, ''))) = ANY(${relatedEmotionsExpr})
+            THEN ${pts.emotionRelated}
             ELSE 0
           END AS emotion_score,
           CASE
@@ -986,11 +1030,11 @@ router.get("/photos/candidates", async (req, res) => {
             ) * 2
             + CASE
                 WHEN ${theme} = '' THEN 0
-                WHEN ${normPhotoTheme} = ${theme} THEN 10
-                WHEN ${normPhotoTheme} = ANY(${themeExactExpr}) THEN 10
-                WHEN ${normPhotoTheme} = ANY(${themeAdjacentExpr}) THEN 6
+                WHEN ${normPhotoTheme} = ${theme} THEN ${pts.themeExact}
+                WHEN ${normPhotoTheme} = ANY(${themeExactExpr}) THEN ${pts.themeExact}
+                WHEN ${normPhotoTheme} = ANY(${themeAdjacentExpr}) THEN ${pts.themeAdjacent}
                 WHEN ${theme} ILIKE '%' || ${normPhotoTheme} || '%'
-                  OR ${normPhotoTheme} ILIKE '%' || ${theme} || '%' THEN 7
+                  OR ${normPhotoTheme} ILIKE '%' || ${theme} || '%' THEN ${pts.themeContains}
                 ELSE 0
               END
             -- Shape overlap → 0..10 pts. In subject-matter mode
@@ -1012,12 +1056,29 @@ router.get("/photos/candidates", async (req, res) => {
               END
             + CASE
                 WHEN ${emotion} = '' THEN 0
-                WHEN lower(trim(coalesce(p.emotion, ''))) = ${emotion} THEN 8
+                WHEN lower(trim(coalesce(p.emotion, ''))) = ${emotion} THEN ${pts.emotionExact}
+                WHEN cardinality(${relatedEmotionsExpr}) > 0
+                  AND lower(trim(coalesce(p.emotion, ''))) = ANY(${relatedEmotionsExpr})
+                THEN ${pts.emotionRelated}
                 ELSE 0
               END
             + CASE
                 WHEN ${musicGenre} = '' THEN 0
                 WHEN p.music_genre = ${musicGenre} THEN 5
+                ELSE 0
+              END
+            -- Same-day topic boost (only when sameDayTopic slider ≠ default).
+            + CASE
+                WHEN ${pts.sameDayTopic} = 0 THEN 0
+                WHEN ${theme} = '' THEN 0
+                WHEN ${voterAtExpr} IS NULL THEN 0
+                WHEN (
+                  ${normPhotoTheme} = ${theme}
+                  OR ${normPhotoTheme} = ANY(${themeExactExpr})
+                )
+                  AND date_trunc('day', coalesce(p.captured_at, p.created_at) AT TIME ZONE 'UTC')
+                    = date_trunc('day', ${voterAtExpr} AT TIME ZONE 'UTC')
+                THEN ${pts.sameDayTopic}
                 ELSE 0
               END
             -- Off-topic rows (wrong daily theme, no subject overlap) sink so
