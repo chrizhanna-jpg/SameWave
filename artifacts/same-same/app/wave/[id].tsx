@@ -51,7 +51,11 @@ import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { waveSplashCountryPair } from "@/core/waveSplashCountry";
 import { flagFor } from "@/data/countries";
-import { NATIVE_DRIVER, useReducedMotion } from "@/device/motion";
+import {
+  shouldDeferWaveCeremony,
+  startAnimatedWithSettle,
+} from "@/core/animationSettle";
+import { NATIVE_DRIVER, useMotionPreference } from "@/device/motion";
 import {
   playClip,
   playWaveSwoosh,
@@ -137,7 +141,8 @@ export default function WaveScreen() {
     }
     return null;
   }, [waves, id]);
-  const reduced = useReducedMotion();
+  const motionPref = useMotionPreference();
+  const reduced = motionPref.reduced;
   // Persist across push-tap + auto-reveal so the ceremony never double-plays.
   const wantsPulse =
     !shotWaveSplash && reveal === "1" && Boolean(id) && shouldRevealWave(id ?? "");
@@ -314,13 +319,18 @@ export default function WaveScreen() {
 
   const hideChrome = () => {
     if (chromeTimer.current) clearTimeout(chromeTimer.current);
-    Animated.timing(chromeOpacity, {
-      toValue: 0,
-      duration: motion.slow,
-      useNativeDriver: NATIVE_DRIVER,
-    }).start(({ finished }) => {
-      if (finished) setChrome(false);
-    });
+    // Settle chrome off even when reduce-motion / Remove animations stops the run.
+    startAnimatedWithSettle(
+      Animated.timing(chromeOpacity, {
+        toValue: 0,
+        duration: reduced ? motion.reducedFade : motion.slow,
+        useNativeDriver: NATIVE_DRIVER,
+      }),
+      () => {
+        chromeOpacity.setValue(0);
+        setChrome(false);
+      },
+    );
   };
 
   const finish = () => {
@@ -365,6 +375,8 @@ export default function WaveScreen() {
   // plays later with the wordmark — not here (avoids double swoosh).
   useEffect(() => {
     if (!wave || phase !== "pulse") return;
+    // Wait for Accessibility — unknown must not start full pulse then cancel.
+    if (shouldDeferWaveCeremony({ motionReady: motionPref.ready })) return;
     markWaveRevealed(wave.id);
     if (reduced) {
       setPhase("build");
@@ -374,12 +386,23 @@ export default function WaveScreen() {
     return () => {
       clearTimeout(done);
     };
-  }, [wave, phase, reduced, markWaveRevealed]);
+  }, [wave, phase, reduced, motionPref.ready, markWaveRevealed]);
 
   const ceremonyReady = phase !== "pulse";
 
   useEffect(() => {
     if (!wave || !ceremonyReady) return;
+    if (shouldDeferWaveCeremony({ motionReady: motionPref.ready })) return;
+
+    // Reduce-motion (incl. late Accessibility answer / reopen): clear blur now.
+    // Must run even when ceremonyFor already marked this id — otherwise a flip
+    // from reduced=false→true cancels timers and leaves phase on build/splash.
+    if (reduced) {
+      ceremonyFor.current = wave.id;
+      finish();
+      return;
+    }
+
     if (ceremonyFor.current === wave.id) return;
     ceremonyFor.current = wave.id;
     fade.setValue(0);
@@ -534,15 +557,19 @@ export default function WaveScreen() {
     };
     // Ceremony runs once for this Wave after any pulse phase.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wave?.id, ceremonyReady, reduced]);
+  }, [wave?.id, ceremonyReady, motionPref.ready, reduced]);
 
   useEffect(() => {
-    Animated.timing(panel, {
+    const anim = Animated.timing(panel, {
       toValue: details ? 1 : 0,
-      duration: motion.standard,
+      duration: reduced ? motion.reducedFade : motion.standard,
       useNativeDriver: NATIVE_DRIVER,
-    }).start();
-  }, [details, panel]);
+    });
+    // Snap end value if Remove animations interrupts the panel slide.
+    startAnimatedWithSettle(anim, () => {
+      panel.setValue(details ? 1 : 0);
+    });
+  }, [details, panel, reduced]);
 
   const pan = useRef(
     PanResponder.create({
