@@ -2,7 +2,7 @@ import React, { useCallback } from "react";
 
 import { TypeAheadPicker } from "@/components/TypeAheadPicker";
 import type { ScreenScroll } from "@/components/Screen";
-import { emotionFor, filterEmotions } from "@/data/emotions";
+import { emotionDisplayLabel, emotionFor, filterEmotions } from "@/data/emotions";
 
 interface Props {
   value: string | null;
@@ -36,7 +36,7 @@ export function EmotionPicker({
   return (
     <TypeAheadPicker
       value={value}
-      selectedLabel={selected?.label ?? null}
+      selectedLabel={selected?.label ?? emotionDisplayLabel(value)}
       onChange={onChange}
       filter={filter}
       placeholder="Type how it feels…"
