@@ -18,6 +18,10 @@ import { LaunchSplash } from "@/components/LaunchSplash";
 import { Waiting } from "@/components/Waiting";
 import { bootFeatures } from "@/core/features";
 import {
+  fetchPresetCatalog,
+  hydratePresetCatalogFromCache,
+} from "@/core/presetCatalogClient";
+import {
   launchSplashLimitRemainingMs,
   launchSplashMinRemainingMs,
   markLaunchSplashUiConsumed,
@@ -268,6 +272,8 @@ export default function RootLayout() {
     prepareEffects();
     // Remote flags (e.g. FEATURE_RECORD_SOUND) — fail closed if the endpoint is missing.
     void bootFeatures();
+    // Extra Topics/Feelings — cache first, then network (built-ins always kept).
+    void hydratePresetCatalogFromCache().then(() => fetchPresetCatalog());
     // Splash already finished this JS session — skip timers and overlay.
     if (peekLaunchSplashUiConsumed()) {
       setFontWaitOver(true);

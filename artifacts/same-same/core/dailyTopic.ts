@@ -6,6 +6,7 @@
 import {
   HOUSE_GARDEN_TOPIC_IDS,
   TOPICS,
+  allOfficialTopics,
   topicFor,
   type Topic,
 } from "../data/topics";
@@ -32,8 +33,8 @@ const SKIP_DAILY_IDS = new Set([
  */
 export const HOUSE_GARDEN_DAILY_IDS: readonly string[] = HOUSE_GARDEN_TOPIC_IDS;
 
-/** Topics that work as a calm daily prompt. */
-export function dailyTopicPool(topics: readonly Topic[] = TOPICS): Topic[] {
+/** Topics that work as a calm daily prompt (built-ins + catalog extras). */
+export function dailyTopicPool(topics: readonly Topic[] = allOfficialTopics()): Topic[] {
   const byId = new Map(topics.map((t) => [t.id, t]));
   const head: Topic[] = [];
   for (const id of HOUSE_GARDEN_DAILY_IDS) {
