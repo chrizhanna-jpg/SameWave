@@ -249,6 +249,10 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(match, /Matches back to form a Wave/);
   assert.match(match, /previewWaveIdForOffer/);
   assert.match(match, /withOptionalSampleOffers|useSamplePhotos:\s*samplesOn/);
+  // Accept must not collapse into capture empty Match (sticky + skip deck).
+  assert.match(match, /resolveStickyInboxOffer|isInboxDecisionRoute/);
+  assert.match(match, /shouldSkipMatchCandidateFetch/);
+  assert.match(match, /waveIdAfterInboxAccept/);
   // Step 5 ✕: next pending ripple, else close to Waves.
   assert.match(match, /withOptionalSampleOffers/);
   assert.match(match, /Step 5/);

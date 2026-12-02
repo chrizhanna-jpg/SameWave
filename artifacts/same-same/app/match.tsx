@@ -55,6 +55,13 @@ import {
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
 import type { Candidate } from "@/core/types";
+import {
+  isInboxDecisionRoute,
+  resolveStickyInboxOffer,
+  shouldSkipMatchCandidateFetch,
+  waveIdAfterInboxAccept,
+  type InboxOfferSnapshot,
+} from "@/core/inboxDecisionSession";
 import { resolveInboxTopPhoto } from "@/core/inboxTopPhoto";
 import { pinMineUriForRemember } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
@@ -144,11 +151,31 @@ export default function MatchScreen() {
   /** After upload or offer, Match close/empty returns to Ripple — never Home. */
   const preferRippleOverHome =
     postSendRippleOffered || postSendWaiting || sentThisSession || travelling !== null;
-  const inboxOffer = useMemo(
+  const liveInboxOffer = useMemo(
     () => (offerId ? findOfferIncludingPreview(offers, offerId) : null),
     [offerId, offers],
   );
-  const inboxDecision = Boolean(offerId && inboxOffer);
+  // Accept removes the offer from `offers` before Wave navigation finishes.
+  // Keep a sticky snapshot so Match stays in inbox mode (never empty deck).
+  const [inboxOfferSnapshot, setInboxOfferSnapshot] =
+    useState<InboxOfferSnapshot | null>(null);
+  useEffect(() => {
+    if (!offerId) {
+      setInboxOfferSnapshot(null);
+      return;
+    }
+    if (liveInboxOffer) setInboxOfferSnapshot(liveInboxOffer);
+  }, [offerId, liveInboxOffer]);
+  const inboxOffer = useMemo(
+    () =>
+      resolveStickyInboxOffer({
+        offerId,
+        live: liveInboxOffer,
+        snapshot: inboxOfferSnapshot,
+      }),
+    [offerId, liveInboxOffer, inboxOfferSnapshot],
+  );
+  const inboxDecision = isInboxDecisionRoute(offerId, inboxOffer);
   // null = still reading toggle; never fetch until known (avoids empty-deck race).
   const [useSamples, setUseSamples] = useState<boolean | null>(() => {
     if (!testPhotosBuildEnabled()) return false;
@@ -327,8 +354,16 @@ export default function MatchScreen() {
   }, [inboxOffer]);
 
   const loadDeck = useCallback(async () => {
-    // Inbox decision uses the pinned offer — skip candidate fetch.
-    if (inboxDecision) return;
+    // Make-a-wave / Offer-a-Wave route: never fetch the capture→Match deck —
+    // even after accept drops the offer (sticky session / finished).
+    if (
+      shouldSkipMatchCandidateFetch({
+        offerId,
+        finished: finishedRef.current,
+      })
+    ) {
+      return;
+    }
     if (!samplesReady || useSamples === null) return;
     if (!myPhotoId || !ripple) {
       setLoad("empty");
@@ -403,7 +438,7 @@ export default function MatchScreen() {
           : "Couldn't load photos to match. Please try again.",
       );
     }
-  }, [backend, countryCode, excludeBase, inboxDecision, myPhotoId, ownIds, ripple, samplesReady, useSamples]);
+  }, [backend, countryCode, excludeBase, offerId, myPhotoId, ownIds, ripple, samplesReady, useSamples]);
 
   useEffect(() => {
     void loadDeck();
@@ -566,15 +601,17 @@ export default function MatchScreen() {
 
     // Step 5 ✕: dismiss this pending ripple → next one, else close Match.
     if (inboxDecision && offerId) {
+      // Stay out of the capture deck while the offer row is removed.
+      finishedRef.current = true;
       try {
         await respondToOffer(offerId, "different");
       } catch {
+        finishedRef.current = false;
         setBusy(false);
         setProblem("Couldn't pass on that moment. Please try again.");
         return;
       }
       setBusy(false);
-      finishedRef.current = true;
       const remaining = withOptionalSampleOffers(offers, {
         useSampleData: useSamples === true,
       }).filter((offer) => {
@@ -586,6 +623,7 @@ export default function MatchScreen() {
       });
       const next = remaining[0];
       if (next) {
+        finishedRef.current = false;
         router.replace({
           pathname: "/match",
           params: {
@@ -625,11 +663,16 @@ export default function MatchScreen() {
     else void playRipple();
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
 
-    // Ripples received: Offer a Wave accepts → mutual Wave → Waves section.
+    // Ripples received: Offer a Wave accepts → Wave ceremony (never empty Match).
     if (inboxDecision && offerId) {
+      // Mark finished before the offer row disappears so loadDeck cannot paint
+      // the capture empty-state over this inbox session.
+      finishedRef.current = true;
+      const theirPhotoId = inboxOffer?.theirPhotoId ?? current.id;
       try {
         await respondToOffer(offerId, "same");
       } catch (error) {
+        finishedRef.current = false;
         setBusy(false);
         setProblem(
           errorKind(error) === "unreachable"
@@ -638,19 +681,20 @@ export default function MatchScreen() {
         );
         return;
       }
-      finishedRef.current = true;
       finishMatchLook(myPhotoId, seenRef.current);
-      let waveId: string | null = isPreviewOfferId(offerId)
+      const previewWaveId = isPreviewOfferId(offerId)
         ? previewWaveIdForOffer(offerId)
         : null;
-      if (!waveId) {
-        let formed = findWaveByPhotos(waves, myPhotoId, current.id);
+      // Optimistic accept uses offerId as Wave id; prefer that over waiting on
+      // sync so Match never sits on the empty deck after Offer a Wave.
+      let formed = findWaveByPhotos(waves, myPhotoId, theirPhotoId);
+      if (!previewWaveId) {
         try {
           await syncNow({ force: true });
           const fresh = await backend.listWaves();
-          formed = findWaveByPhotos(fresh, myPhotoId, current.id) ?? formed;
+          formed = findWaveByPhotos(fresh, myPhotoId, theirPhotoId) ?? formed;
         } catch {
-          // Offer already accepted; Waves tab will catch up on focus sync.
+          // Offer already accepted; optimistic Wave / Waves tab will catch up.
         }
         if (formed) {
           // Pin the mutual Wave before any later stale listWaves can drop it.
@@ -677,20 +721,22 @@ export default function MatchScreen() {
             theirs: {
               ...formed.theirs,
               uri:
-                current.id && formed.theirs.photoId === current.id && current.uri
+                theirPhotoId &&
+                formed.theirs.photoId === theirPhotoId &&
+                current.uri
                   ? current.uri
                   : formed.theirs.uri,
             },
           });
         }
-        waveId = formed?.id ?? null;
       }
+      const waveId = waveIdAfterInboxAccept({
+        offerId,
+        previewWaveId,
+        formedWaveId: formed?.id ?? null,
+      });
       setBusy(false);
-      if (waveId) {
-        router.replace({ pathname: "/wave/[id]", params: { id: waveId } });
-      } else {
-        router.replace("/(tabs)/waves");
-      }
+      router.replace({ pathname: "/wave/[id]", params: { id: waveId } });
       return;
     }
 
@@ -733,7 +779,7 @@ export default function MatchScreen() {
         const fresh = await backend.listWaves();
         formed = findWaveByPhotos(fresh, myPhotoId, current.id) ?? formed;
       } catch {
-        // Waves list may still catch up via WaveArrivalHost.
+        // Waves list catches up on the next sync / Waves tab focus.
       }
       if (formed) {
         const pinnedMine = pinMineUriForRemember(
