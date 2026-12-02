@@ -1150,6 +1150,7 @@ router.get("/photos/candidates", async (req, res) => {
       photoCount: withPreviews.length,
       emotion: emotion || null,
       topic: theme || null,
+      viewerUserId: user.id,
     });
 
     res.json({ photos: withPreviews });

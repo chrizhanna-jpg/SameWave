@@ -29,6 +29,24 @@ export async function ensureMatchingSchema(): Promise<void> {
         updated_at timestamptz NOT NULL DEFAULT now()
       )
     `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS match_presentation_by_user (
+        day date NOT NULL,
+        viewer_user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        photos_sent bigint NOT NULL DEFAULT 0,
+        requests bigint NOT NULL DEFAULT 0,
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (day, viewer_user_id)
+      )
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS match_presentation_by_user_day_idx
+        ON match_presentation_by_user (day)
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS match_presentation_by_user_viewer_idx
+        ON match_presentation_by_user (viewer_user_id)
+    `);
     ensured = true;
     logger.info("matching settings and presentation schema ensured");
   } catch (err) {
