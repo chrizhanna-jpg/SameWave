@@ -21,6 +21,7 @@
  * Approved by Chris — edit this file only when intentionally changing the list.
  */
 
+import { humanizePresetId } from "../core/presetLabel";
 import { closestPresets } from "./typeahead";
 
 export interface Emotion {
@@ -258,9 +259,60 @@ export const SUGGESTION_LIMIT = 6;
 
 export const EMOTION_IDS: readonly string[] = EMOTIONS.map((e) => e.id);
 
+const BUILTIN_BY_ID = new Map(EMOTIONS.map((e) => [e.id, e] as const));
+
+/** Server extras from GET /api/config/catalog — never replace built-ins. */
+let serverExtras: Emotion[] = [];
+
+export function applyExtraEmotions(list: readonly unknown[]): void {
+  const next: Emotion[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const id = typeof row.id === "string" ? row.id.trim().toLowerCase() : "";
+    if (!/^[a-z][a-z0-9]{1,63}$/.test(id) || BUILTIN_BY_ID.has(id) || seen.has(id)) {
+      continue;
+    }
+    const label = typeof row.label === "string" ? row.label.trim() : "";
+    if (!label) continue;
+    const description =
+      typeof row.description === "string" ? row.description.trim() : "";
+    const aliases = Array.isArray(row.aliases)
+      ? row.aliases
+          .filter((a): a is string => typeof a === "string")
+          .map((a) => a.trim())
+          .filter(Boolean)
+      : [];
+    const related = Array.isArray(row.related)
+      ? row.related
+          .filter((a): a is string => typeof a === "string")
+          .map((a) => a.trim().toLowerCase())
+          .filter(Boolean)
+      : [];
+    seen.add(id);
+    next.push({ id, label, description, aliases, related });
+  }
+  serverExtras = next;
+}
+
+export function resetExtraEmotionsForTests(): void {
+  serverExtras = [];
+}
+
+export function allEmotions(): readonly Emotion[] {
+  return serverExtras.length === 0 ? EMOTIONS : [...EMOTIONS, ...serverExtras];
+}
+
 export function emotionFor(id: string | null | undefined): Emotion | null {
   if (!id) return null;
-  return EMOTIONS.find((e) => e.id === id) ?? null;
+  return BUILTIN_BY_ID.get(id) ?? serverExtras.find((e) => e.id === id) ?? null;
+}
+
+/** Label for UI — known entry, else title-cased id (older-client friendly). */
+export function emotionDisplayLabel(id: string | null | undefined): string | null {
+  if (!id) return null;
+  return emotionFor(id)?.label ?? humanizePresetId(id);
 }
 
 /** Default related-feeling strength; overridable via matching config. */
@@ -293,8 +345,9 @@ export function filterEmotions(query: string, limit = SUGGESTION_LIMIT): Emotion
   const q = query.trim().toLowerCase();
   if (!q) return [];
 
-  const labelById = new Map(EMOTIONS.map((e) => [e.id, e.label.toLowerCase()] as const));
-  const scored = EMOTIONS.map((emotion) => {
+  const pool = allEmotions();
+  const labelById = new Map(pool.map((e) => [e.id, e.label.toLowerCase()] as const));
+  const scored = pool.map((emotion) => {
     const label = emotion.label.toLowerCase();
     const id = emotion.id.toLowerCase();
     const description = emotion.description.toLowerCase();
@@ -321,7 +374,7 @@ export function filterEmotions(query: string, limit = SUGGESTION_LIMIT): Emotion
   scored.sort((a, b) => b.score - a.score || a.emotion.label.localeCompare(b.emotion.label));
   if (scored.length > 0) return scored.slice(0, limit).map((row) => row.emotion);
   return closestPresets(
-    EMOTIONS,
+    pool,
     q,
     (emotion) => [
       emotion.label,

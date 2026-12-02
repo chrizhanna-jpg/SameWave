@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Frost } from "@/components/Frost";
 import { Txt } from "@/components/Txt";
-import { topicFor } from "@/data/topics";
+import { topicDisplayLabel } from "@/data/topics";
 import {
   getDraft,
   isTodaysTopicFlow,
@@ -28,7 +28,7 @@ export function TodaysTopicHeading({ insetTop = false, overDark = false, style }
   const insets = useSafeAreaInsets();
   const draft = useSyncExternalStore(subscribeDraft, getDraft, getDraft);
   if (!isTodaysTopicFlow()) return null;
-  const label = topicFor(draft.topic)?.label ?? "Today's topic";
+  const label = topicDisplayLabel(draft.topic) ?? "Today's topic";
   const a11y = `Today's topic: ${label}`;
 
   return (
