@@ -82,7 +82,12 @@ export function WaveKinshipCelebration({ active, reduced, kinship }: Props) {
 
     const all = Animated.parallel([reveal, ...drifts]);
     all.start();
-    return () => all.stop();
+    return () => {
+      all.stop();
+      // Interrupted runs (reduce-motion flip / unmount) must leave readable copy.
+      copy.setValue(1);
+      scale.setValue(1);
+    };
   }, [active, reduced, burst, particleCount, kinship.intensity, copy, scale, particleVals]);
 
   if (!active) return null;

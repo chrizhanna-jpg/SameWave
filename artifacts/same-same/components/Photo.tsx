@@ -5,6 +5,7 @@ import { Platform, StyleSheet, View, type ImageStyle, type StyleProp } from "rea
 import { Txt } from "@/components/Txt";
 import { PHOTO_BLUR_IN_MS, PHOTO_BLUR_IN_RADIUS, blurInRadiusAt } from "@/core/photoBlurIn";
 import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
+import { useMotionPreference } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
 import { colors } from "@/theme";
 
@@ -122,6 +123,7 @@ export function Photo({
   onSoftReadyRef.current = onSoftReady;
   const holdMs = Math.max(0, blurInHoldMs);
   const holding = blurIn || holdUntilLoad;
+  const motionPref = useMotionPreference();
   // Reset reveal in the same render as a source identity change so expo-image
   // cannot paint the previous bitmap for one frame at opacity 1.
   const identityRef = useRef(sourceIdentity);
@@ -155,6 +157,14 @@ export function Photo({
       setRevealed(true);
     }
   }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn, holdUntilLoad, blurInHoldMs, holding]);
+
+  // Reduce-motion: skip the soft hold — snap sharp once Accessibility answers.
+  useEffect(() => {
+    if (!blurIn || !motionPref.ready || !motionPref.reduced) return;
+    setRevealed(true);
+    setBlurElapsed(holdMs);
+    sharpenArmed.current = true;
+  }, [blurIn, motionPref.ready, motionPref.reduced, holdMs]);
 
   // Match Pass soft-reveals with a short holdMs, then settles the same uri onto
   // the default PHOTO_BLUR_IN_MS. Without this, blurElapsed stays at the short
