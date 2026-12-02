@@ -139,6 +139,7 @@ export default function WavesScreen() {
     syncNow,
     newWaves,
     considerPushPrompt,
+    markWaveSeen,
   } = useAppState();
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
@@ -181,6 +182,18 @@ export default function WavesScreen() {
       if (!hasPending && !hasNewWave) return;
       void considerPushPrompt("waves");
     }, [offers, waves, newWaves, considerPushPrompt]),
+  );
+
+  // Tab dot clears once Waves caught tiles are on screen (seenWaveIds persists).
+  useFocusEffect(
+    useCallback(() => {
+      if (newWaves.length === 0) return;
+      const ids = newWaves.map((w) => w.id);
+      const timer = setTimeout(() => {
+        for (const id of ids) markWaveSeen(id);
+      }, 350);
+      return () => clearTimeout(timer);
+    }, [newWaves, markWaveSeen]),
   );
 
   const pendingOffers = useMemo(() => {

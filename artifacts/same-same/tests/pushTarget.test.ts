@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { targetFromNotificationData } from "../core/pushTarget";
 
-test("mutual Wave payload with waveId routes to that Wave with reveal", () => {
+test("mutual Wave payload still parses waveId (app routes tap to Waves tab)", () => {
   const target = targetFromNotificationData({
     waveId: "wave-123",
     echoId: "wave-123",

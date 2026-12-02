@@ -17,6 +17,10 @@ import {
   subscribeSamplePhotosToggle,
   testPhotosBuildEnabled,
 } from "@/core/testPhotos";
+import {
+  wavesTabBadgeCount,
+  wavesTabBadgeLabel,
+} from "@/core/wavesTabBadge";
 import { useAppState } from "@/state/AppState";
 import { useReportTabBarHeight } from "@/state/TabBarHeight";
 import { colors, layout, space } from "@/theme";
@@ -41,7 +45,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const reportHeight = useReportTabBarHeight();
   const { width } = useWindowDimensions();
-  const { offers } = useAppState();
+  const { offers, newWaves } = useAppState();
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
@@ -55,8 +59,12 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
     return subscribeSamplePhotosToggle(setUseSampleData);
   }, []);
 
-  // Badge = actionable they-waved count (Make a wave, or Waves caught when moved).
-  const badgeCount = withOptionalSampleOffers(offers, { useSampleData }).length;
+  // One badge: pending Ripples + unseen caught Waves. Hide at 0; cap at 99+.
+  const badgeCount = wavesTabBadgeCount(
+    withOptionalSampleOffers(offers, { useSampleData }).length,
+    newWaves.length,
+  );
+  const badgeLabel = wavesTabBadgeLabel(badgeCount);
 
   const onBarLayout = (event: LayoutChangeEvent) => {
     reportHeight(event.nativeEvent.layout.height);
@@ -77,7 +85,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
           {state.routes.map((route, index) => {
             const focused = state.index === index;
             const title = descriptors[route.key]?.options.title ?? route.name;
-            const showBadge = route.name === "waves" && badgeCount > 0;
+            const showBadge = route.name === "waves" && badgeLabel.length > 0;
             return (
               <Pressable
                 key={route.key}
@@ -113,7 +121,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
                         style={styles.badgeText}
                         maxFontSizeMultiplier={1}
                       >
-                        {badgeCount > 9 ? "9+" : String(badgeCount)}
+                        {badgeLabel}
                       </Txt>
                     </View>
                   ) : null}
@@ -180,7 +188,7 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: colors.waterMid,
+    backgroundColor: colors.brandBlue,
     alignItems: "center",
     justifyContent: "center",
   },

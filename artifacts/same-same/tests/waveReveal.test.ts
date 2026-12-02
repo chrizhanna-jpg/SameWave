@@ -48,13 +48,13 @@ test("unrevealedWaves skips pre-baseline Waves (same as unseen)", () => {
   assert.deepEqual(unrevealedWaves(waves, [], BASELINE).map((w) => w.id), ["new"]);
 });
 
-test("once revealed, push-tap and auto-reveal both skip the same Wave", () => {
-  // Shared store: first path marks revealed; second path must not re-queue.
+test("once revealed, a second open with reveal=1 skips the same Wave", () => {
+  // Shared store: first open marks revealed; second must not re-queue.
   let revealed: string[] = [];
   const id = "wave-1";
   assert.equal(shouldRevealWave(id, revealed), true);
-  revealed = withRevealedWaveId(revealed, id); // auto-reveal claims it
-  assert.equal(shouldRevealWave(id, revealed), false); // push-tap must not replay
+  revealed = withRevealedWaveId(revealed, id);
+  assert.equal(shouldRevealWave(id, revealed), false);
   revealed = withRevealedWaveId(revealed, id); // idempotent
   assert.deepEqual(revealed, ["wave-1"]);
   assert.equal(
