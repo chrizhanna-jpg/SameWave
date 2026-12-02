@@ -17,7 +17,11 @@ import moderationPageRouter, {
   sendModerationPage,
 } from "./routes/moderationPage";
 import { resolveAndroidLatest, getAndroidLatestDebugInfo } from "./androidLatest";
-import { resolveMatchingConfig } from "./lib/matchingConfig";
+import {
+  DEFAULT_MATCHING_CONFIG,
+  getMatchingConfig,
+  matchingConfigPublicBody,
+} from "./lib/matchingConfig";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -82,11 +86,19 @@ app.get("/api/public/app-config", (_req, res) => {
   });
 });
 
-// Match ranking weights + showAll — public, read-only, env-tunable.
-// App tolerates 404 until this is deployed (falls back to built-in defaults).
-app.get("/api/config/matching", (_req, res) => {
-  res.set("Cache-Control", "public, max-age=30");
-  res.json(resolveMatchingConfig());
+// Match ranking weights + showAll — public, read-only.
+// Resolve: DB settings → env → defaults. Cache-Control 30s; server cache ~20s.
+// Build 57 expects exactly { showAll, weights }.
+app.get("/api/config/matching", async (_req, res) => {
+  try {
+    const resolved = await getMatchingConfig();
+    res.set("Cache-Control", "public, max-age=30");
+    res.json(matchingConfigPublicBody(resolved));
+  } catch (err) {
+    logger.warn({ err }, "matching config resolve failed; serving defaults");
+    res.set("Cache-Control", "public, max-age=30");
+    res.json(matchingConfigPublicBody(DEFAULT_MATCHING_CONFIG));
+  }
 });
 
 // DB + secret/key presence booleans — helps diagnose Atlas (SQL); no secrets in JSON.

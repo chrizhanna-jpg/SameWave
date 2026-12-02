@@ -5,6 +5,7 @@ import { startPhotoRetentionCleanup } from "./lib/photoRetentionCleanup";
 import { getPhotoRetentionDays } from "./lib/photoRetention";
 import { getAndroidLatestDebugInfo } from "./androidLatest";
 import { ensureDeckPreviewSchema } from "./lib/ensureDeckPreviewSchema";
+import { ensureMatchingSchema } from "./lib/ensureMatchingSchema";
 import { isR2Enabled, r2ConfigWarning } from "./lib/r2PhotoStore";
 
 const rawPort = process.env["PORT"];
@@ -27,6 +28,7 @@ const listenHost = process.env["LISTEN_HOST"]?.trim() || "0.0.0.0";
 void (async () => {
   try {
     await ensureDeckPreviewSchema();
+    await ensureMatchingSchema();
     const r2Warning = r2ConfigWarning();
     if (r2Warning) logger.warn(r2Warning);
   } catch (err) {

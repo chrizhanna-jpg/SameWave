@@ -6,3 +6,5 @@ export * from "./reports";
 export * from "./echoes";
 export * from "./pushTokens";
 export * from "./themeCatalog";
+export * from "./matchingSettings";
+export * from "./matchPresentationDaily";

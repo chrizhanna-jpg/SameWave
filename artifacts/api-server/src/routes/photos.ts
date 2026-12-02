@@ -19,6 +19,7 @@ import {
 import { recordEchoOffer, revokeEchoForUnvote } from "./echoes";
 import { normalizeEmotion } from "../lib/allowedEmotions";
 import { normalizeMusicGenre } from "../lib/allowedMusicGenres";
+import { recordMatchPresentationFireAndForget } from "../lib/matchPresentation";
 import { sendPhotoReportAlert } from "../lib/moderationEmail";
 import {
   BANNED_PHOTO_PREFIX_MD5,
@@ -1141,6 +1142,14 @@ router.get("/photos/candidates", async (req, res) => {
     const withPreviews = photos.map((p) => {
       const preview = previewMap.get(p.id);
       return preview ? { ...p, previewUri: preview.previewUri } : p;
+    });
+
+    // Compact aggregate: photos delivered to Match clients (not views).
+    // Never awaits — must not slow or fail this response.
+    recordMatchPresentationFireAndForget({
+      photoCount: withPreviews.length,
+      emotion: emotion || null,
+      topic: theme || null,
     });
 
     res.json({ photos: withPreviews });

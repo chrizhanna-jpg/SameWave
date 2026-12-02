@@ -78,6 +78,17 @@ const PAGE = `<!doctype html>
     .panel.new-posts { border-color: #1d4f8c44; }
     .filter-row button.active { background: var(--ink); color: #fff; }
     tr.fresh td { background: #eef5ff; }
+    .field { margin-bottom: 14px; }
+    .field .val { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; color: var(--ink); margin-left: 8px; }
+    input[type="range"] { width: calc(100% - 64px); vertical-align: middle; margin-bottom: 0; }
+    input[type="number"].weight { width: 88px; display: inline-block; margin: 0 0 0 8px; padding: 8px 10px; }
+    .toggle-row { display: flex; align-items: center; gap: 10px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; }
+    .toggle-row input { width: auto; margin: 0; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 700px) { .stat-grid { grid-template-columns: 1fr; } }
+    .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-family: ui-sans-serif, system-ui, sans-serif; }
+    .stat .n { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    .stat .l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-top: 4px; }
   </style>
 </head>
 <body>
@@ -106,6 +117,51 @@ const PAGE = `<!doctype html>
           <button id="refresh" class="soft" type="button">Refresh now</button>
           <button id="logout" class="danger" type="button">Sign out</button>
         </div>
+      </div>
+
+      <div class="grid">
+        <section class="panel">
+          <h2>Match ranking</h2>
+          <p class="sub">Live for build 57 via <span class="mono">GET /api/config/matching</span>. Changes apply within about a minute (30s client cache + short server cache). Source: <span id="matchSource" class="mono">—</span></p>
+          <div class="toggle-row field">
+            <input id="matchShowAll" type="checkbox" />
+            <label for="matchShowAll" style="margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)">Show all real candidates (neither feeling nor topic last)</label>
+          </div>
+          <div class="field">
+            <label for="wEmotion">Feeling weight <span id="wEmotionVal" class="val"></span></label>
+            <input id="wEmotion" type="range" min="0" max="200" step="1" />
+            <input id="wEmotionNum" class="weight" type="number" min="0" max="1000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wTopic">Topic weight <span id="wTopicVal" class="val"></span></label>
+            <input id="wTopic" type="range" min="0" max="200" step="1" />
+            <input id="wTopicNum" class="weight" type="number" min="0" max="1000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wSameDay">Same-day topic boost <span id="wSameDayVal" class="val"></span></label>
+            <input id="wSameDay" type="range" min="0" max="500" step="5" />
+            <input id="wSameDayNum" class="weight" type="number" min="0" max="5000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wRelated">Related-feeling factor <span id="wRelatedVal" class="val"></span></label>
+            <input id="wRelated" type="range" min="0" max="1" step="0.01" />
+            <input id="wRelatedNum" class="weight" type="number" min="0" max="1" step="0.01" />
+          </div>
+          <div class="row">
+            <button id="matchSave" type="button">Save matching</button>
+            <button id="matchReset" class="soft" type="button">Reset to defaults</button>
+            <span id="matchStatus" class="status"></span>
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Match photos sent</h2>
+          <p class="sub" id="presentNote">Photos returned in Match candidate API responses — not confirmed views.</p>
+          <div class="stat-grid" id="presentStats">
+            <div class="stat"><div class="n" id="pToday">—</div><div class="l">Today · photos / requests</div></div>
+            <div class="stat"><div class="n" id="pWeek">—</div><div class="l">Last 7 days · photos / requests</div></div>
+            <div class="stat"><div class="n" id="pTotal">—</div><div class="l">Total · avg photos / request</div></div>
+          </div>
+        </section>
       </div>
 
       <section class="panel new-posts">
@@ -164,9 +220,104 @@ const PAGE = `<!doctype html>
     let me = null;
     let postFilter = "new";
     let latestPosts = [];
+    let matchDefaults = { showAll: true, weights: { emotion: 70, topic: 45, sameDayTopic: 220, relatedEmotionFactor: 0.45 } };
 
     function esc(s) {
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function bindWeight(rangeId, numId, valId) {
+      const range = document.getElementById(rangeId);
+      const num = document.getElementById(numId);
+      const val = document.getElementById(valId);
+      const sync = (from) => {
+        const v = from === "num" ? num.value : range.value;
+        range.value = v;
+        num.value = v;
+        val.textContent = String(v);
+      };
+      range.addEventListener("input", () => sync("range"));
+      num.addEventListener("input", () => sync("num"));
+      sync("range");
+    }
+    bindWeight("wEmotion", "wEmotionNum", "wEmotionVal");
+    bindWeight("wTopic", "wTopicNum", "wTopicVal");
+    bindWeight("wSameDay", "wSameDayNum", "wSameDayVal");
+    bindWeight("wRelated", "wRelatedNum", "wRelatedVal");
+
+    function fillMatching(cfg) {
+      if (!cfg) return;
+      document.getElementById("matchShowAll").checked = !!cfg.showAll;
+      const w = cfg.weights || {};
+      const setPair = (rangeId, numId, valId, v) => {
+        const range = document.getElementById(rangeId);
+        const num = document.getElementById(numId);
+        const val = document.getElementById(valId);
+        range.value = v;
+        num.value = v;
+        val.textContent = String(v);
+      };
+      setPair("wEmotion", "wEmotionNum", "wEmotionVal", w.emotion ?? 70);
+      setPair("wTopic", "wTopicNum", "wTopicVal", w.topic ?? 45);
+      setPair("wSameDay", "wSameDayNum", "wSameDayVal", w.sameDayTopic ?? 220);
+      setPair("wRelated", "wRelatedNum", "wRelatedVal", w.relatedEmotionFactor ?? 0.45);
+      document.getElementById("matchSource").textContent = (cfg.source || "—") + (cfg.updatedAt ? (" · " + when(cfg.updatedAt)) : "");
+    }
+
+    function readMatchingForm() {
+      return {
+        showAll: document.getElementById("matchShowAll").checked,
+        weights: {
+          emotion: Number(document.getElementById("wEmotionNum").value),
+          topic: Number(document.getElementById("wTopicNum").value),
+          sameDayTopic: Number(document.getElementById("wSameDayNum").value),
+          relatedEmotionFactor: Number(document.getElementById("wRelatedNum").value),
+        },
+      };
+    }
+
+    function renderPresentation(stats) {
+      if (!stats) return;
+      document.getElementById("presentNote").textContent = stats.note || "Photos sent to phones — not confirmed views.";
+      const t = stats.today || {};
+      const w = stats.last7Days || {};
+      const tot = stats.total || {};
+      const avg = (stats.averagePhotosPerRequest || {}).total;
+      document.getElementById("pToday").textContent = (t.photosSent ?? 0) + " / " + (t.requests ?? 0);
+      document.getElementById("pWeek").textContent = (w.photosSent ?? 0) + " / " + (w.requests ?? 0);
+      document.getElementById("pTotal").textContent = (tot.photosSent ?? 0) + " · avg " + (avg ?? 0);
+    }
+
+    async function saveMatching() {
+      const status = document.getElementById("matchStatus");
+      status.textContent = "Saving…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/matching", {
+          method: "PUT",
+          body: JSON.stringify(readMatchingForm()),
+        });
+        fillMatching(body);
+        status.textContent = "Saved.";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = e.message || "Save failed";
+        status.className = "status err";
+      }
+    }
+
+    async function resetMatching() {
+      const status = document.getElementById("matchStatus");
+      status.textContent = "Resetting…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/matching/reset", { method: "POST", body: "{}" });
+        fillMatching(body);
+        status.textContent = "Reset to " + (body.source || "defaults") + ".";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = e.message || "Reset failed";
+        status.className = "status err";
+      }
     }
     function when(iso) {
       if (!iso) return "—";
@@ -347,16 +498,21 @@ const PAGE = `<!doctype html>
     async function refresh() {
       liveStatus.textContent = "Refreshing…";
       liveStatus.className = "status";
-      const [activity, suggestions, audit] = await Promise.all([
+      const [activity, suggestions, audit, matching, presentation] = await Promise.all([
         api("/api/admin/activity"),
         api("/api/admin/topic-suggestions"),
         api("/api/moderation/audit"),
+        api("/api/admin/matching"),
+        api("/api/admin/match-presentation"),
       ]);
       latestPosts = activity.posts || [];
       renderNewPosts();
       renderUsers(activity.users || []);
       renderSuggestions(suggestions.suggestions || []);
       renderAudit(audit.entries || []);
+      if (matching && matching.defaults) matchDefaults = matching.defaults;
+      fillMatching(matching);
+      renderPresentation(presentation);
       liveStatus.textContent = "Updated " + when(activity.fetchedAt || new Date().toISOString()) + " · auto-refresh 8s";
       liveStatus.className = "status ok";
     }
@@ -368,6 +524,8 @@ const PAGE = `<!doctype html>
       liveStatus.textContent = e.message || "Refresh failed";
       liveStatus.className = "status err";
     }));
+    document.getElementById("matchSave").addEventListener("click", () => saveMatching());
+    document.getElementById("matchReset").addEventListener("click", () => resetMatching());
     document.getElementById("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
     document.querySelectorAll("[data-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
