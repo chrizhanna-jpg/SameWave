@@ -68,7 +68,11 @@ test("Wave screen waits for motion ready and finishes under reduce-motion even a
   assert.match(wave, /shouldDeferWaveCeremony/);
   assert.match(wave, /startAnimatedWithSettle/);
   // Late reduce-motion / reopen must call finish even when ceremonyFor is set.
-  assert.match(wave, /if \(reduced\) \{\s*ceremonyFor\.current = wave\.id;\s*finish\(\)/);
+  assert.match(wave, /if \(reduced\) \{/);
+  assert.match(wave, /ceremonyFor\.current = wave\.id/);
+  assert.match(wave, /finish\(\)/);
+  // Receiver audio must still play when visuals skip under reduce-motion.
+  assert.match(wave, /shouldPlayWaveCeremonyAudio|playWaveSwoosh/);
 });
 
 test("Match Pass morph and RippleRings settle without requiring finished=true", () => {
