@@ -142,5 +142,5 @@ test("Match fetches /api/config/matching with short timeout and defaults", () =>
   assert.match(match, /matching,/);
   const app = readFileSync(path.join(root, "../api-server/src/app.ts"), "utf8");
   assert.match(app, /\/api\/config\/matching/);
-  assert.match(app, /resolveMatchingConfig/);
+  assert.match(app, /getMatchingConfig|resolveMatchingConfig/);
 });

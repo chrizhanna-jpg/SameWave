@@ -3,6 +3,19 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { imageTelemetryTotals } from "./telemetry";
 import { rejectIfNotModerator } from "../lib/moderator";
+import {
+  DEFAULT_MATCHING_CONFIG,
+  getMatchingConfig,
+  matchingConfigPublicBody,
+  resetMatchingSettings,
+  saveMatchingSettings,
+  validateMatchingConfigInput,
+} from "../lib/matchingConfig";
+import { getMatchPresentationStats } from "../lib/matchPresentation";
+import {
+  moderatorUsernameFromRequest,
+  recordModerationAudit,
+} from "../lib/moderationAuth";
 
 const router: IRouter = Router();
 
@@ -257,6 +270,90 @@ router.get("/admin/topic-suggestions", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "admin topic suggestions failed");
     res.status(500).json({ error: "topic suggestions failed" });
+  }
+});
+
+// ---- GET /api/admin/matching ----------------------------------------------
+// Resolved Match ranking config (DB → env → defaults) for the dashboard.
+router.get("/admin/matching", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const resolved = await getMatchingConfig(process.env, { bypassCache: true });
+    res.set("Cache-Control", "private, no-store");
+    res.json({
+      ...matchingConfigPublicBody(resolved),
+      source: resolved.source,
+      updatedAt: resolved.updatedAt ?? null,
+      defaults: matchingConfigPublicBody(DEFAULT_MATCHING_CONFIG),
+    });
+  } catch (err) {
+    req.log.error({ err }, "admin matching get failed");
+    res.status(500).json({ error: "matching config failed" });
+  }
+});
+
+// ---- PUT /api/admin/matching ----------------------------------------------
+router.put("/admin/matching", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const parsed = validateMatchingConfigInput(req.body);
+  if (!parsed.ok) {
+    res.status(400).json({ error: parsed.error });
+    return;
+  }
+  try {
+    const saved = await saveMatchingSettings(parsed.config);
+    const who = moderatorUsernameFromRequest(req) || "moderator";
+    recordModerationAudit({
+      username: who,
+      action: "matching-save",
+      detail: `showAll=${saved.showAll}`,
+    });
+    res.set("Cache-Control", "private, no-store");
+    res.json({
+      ...matchingConfigPublicBody(saved),
+      source: saved.source,
+      updatedAt: saved.updatedAt ?? null,
+    });
+  } catch (err) {
+    req.log.error({ err }, "admin matching save failed");
+    res.status(500).json({ error: "matching save failed" });
+  }
+});
+
+// ---- POST /api/admin/matching/reset ---------------------------------------
+router.post("/admin/matching/reset", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const resolved = await resetMatchingSettings();
+    const who = moderatorUsernameFromRequest(req) || "moderator";
+    recordModerationAudit({
+      username: who,
+      action: "matching-reset",
+      detail: `source=${resolved.source}`,
+    });
+    res.set("Cache-Control", "private, no-store");
+    res.json({
+      ...matchingConfigPublicBody(resolved),
+      source: resolved.source,
+      updatedAt: resolved.updatedAt ?? null,
+    });
+  } catch (err) {
+    req.log.error({ err }, "admin matching reset failed");
+    res.status(500).json({ error: "matching reset failed" });
+  }
+});
+
+// ---- GET /api/admin/match-presentation ------------------------------------
+// Photos sent to phones via Match candidates API (not confirmed views).
+router.get("/admin/match-presentation", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const stats = await getMatchPresentationStats();
+    res.set("Cache-Control", "private, no-store");
+    res.json({ ...stats, fetchedAt: new Date().toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "admin match presentation failed");
+    res.status(500).json({ error: "match presentation failed" });
   }
 });
 
