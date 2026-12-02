@@ -5,33 +5,32 @@
  * with the person's chosen emotion and Topic so suggestions favour the same
  * feeling and the same Topic, without changing the API.
  *
- * Weights (out of 100):
+ * Default weights (out of 100 soft blend + same-day boost):
  *   same emotion + same Topic  → 100
  *   same emotion only          →  70
  *   same Topic only            →  45
- *   related emotion only       →  ~32 (0.45 × 70)
- *   related emotion + Topic    →  ~77 (0.45 × 70 + 45)
+ *   related emotion only       →  ~32 (relatedEmotionFactor × 70)
+ *   related emotion + Topic    →  ~77
  *   neither                    →   0
  *
- * Same Topic on the same UTC day (Daily topic path) adds a large client-side
- * boost so early testers find each other quickly. A true same-day queue on
- * the server would still help later; this PR stays client-only.
+ * Weights (and relatedEmotionFactor) can be overridden from
+ * GET /api/config/matching without an app update.
  *
  * Time/place match bonuses stay separate (see core/bonuses.ts).
  */
 import { isSameUtcDay } from "./dailyTopic";
 import { emotionAffinity } from "../data/emotions";
+import {
+  DEFAULT_MATCHING_WEIGHTS,
+  type MatchingWeights,
+} from "./matchingConfig";
 import { topicAffinity } from "../data/topics";
 
+/** @deprecated Prefer DEFAULT_MATCHING_WEIGHTS — kept for existing imports. */
 export const MATCH_WEIGHTS = {
-  emotion: 70,
-  topic: 45,
-  /**
-   * Extra rank when both Ripples share a Topic and were sent/created on the
-   * same UTC day — stronger than emotion+Topic alone so Daily topic peers
-   * rise to the top of a candidate page.
-   */
-  sameDayTopic: 220,
+  emotion: DEFAULT_MATCHING_WEIGHTS.emotion,
+  topic: DEFAULT_MATCHING_WEIGHTS.topic,
+  sameDayTopic: DEFAULT_MATCHING_WEIGHTS.sameDayTopic,
 } as const;
 
 export interface MatchAxes {
@@ -41,11 +40,27 @@ export interface MatchAxes {
   at?: string | null;
 }
 
-/** 0..100 blend of emotion and Topic affinity. */
-export function emotionTopicScore(mine: MatchAxes, theirs: MatchAxes): number {
-  const emotion = emotionAffinity(mine.emotion, theirs.emotion);
+function weightsOrDefault(weights?: Partial<MatchingWeights> | null): MatchingWeights {
+  if (!weights) return DEFAULT_MATCHING_WEIGHTS;
+  return {
+    emotion: weights.emotion ?? DEFAULT_MATCHING_WEIGHTS.emotion,
+    topic: weights.topic ?? DEFAULT_MATCHING_WEIGHTS.topic,
+    sameDayTopic: weights.sameDayTopic ?? DEFAULT_MATCHING_WEIGHTS.sameDayTopic,
+    relatedEmotionFactor:
+      weights.relatedEmotionFactor ?? DEFAULT_MATCHING_WEIGHTS.relatedEmotionFactor,
+  };
+}
+
+/** 0..softMax blend of emotion and Topic affinity. */
+export function emotionTopicScore(
+  mine: MatchAxes,
+  theirs: MatchAxes,
+  weights?: Partial<MatchingWeights> | null,
+): number {
+  const w = weightsOrDefault(weights);
+  const emotion = emotionAffinity(mine.emotion, theirs.emotion, w.relatedEmotionFactor);
   const topic = topicAffinity(mine.topic, theirs.topic);
-  return Math.round(emotion * MATCH_WEIGHTS.emotion + topic * MATCH_WEIGHTS.topic);
+  return Math.round(emotion * w.emotion + topic * w.topic);
 }
 
 /** True when both share a Topic and fall on the same UTC calendar day. */
@@ -62,9 +77,11 @@ export function combinedMatchScore(
   serverScore: number,
   mine: MatchAxes,
   theirs: MatchAxes,
+  weights?: Partial<MatchingWeights> | null,
 ): number {
-  const soft = emotionTopicScore(mine, theirs);
-  const daily = sameDayTopicMatch(mine, theirs) ? MATCH_WEIGHTS.sameDayTopic : 0;
-  // Server scores typically sit around 0..40; soft is 0..100.
+  const w = weightsOrDefault(weights);
+  const soft = emotionTopicScore(mine, theirs, w);
+  const daily = sameDayTopicMatch(mine, theirs) ? w.sameDayTopic : 0;
+  // Server scores typically sit around 0..40; soft is 0..100 with defaults.
   return serverScore * 1.2 + soft + daily;
 }

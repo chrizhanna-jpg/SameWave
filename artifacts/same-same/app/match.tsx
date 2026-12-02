@@ -35,6 +35,7 @@ import {
 } from "@/core/matchPassTransition";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
+import { fetchMatchingConfig } from "@/core/matchingConfigClient";
 import {
   asBundledImageSource,
   bundledSamplePhotoSource,
@@ -343,6 +344,7 @@ export default function MatchScreen() {
       const musicGenre = ripple.vibe ?? null;
       const rawTopic = ripple.topic ?? ripple.theme ?? null;
       const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
+      const matching = await fetchMatchingConfig();
       const looked: string[] = [];
       let ranked: Candidate[] = [];
       for (let page = 0; page < MATCH.maxPages && ranked.length === 0; page++) {
@@ -360,6 +362,7 @@ export default function MatchScreen() {
           excludeIds: [...excludeBase, ...seenRef.current],
           ownPhotoIds: ownIds,
           countryCode,
+          matching,
         });
         if (pageRows.length < MATCH.pageSize) break;
         looked.push(...pageRows.map((c) => c.id));
@@ -494,6 +497,7 @@ export default function MatchScreen() {
           const musicGenre = ripple?.vibe ?? null;
           const rawTopic = ripple?.topic ?? ripple?.theme ?? null;
           const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
+          const matching = await fetchMatchingConfig();
           const FIND_MS = 2500;
           const pageRows = await Promise.race([
             backend.findCandidates({
@@ -514,6 +518,7 @@ export default function MatchScreen() {
             excludeIds: [...excludeBase, ...seenRef.current],
             ownPhotoIds: ownIds,
             countryCode,
+            matching,
           });
           const more = withOptionalTestPhotos(ranked, {
             useSamplePhotos: samplesOn,

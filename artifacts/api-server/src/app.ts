@@ -17,6 +17,7 @@ import moderationPageRouter, {
   sendModerationPage,
 } from "./routes/moderationPage";
 import { resolveAndroidLatest, getAndroidLatestDebugInfo } from "./androidLatest";
+import { resolveMatchingConfig } from "./lib/matchingConfig";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -79,6 +80,13 @@ app.get("/api/public/app-config", (_req, res) => {
       recordSound: process.env.FEATURE_RECORD_SOUND?.trim() === "1",
     },
   });
+});
+
+// Match ranking weights + showAll — public, read-only, env-tunable.
+// App tolerates 404 until this is deployed (falls back to built-in defaults).
+app.get("/api/config/matching", (_req, res) => {
+  res.set("Cache-Control", "public, max-age=30");
+  res.json(resolveMatchingConfig());
 });
 
 // DB + secret/key presence booleans — helps diagnose Atlas (SQL); no secrets in JSON.

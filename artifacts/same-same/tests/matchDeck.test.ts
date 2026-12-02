@@ -24,6 +24,24 @@ const real = (
   emotion,
 });
 
+const mine = { emotion: "joy", topic: "pets" };
+
+const mixedDeck = () => [
+  real("related-feeling", 40, "dinner", "hope"),
+  real("topic-only", 30, "pets", "anger"),
+  real("same-feeling-topic", 10, "pets", "joy"),
+  real("same-feeling", 12, "travel", "joy"),
+  real("neither", 50, "travel", "anger"),
+  {
+    id: "stock_pool_v1_x",
+    score: 99,
+    uri: "https://images.unsplash.com/photo-x",
+    createdAt: null,
+    theme: "pets",
+    emotion: "joy",
+  } as Candidate,
+];
+
 test("stock CDN and stock_/atlas_global_seed_ ids are filtered out", () => {
   assert.equal(
     isStockOrDemoCandidate({
@@ -35,30 +53,28 @@ test("stock CDN and stock_/atlas_global_seed_ ids are filtered out", () => {
   assert.equal(isMatchableCandidate(real("live-1", 12, "pets", "joy")), true);
 });
 
-test("strong cards only — neither feeling nor topic is dropped", () => {
-  const mine = { emotion: "joy", topic: "pets" };
-  const ranked = rankMatchCandidates(
-    [
-      real("related-feeling", 40, "dinner", "hope"),
-      real("topic-only", 30, "pets", "anger"),
-      real("same-feeling-topic", 10, "pets", "joy"),
-      real("same-feeling", 12, "travel", "joy"),
-      real("neither", 50, "travel", "anger"),
-      {
-        id: "stock_pool_v1_x",
-        score: 99,
-        uri: "https://images.unsplash.com/photo-x",
-        createdAt: null,
-        theme: "pets",
-        emotion: "joy",
-      },
-    ],
-    mine,
+test("defaults (showAll true): neither goes last; matching order unchanged", () => {
+  const ranked = rankMatchCandidates(mixedDeck(), mine);
+  assert.deepEqual(
+    ranked.map((c) => c.id),
+    ["same-feeling-topic", "same-feeling", "related-feeling", "topic-only", "neither"],
   );
+  assert.equal(ranked.some((c) => c.id === "stock_pool_v1_x"), false);
+});
+
+test("showAll false: neither feeling nor topic is dropped (legacy)", () => {
+  const ranked = rankMatchCandidates(mixedDeck(), mine, { showAll: false });
   assert.deepEqual(
     ranked.map((c) => c.id),
     ["same-feeling-topic", "same-feeling", "related-feeling", "topic-only"],
   );
+  assert.equal(ranked.some((c) => c.id === "neither"), false);
+});
+
+test("matching.showAll false reproduces legacy filter", () => {
+  const ranked = rankMatchCandidates(mixedDeck(), mine, {
+    matching: { showAll: false },
+  });
   assert.equal(ranked.some((c) => c.id === "neither"), false);
 });
 
@@ -75,7 +91,6 @@ test("own photos and exclude ids are dropped", () => {
 });
 
 test("inbound wavedAtYou candidates sort ahead of equal-tier peers", () => {
-  const mine = { emotion: "joy", topic: "pets" };
   const inbound: Candidate = { ...real("inbound", 5, "pets", "joy"), wavedAtYou: true };
   const ranked = rankMatchCandidates(
     [real("local", 40, "pets", "joy"), inbound],
@@ -88,7 +103,6 @@ test("inbound wavedAtYou candidates sort ahead of equal-tier peers", () => {
 });
 
 test("same country and newer recency win equal-tier tie-breaks", () => {
-  const mine = { emotion: "joy", topic: "pets" };
   const olderAbroad: Candidate = {
     ...real("abroad-old", 20, "travel", "joy"),
     countryCode: "FR",
@@ -115,7 +129,6 @@ test("same country and newer recency win equal-tier tie-breaks", () => {
 });
 
 test("Daily topic boosts within the same feeling tier", () => {
-  const mine = { emotion: "joy", topic: "pets" };
   const ranked = rankMatchCandidates(
     [real("other-topic", 50, "travel", "joy"), real("daily", 10, "coffee", "joy")],
     mine,
@@ -127,7 +140,7 @@ test("Daily topic boosts within the same feeling tier", () => {
   );
 });
 
-test("bucket helper is feeling-first; null when neither feeling nor topic", () => {
+test("bucket helper is feeling-first; neither has tier -1", () => {
   assert.equal(
     matchRankBucket({ emotion: "joy", topic: "pets" }, { emotion: "joy", topic: "pets" })?.bucket,
     "same-feeling+topic",
@@ -148,10 +161,12 @@ test("bucket helper is feeling-first; null when neither feeling nor topic", () =
     matchRankBucket({ emotion: "joy", topic: "pets" }, { emotion: "anger", topic: "pets" })?.bucket,
     "topic-only",
   );
-  assert.equal(
-    matchRankBucket({ emotion: "joy", topic: "pets" }, { emotion: "anger", topic: "dinner" }),
-    null,
+  const neither = matchRankBucket(
+    { emotion: "joy", topic: "pets" },
+    { emotion: "anger", topic: "dinner" },
   );
+  assert.equal(neither.bucket, "neither");
+  assert.equal(neither.tier, -1);
   assert.equal(
     isStrongMatchCard({ emotion: "joy", topic: "pets" }, { emotion: "anger", topic: "dinner" }),
     false,

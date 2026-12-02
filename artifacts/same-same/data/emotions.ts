@@ -263,13 +263,23 @@ export function emotionFor(id: string | null | undefined): Emotion | null {
   return EMOTIONS.find((e) => e.id === id) ?? null;
 }
 
+/** Default related-feeling strength; overridable via matching config. */
+export const DEFAULT_RELATED_EMOTION_FACTOR = 0.45;
+
 /** How close two emotions are for matching: 1 exact, partial related, else 0. */
-export function emotionAffinity(a: string | null | undefined, b: string | null | undefined): number {
+export function emotionAffinity(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  relatedFactor: number = DEFAULT_RELATED_EMOTION_FACTOR,
+): number {
   if (!a || !b) return 0;
   if (a === b) return 1;
   const left = emotionFor(a);
   const right = emotionFor(b);
-  if (left?.related.includes(b) || right?.related.includes(a)) return 0.45;
+  if (left?.related.includes(b) || right?.related.includes(a)) {
+    const factor = Number.isFinite(relatedFactor) ? relatedFactor : DEFAULT_RELATED_EMOTION_FACTOR;
+    return Math.min(1, Math.max(0, factor));
+  }
   return 0;
 }
 

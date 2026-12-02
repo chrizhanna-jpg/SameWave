@@ -5,6 +5,10 @@
 import { dailyTopicFor } from "./dailyTopic";
 import { emotionAffinity } from "../data/emotions";
 import { topicAffinity } from "../data/topics";
+import {
+  DEFAULT_MATCHING_CONFIG,
+  type MatchingConfig,
+} from "./matchingConfig";
 import type { Candidate } from "./types";
 
 const STOCK_ID = /^(stock_|atlas_global_seed_)/i;
@@ -27,15 +31,16 @@ export function isMatchableCandidate(candidate: Pick<Candidate, "id" | "uri">): 
 }
 
 /**
- * Feeling-first strong buckets. Topic-only (no feeling affinity) is still a
- * strong card; true "other" (neither feeling nor topic) is dropped.
+ * Feeling-first buckets. Topic-only (no feeling affinity) is still a strong
+ * card. True "neither" (no shared feeling nor topic) sorts last when showAll.
  */
 export type MatchRankBucket =
   | "same-feeling+topic"
   | "same-feeling"
   | "related-feeling+topic"
   | "related-feeling"
-  | "topic-only";
+  | "topic-only"
+  | "neither";
 
 export type MatchRank = {
   bucket: MatchRankBucket;
@@ -45,14 +50,15 @@ export type MatchRank = {
 };
 
 /**
- * Feeling-first ranking. Returns null when neither shared feeling
- * (exact/related) nor shared topic — those cards are dropped.
+ * Feeling-first ranking. Always returns a bucket; "neither" is tier -1
+ * (kept when showAll, dropped when showAll=false).
  */
 export function matchRankBucket(
   mine: { emotion: string | null; topic: string | null },
   theirs: { emotion: string | null; topic: string | null },
-): MatchRank | null {
-  const emotion = emotionAffinity(mine.emotion, theirs.emotion);
+  relatedEmotionFactor: number = DEFAULT_MATCHING_CONFIG.weights.relatedEmotionFactor,
+): MatchRank {
+  const emotion = emotionAffinity(mine.emotion, theirs.emotion, relatedEmotionFactor);
   const topic = topicAffinity(mine.topic, theirs.topic);
   if (emotion === 1 && topic === 1) {
     return { bucket: "same-feeling+topic", tier: 4, emotion, topic };
@@ -69,15 +75,16 @@ export function matchRankBucket(
   if (topic === 1) {
     return { bucket: "topic-only", tier: 0, emotion, topic };
   }
-  return null;
+  return { bucket: "neither", tier: -1, emotion, topic };
 }
 
 /** True when the candidate shares feeling (exact/related) or topic. */
 export function isStrongMatchCard(
   mine: { emotion: string | null; topic: string | null },
   theirs: { emotion: string | null; topic: string | null },
+  relatedEmotionFactor?: number,
 ): boolean {
-  return matchRankBucket(mine, theirs) !== null;
+  return matchRankBucket(mine, theirs, relatedEmotionFactor).tier >= 0;
 }
 
 function sameCountry(
@@ -101,12 +108,19 @@ export type RankMatchOptions = {
   countryCode?: string | null;
   /** Override "today" Daily topic id (tests); default dailyTopicFor().id. */
   dailyTopicId?: string | null;
+  /**
+   * When true (default), keep cards that share neither feeling nor topic
+   * (sorted last). When false, reproduce legacy strong-only filtering.
+   */
+  showAll?: boolean;
+  /** Partial remote matching config (weights + showAll). */
+  matching?: Partial<MatchingConfig> | null;
 };
 
 /**
- * Live strong cards only, ranked feeling-first. Inbound `wavedAtYou` first.
+ * Live cards ranked feeling-first. Inbound `wavedAtYou` first.
  * Within a tier: Daily topic → same country → server score → recency.
- * Deck may be short (~5) — no padding with unrelated "other" photos.
+ * Stock/demo filtered out. "Neither" cards last when showAll.
  */
 export function rankMatchCandidates(
   candidates: readonly Candidate[],
@@ -118,18 +132,27 @@ export function rankMatchCandidates(
   const dailyId =
     options.dailyTopicId === undefined ? dailyTopicFor().id : options.dailyTopicId;
   const mineCountry = options.countryCode ?? null;
+  const showAll =
+    options.showAll ??
+    options.matching?.showAll ??
+    DEFAULT_MATCHING_CONFIG.showAll;
+  const relatedFactor =
+    options.matching?.weights?.relatedEmotionFactor ??
+    DEFAULT_MATCHING_CONFIG.weights.relatedEmotionFactor;
 
   return candidates
     .filter((c) => {
       if (excluded.has(c.id) || own.has(c.id)) return false;
       if (!isMatchableCandidate(c)) return false;
-      return isStrongMatchCard(mine, { emotion: c.emotion, topic: c.theme });
+      if (showAll) return true;
+      return isStrongMatchCard(mine, { emotion: c.emotion, topic: c.theme }, relatedFactor);
     })
     .map((c) => {
-      const rank = matchRankBucket(mine, {
-        emotion: c.emotion,
-        topic: c.theme,
-      })!;
+      const rank = matchRankBucket(
+        mine,
+        { emotion: c.emotion, topic: c.theme },
+        relatedFactor,
+      );
       const daily = dailyId && c.theme && topicAffinity(dailyId, c.theme) === 1 ? 1 : 0;
       const country = sameCountry(mineCountry, c.countryCode) ? 1 : 0;
       const recency = candidateRecencyMs(c);
