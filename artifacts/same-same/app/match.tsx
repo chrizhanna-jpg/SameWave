@@ -66,6 +66,7 @@ import { resolveInboxTopPhoto } from "@/core/inboxTopPhoto";
 import { pinMineUriForRemember } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { findWaveByPhotos } from "@/core/waves";
+import { startAnimatedWithSettle } from "@/core/animationSettle";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { isTopicSuggestion } from "@/data/topics";
@@ -295,13 +296,18 @@ export default function MatchScreen() {
     passMorphing.current = true;
     clearPassFindingTimer();
     setPassFinding(false);
-    Animated.timing(passOutgoingOpacity, {
-      toValue: 0,
-      duration: MATCH_PASS_MORPH_MS,
-      useNativeDriver: NATIVE_DRIVER,
-    }).start(({ finished }) => {
-      if (finished) finishPassMorph();
-    });
+    // Always clear the Pass hold — Remove animations can stop with finished=false.
+    startAnimatedWithSettle(
+      Animated.timing(passOutgoingOpacity, {
+        toValue: 0,
+        duration: MATCH_PASS_MORPH_MS,
+        useNativeDriver: NATIVE_DRIVER,
+      }),
+      () => {
+        passOutgoingOpacity.setValue(0);
+        finishPassMorph();
+      },
+    );
   }, [clearPassFindingTimer, finishPassMorph, passOutgoing, passOutgoingOpacity]);
 
   useEffect(() => {

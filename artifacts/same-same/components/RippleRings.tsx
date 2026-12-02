@@ -64,10 +64,20 @@ export function RippleRings({
         : Animated.sequence([Animated.delay(index * gap * 0.6), spread]);
     });
     const all = Animated.parallel(spreads);
-    all.start(({ finished }) => {
-      if (finished && !loop) onDone?.();
+    let settled = false;
+    const settleDone = () => {
+      if (loop || settled) return;
+      settled = true;
+      onDone?.();
+    };
+    // Remove animations / reduce-motion stops can report finished=false.
+    all.start(() => {
+      settleDone();
     });
-    return () => all.stop();
+    return () => {
+      all.stop();
+      settleDone();
+    };
     // `onDone` is read when the rings finish; restarting them for a new callback would be wrong.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [values, reduced, duration, rings, loop]);
