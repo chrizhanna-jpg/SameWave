@@ -55,6 +55,10 @@ import {
   shouldDeferWaveCeremony,
   startAnimatedWithSettle,
 } from "@/core/animationSettle";
+import {
+  ceremonyVibeIdForSide,
+  shouldPlayWaveCeremonyAudio,
+} from "@/core/receiverCeremonyAudio";
 import { NATIVE_DRIVER, useMotionPreference } from "@/device/motion";
 import {
   playClip,
@@ -168,6 +172,10 @@ export default function WaveScreen() {
   const chromeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seen = useRef(false);
   const ceremonyFor = useRef<string | null>(null);
+  /** Feeling-song autoplay already started for this wave id this mount. */
+  const songsFor = useRef<string | null>(null);
+  /** Swoosh already fired for this wave id this mount (reduce-motion / splash). */
+  const swooshFor = useRef<string | null>(null);
   const detailRef = useRef<WaveDetail | null>(null);
   detailRef.current = detail;
   const ripplesRef = useRef(ripples);
@@ -186,6 +194,9 @@ export default function WaveScreen() {
     manualClipOverrideRef.current = true;
     autoplayClipsRef.current = [];
     autoplayIndexRef.current = 0;
+    // Allow receiver audio to restart after a reduce-motion flip cancels timers.
+    songsFor.current = null;
+    swooshFor.current = null;
     timers.current.forEach(clearTimeout);
     timers.current = [];
     if (chromeTimer.current) {
@@ -195,6 +206,84 @@ export default function WaveScreen() {
     stopClip();
     setPlaying(null);
   }, []);
+
+  /**
+   * Receiver + sender: play top then other feeling song. Uses WaveDetail when
+   * ready, else the Wave card emotion so receive is not silent while detail loads.
+   */
+  const startCeremonyFeelingSongs = useCallback(
+    (forWave: NonNullable<typeof wave>) => {
+      if (songsFor.current === forWave.id) return;
+      manualClipOverrideRef.current = false;
+      const liveDetail =
+        detailRef.current ??
+        (isSampleWave(forWave.id) ? sampleWaveDetail(forWave) : null);
+      const clipFor = (side: "mine" | "theirs"): ClipSource | null => {
+        const recording =
+          side === "mine"
+            ? liveDetail?.mine.recordingUri
+            : liveDetail?.theirs.recordingUri;
+        if (recording) return recording;
+        const vibeId = ceremonyVibeIdForSide({
+          detailVibe: side === "mine" ? liveDetail?.mine.vibe : liveDetail?.theirs.vibe,
+          waveEmotion: side === "mine" ? forWave.mine.emotion : forWave.theirs.emotion,
+        });
+        const photoId = side === "mine" ? forWave.mine.photoId : forWave.theirs.photoId;
+        return clipSourceFor(vibeId, photoId);
+      };
+      const clips = ceremonyAutoplayClips({
+        topSide: CEREMONY_TOP_SIDE,
+        mine: clipFor("mine"),
+        theirs: clipFor("theirs"),
+      });
+      if (clips.length === 0) return;
+      songsFor.current = forWave.id;
+      autoplayClipsRef.current = clips;
+      autoplayIndexRef.current = 0;
+      const playAt = (index: number) => {
+        if (manualClipOverrideRef.current) return;
+        const clip = clips[index];
+        if (!clip) {
+          setPlaying(null);
+          return;
+        }
+        autoplayIndexRef.current = index;
+        setPlaying(clip.side);
+        void playClip(
+          clip.source,
+          () => {
+            if (manualClipOverrideRef.current) {
+              setPlaying(null);
+              return;
+            }
+            const next = nextCeremonyClipIndex(clips, index);
+            if (next == null) {
+              setPlaying(null);
+              return;
+            }
+            playAt(next);
+          },
+          {
+            fadeInMs: index === 0 ? 1200 : 400,
+            onError: () => {
+              if (manualClipOverrideRef.current) {
+                setPlaying(null);
+                return;
+              }
+              const next = nextCeremonyClipIndex(clips, index);
+              if (next == null) {
+                setPlaying(null);
+                return;
+              }
+              playAt(next);
+            },
+          },
+        );
+      };
+      playAt(0);
+    },
+    [],
+  );
 
   /** Any leave path (X, hardware back, blur, unmount) must kill clip playback. */
   useFocusEffect(
@@ -397,9 +486,24 @@ export default function WaveScreen() {
     // Reduce-motion (incl. late Accessibility answer / reopen): clear blur now.
     // Must run even when ceremonyFor already marked this id — otherwise a flip
     // from reduced=false→true cancels timers and leaves phase on build/splash.
+    // Audio must still play for the RECEIVER (Match already played for the sender).
     if (reduced) {
+      const claimed = ceremonyFor.current === wave.id;
       ceremonyFor.current = wave.id;
       finish();
+      if (
+        shouldPlayWaveCeremonyAudio({
+          motionReady: motionPref.ready,
+          ceremonyClaimed: claimed,
+          reducedSkipVisuals: true,
+        })
+      ) {
+        if (swooshFor.current !== wave.id) {
+          swooshFor.current = wave.id;
+          void playWaveSwoosh();
+        }
+        startCeremonyFeelingSongs(wave);
+      }
       return;
     }
 
@@ -437,7 +541,10 @@ export default function WaveScreen() {
     const splashAt = setTimeout(() => {
       setPhase("splash");
       // Branded Wave splash = launch ocean swell (not chime.mp3 / wave.mp3).
-      void playWaveSwoosh();
+      if (swooshFor.current !== wave.id) {
+        swooshFor.current = wave.id;
+        void playWaveSwoosh();
+      }
       // Kinship-scaled haptic (expo-haptics) — Heavy for same day, else lighter.
       const haptic =
         kinshipHapticStyle(
@@ -465,72 +572,11 @@ export default function WaveScreen() {
       ]).start();
     }, splashStartMs);
 
-    // After the splash swell: play top photo's song fully, then the other (no overlap).
-    // playClip is single-active; onEnd advances the queue. Manual Discover play
-    // sets manualClipOverrideRef so autoplay does not restart under the user.
+    // After the splash swell: feeling songs (detail vibe, else Wave emotion).
     const musicAt = setTimeout(() => {
       if (!wave) return;
-      manualClipOverrideRef.current = false;
-      const liveDetail =
-        detailRef.current ??
-        (isSampleWave(wave.id) ? sampleWaveDetail(wave) : null);
-      const clipFor = (side: "mine" | "theirs"): ClipSource | null => {
-        const recording =
-          side === "mine" ? liveDetail?.mine.recordingUri : liveDetail?.theirs.recordingUri;
-        const vibe = side === "mine" ? liveDetail?.mine.vibe : liveDetail?.theirs.vibe;
-        const photoId = side === "mine" ? wave.mine.photoId : wave.theirs.photoId;
-        return recording ? recording : clipSourceFor(vibe ?? null, photoId);
-      };
-      const clips = ceremonyAutoplayClips({
-        topSide: CEREMONY_TOP_SIDE,
-        mine: clipFor("mine"),
-        theirs: clipFor("theirs"),
-      });
-      autoplayClipsRef.current = clips;
-      autoplayIndexRef.current = 0;
-      const playAt = (index: number) => {
-        if (manualClipOverrideRef.current) return;
-        const clip = clips[index];
-        if (!clip) {
-          setPlaying(null);
-          return;
-        }
-        autoplayIndexRef.current = index;
-        setPlaying(clip.side);
-        void playClip(
-          clip.source,
-          () => {
-            if (manualClipOverrideRef.current) {
-              setPlaying(null);
-              return;
-            }
-            const next = nextCeremonyClipIndex(clips, index);
-            if (next == null) {
-              setPlaying(null);
-              return;
-            }
-            playAt(next);
-          },
-          {
-            fadeInMs: index === 0 ? 1200 : 400,
-            onError: () => {
-              if (manualClipOverrideRef.current) {
-                setPlaying(null);
-                return;
-              }
-              const next = nextCeremonyClipIndex(clips, index);
-              if (next == null) {
-                setPlaying(null);
-                return;
-              }
-              playAt(next);
-            },
-          },
-        );
-      };
-      playAt(0);
+      startCeremonyFeelingSongs(wave);
     }, splashStartMs + splashTotalMs + 200);
-
     const revealAt = setTimeout(() => {
       setPhase("reveal");
       Animated.timing(sharpen, {
@@ -557,7 +603,14 @@ export default function WaveScreen() {
     };
     // Ceremony runs once for this Wave after any pulse phase.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wave?.id, ceremonyReady, motionPref.ready, reduced]);
+  }, [wave?.id, ceremonyReady, motionPref.ready, reduced, startCeremonyFeelingSongs]);
+
+  // Receiver: if detail arrives after the music timer with empty clips, start songs.
+  useEffect(() => {
+    if (!wave || !detail) return;
+    if (phase === "pulse" || phase === "build" || phase === "splash") return;
+    startCeremonyFeelingSongs(wave);
+  }, [wave, detail, phase, startCeremonyFeelingSongs]);
 
   useEffect(() => {
     const anim = Animated.timing(panel, {

@@ -55,6 +55,7 @@ import {
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
 import type { Candidate } from "@/core/types";
+import { startAnimatedWithSettle } from "@/core/animationSettle";
 import {
   isInboxDecisionRoute,
   resolveStickyInboxOffer,
@@ -63,10 +64,10 @@ import {
   type InboxOfferSnapshot,
 } from "@/core/inboxDecisionSession";
 import { resolveInboxTopPhoto } from "@/core/inboxTopPhoto";
+import { shouldPlayRippleReceiveCue } from "@/core/receiverCeremonyAudio";
 import { pinMineUriForRemember } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { findWaveByPhotos } from "@/core/waves";
-import { startAnimatedWithSettle } from "@/core/animationSettle";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { isTopicSuggestion } from "@/data/topics";
@@ -177,6 +178,22 @@ export default function MatchScreen() {
     [offerId, liveInboxOffer, inboxOfferSnapshot],
   );
   const inboxDecision = isInboxDecisionRoute(offerId, inboxOffer);
+  /** Receive cue once per offerId when opening Make a wave → Match. */
+  const receiveCueFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!inboxDecision || !offerId) return;
+    if (
+      !shouldPlayRippleReceiveCue({
+        offerId,
+        alreadyPlayedForOfferId: receiveCueFor.current,
+      })
+    ) {
+      return;
+    }
+    receiveCueFor.current = offerId;
+    // Receiver hearing the incoming Ripple — same hand-in-water cue as Offer a Ripple.
+    void playRipple();
+  }, [inboxDecision, offerId]);
   // null = still reading toggle; never fetch until known (avoids empty-deck race).
   const [useSamples, setUseSamples] = useState<boolean | null>(() => {
     if (!testPhotosBuildEnabled()) return false;

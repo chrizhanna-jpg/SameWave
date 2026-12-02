@@ -42,7 +42,9 @@ export function SoundRecorder({ value, onChange }: Props) {
   };
 
   const restorePlayback = async () => {
-    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: false }).catch(
+    // Must restore silent-mode playback — otherwise receiver ceremony music
+    // (and Match cues) stay muted after anyone records a sound this session.
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(
       () => undefined,
     );
     playbackModeChanged();
