@@ -7,10 +7,10 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
 
-test("Home Today's topic button sets fromTodaysTopic; Capture a moment does not", () => {
+test("Home Topical moment button sets fromTodaysTopic; Capture a moment does not", () => {
   const home = readFileSync(path.join(root, "app/(tabs)/home.tsx"), "utf8");
   assert.match(home, /fromTodaysTopic:\s*locked\s*&&\s*topicId\s*!==\s*null/);
-  assert.match(home, /label="Today's topic"/);
+  assert.match(home, /label="Topical moment"/);
   assert.match(home, /label="Capture a moment"/);
   assert.match(home, /beginCompose\(null,\s*false\)/);
   assert.match(home, /beginCompose\(today\.id,\s*true\)/);

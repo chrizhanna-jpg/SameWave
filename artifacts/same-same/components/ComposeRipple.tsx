@@ -38,6 +38,7 @@ import {
   libraryMissingGps,
 } from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
+import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
 import { shouldShowRippleSentWaiting } from "@/core/homeWaiting";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
@@ -240,6 +241,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   };
 
   const send = async () => {
+    if (topicLocked) await fetchDailyTopicOverride();
     const topicToSend = topicLocked ? dailyTopicFor().id : draft.topic;
     if (!canSend || !photo || !draft.emotion || !topicToSend || !draft.song) return;
     setSending(true);
