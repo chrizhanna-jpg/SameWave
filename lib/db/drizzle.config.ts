@@ -41,6 +41,7 @@ export default defineConfig({
     schemaGlob("src/schema/themeCatalog.ts"),
     schemaGlob("src/schema/matchingSettings.ts"),
     schemaGlob("src/schema/matchPresentationDaily.ts"),
+    schemaGlob("src/schema/dailyTopicOverride.ts"),
     schemaGlob("src/schema/_vector.ts"),
   ],
   dialect: "postgresql",

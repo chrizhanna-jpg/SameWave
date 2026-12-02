@@ -24,7 +24,16 @@ export type ModeratorAccount = { username: string; salt: Buffer; hash: Buffer };
 export type ModerationAuditEntry = {
   at: string;
   username: string;
-  action: "promote" | "merge" | "dismiss" | "login" | "logout";
+  action:
+    | "promote"
+    | "merge"
+    | "dismiss"
+    | "login"
+    | "logout"
+    | "matching-save"
+    | "matching-reset"
+    | "daily-topic-set"
+    | "daily-topic-clear";
   label?: string;
   detail?: string;
 };

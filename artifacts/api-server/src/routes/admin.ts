@@ -13,6 +13,11 @@ import {
 } from "../lib/matchingConfig";
 import { getMatchPresentationStats } from "../lib/matchPresentation";
 import {
+  clearDailyTopicOverride,
+  getDailyTopicOverrideAdmin,
+  setDailyTopicOverride,
+} from "../lib/dailyTopicOverride";
+import {
   moderatorUsernameFromRequest,
   recordModerationAudit,
 } from "../lib/moderationAuth";
@@ -355,6 +360,61 @@ router.get("/admin/match-presentation", async (req, res) => {
     req.log.error({ err }, "admin match presentation failed");
     res.status(500).json({ error: "match presentation failed" });
   }
+});
+
+// ---- GET /api/admin/daily-topic -------------------------------------------
+// Moderator Daily topic override (stays until cleared).
+router.get("/admin/daily-topic", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const body = await getDailyTopicOverrideAdmin();
+    res.set("Cache-Control", "private, no-store");
+    res.json(body);
+  } catch (err) {
+    req.log.error({ err }, "admin daily topic get failed");
+    res.status(500).json({ error: "daily topic failed" });
+  }
+});
+
+// ---- PUT /api/admin/daily-topic -------------------------------------------
+router.put("/admin/daily-topic", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const topicId =
+    typeof (req.body as { topicId?: unknown })?.topicId === "string"
+      ? (req.body as { topicId: string }).topicId
+      : "";
+  const result = await setDailyTopicOverride(topicId);
+  if ("error" in result) {
+    res.status(result.error === "unknown topic id" ? 400 : 500).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: "daily-topic-set",
+    detail: result.overrideTopicId ?? "",
+    label: result.label ?? undefined,
+  });
+  res.set("Cache-Control", "private, no-store");
+  res.json(result);
+});
+
+// ---- DELETE /api/admin/daily-topic ----------------------------------------
+router.delete("/admin/daily-topic", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const result = await clearDailyTopicOverride();
+  if ("error" in result) {
+    res.status(500).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: "daily-topic-clear",
+    detail: "cleared",
+  });
+  res.set("Cache-Control", "private, no-store");
+  res.json(result);
 });
 
 export default router;
