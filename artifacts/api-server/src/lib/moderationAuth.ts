@@ -33,7 +33,11 @@ export type ModerationAuditEntry = {
     | "matching-save"
     | "matching-reset"
     | "daily-topic-set"
-    | "daily-topic-clear";
+    | "daily-topic-clear"
+    | "catalog-topic-save"
+    | "catalog-topic-deactivate"
+    | "catalog-emotion-save"
+    | "catalog-emotion-deactivate";
   label?: string;
   detail?: string;
 };

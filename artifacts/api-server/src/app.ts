@@ -23,6 +23,7 @@ import {
   matchingConfigPublicBody,
 } from "./lib/matchingConfig";
 import { getDailyTopicOverride } from "./lib/dailyTopicOverride";
+import { getPresetCatalogPublic } from "./lib/presetCatalog";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -113,6 +114,20 @@ app.get("/api/config/daily-topic", async (_req, res) => {
     logger.warn({ err }, "daily topic override resolve failed; serving null");
     res.set("Cache-Control", "public, max-age=30");
     res.json({ overrideTopicId: null });
+  }
+});
+
+// Extra Topics + Feelings — public, read-only. Build 57 ignores this endpoint.
+// Shape: { topics: [...], emotions: [...] } (active rows only). Cache ~30s.
+app.get("/api/config/catalog", async (_req, res) => {
+  try {
+    const body = await getPresetCatalogPublic();
+    res.set("Cache-Control", "public, max-age=30");
+    res.json(body);
+  } catch (err) {
+    logger.warn({ err }, "preset catalog resolve failed; serving empty");
+    res.set("Cache-Control", "public, max-age=30");
+    res.json({ topics: [], emotions: [] });
   }
 });
 

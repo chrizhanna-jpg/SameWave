@@ -10,6 +10,12 @@ import {
   TOPIC_CATALOG,
   topicCatalogLabel,
 } from "../data/topicCatalog";
+import { peekActiveExtraTopicIds } from "./presetCatalogActive";
+import { getPresetCatalogPublic } from "./presetCatalog";
+
+function isAllowedDailyTopicId(id: string): boolean {
+  return isKnownTopicId(id) || peekActiveExtraTopicIds().has(id);
+}
 
 const CACHE_MS = 20_000;
 
@@ -45,7 +51,9 @@ async function readRow(): Promise<{
     if (!row) return { topicId: null, updatedAt: null };
     const raw = row.topic_id;
     const topicId =
-      typeof raw === "string" && isKnownTopicId(raw.trim()) ? raw.trim() : null;
+      typeof raw === "string" && isAllowedDailyTopicId(raw.trim())
+        ? raw.trim()
+        : null;
     const updatedAt =
       row.updated_at instanceof Date
         ? row.updated_at.toISOString()
@@ -79,11 +87,17 @@ export async function getDailyTopicOverride(
 export async function getDailyTopicOverrideAdmin(): Promise<DailyTopicOverrideAdmin> {
   const row = await readRow();
   cache = { at: Date.now(), topicId: row.topicId, updatedAt: row.updatedAt };
+  const extras = await getPresetCatalogPublic({ bypassCache: true });
+  const topics = [
+    ...TOPIC_CATALOG.map((t) => ({ id: t.id, label: t.label })),
+    ...extras.topics.map((t) => ({ id: t.id, label: t.label })),
+  ];
+  const extraLabel = extras.topics.find((t) => t.id === row.topicId)?.label ?? null;
   return {
     overrideTopicId: row.topicId,
-    label: topicCatalogLabel(row.topicId),
+    label: topicCatalogLabel(row.topicId) ?? extraLabel,
     updatedAt: row.updatedAt,
-    topics: TOPIC_CATALOG.map((t) => ({ id: t.id, label: t.label })),
+    topics,
   };
 }
 
@@ -91,7 +105,7 @@ export async function setDailyTopicOverride(
   topicId: string,
 ): Promise<DailyTopicOverrideAdmin | { error: string }> {
   const id = topicId.trim();
-  if (!isKnownTopicId(id)) {
+  if (!isAllowedDailyTopicId(id)) {
     return { error: "unknown topic id" };
   }
   try {

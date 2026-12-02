@@ -7,6 +7,8 @@ import { getAndroidLatestDebugInfo } from "./androidLatest";
 import { ensureDeckPreviewSchema } from "./lib/ensureDeckPreviewSchema";
 import { ensureMatchingSchema } from "./lib/ensureMatchingSchema";
 import { ensureDailyTopicSchema } from "./lib/ensureDailyTopicSchema";
+import { ensurePresetCatalogSchema } from "./lib/ensurePresetCatalogSchema";
+import { refreshPresetCatalogActiveIds } from "./lib/presetCatalog";
 import { isR2Enabled, r2ConfigWarning } from "./lib/r2PhotoStore";
 
 const rawPort = process.env["PORT"];
@@ -31,6 +33,8 @@ void (async () => {
     await ensureDeckPreviewSchema();
     await ensureMatchingSchema();
     await ensureDailyTopicSchema();
+    await ensurePresetCatalogSchema();
+    await refreshPresetCatalogActiveIds();
     const r2Warning = r2ConfigWarning();
     if (r2Warning) logger.warn(r2Warning);
   } catch (err) {

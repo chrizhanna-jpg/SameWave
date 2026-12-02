@@ -181,6 +181,47 @@ const PAGE = `<!doctype html>
         </div>
       </section>
 
+      <section class="panel">
+        <h2>Extra Topics &amp; Feelings</h2>
+        <p class="sub">Add entries the app merges with built-ins. No seed — you add (e.g. Newborn, Delighted). Built-in ids cannot be overwritten. Public: <span class="mono">GET /api/config/catalog</span>.</p>
+        <div class="grid">
+          <div class="field">
+            <h3 style="margin:0 0 8px;font:600 15px/1.3 Georgia,serif">Topic</h3>
+            <label for="catTopicId">id</label>
+            <input id="catTopicId" placeholder="newborn" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catTopicLabel">label</label>
+            <input id="catTopicLabel" placeholder="Newborn" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catTopicDesc">description</label>
+            <input id="catTopicDesc" placeholder="First days with a newborn" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catTopicAliases">aliases (comma)</label>
+            <input id="catTopicAliases" placeholder="baby newborn, first days" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <div class="row">
+              <button id="catTopicSave" type="button">Save topic</button>
+              <span id="catTopicStatus" class="status"></span>
+            </div>
+            <div id="catTopicList" class="card-list" style="margin-top:12px"></div>
+          </div>
+          <div class="field">
+            <h3 style="margin:0 0 8px;font:600 15px/1.3 Georgia,serif">Feeling</h3>
+            <label for="catEmotionId">id</label>
+            <input id="catEmotionId" placeholder="delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionLabel">label</label>
+            <input id="catEmotionLabel" placeholder="Delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionDesc">description</label>
+            <input id="catEmotionDesc" placeholder="Quietly delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionAliases">aliases (comma)</label>
+            <input id="catEmotionAliases" placeholder="delight, pleased" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionRelated">related ids (comma)</label>
+            <input id="catEmotionRelated" placeholder="joy, overjoyed, gratitude" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <div class="row">
+              <button id="catEmotionSave" type="button">Save feeling</button>
+              <span id="catEmotionStatus" class="status"></span>
+            </div>
+            <div id="catEmotionList" class="card-list" style="margin-top:12px"></div>
+          </div>
+        </div>
+      </section>
+
       <section class="panel new-posts">
         <div class="meta" style="margin-bottom:8px">
           <h2 style="margin:0">New posts</h2>
@@ -357,6 +398,167 @@ const PAGE = `<!doctype html>
         status.className = "status ok";
       } catch (e) {
         status.textContent = e.message || "Clear failed";
+        status.className = "status err";
+      }
+    }
+
+    function splitCsv(raw) {
+      return String(raw || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+
+    function fillCatalog(body) {
+      const topics = body.topics || [];
+      const emotions = body.emotions || [];
+      const topicList = document.getElementById("catTopicList");
+      const emotionList = document.getElementById("catEmotionList");
+      topicList.innerHTML = topics.length
+        ? topics.map((t) => {
+            const active = t.active !== false;
+            return '<div class="card" style="padding:10px 12px;margin-bottom:8px">' +
+              '<div><strong>' + esc(t.label) + '</strong> <span class="mono">' + esc(t.id) + '</span>' +
+              (active ? '' : ' · <em>inactive</em>') + '</div>' +
+              '<div class="row" style="margin-top:8px">' +
+              '<button type="button" class="soft" data-cat-topic-edit="' + esc(t.id) + '">Edit</button>' +
+              '<button type="button" class="soft" data-cat-topic-active="' + esc(t.id) + '" data-active="' + (active ? '0' : '1') + '">' +
+              (active ? 'Deactivate' : 'Activate') + '</button>' +
+              '</div></div>';
+          }).join("")
+        : '<p class="sub">No extra Topics yet.</p>';
+      emotionList.innerHTML = emotions.length
+        ? emotions.map((e) => {
+            const active = e.active !== false;
+            return '<div class="card" style="padding:10px 12px;margin-bottom:8px">' +
+              '<div><strong>' + esc(e.label) + '</strong> <span class="mono">' + esc(e.id) + '</span>' +
+              (active ? '' : ' · <em>inactive</em>') + '</div>' +
+              '<div class="row" style="margin-top:8px">' +
+              '<button type="button" class="soft" data-cat-emotion-edit="' + esc(e.id) + '">Edit</button>' +
+              '<button type="button" class="soft" data-cat-emotion-active="' + esc(e.id) + '" data-active="' + (active ? '0' : '1') + '">' +
+              (active ? 'Deactivate' : 'Activate') + '</button>' +
+              '</div></div>';
+          }).join("")
+        : '<p class="sub">No extra Feelings yet.</p>';
+
+      topicList.querySelectorAll("[data-cat-topic-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const row = topics.find((t) => t.id === btn.getAttribute("data-cat-topic-edit"));
+          if (!row) return;
+          document.getElementById("catTopicId").value = row.id;
+          document.getElementById("catTopicLabel").value = row.label || "";
+          document.getElementById("catTopicDesc").value = row.description || "";
+          document.getElementById("catTopicAliases").value = (row.aliases || []).join(", ");
+        });
+      });
+      topicList.querySelectorAll("[data-cat-topic-active]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-cat-topic-active");
+          const active = btn.getAttribute("data-active") === "1";
+          void setCatalogTopicActive(id, active);
+        });
+      });
+      emotionList.querySelectorAll("[data-cat-emotion-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const row = emotions.find((e) => e.id === btn.getAttribute("data-cat-emotion-edit"));
+          if (!row) return;
+          document.getElementById("catEmotionId").value = row.id;
+          document.getElementById("catEmotionLabel").value = row.label || "";
+          document.getElementById("catEmotionDesc").value = row.description || "";
+          document.getElementById("catEmotionAliases").value = (row.aliases || []).join(", ");
+          document.getElementById("catEmotionRelated").value = (row.related || []).join(", ");
+        });
+      });
+      emotionList.querySelectorAll("[data-cat-emotion-active]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-cat-emotion-active");
+          const active = btn.getAttribute("data-active") === "1";
+          void setCatalogEmotionActive(id, active);
+        });
+      });
+    }
+
+    async function saveCatalogTopic() {
+      const status = document.getElementById("catTopicStatus");
+      status.textContent = "Saving…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/catalog/topics", {
+          method: "PUT",
+          body: JSON.stringify({
+            id: document.getElementById("catTopicId").value,
+            label: document.getElementById("catTopicLabel").value,
+            description: document.getElementById("catTopicDesc").value,
+            aliases: splitCsv(document.getElementById("catTopicAliases").value),
+            active: true,
+          }),
+        });
+        fillCatalog(body);
+        status.textContent = "Topic saved.";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = e.message || "Save failed";
+        status.className = "status err";
+      }
+    }
+
+    async function setCatalogTopicActive(id, active) {
+      const status = document.getElementById("catTopicStatus");
+      status.textContent = active ? "Activating…" : "Deactivating…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/catalog/topics/" + encodeURIComponent(id) + "/active", {
+          method: "PUT",
+          body: JSON.stringify({ active }),
+        });
+        fillCatalog(body);
+        status.textContent = active ? "Activated." : "Deactivated.";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = e.message || "Update failed";
+        status.className = "status err";
+      }
+    }
+
+    async function saveCatalogEmotion() {
+      const status = document.getElementById("catEmotionStatus");
+      status.textContent = "Saving…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/catalog/emotions", {
+          method: "PUT",
+          body: JSON.stringify({
+            id: document.getElementById("catEmotionId").value,
+            label: document.getElementById("catEmotionLabel").value,
+            description: document.getElementById("catEmotionDesc").value,
+            aliases: splitCsv(document.getElementById("catEmotionAliases").value),
+            related: splitCsv(document.getElementById("catEmotionRelated").value),
+            active: true,
+          }),
+        });
+        fillCatalog(body);
+        status.textContent = "Feeling saved.";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = e.message || "Save failed";
+        status.className = "status err";
+      }
+    }
+
+    async function setCatalogEmotionActive(id, active) {
+      const status = document.getElementById("catEmotionStatus");
+      status.textContent = active ? "Activating…" : "Deactivating…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/catalog/emotions/" + encodeURIComponent(id) + "/active", {
+          method: "PUT",
+          body: JSON.stringify({ active }),
+        });
+        fillCatalog(body);
+        status.textContent = active ? "Activated." : "Deactivated.";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = e.message || "Update failed";
         status.className = "status err";
       }
     }
@@ -572,13 +774,14 @@ const PAGE = `<!doctype html>
     async function refresh() {
       liveStatus.textContent = "Refreshing…";
       liveStatus.className = "status";
-      const [activity, suggestions, audit, matching, presentation, dailyTopic] = await Promise.all([
+      const [activity, suggestions, audit, matching, presentation, dailyTopic, catalog] = await Promise.all([
         api("/api/admin/activity"),
         api("/api/admin/topic-suggestions"),
         api("/api/moderation/audit"),
         api("/api/admin/matching"),
         api("/api/admin/match-presentation"),
         api("/api/admin/daily-topic"),
+        api("/api/admin/catalog"),
       ]);
       latestPosts = activity.posts || [];
       renderNewPosts();
@@ -589,6 +792,7 @@ const PAGE = `<!doctype html>
       fillMatching(matching);
       renderPresentation(presentation);
       fillDailyTopic(dailyTopic || { topics: [] });
+      fillCatalog(catalog || { topics: [], emotions: [] });
       liveStatus.textContent = "Updated " + when(activity.fetchedAt || new Date().toISOString()) + " · auto-refresh 8s";
       liveStatus.className = "status ok";
     }
@@ -604,6 +808,8 @@ const PAGE = `<!doctype html>
     document.getElementById("matchReset").addEventListener("click", () => resetMatching());
     document.getElementById("dailyTopicSave").addEventListener("click", () => saveDailyTopic());
     document.getElementById("dailyTopicClear").addEventListener("click", () => clearDailyTopic());
+    document.getElementById("catTopicSave").addEventListener("click", () => saveCatalogTopic());
+    document.getElementById("catEmotionSave").addEventListener("click", () => saveCatalogEmotion());
     document.getElementById("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
     document.querySelectorAll("[data-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
