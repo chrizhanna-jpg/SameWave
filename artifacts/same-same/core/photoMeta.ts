@@ -1,5 +1,5 @@
-import { emotionFor } from "../data/emotions";
-import { topicFor } from "../data/topics";
+import { emotionDisplayLabel } from "../data/emotions";
+import { topicDisplayLabel } from "../data/topics";
 
 /** Calm feeling · topic copy — never includes place. */
 export function photoMetaChipText(opts: {
@@ -7,8 +7,8 @@ export function photoMetaChipText(opts: {
   topic?: string | null;
   label?: string | null;
 }): string | null {
-  const feeling = emotionFor(opts.emotion)?.label ?? null;
-  const topicLabel = topicFor(opts.topic)?.label ?? null;
+  const feeling = emotionDisplayLabel(opts.emotion);
+  const topicLabel = topicDisplayLabel(opts.topic);
   const parts = [opts.label, feeling, topicLabel].filter(Boolean);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
