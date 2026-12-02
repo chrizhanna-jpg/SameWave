@@ -7,11 +7,17 @@
 export type CaptureCountrySource = "gps" | "photo" | "fallback";
 
 /**
- * Proposed interim copy (DESIGN QUESTION — not final).
- * Used when gallery EXIF has no GPS, screenshots, or camera location is denied/unavailable.
+ * Camera path / generic: live location denied or unavailable.
  */
 export const PHOTO_GPS_REQUIRED_MESSAGE =
   "This photo needs a location. Use a photo taken with GPS, or allow location when you take a photo in SameWave.";
+
+/**
+ * Library path: EXIF GPS missing or Android-redacted (zeroed IFD).
+ * Explains media-location permission and Camera "Save location".
+ */
+export const LIBRARY_GPS_REQUIRED_MESSAGE =
+  "This photo has no usable location. On Android, allow SameWave access to photo location (media location), and make sure Camera → Save location was on when it was taken. Screenshots and shared copies often have no GPS.";
 
 export class PhotoGpsRequiredError extends Error {
   constructor(message = PHOTO_GPS_REQUIRED_MESSAGE) {

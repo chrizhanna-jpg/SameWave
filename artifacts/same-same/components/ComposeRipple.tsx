@@ -33,7 +33,7 @@ import {
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
 import {
-  PHOTO_GPS_REQUIRED_MESSAGE,
+  LIBRARY_GPS_REQUIRED_MESSAGE,
   isPhotoGpsRequiredError,
   libraryMissingGps,
 } from "@/core/captureCountry";
@@ -224,7 +224,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       const chosen = await chooseFromLibrary();
       if (!chosen) return;
       if (libraryMissingGps(chosen.coords)) {
-        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+        setProblem(LIBRARY_GPS_REQUIRED_MESSAGE);
         return;
       }
       setDraftPhoto(chosen);

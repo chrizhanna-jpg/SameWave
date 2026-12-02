@@ -15,7 +15,7 @@ import {
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
 import {
-  PHOTO_GPS_REQUIRED_MESSAGE,
+  LIBRARY_GPS_REQUIRED_MESSAGE,
   libraryMissingGps,
 } from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
@@ -121,7 +121,7 @@ export default function HomeScreen() {
         }
         if (libraryMissingGps(photo.coords)) {
           setDraftTopic(null);
-          setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+          setProblem(LIBRARY_GPS_REQUIRED_MESSAGE);
           return;
         }
         setDraftPhoto(photo);

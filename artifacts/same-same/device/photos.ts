@@ -6,14 +6,23 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import * as MediaLibrary from "expo-media-library/legacy";
 import { Platform } from "react-native";
 
 import {
   AiPhotoRejectedError,
   shouldRejectAiPhoto,
 } from "@/core/aiPhotoReject";
+import {
+  coordsFromExif,
+  sanitizeGpsCoords,
+  takenAtFromExif,
+  type PhotoCoords,
+} from "@/core/photoGps";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
+
+export { coordsFromExif, sanitizeGpsCoords, takenAtFromExif } from "@/core/photoGps";
 
 export interface ChosenPhoto {
   uri: string;
@@ -200,68 +209,43 @@ export async function readFileBase64(uri: string): Promise<string> {
 
 type Exif = Record<string, unknown>;
 
-function field(exif: Exif, ...names: string[]): unknown {
-  for (const name of names) {
-    const value = exif[name];
-    if (value !== null && value !== undefined && value !== "") return value;
+/**
+ * Android 10–15: ACCESS_MEDIA_LOCATION is required to read original GPS.
+ * Request it (without READ_MEDIA_*) before the picker so the Photo Picker
+ * can return unredacted location metadata when possible.
+ */
+async function requestMediaLocationAccess(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  try {
+    // Empty granular list → only ACCESS_MEDIA_LOCATION (when in the manifest),
+    // matching our blocked READ_MEDIA_IMAGES / READ_MEDIA_VIDEO photo-picker path.
+    await MediaLibrary.requestPermissionsAsync(false, []);
+  } catch {
+    // Best-effort; picker still runs and we try EXIF / MediaLibrary fallback.
   }
-  return undefined;
 }
 
-/** EXIF dates look like "2026:10:30 08:10:00", in the camera's local time. */
-export function takenAtFromExif(exif: Exif | null | undefined): string | null {
-  if (!exif) return null;
-  const raw = field(exif, "DateTimeOriginal", "DateTimeDigitized", "DateTime");
-  if (typeof raw !== "string") return null;
-  const match = raw.match(/^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
-  if (!match) return null;
-  const [, y, mo, d, h, mi, s] = match;
-  const offset = field(exif, "OffsetTimeOriginal", "OffsetTime");
-  const zone = typeof offset === "string" && /^[+-]\d{2}:\d{2}$/.test(offset) ? offset : "";
-  const date = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}${zone}`);
-  const ms = date.getTime();
-  // A photo cannot have been taken in the future; a wrong camera clock is treated as unknown.
-  if (!Number.isFinite(ms) || ms > Date.now() + 24 * 60 * 60 * 1000) return null;
-  return date.toISOString();
-}
-
-function degrees(value: unknown, ref: unknown): number | null {
-  let decimal: number | null = null;
-  if (typeof value === "number") decimal = value;
-  else if (typeof value === "string" && value.trim() !== "") decimal = Number(value);
-  else if (Array.isArray(value) && value.length >= 3) {
-    const [deg, min, sec] = value.map(Number) as [number, number, number];
-    decimal = deg + min / 60 + sec / 3600;
+/**
+ * MediaLibrary.getAssetInfoAsync uses MediaStore.setRequireOriginal on Android,
+ * which is the path that actually returns unredacted GPS after ACCESS_MEDIA_LOCATION.
+ */
+async function coordsFromMediaLibraryAsset(
+  assetId: string | null | undefined,
+): Promise<PhotoCoords | null> {
+  if (!assetId || Platform.OS === "web") return null;
+  try {
+    const info = await MediaLibrary.getAssetInfoAsync(assetId);
+    const fromLocation = sanitizeGpsCoords(info.location ?? null);
+    if (fromLocation) return fromLocation;
+    return coordsFromExif((info.exif ?? null) as Exif | null);
+  } catch {
+    return null;
   }
-  if (decimal === null || !Number.isFinite(decimal)) return null;
-  const direction = String(ref ?? "").trim().toUpperCase();
-  if (direction === "S" || direction === "W") return -Math.abs(decimal);
-  if (direction === "N" || direction === "E") return Math.abs(decimal);
-  return decimal;
-}
-
-export function coordsFromExif(
-  exif: Exif | null | undefined,
-): { latitude: number; longitude: number } | null {
-  if (!exif) return null;
-  const block = field(exif, "GPS", "{GPS}");
-  const gps = block && typeof block === "object" ? (block as Exif) : exif;
-  const latitude = degrees(
-    field(gps, "Latitude", "GPSLatitude", "latitude"),
-    field(gps, "LatitudeRef", "GPSLatitudeRef"),
-  );
-  const longitude = degrees(
-    field(gps, "Longitude", "GPSLongitude", "longitude"),
-    field(gps, "LongitudeRef", "GPSLongitudeRef"),
-  );
-  if (latitude === null || longitude === null) return null;
-  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
-  if (latitude === 0 && longitude === 0) return null;
-  return { latitude, longitude };
 }
 
 /** Opens the system photo picker. Returns null when the user backs out. */
 export async function chooseFromLibrary(): Promise<ChosenPhoto | null> {
+  await requestMediaLocationAccess();
   const { width: sw, height: sh } = waveLayoutMetrics();
   const slot = wavePhotoSlot(sw, sh);
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -282,11 +266,16 @@ export async function chooseFromLibrary(): Promise<ChosenPhoto | null> {
   if (shouldRejectAiPhoto({ exif })) {
     throw new AiPhotoRejectedError();
   }
+  let coords = coordsFromExif(exif);
+  // Picker EXIF is often redacted (zeroed GPS IFD) without setRequireOriginal.
+  if (!coords) {
+    coords = await coordsFromMediaLibraryAsset(asset.assetId);
+  }
   const uri = await cropToWaveSlot(asset.uri, slot.aspectRatio).catch(() => asset.uri);
   return {
     uri,
     takenAt: takenAtFromExif(exif),
-    coords: coordsFromExif(exif),
+    coords,
     source: "library",
   };
 }
