@@ -26,6 +26,7 @@ import {
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
 import {
+  LIBRARY_GPS_REQUIRED_MESSAGE,
   PHOTO_GPS_REQUIRED_MESSAGE,
   libraryMissingGps,
 } from "@/core/captureCountry";
@@ -106,7 +107,7 @@ export default function CaptureScreen() {
       const photo = await chooseFromLibrary();
       if (!photo) return;
       if (libraryMissingGps(photo.coords)) {
-        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+        setProblem(LIBRARY_GPS_REQUIRED_MESSAGE);
         return;
       }
       setDraftPhoto(photo);

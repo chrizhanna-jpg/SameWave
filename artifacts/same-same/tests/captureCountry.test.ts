@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  LIBRARY_GPS_REQUIRED_MESSAGE,
   PHOTO_GPS_REQUIRED_MESSAGE,
   isApproximateCountrySource,
   isPhotoGpsRequiredError,
@@ -83,6 +84,12 @@ test("requireGpsCaptureCountry rejects missing location; never uses home", () =>
 test("libraryMissingGps is true without coords (screenshots / stripped EXIF)", () => {
   assert.equal(libraryMissingGps(null), true);
   assert.equal(libraryMissingGps({ latitude: 51.5, longitude: -0.1 }), false);
+});
+
+test("LIBRARY_GPS_REQUIRED_MESSAGE tells users how to fix Android media location", () => {
+  assert.match(LIBRARY_GPS_REQUIRED_MESSAGE, /media location/i);
+  assert.match(LIBRARY_GPS_REQUIRED_MESSAGE, /Save location/);
+  assert.notEqual(LIBRARY_GPS_REQUIRED_MESSAGE, PHOTO_GPS_REQUIRED_MESSAGE);
 });
 
 test("fallback is approximate; gps/photo are not", () => {

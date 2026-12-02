@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import {
+  coordsFromExif,
+  isRedactedGpsExif,
+  sanitizeGpsCoords,
+  takenAtFromExif,
+} from "../core/photoGps";
+import { LIBRARY_GPS_REQUIRED_MESSAGE } from "../core/captureCountry";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+test("sanitizeGpsCoords rejects null, NaN, out-of-range, and 0,0 redaction", () => {
+  assert.equal(sanitizeGpsCoords(null), null);
+  assert.equal(sanitizeGpsCoords({ latitude: NaN, longitude: 1 }), null);
+  assert.equal(sanitizeGpsCoords({ latitude: 1, longitude: Number.NaN }), null);
+  assert.equal(sanitizeGpsCoords({ latitude: 91, longitude: 0.1 }), null);
+  assert.equal(sanitizeGpsCoords({ latitude: 0, longitude: 0 }), null);
+  assert.deepEqual(sanitizeGpsCoords({ latitude: 51.5, longitude: -0.12 }), {
+    latitude: 51.5,
+    longitude: -0.12,
+  });
+});
+
+test("coordsFromExif treats Android zeroed GPS IFD as redacted, not 0,0", () => {
+  const redacted = {
+    GPSLatitude: 0,
+    GPSLongitude: 0,
+    GPSLatitudeRef: "N",
+    GPSLongitudeRef: "E",
+  };
+  assert.equal(coordsFromExif(redacted), null);
+  assert.equal(isRedactedGpsExif(redacted), true);
+
+  const nested = {
+    GPS: {
+      Latitude: 0,
+      Longitude: 0,
+      LatitudeRef: "N",
+      LongitudeRef: "W",
+    },
+  };
+  assert.equal(coordsFromExif(nested), null);
+  assert.equal(isRedactedGpsExif(nested), true);
+
+  const real = {
+    GPSLatitude: [51, 30, 0],
+    GPSLongitude: [0, 7, 0],
+    GPSLatitudeRef: "N",
+    GPSLongitudeRef: "W",
+  };
+  const coords = coordsFromExif(real);
+  assert.ok(coords);
+  assert.ok(Math.abs(coords!.latitude - 51.5) < 0.001);
+  assert.ok(Math.abs(coords!.longitude - -0.1167) < 0.001);
+  assert.equal(isRedactedGpsExif(real), false);
+
+  assert.equal(coordsFromExif(null), null);
+  assert.equal(isRedactedGpsExif({ Make: "Google" }), false);
+});
+
+test("takenAtFromExif parses camera local times", () => {
+  assert.equal(
+    takenAtFromExif({ DateTimeOriginal: "2026:10:30 08:10:00", OffsetTimeOriginal: "+00:00" }),
+    "2026-10-30T08:10:00.000Z",
+  );
+  assert.equal(takenAtFromExif(null), null);
+});
+
+test("LIBRARY_GPS_REQUIRED_MESSAGE explains media location and Camera Save location", () => {
+  assert.match(LIBRARY_GPS_REQUIRED_MESSAGE, /media location/i);
+  assert.match(LIBRARY_GPS_REQUIRED_MESSAGE, /Save location/i);
+  assert.match(LIBRARY_GPS_REQUIRED_MESSAGE, /Android/i);
+});
+
+test("library pick requests media location and falls back to MediaLibrary original GPS", () => {
+  const photos = readFileSync(path.join(here, "../device/photos.ts"), "utf8");
+  assert.match(photos, /expo-media-library\/legacy/);
+  assert.match(photos, /requestPermissionsAsync\(false,\s*\[\]\)/);
+  assert.match(photos, /getAssetInfoAsync/);
+  assert.match(photos, /requestMediaLocationAccess|ACCESS_MEDIA_LOCATION|media location/i);
+  assert.match(photos, /sanitizeGpsCoords/);
+  assert.match(photos, /coordsFromMediaLibraryAsset|asset\.assetId/);
+});
+
+test("app.json declares ACCESS_MEDIA_LOCATION via permissions and media-library plugin", () => {
+  const appJson = readFileSync(path.join(here, "../app.json"), "utf8");
+  assert.match(appJson, /android\.permission\.ACCESS_MEDIA_LOCATION/);
+  assert.match(appJson, /expo-media-library/);
+  assert.match(appJson, /isAccessMediaLocationEnabled":\s*true/);
+  assert.match(appJson, /"granularPermissions":\s*\[\]/);
+  // Photo-picker privacy path stays: no broad READ_MEDIA_* grant.
+  assert.match(appJson, /READ_MEDIA_IMAGES/);
+  assert.match(appJson, /blockedPermissions/);
+});
+
+test("library UI surfaces LIBRARY_GPS_REQUIRED_MESSAGE, not bare no-GPS", () => {
+  const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
+  const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
+  const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
+  for (const src of [capture, compose, home]) {
+    assert.match(src, /LIBRARY_GPS_REQUIRED_MESSAGE/);
+    assert.match(src, /libraryMissingGps/);
+  }
+  // Camera path keeps the generic GPS message.
+  assert.match(capture, /PHOTO_GPS_REQUIRED_MESSAGE/);
+});
