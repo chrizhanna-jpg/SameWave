@@ -94,6 +94,7 @@ const SERVER_EMOTIONS = new Set([
   "stressful",
   "intense",
   "fear",
+  "weird",
 ]);
 
 test("every picker emotion is persisted as photos.emotion", () => {
@@ -103,20 +104,22 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.deepEqual([...SERVER_EMOTIONS].sort(), [...EMOTION_IDS].sort());
   assert.equal(new Set(EMOTION_IDS).size, EMOTION_IDS.length);
   // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired + Relaxing + Rest
-  // + Stressful + Intense
-  assert.ok(EMOTIONS.length >= 21 && EMOTIONS.length <= 28);
+  // + Stressful + Intense + Weird + Fun
+  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 30);
   assert.ok(EMOTIONS.some((e) => e.label === "Calm" && e.id === "calm"));
   assert.ok(EMOTIONS.some((e) => e.label === "Grateful" && e.id === "gratitude"));
   assert.ok(EMOTIONS.some((e) => e.label === "Surprised" && e.id === "wonder"));
   assert.ok(EMOTIONS.some((e) => e.label === "Wonder" && e.id === "awe"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Weird" && e.id === "weird"));
   assert.ok(EMOTIONS.some((e) => e.label === "Tired" && e.id === "tired"));
   assert.ok(EMOTIONS.some((e) => e.label === "Relaxing" && e.id === "relaxing"));
   assert.ok(EMOTIONS.some((e) => e.label === "Rest" && e.id === "rest"));
   assert.ok(EMOTIONS.some((e) => e.label === "Stressful" && e.id === "stressful"));
   assert.ok(EMOTIONS.some((e) => e.label === "Intense" && e.id === "intense"));
-  // Wonder sits immediately after Surprised; Calm → Relaxing → Rest → Tired.
+  // Surprised → Wonder → Weird; Calm → Relaxing → Rest → Tired.
   const wonderIdx = EMOTIONS.findIndex((e) => e.id === "wonder");
   assert.equal(EMOTIONS[wonderIdx + 1]?.id, "awe");
+  assert.equal(EMOTIONS[wonderIdx + 2]?.id, "weird");
   const calmIdx = EMOTIONS.findIndex((e) => e.id === "calm");
   assert.equal(EMOTIONS[calmIdx + 1]?.id, "relaxing");
   assert.equal(EMOTIONS[calmIdx + 2]?.id, "rest");
@@ -157,6 +160,8 @@ test("every emotion maps to a library mood that exists in vibes", () => {
   assert.equal(EMOTION_TO_MUSIC.stressful, "stress");
   assert.equal(defaultMusicForEmotion("intense"), "passion");
   assert.equal(EMOTION_TO_MUSIC.intense, "passion");
+  assert.equal(defaultMusicForEmotion("weird"), "wonder");
+  assert.equal(EMOTION_TO_MUSIC.weird, "wonder");
 });
 
 test("related emotions score partially, exact emotions score fully", () => {
