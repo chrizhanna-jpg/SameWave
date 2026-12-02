@@ -76,6 +76,15 @@ import {
   type PushTarget,
 } from "@/device/push";
 import {
+  afterPushDeniedNotNow,
+  afterPushDeniedNudgeShown,
+  shouldOfferPushDeniedNudge,
+} from "@/core/pushDeniedNudge";
+import {
+  readPushDeniedNudgeState,
+  writePushDeniedNudgeState,
+} from "@/device/pushDeniedNudgePrefs";
+import {
   accountKey,
   LEGACY_KEYS,
   legacyDeviceId,
@@ -237,6 +246,13 @@ export interface AppStateValue {
   /** True once the first Ripple has gone and the notification prompt has not been shown. */
   shouldAskForPushes: boolean;
   askForPushes(): Promise<PushPermission>;
+  /**
+   * After a Ripple or on Waves with pending/new Wave: system prompt when
+   * undetermined; settings nudge when denied (rate-limited). Never on first launch.
+   */
+  considerPushPrompt(trigger: "post-ripple" | "waves"): Promise<void>;
+  pushDeniedNudgeVisible: boolean;
+  dismissPushDeniedNudge(action: "open-settings" | "not-now"): Promise<void>;
   /** Sent Ripples on this device (newest first) — Match screen needs the active one. */
   ripples: Ripple[];
   /**
@@ -356,6 +372,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [now, setNow] = useState(() => Date.now());
   const [pushTarget, setPushTarget] = useState<PushTarget | null>(null);
   const [sentThisSession, setSentThisSession] = useState(false);
+  const [pushDeniedNudgeVisible, setPushDeniedNudgeVisible] = useState(false);
+  const pushPromptBusyRef = useRef(false);
   const [postSendWaiting, setPostSendWaiting] = useState(false);
   const [postSendRippleOffered, setPostSendRippleOffered] = useState(false);
   const [boot, setBoot] = useState<BootStatus>("idle");
@@ -807,16 +825,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
   }, [accountId, backend, bootAttempt, commit, save, syncNow]);
 
-  // Catch up whenever the app comes back to the front.
+  // Catch up whenever the app comes back to the front. If OS notifications
+  // were granted in Settings (S25-style missing token), register immediately.
   useEffect(() => {
     const subscription = NativeAppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        setNow(Date.now());
-        void syncNow();
-      }
+      if (state !== "active") return;
+      setNow(Date.now());
+      void syncNow();
+      void (async () => {
+        try {
+          const { readNotificationsEnabled } = await import(
+            "@/device/notificationPrefs"
+          );
+          if (!(await readNotificationsEnabled())) return;
+          if ((await pushPermission()) !== "granted") return;
+          const address = await enablePushes({ ask: false });
+          if (!address) return;
+          await backend
+            .registerPushToken(address, Platform.OS === "ios" ? "ios" : "android")
+            .catch(() => undefined);
+        } catch {
+          /* best-effort */
+        }
+      })();
     });
     return () => subscription.remove();
-  }, [syncNow]);
+  }, [backend, syncNow]);
 
   useEffect(() => {
     configureForegroundPushes();
@@ -1492,6 +1526,90 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return pushPermission();
   }, [backend, commit, save]);
 
+  const presentPushDeniedNudge = useCallback(async (): Promise<void> => {
+    if (pushDeniedNudgeVisible) return;
+    const stored = await readPushDeniedNudgeState();
+    const now = Date.now();
+    if (!shouldOfferPushDeniedNudge(stored, now)) return;
+    const next = afterPushDeniedNudgeShown(stored, now);
+    await writePushDeniedNudgeState(next);
+    setPushDeniedNudgeVisible(true);
+  }, [pushDeniedNudgeVisible]);
+
+  const dismissPushDeniedNudge = useCallback(
+    async (action: "open-settings" | "not-now"): Promise<void> => {
+      setPushDeniedNudgeVisible(false);
+      if (action !== "not-now") return;
+      const stored = await readPushDeniedNudgeState();
+      await writePushDeniedNudgeState(afterPushDeniedNotNow(stored));
+    },
+    [],
+  );
+
+  /**
+   * post-ripple: undetermined → system prompt (once); denied → settings nudge.
+   * waves: denied nudge only when push was already asked (never first launch).
+   */
+  const considerPushPrompt = useCallback(
+    async (trigger: "post-ripple" | "waves"): Promise<void> => {
+      if (!data.ready || pushPromptBusyRef.current || pushDeniedNudgeVisible) return;
+      pushPromptBusyRef.current = true;
+      try {
+        const { readNotificationsEnabled } = await import(
+          "@/device/notificationPrefs"
+        );
+        if (!(await readNotificationsEnabled())) return;
+
+        let perm = await pushPermission();
+        if (perm === "granted") {
+          const address = await enablePushes({ ask: false });
+          if (address) {
+            await backend
+              .registerPushToken(
+                address,
+                Platform.OS === "ios" ? "ios" : "android",
+              )
+              .catch(() => undefined);
+          }
+          return;
+        }
+
+        if (perm === "undetermined") {
+          if (trigger !== "post-ripple") return;
+          if (data.profile.pushAsked) return;
+          perm = await askForPushes();
+          if (perm === "denied") await presentPushDeniedNudge();
+          return;
+        }
+
+        if (perm !== "denied") return;
+        // Never on first launch / before the first Ripple prompt path.
+        if (!data.profile.pushAsked && trigger === "waves") return;
+        if (!data.profile.pushAsked && trigger === "post-ripple") {
+          // Mark asked without a system sheet (already denied) so Waves can nudge later.
+          commit((current) => ({
+            ...current,
+            profile: { ...current.profile, pushAsked: true },
+          }));
+          save("profile");
+        }
+        await presentPushDeniedNudge();
+      } finally {
+        pushPromptBusyRef.current = false;
+      }
+    },
+    [
+      askForPushes,
+      backend,
+      commit,
+      data.profile.pushAsked,
+      data.ready,
+      presentPushDeniedNudge,
+      pushDeniedNudgeVisible,
+      save,
+    ],
+  );
+
   const clearPushTarget = useCallback(() => setPushTarget(null), []);
 
   const value = useMemo<AppStateValue>(
@@ -1539,6 +1657,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       reportWave,
       shouldAskForPushes: data.ready && !data.profile.pushAsked && sentThisSession,
       askForPushes,
+      considerPushPrompt,
+      pushDeniedNudgeVisible,
+      dismissPushDeniedNudge,
     }),
     [
       data.ready,
@@ -1584,6 +1705,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       deleteAccount,
       reportWave,
       askForPushes,
+      considerPushPrompt,
+      pushDeniedNudgeVisible,
+      dismissPushDeniedNudge,
     ],
   );
 

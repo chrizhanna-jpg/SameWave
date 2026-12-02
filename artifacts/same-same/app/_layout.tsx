@@ -15,6 +15,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
+import { PushDeniedNudgeModal } from "@/components/PushDeniedNudgeModal";
 import { Waiting } from "@/components/Waiting";
 import { bootFeatures } from "@/core/features";
 import {
@@ -116,6 +117,18 @@ function OpenWaveFromPush() {
   }, [pushTarget, waves, sync, clearPushTarget, router, shouldRevealWave]);
 
   return null;
+}
+
+/** Settings nudge when OS notification permission is denied (rate-limited). */
+function PushDeniedNudgeHost() {
+  const { pushDeniedNudgeVisible, dismissPushDeniedNudge } = useAppState();
+  return (
+    <PushDeniedNudgeModal
+      visible={pushDeniedNudgeVisible}
+      onOpenSettings={() => void dismissPushDeniedNudge("open-settings")}
+      onNotNow={() => void dismissPushDeniedNudge("not-now")}
+    />
+  );
 }
 
 /**
@@ -245,6 +258,7 @@ function Routes() {
         <>
           <OpenWaveFromPush />
           <WaveArrivalHost />
+          <PushDeniedNudgeHost />
         </>
       ) : null}
     </>

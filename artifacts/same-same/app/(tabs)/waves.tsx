@@ -130,7 +130,16 @@ function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
 
 export default function WavesScreen() {
   const router = useRouter();
-  const { offers, offersKnown, waves, wavesKnown, sync, syncNow } = useAppState();
+  const {
+    offers,
+    offersKnown,
+    waves,
+    wavesKnown,
+    sync,
+    syncNow,
+    newWaves,
+    considerPushPrompt,
+  } = useAppState();
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
@@ -159,6 +168,19 @@ export default function WavesScreen() {
       // Intentionally omit waves / sync from deps — identity churn re-fired sync.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only sync
     }, [syncNow]),
+  );
+
+  // Denied-permission settings nudge when inbox / new Wave needs attention.
+  useFocusEffect(
+    useCallback(() => {
+      const hasPending = offers.some((offer) => {
+        if (isPreviewOfferId(offer.id)) return false;
+        return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
+      });
+      const hasNewWave = newWaves.length > 0;
+      if (!hasPending && !hasNewWave) return;
+      void considerPushPrompt("waves");
+    }, [offers, waves, newWaves, considerPushPrompt]),
   );
 
   const pendingOffers = useMemo(() => {

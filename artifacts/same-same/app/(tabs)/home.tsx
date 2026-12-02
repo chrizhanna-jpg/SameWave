@@ -48,10 +48,9 @@ export default function HomeScreen() {
   const {
     travelling,
     sync,
-    shouldAskForPushes,
-    askForPushes,
     postSendWaiting,
     dismissHomePhotoWaiting,
+    considerPushPrompt,
   } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
   const [today, setToday] = useState(() => dailyTopicFor());
@@ -76,11 +75,12 @@ export default function HomeScreen() {
     router.replace("/ripple");
   }, [postSendWaiting, travelling, router]);
 
+  // Post-Ripple push: system prompt when undetermined; settings nudge when denied.
   useEffect(() => {
-    if (!shouldAskForPushes || !postSendWaiting) return;
-    const timer = setTimeout(() => void askForPushes(), 1500);
+    if (!postSendWaiting) return;
+    const timer = setTimeout(() => void considerPushPrompt("post-ripple"), 1500);
     return () => clearTimeout(timer);
-  }, [postSendWaiting, shouldAskForPushes, askForPushes]);
+  }, [postSendWaiting, considerPushPrompt]);
   const playedForFocus = React.useRef(false);
   /** Deferred so React Strict Mode remounts cancel before waiting is cleared. */
   const dismissTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);

@@ -117,6 +117,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     postSendRippleOffered,
     dismissPostSendWaiting,
     dismissRippleSentWaiting,
+    considerPushPrompt,
   } = useAppState();
   const draft = useDraft();
   const recordSound = useRecordSoundEnabled();
@@ -146,6 +147,13 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       postSendWaiting,
       rippleOffered: postSendRippleOffered,
     });
+
+  // Same moment as the Ripple-sent splash — ask / nudge for notifications.
+  useEffect(() => {
+    if (!rippleSentWaiting || shotRippleSent) return;
+    const timer = setTimeout(() => void considerPushPrompt("post-ripple"), 1200);
+    return () => clearTimeout(timer);
+  }, [rippleSentWaiting, shotRippleSent, considerPushPrompt]);
 
   const openMatchForMoreRipples = () => {
     const photoId = travelling?.photoId ?? ripples[0]?.photoId ?? null;
