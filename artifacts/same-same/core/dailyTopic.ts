@@ -63,10 +63,38 @@ export function utcDayIndex(at: Date | number = Date.now()): number {
 }
 
 /**
- * Today's Daily topic for everyone. Stable for a given UTC date; walks the
- * suitable pool in order so consecutive days feel different.
+ * Optional moderator override id (from GET /api/config/daily-topic).
+ * `undefined` = not applied (UTC rotation). Validated against TOPICS when set.
+ * Fetch/cache lives in dailyTopicOverrideClient.ts.
  */
-export function dailyTopicFor(at: Date | number = Date.now()): Topic {
+let overrideTopicId: string | null | undefined;
+
+/** Apply a cached/fetched override id (null clears; unknown ids ignored). */
+export function applyDailyTopicOverride(id: string | null | undefined): void {
+  if (id == null || id === "") {
+    overrideTopicId = null;
+    return;
+  }
+  overrideTopicId = topicFor(id) ? id : null;
+}
+
+/** Current override id after validation (`null` when none / unknown). */
+export function peekDailyTopicOverrideId(): string | null {
+  return overrideTopicId ?? null;
+}
+
+/** Test helper — reset override memory between cases. */
+export function resetDailyTopicOverrideForTests(
+  id: string | null | undefined = undefined,
+): void {
+  overrideTopicId = id === undefined ? undefined : id && topicFor(id) ? id : null;
+}
+
+/**
+ * UTC rotation topic (ignores moderator override). Used when the override is
+ * null/unknown/offline.
+ */
+export function utcDailyTopicFor(at: Date | number = Date.now()): Topic {
   const pool = dailyTopicPool();
   if (pool.length === 0) {
     const fallback = TOPICS[0];
@@ -74,6 +102,18 @@ export function dailyTopicFor(at: Date | number = Date.now()): Topic {
     return fallback;
   }
   return pool[utcDayIndex(at) % pool.length]!;
+}
+
+/**
+ * Today's Daily topic for everyone. Prefer a validated moderator override;
+ * otherwise stable UTC rotation from the suitable pool.
+ */
+export function dailyTopicFor(at: Date | number = Date.now()): Topic {
+  if (overrideTopicId) {
+    const overridden = topicFor(overrideTopicId);
+    if (overridden) return overridden;
+  }
+  return utcDailyTopicFor(at);
 }
 
 export function isSameUtcDay(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -84,7 +124,7 @@ export function isSameUtcDay(a: string | null | undefined, b: string | null | un
   return utcDateKey(left) === utcDateKey(right);
 }
 
-/** Whether this Topic id is today's Daily topic. */
+/** Whether this Topic id is today's Daily topic (override-aware). */
 export function isTodaysDailyTopic(topicId: string | null | undefined, at: Date | number = Date.now()): boolean {
   if (!topicId) return false;
   return dailyTopicFor(at).id === topicId && !!topicFor(topicId);
