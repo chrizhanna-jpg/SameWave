@@ -164,6 +164,27 @@ const PAGE = `<!doctype html>
         </section>
       </div>
 
+      <section class="panel">
+        <h2>Per user · Match + Ripples + Waves</h2>
+        <p class="sub" id="byUserNote">Photos sent to each viewer via Match candidates, plus Ripples sent / received and Waves. Sorted by photos sent (all-time). No emails.</p>
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Photos today</th>
+                <th>Photos 7d</th>
+                <th>Photos all</th>
+                <th>Ripples sent</th>
+                <th>Ripples recv</th>
+                <th>Waves</th>
+              </tr>
+            </thead>
+            <tbody id="byUser"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="panel new-posts">
         <div class="meta" style="margin-bottom:8px">
           <h2 style="margin:0">New posts</h2>
@@ -213,6 +234,7 @@ const PAGE = `<!doctype html>
     const newPostsEl = document.getElementById("newPosts");
     const newPostsMeta = document.getElementById("newPostsMeta");
     const usersEl = document.getElementById("users");
+    const byUserEl = document.getElementById("byUser");
     const auditEl = document.getElementById("audit");
     const suggestMeta = document.getElementById("suggestMeta");
     let timer = null;
@@ -285,6 +307,19 @@ const PAGE = `<!doctype html>
       document.getElementById("pToday").textContent = (t.photosSent ?? 0) + " / " + (t.requests ?? 0);
       document.getElementById("pWeek").textContent = (w.photosSent ?? 0) + " / " + (w.requests ?? 0);
       document.getElementById("pTotal").textContent = (tot.photosSent ?? 0) + " · avg " + (avg ?? 0);
+      if (stats.byUserNote) {
+        document.getElementById("byUserNote").textContent = stats.byUserNote;
+      }
+      const rows = stats.byUser || [];
+      byUserEl.innerHTML = rows.map((u) =>
+        "<tr><td class='mono'>" + esc(u.userLabel) + "</td>"
+        + "<td>" + esc(u.photosSentToday) + "</td>"
+        + "<td>" + esc(u.photosSentLast7Days) + "</td>"
+        + "<td>" + esc(u.photosSentAllTime) + "</td>"
+        + "<td>" + esc(u.ripplesSentAllTime) + (u.ripplesSentLast7Days ? " <span class='pill'>" + esc(u.ripplesSentLast7Days) + " /7d</span>" : "") + "</td>"
+        + "<td>" + esc(u.ripplesReceivedAllTime) + (u.ripplesReceivedLast7Days ? " <span class='pill'>" + esc(u.ripplesReceivedLast7Days) + " /7d</span>" : "") + "</td>"
+        + "<td>" + esc(u.wavesAllTime) + (u.wavesLast7Days ? " <span class='pill'>" + esc(u.wavesLast7Days) + " /7d</span>" : "") + "</td></tr>"
+      ).join("") || '<tr><td colspan="7">No Match deliveries recorded yet.</td></tr>';
     }
 
     async function saveMatching() {

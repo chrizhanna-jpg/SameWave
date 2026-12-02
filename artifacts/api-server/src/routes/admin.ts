@@ -11,7 +11,11 @@ import {
   saveMatchingSettings,
   validateMatchingConfigInput,
 } from "../lib/matchingConfig";
-import { getMatchPresentationStats } from "../lib/matchPresentation";
+import {
+  getMatchPresentationByUser,
+  getMatchPresentationStats,
+  shortUserLabel,
+} from "../lib/matchPresentation";
 import {
   moderatorUsernameFromRequest,
   recordModerationAudit,
@@ -118,12 +122,6 @@ router.get("/admin/stats", async (req, res) => {
     res.status(500).json({ error: "admin stats failed" });
   }
 });
-
-function shortUserLabel(userId: string): string {
-  const id = String(userId || "");
-  if (id.length <= 10) return id;
-  return `${id.slice(0, 6)}…${id.slice(-4)}`;
-}
 
 // ---- GET /api/admin/activity ----------------------------------------------
 // Near-real-time posts + active users (country-level only). Moderators only.
@@ -344,13 +342,23 @@ router.post("/admin/matching/reset", async (req, res) => {
 });
 
 // ---- GET /api/admin/match-presentation ------------------------------------
-// Photos sent to phones via Match candidates API (not confirmed views).
+// Photos sent to phones via Match candidates API (not confirmed views),
+// plus per-viewer table (photos sent / Ripples / Waves). Moderators only.
 router.get("/admin/match-presentation", async (req, res) => {
   if (await rejectIfNotModerator(req, res)) return;
   try {
-    const stats = await getMatchPresentationStats();
+    const [stats, byUser] = await Promise.all([
+      getMatchPresentationStats(),
+      getMatchPresentationByUser(100),
+    ]);
     res.set("Cache-Control", "private, no-store");
-    res.json({ ...stats, fetchedAt: new Date().toISOString() });
+    res.json({
+      ...stats,
+      byUser,
+      byUserNote:
+        "Per viewer: Match photos returned by /photos/candidates (today / 7d / all-time). Ripples sent = same votes; Ripples received = pending inbox offers; Waves = mutual echoes. No emails.",
+      fetchedAt: new Date().toISOString(),
+    });
   } catch (err) {
     req.log.error({ err }, "admin match presentation failed");
     res.status(500).json({ error: "match presentation failed" });

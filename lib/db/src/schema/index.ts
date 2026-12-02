@@ -8,3 +8,4 @@ export * from "./pushTokens";
 export * from "./themeCatalog";
 export * from "./matchingSettings";
 export * from "./matchPresentationDaily";
+export * from "./matchPresentationByUser";
