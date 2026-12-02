@@ -17,6 +17,10 @@ import {
   subscribeSamplePhotosToggle,
   testPhotosBuildEnabled,
 } from "@/core/testPhotos";
+import {
+  wavesTabBadgeCount,
+  wavesTabBadgeLabel,
+} from "@/core/wavesTabBadge";
 import { useAppState } from "@/state/AppState";
 import { useReportTabBarHeight } from "@/state/TabBarHeight";
 import { colors, layout, space } from "@/theme";
@@ -55,9 +59,12 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
     return subscribeSamplePhotosToggle(setUseSampleData);
   }, []);
 
-  // Count badge = pending Ripples (Make a wave). Dot = new caught Waves not viewed yet.
-  const badgeCount = withOptionalSampleOffers(offers, { useSampleData }).length;
-  const showNewCaughtDot = newWaves.length > 0;
+  // One badge: pending Ripples + unseen caught Waves. Hide at 0; cap at 99+.
+  const badgeCount = wavesTabBadgeCount(
+    withOptionalSampleOffers(offers, { useSampleData }).length,
+    newWaves.length,
+  );
+  const badgeLabel = wavesTabBadgeLabel(badgeCount);
 
   const onBarLayout = (event: LayoutChangeEvent) => {
     reportHeight(event.nativeEvent.layout.height);
@@ -78,17 +85,15 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
           {state.routes.map((route, index) => {
             const focused = state.index === index;
             const title = descriptors[route.key]?.options.title ?? route.name;
-            const showBadge = route.name === "waves" && badgeCount > 0;
-            const showDot = route.name === "waves" && showNewCaughtDot;
-            const a11yParts = [title];
-            if (showBadge) a11yParts.push(`${badgeCount} waiting`);
-            if (showDot) a11yParts.push("new Waves");
+            const showBadge = route.name === "waves" && badgeLabel.length > 0;
             return (
               <Pressable
                 key={route.key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: focused }}
-                accessibilityLabel={a11yParts.join(", ")}
+                accessibilityLabel={
+                  showBadge ? `${title}, ${badgeCount} waiting` : title
+                }
                 hitSlop={layout.hitSlop}
                 style={styles.item}
                 onPress={() => {
@@ -116,15 +121,9 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
                         style={styles.badgeText}
                         maxFontSizeMultiplier={1}
                       >
-                        {badgeCount > 9 ? "9+" : String(badgeCount)}
+                        {badgeLabel}
                       </Txt>
                     </View>
-                  ) : null}
-                  {showDot ? (
-                    <View
-                      style={styles.newCaughtDot}
-                      accessibilityElementsHidden
-                    />
                   ) : null}
                 </View>
                 <View style={[styles.mark, focused && styles.markOn]} />
@@ -189,7 +188,7 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: colors.waterMid,
+    backgroundColor: colors.brandBlue,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -197,13 +196,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
     color: colors.white,
-  },
-  /** Unseen caught Waves — separate from the pending-Ripple count badge. */
-  newCaughtDot: {
-    marginLeft: 4,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.brandBlue,
   },
 });

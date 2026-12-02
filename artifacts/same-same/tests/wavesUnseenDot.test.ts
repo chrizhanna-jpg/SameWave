@@ -1,5 +1,5 @@
 /**
- * Waves tab: pending Ripple count badge + unseen caught-Wave dot;
+ * Waves tab: one badge = pending Ripples + unseen caught Waves;
  * no auto-open ceremony on launch — push taps land on Waves.
  */
 import assert from "node:assert/strict";
@@ -10,6 +10,10 @@ import { fileURLToPath } from "node:url";
 
 import type { Wave } from "../core/types";
 import { unseenWaves } from "../core/waves";
+import {
+  wavesTabBadgeCount,
+  wavesTabBadgeLabel,
+} from "../core/wavesTabBadge";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -23,7 +27,7 @@ const wave = (id: string, formedAt: string | null): Wave => ({
 
 const BASELINE = "2026-11-01T00:00:00Z";
 
-test("unseenWaves (tab dot) skips seen ids and pre-baseline Waves", () => {
+test("unseenWaves skips seen ids and pre-baseline Waves", () => {
   const waves = [
     wave("old", "2026-10-01T00:00:00Z"),
     wave("seen", "2026-11-02T00:00:00Z"),
@@ -35,14 +39,33 @@ test("unseenWaves (tab dot) skips seen ids and pre-baseline Waves", () => {
   );
 });
 
-test("TabBar shows pending badge and a separate new-caught dot", () => {
+test("wavesTabBadgeCount sums pending Ripples and unseen caught Waves", () => {
+  assert.equal(wavesTabBadgeCount(0, 0), 0);
+  assert.equal(wavesTabBadgeCount(2, 0), 2);
+  assert.equal(wavesTabBadgeCount(0, 3), 3);
+  assert.equal(wavesTabBadgeCount(2, 3), 5);
+  assert.equal(wavesTabBadgeCount(-1, 2), 2);
+});
+
+test("wavesTabBadgeLabel hides at 0 and caps at 99+", () => {
+  assert.equal(wavesTabBadgeLabel(0), "");
+  assert.equal(wavesTabBadgeLabel(1), "1");
+  assert.equal(wavesTabBadgeLabel(9), "9");
+  assert.equal(wavesTabBadgeLabel(10), "10");
+  assert.equal(wavesTabBadgeLabel(99), "99");
+  assert.equal(wavesTabBadgeLabel(100), "99+");
+  assert.equal(wavesTabBadgeLabel(250), "99+");
+});
+
+test("TabBar uses one combined blue badge — no separate new-caught dot", () => {
   const bar = readFileSync(path.join(root, "components/TabBar.tsx"), "utf8");
-  assert.match(bar, /badgeCount/);
+  assert.match(bar, /wavesTabBadgeCount/);
+  assert.match(bar, /wavesTabBadgeLabel/);
   assert.match(bar, /withOptionalSampleOffers/);
-  assert.match(bar, /newWaves/);
-  assert.match(bar, /showNewCaughtDot/);
-  assert.match(bar, /newCaughtDot/);
-  assert.match(bar, /new Waves/);
+  assert.match(bar, /newWaves\.length/);
+  assert.match(bar, /colors\.brandBlue/);
+  assert.doesNotMatch(bar, /newCaughtDot|showNewCaughtDot/);
+  assert.match(bar, /99\+/);
 });
 
 test("Waves tab marks new caught Waves seen when tiles are shown", () => {

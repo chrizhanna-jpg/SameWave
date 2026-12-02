@@ -21,5 +21,6 @@ test("TabBar shrinks labels to fit four titles and shows Waves badge", () => {
   assert.match(bar, /maxFontSizeMultiplier=\{1\.3\}/);
   assert.match(bar, /route\.name === "waves"/);
   assert.match(bar, /withOptionalSampleOffers/);
-  assert.match(bar, /newCaughtDot/);
+  assert.match(bar, /wavesTabBadgeCount/);
+  assert.doesNotMatch(bar, /newCaughtDot/);
 });
