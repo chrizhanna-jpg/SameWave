@@ -361,8 +361,8 @@ export function findWaveByPhotos(
 
 /**
  * True when this Wave has not yet played the full-screen reveal (rings + swoosh).
- * Persisted `revealedIds` must stay in sync across push-tap and auto-reveal so
- * the ceremony never double-plays for the same id.
+ * Persisted `revealedIds` must stay in sync so the ceremony never double-plays
+ * for the same id when opened with reveal=1 from Waves.
  */
 export function shouldRevealWave(
   waveId: string,
@@ -373,7 +373,7 @@ export function shouldRevealWave(
 
 /**
  * Mutual Waves that still need the reveal ceremony, oldest first.
- * Same baseline rule as `unseenWaves`: pre-baseline Waves skip auto-reveal.
+ * Same baseline rule as `unseenWaves`: pre-baseline Waves skip the ceremony.
  */
 export function unrevealedWaves(
   waves: readonly Wave[],

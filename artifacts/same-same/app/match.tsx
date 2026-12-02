@@ -733,7 +733,7 @@ export default function MatchScreen() {
         const fresh = await backend.listWaves();
         formed = findWaveByPhotos(fresh, myPhotoId, current.id) ?? formed;
       } catch {
-        // Waves list may still catch up via WaveArrivalHost.
+        // Waves list catches up on the next sync / Waves tab focus.
       }
       if (formed) {
         const pinnedMine = pinMineUriForRemember(

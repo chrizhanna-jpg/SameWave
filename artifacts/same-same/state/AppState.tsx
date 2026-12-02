@@ -182,7 +182,8 @@ export interface AppStateValue {
   newWaves: Wave[];
   /**
    * Mutual Waves that still need the full-screen reveal (rings + swoosh),
-   * oldest first. Used by auto-reveal on launch/foreground and by push routing.
+   * oldest first. Used when opening a Wave with reveal=1 (e.g. from Waves list).
+   * Launch/resume no longer auto-opens these — the Waves tab dot is the cue.
    */
   unrevealedWaves: Wave[];
   /** Persist that the reveal ceremony has run (or been skipped) for this Wave. */

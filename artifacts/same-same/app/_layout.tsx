@@ -5,12 +5,12 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
-import { Stack, useRouter, useSegments } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
-import React, { useContext, useEffect, useRef, useState } from "react";
-import { AppState, LogBox, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { LogBox, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -25,7 +25,6 @@ import {
   peekLaunchSplashUiConsumed,
 } from "@/core/launchSplashSession";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
-import { findWaveByPhotos } from "@/core/waves";
 import { prepareEffects, stopWaveSwoosh } from "@/device/sound";
 import { AppStateProvider, useAppState } from "@/state/AppState";
 import { SplashReadyContext } from "@/state/SplashReady";
@@ -57,102 +56,23 @@ if (typeof console !== "undefined" && typeof console.error === "function") {
 const SPLASH_LIMIT_MS = 4000;
 /** Let the launch swoosh settle a little before dismissing when fonts are ready. */
 const SPLASH_MIN_MS = 1600;
-/** Extra beat after splash so launch swoosh and reveal swoosh do not overlap. */
-const REVEAL_AFTER_SPLASH_MS = 400;
 const FONT_WAIT_MS = 3000;
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-/** Opens the Wave a tapped / foreground notification was about. */
+/**
+ * Notification tap → Waves tab. New caught Waves are discovered via the tab
+ * dot / list — never auto-open the full-screen ceremony on launch or resume.
+ */
 function OpenWaveFromPush() {
   const router = useRouter();
-  const { pushTarget, clearPushTarget, waves, sync, shouldRevealWave } = useAppState();
+  const { pushTarget, clearPushTarget } = useAppState();
 
   useEffect(() => {
     if (!pushTarget) return;
-
-    // Ripple-arrival push → Make a wave section (not the mutual splash).
-    if (pushTarget.pendingInbox) {
-      clearPushTarget();
-      router.push("/(tabs)/waves");
-      return;
-    }
-
-    if (pushTarget.waveId) {
-      const id = pushTarget.waveId;
-      const reveal = Boolean(pushTarget.reveal) && shouldRevealWave(id);
-      clearPushTarget();
-      router.push({
-        pathname: "/wave/[id]",
-        params: {
-          id,
-          ...(reveal ? { reveal: "1" } : {}),
-        },
-      });
-      return;
-    }
-
-    const wave =
-      pushTarget.photoA && pushTarget.photoB
-        ? findWaveByPhotos(waves, pushTarget.photoA, pushTarget.photoB)
-        : null;
-    if (wave) {
-      const reveal = Boolean(pushTarget.reveal) && shouldRevealWave(wave.id);
-      clearPushTarget();
-      router.push({
-        pathname: "/wave/[id]",
-        params: {
-          id: wave.id,
-          ...(reveal ? { reveal: "1" } : {}),
-        },
-      });
-    } else if (sync !== "syncing") {
-      clearPushTarget();
-    }
-  }, [pushTarget, waves, sync, clearPushTarget, router, shouldRevealWave]);
-
-  return null;
-}
-
-/**
- * Backup for missing push: on launch / foreground, if a mutual Wave has not
- * been revealed yet, open the full-screen ceremony once (after splash).
- */
-function WaveArrivalHost() {
-  const router = useRouter();
-  const segments = useSegments();
-  const splashReady = useContext(SplashReadyContext);
-  const { unrevealedWaves, syncNow } = useAppState();
-  const wave = unrevealedWaves[0] ?? null;
-  const opened = useRef<string | null>(null);
-  const root = segments[0];
-  const busy =
-    root === "wave" ||
-    root === "capture" ||
-    root === "compose" ||
-    root === "match" ||
-    root === "echo-pair";
-
-  // Refresh Waves when returning to the foreground (backup if push was missed).
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") void syncNow({ force: true });
-    });
-    return () => sub.remove();
-  }, [syncNow]);
-
-  useEffect(() => {
-    if (!splashReady || !wave || busy) return;
-    if (opened.current === wave.id) return;
-    opened.current = wave.id;
-    const timer = setTimeout(() => {
-      router.push({
-        pathname: "/wave/[id]",
-        params: { id: wave.id, reveal: "1" },
-      });
-    }, REVEAL_AFTER_SPLASH_MS);
-    return () => clearTimeout(timer);
-  }, [splashReady, wave, busy, router]);
+    clearPushTarget();
+    router.push("/(tabs)/waves");
+  }, [pushTarget, clearPushTarget, router]);
 
   return null;
 }
@@ -237,12 +157,7 @@ function Routes() {
         <Stack.Screen name="location-diag" />
         <Stack.Screen name="+not-found" />
       </Stack>
-      {inApp ? (
-        <>
-          <OpenWaveFromPush />
-          <WaveArrivalHost />
-        </>
-      ) : null}
+      {inApp ? <OpenWaveFromPush /> : null}
     </>
   );
 }

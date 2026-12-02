@@ -130,7 +130,16 @@ function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
 
 export default function WavesScreen() {
   const router = useRouter();
-  const { offers, offersKnown, waves, wavesKnown, sync, syncNow } = useAppState();
+  const {
+    offers,
+    offersKnown,
+    waves,
+    wavesKnown,
+    sync,
+    syncNow,
+    newWaves,
+    markWaveSeen,
+  } = useAppState();
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
@@ -159,6 +168,18 @@ export default function WavesScreen() {
       // Intentionally omit waves / sync from deps — identity churn re-fired sync.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only sync
     }, [syncNow]),
+  );
+
+  // Tab dot clears once Waves caught tiles are on screen (seenWaveIds persists).
+  useFocusEffect(
+    useCallback(() => {
+      if (newWaves.length === 0) return;
+      const ids = newWaves.map((w) => w.id);
+      const timer = setTimeout(() => {
+        for (const id of ids) markWaveSeen(id);
+      }, 350);
+      return () => clearTimeout(timer);
+    }, [newWaves, markWaveSeen]),
   );
 
   const pendingOffers = useMemo(() => {
