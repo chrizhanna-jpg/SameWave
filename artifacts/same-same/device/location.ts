@@ -2,13 +2,35 @@
  * Which country a photo was taken in. GPS is required for upload: when the
  * phone will not say (permission denied / no fix), the caller must reject
  * the photo — never substitute the user's home country for capture.
+ *
+ * Camera cold-open: Android often has no last-known fix until the provider
+ * warms. We start acquisition when Capture mounts, cache a fix, and at
+ * shutter wait with a longer timeout before warning.
  */
 import * as Location from "expo-location";
 import { Platform } from "react-native";
 
 import { normalizeCountryCode } from "@/data/countries";
+import {
+  CAPTURE_FIX_TIMEOUT_MS,
+  FRESH_FIX_MAX_AGE_MS,
+  STALE_FIX_MAX_AGE_MS,
+  WARM_FIX_TIMEOUT_MS,
+  isUsableCoords,
+  pickBestFix,
+  type FixCoords,
+  type TimedFix,
+} from "@/core/locationFix";
 
-const FIX_TIMEOUT_MS = 6000;
+export {
+  CAPTURE_FIX_TIMEOUT_MS,
+  FRESH_FIX_MAX_AGE_MS,
+  GETTING_LOCATION_MESSAGE,
+  WARM_FIX_TIMEOUT_MS,
+  isFreshFix,
+  isUsableCoords,
+  pickBestFix,
+} from "@/core/locationFix";
 
 function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([
@@ -23,7 +45,7 @@ export async function countryAt(coords: {
 }): Promise<string | null> {
   if (Platform.OS === "web") return null;
   try {
-    const places = await within(Location.reverseGeocodeAsync(coords), FIX_TIMEOUT_MS);
+    const places = await within(Location.reverseGeocodeAsync(coords), CAPTURE_FIX_TIMEOUT_MS);
     const hit = places?.find((place) => place.isoCountryCode);
     return normalizeCountryCode(hit?.isoCountryCode);
   } catch {
@@ -31,32 +53,193 @@ export async function countryAt(coords: {
   }
 }
 
-export type DeviceCoords = { latitude: number; longitude: number };
+export type DeviceCoords = FixCoords;
+
+type WarmState = {
+  cache: TimedFix | null;
+  /** Shared in-flight acquisition so mount warm-up and shutter share one fix. */
+  inflight: Promise<TimedFix | null> | null;
+  watch: Location.LocationSubscription | null;
+};
+
+const warm: WarmState = {
+  cache: null,
+  inflight: null,
+  watch: null,
+};
+
+function timedFromPosition(position: Location.LocationObject | null): TimedFix | null {
+  if (!position) return null;
+  const coords = {
+    latitude: position.coords.latitude,
+    longitude: position.coords.longitude,
+  };
+  if (!isUsableCoords(coords)) return null;
+  const atMs =
+    typeof position.timestamp === "number" && Number.isFinite(position.timestamp)
+      ? position.timestamp
+      : Date.now();
+  return { coords, atMs };
+}
+
+function remember(fix: TimedFix | null): TimedFix | null {
+  if (!fix) return null;
+  if (!warm.cache || fix.atMs >= warm.cache.atMs) warm.cache = fix;
+  return fix;
+}
+
+async function ensureForegroundPermission(): Promise<boolean> {
+  let permission = await Location.getForegroundPermissionsAsync();
+  if (!permission.granted && permission.canAskAgain) {
+    permission = await Location.requestForegroundPermissionsAsync();
+  }
+  return permission.granted;
+}
+
+async function readLastKnown(): Promise<TimedFix | null> {
+  try {
+    const last = await Location.getLastKnownPositionAsync({
+      maxAge: STALE_FIX_MAX_AGE_MS,
+    });
+    return remember(timedFromPosition(last));
+  } catch {
+    return null;
+  }
+}
+
+async function readCurrent(timeoutMs: number): Promise<TimedFix | null> {
+  try {
+    const position = await within(
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      timeoutMs,
+    );
+    return remember(timedFromPosition(position));
+  } catch {
+    return null;
+  }
+}
 
 /**
- * Device lat/lng for Map opening and similar. Reuses the same foreground
- * permission + last-known / current fix path as photo capture. Web, deny,
- * and timeout return null — callers fall back (e.g. home country).
+ * Acquire a fix: prefer fresh warm/last-known, otherwise wait for current.
+ * Never fabricates coordinates.
  */
-export async function coordsHere(): Promise<DeviceCoords | null> {
+async function acquireFix(timeoutMs: number): Promise<TimedFix | null> {
+  const nowMs = Date.now();
+  if (warm.cache && isUsableCoords(warm.cache.coords)) {
+    const ageOk =
+      nowMs - warm.cache.atMs <= FRESH_FIX_MAX_AGE_MS && nowMs - warm.cache.atMs >= 0;
+    if (ageOk) return warm.cache;
+  }
+
+  const lastKnown = await readLastKnown();
+  const freshLast = pickBestFix({
+    nowMs: Date.now(),
+    warm: warm.cache,
+    lastKnown,
+    current: null,
+    freshMaxAgeMs: FRESH_FIX_MAX_AGE_MS,
+  });
+  if (freshLast) return freshLast;
+
+  // Start current fix; if warm-up is already in flight, race both.
+  const currentPromise = readCurrent(timeoutMs);
+  const shared = warm.inflight
+    ? Promise.race([currentPromise, warm.inflight])
+    : currentPromise;
+  const current = await shared;
+
+  return pickBestFix({
+    nowMs: Date.now(),
+    warm: warm.cache,
+    lastKnown,
+    current,
+    freshMaxAgeMs: FRESH_FIX_MAX_AGE_MS,
+    staleMaxAgeMs: STALE_FIX_MAX_AGE_MS,
+  });
+}
+
+async function runWarmAcquisition(): Promise<TimedFix | null> {
+  try {
+    if (!(await ensureForegroundPermission())) return null;
+    // Kick a watch so the provider stays warm until the first usable fix.
+    if (!warm.watch) {
+      try {
+        warm.watch = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            distanceInterval: 25,
+            timeInterval: 1000,
+          },
+          (position) => {
+            remember(timedFromPosition(position));
+          },
+        );
+      } catch {
+        // watch is best-effort; getCurrentPosition below still runs.
+      }
+    }
+    const fix = await acquireFix(WARM_FIX_TIMEOUT_MS);
+    if (fix && warm.watch) {
+      // First good fix is enough — stop the watch to save battery.
+      try {
+        warm.watch.remove();
+      } catch {
+        // ignore
+      }
+      warm.watch = null;
+    }
+    return fix;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Start GPS acquisition as soon as Capture is on screen so the first shutter
+ * tap is not racing a cold provider. Safe to call repeatedly.
+ */
+export function warmLocation(): void {
+  if (Platform.OS === "web") return;
+  if (warm.inflight) return;
+  warm.inflight = runWarmAcquisition().finally(() => {
+    warm.inflight = null;
+  });
+}
+
+/** Stop watchers when leaving Capture (cache kept for a quick return). */
+export function stopLocationWarmup(): void {
+  if (warm.watch) {
+    try {
+      warm.watch.remove();
+    } catch {
+      // ignore
+    }
+    warm.watch = null;
+  }
+}
+
+/**
+ * Device lat/lng for Map opening and camera capture. Reuses warm cache /
+ * last-known / current fix. Web, deny, and true timeout return null.
+ */
+export async function coordsHere(options?: {
+  timeoutMs?: number;
+}): Promise<DeviceCoords | null> {
   if (Platform.OS === "web") return null;
   try {
-    let permission = await Location.getForegroundPermissionsAsync();
-    if (!permission.granted && permission.canAskAgain) {
-      permission = await Location.requestForegroundPermissionsAsync();
+    if (!(await ensureForegroundPermission())) return null;
+    const timeoutMs = options?.timeoutMs ?? CAPTURE_FIX_TIMEOUT_MS;
+    // Join an in-flight warm-up instead of starting a competing cold request.
+    if (warm.inflight) {
+      const warmed = await within(warm.inflight, timeoutMs);
+      if (warmed && isUsableCoords(warmed.coords)) return warmed.coords;
+      if (warm.cache && isUsableCoords(warm.cache.coords)) {
+        const age = Date.now() - warm.cache.atMs;
+        if (age >= 0 && age <= STALE_FIX_MAX_AGE_MS) return warm.cache.coords;
+      }
     }
-    if (!permission.granted) return null;
-    const last = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60 * 1000 });
-    const position =
-      last ??
-      (await within(
-        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Lowest }),
-        FIX_TIMEOUT_MS,
-      ));
-    if (!position) return null;
-    const { latitude, longitude } = position.coords;
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-    return { latitude, longitude };
+    const fix = await acquireFix(timeoutMs);
+    return fix?.coords ?? null;
   } catch {
     return null;
   }
@@ -67,8 +250,10 @@ export async function coordsHere(): Promise<DeviceCoords | null> {
  * Asks for location permission the first time. A "no" (or no fix) returns
  * null — callers must refuse the upload (GPS required).
  */
-export async function countryHere(): Promise<string | null> {
-  const coords = await coordsHere();
+export async function countryHere(options?: {
+  timeoutMs?: number;
+}): Promise<string | null> {
+  const coords = await coordsHere(options);
   if (!coords) return null;
   return countryAt(coords);
 }

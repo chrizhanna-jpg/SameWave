@@ -86,8 +86,8 @@ function FeelingShot({ mode }: { mode: "feeling-collapsed" | "feeling-open" }) {
           selectedLabel="Tired"
           onChange={setValue}
           filter={(q, n) => filterEmotions(q, n)}
-          placeholder="This feels…"
-          searchAccessibilityLabel="This feels…"
+          placeholder="Type how it feels…"
+          searchAccessibilityLabel="Type how it feels…"
           valueKind="Feeling"
           initialQuery="tir"
         />

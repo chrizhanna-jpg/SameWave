@@ -35,6 +35,7 @@ import {
 } from "@/core/matchPassTransition";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
+import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
 import { fetchMatchingConfig } from "@/core/matchingConfigClient";
 import {
   asBundledImageSource,
@@ -340,6 +341,8 @@ export default function MatchScreen() {
     setProblem(null);
     const samplesOn = useSamples;
     try {
+      // Same Daily topic as Home / Compose (moderator override or UTC).
+      await fetchDailyTopicOverride();
       const emotion = ripple.emotion ?? null;
       const musicGenre = ripple.vibe ?? null;
       const rawTopic = ripple.topic ?? ripple.theme ?? null;

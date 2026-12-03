@@ -20,4 +20,7 @@ test("Capture camera chrome offers a labelled Photos control beside the shutter"
   // GPS required: refuse camera/library when location is missing.
   assert.match(capture, /countryHere/);
   assert.match(capture, /PHOTO_GPS_REQUIRED_MESSAGE|libraryMissingGps/);
+  // Cold-open: warm GPS on mount; wait with status before warning.
+  assert.match(capture, /warmLocation/);
+  assert.match(capture, /GETTING_LOCATION_MESSAGE/);
 });

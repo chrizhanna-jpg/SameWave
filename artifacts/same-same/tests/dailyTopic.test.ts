@@ -3,10 +3,13 @@ import { test } from "node:test";
 
 import {
   HOUSE_GARDEN_DAILY_IDS,
+  applyDailyTopicOverride,
   dailyTopicFor,
   dailyTopicPool,
   isSameUtcDay,
   isTodaysDailyTopic,
+  resetDailyTopicOverrideForTests,
+  utcDailyTopicFor,
   utcDateKey,
   utcDayIndex,
 } from "../core/dailyTopic";
@@ -14,6 +17,12 @@ import { combinedMatchScore, MATCH_WEIGHTS, sameDayTopicMatch } from "../core/ma
 import { selectReachTargets } from "../core/reach";
 import type { Candidate } from "../core/types";
 import { TOPICS } from "../data/topics";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..");
 
 test("Daily topic pool skips awkward prompts and stays inside TOPICS", () => {
   const pool = dailyTopicPool();
@@ -43,6 +52,7 @@ test("Daily pool leads with Chris house/garden fourteen in order", () => {
 });
 
 test("the same UTC calendar day always yields the same Daily topic", () => {
+  resetDailyTopicOverrideForTests();
   const morning = Date.parse("2026-11-21T01:15:00Z");
   const evening = Date.parse("2026-11-21T23:50:00Z");
   const next = Date.parse("2026-11-22T00:00:01Z");
@@ -52,6 +62,48 @@ test("the same UTC calendar day always yields the same Daily topic", () => {
   assert.equal(utcDayIndex(next), utcDayIndex(morning) + 1);
   assert.ok(isTodaysDailyTopic(dailyTopicFor(morning).id, morning));
   assert.equal(isTodaysDailyTopic("nope", morning), false);
+});
+
+test("moderator override beats UTC rotation; unknown/null fall back", () => {
+  resetDailyTopicOverrideForTests();
+  const at = Date.parse("2026-11-21T12:00:00Z");
+  const utc = utcDailyTopicFor(at);
+  applyDailyTopicOverride("garden");
+  assert.equal(dailyTopicFor(at).id, "garden");
+  assert.equal(dailyTopicFor(at).label, "Garden");
+  assert.ok(isTodaysDailyTopic("garden", at));
+  assert.equal(isTodaysDailyTopic(utc.id, at), utc.id === "garden");
+
+  applyDailyTopicOverride("not-a-real-topic");
+  assert.equal(dailyTopicFor(at).id, utc.id);
+
+  applyDailyTopicOverride(null);
+  assert.equal(dailyTopicFor(at).id, utc.id);
+  resetDailyTopicOverrideForTests();
+});
+
+test("Home / Match / Compose fetch daily-topic override with short timeout", () => {
+  const client = readFileSync(
+    path.join(root, "core/dailyTopicOverrideClient.ts"),
+    "utf8",
+  );
+  assert.match(client, /\/api\/config\/daily-topic/);
+  assert.match(client, /FETCH_MS\s*=\s*2500/);
+  assert.match(client, /applyDailyTopicOverride/);
+
+  const home = readFileSync(path.join(root, "app/(tabs)/home.tsx"), "utf8");
+  assert.match(home, /fetchDailyTopicOverride/);
+  assert.match(home, /label="Capture today's topic"/);
+  assert.doesNotMatch(home, /label="Topical moment"/);
+
+  const compose = readFileSync(path.join(root, "components/ComposeRipple.tsx"), "utf8");
+  assert.match(compose, /fetchDailyTopicOverride/);
+
+  const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  assert.match(match, /fetchDailyTopicOverride/);
+
+  const deck = readFileSync(path.join(root, "core/matchDeck.ts"), "utf8");
+  assert.match(deck, /dailyTopicFor\(\)\.id/);
 });
 
 test("same-day same-Topic peers outrank ordinary Topic matches", () => {

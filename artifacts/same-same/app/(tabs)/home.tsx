@@ -19,6 +19,7 @@ import {
   libraryMissingGps,
 } from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
+import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
 import { sceneFor } from "@/data/scenes";
 import { chooseFromLibrary } from "@/device/photos";
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
@@ -53,9 +54,21 @@ export default function HomeScreen() {
     dismissHomePhotoWaiting,
   } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
-  const today = dailyTopicFor();
+  const [today, setToday] = useState(() => dailyTopicFor());
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
   const tabClearance = useTabBarClearance(space.lg);
+
+  // Moderator Daily topic override (null → UTC rotation). Refresh on mount.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      await fetchDailyTopicOverride();
+      if (!cancelled) setToday(dailyTopicFor());
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Two-button splash lives on Ripple — never keep post-send chrome on Home.
   useEffect(() => {
@@ -215,10 +228,10 @@ export default function HomeScreen() {
             </Txt>
             <Button
               kind="soft"
-              label="Today's topic"
+              label="Capture today's topic"
               onPress={() => void beginCompose(today.id, true)}
               style={{ ...styles.actionGap, ...styles.todayTopicCta }}
-              accessibilityHint="Starts a Ripple locked to today's topic"
+              accessibilityHint={`Starts a Ripple locked to today's topic: ${today.label}`}
             />
 
             {problem ? (
