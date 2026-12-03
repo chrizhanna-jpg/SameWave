@@ -30,7 +30,7 @@ import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap } from "@/core/bonuses";
-import type { DiscoverShareCopy } from "@/core/discoverShare";
+import { buildDiscoverShareCopy, type DiscoverShareCopy } from "@/core/discoverShare";
 import { shouldShowInviteFriendPrompt } from "@/core/inviteFriend";
 import { fetchInviteUrl } from "@/core/inviteUrlClient";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
@@ -382,30 +382,6 @@ export default function WaveScreen() {
     return resolveWaveMineDisplayUri(wave, ripples);
   }, [wave, ripples]);
 
-  const discoverShareCopy = useMemo<DiscoverShareCopy | null>(() => {
-    if (!kinship) return null;
-    return {
-      headline: kinship.headline,
-      placeNote: kinship.placeNote,
-      facts: kinshipFacts,
-    };
-  }, [kinship, kinshipFacts]);
-
-  const onShareDiscover = useCallback(async () => {
-    if (!discoverShareCopy || shareBusy) return;
-    setShareBusy(true);
-    try {
-      await shareDiscoverCard({
-        cardRef: shareCardRef,
-        copy: discoverShareCopy,
-        mineUri: topMineUri,
-        theirsUri: wave?.theirs.uri ?? null,
-      });
-    } finally {
-      setShareBusy(false);
-    }
-  }, [discoverShareCopy, shareBusy, topMineUri, wave?.theirs.uri]);
-
   useEffect(() => {
     if (!wave) return;
     traceWavePhoto("waveScreen.topMineUri", {
@@ -432,6 +408,49 @@ export default function WaveScreen() {
       theirs: TEST_PHOTO_META.find((m) => m.id === wave.theirs.photoId) ?? null,
     };
   }, [wave]);
+
+  const discoverShareCopy = useMemo<DiscoverShareCopy | null>(() => {
+    if (!kinship || !wave) return null;
+    return buildDiscoverShareCopy({
+      kinship,
+      mine: {
+        countryCode: wave.mine.captureCountryCode ?? wave.mine.countryCode,
+        countryLabel: sheetCountries.mine,
+        topic:
+          mineRipple?.topic ??
+          mineRipple?.theme ??
+          detail?.mine.topic ??
+          sampleMeta?.mine?.theme ??
+          null,
+        emotion:
+          mineRipple?.emotion ??
+          detail?.mine.emotion ??
+          sampleMeta?.mine?.emotion ??
+          null,
+      },
+      theirs: {
+        countryCode: wave.theirs.captureCountryCode ?? wave.theirs.countryCode,
+        countryLabel: sheetCountries.theirs,
+        topic: detail?.theirs.topic ?? sampleMeta?.theirs?.theme ?? null,
+        emotion: detail?.theirs.emotion ?? sampleMeta?.theirs?.emotion ?? null,
+      },
+    });
+  }, [kinship, wave, sheetCountries, mineRipple, detail, sampleMeta]);
+
+  const onShareDiscover = useCallback(async () => {
+    if (!discoverShareCopy || shareBusy) return;
+    setShareBusy(true);
+    try {
+      await shareDiscoverCard({
+        cardRef: shareCardRef,
+        copy: discoverShareCopy,
+        mineUri: topMineUri,
+        theirsUri: wave?.theirs.uri ?? null,
+      });
+    } finally {
+      setShareBusy(false);
+    }
+  }, [discoverShareCopy, shareBusy, topMineUri, wave?.theirs.uri]);
 
   const showChrome = () => {
     setChrome(true);
@@ -1214,10 +1233,10 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   sheetHeadline: { marginTop: space.xs, marginBottom: space.md },
-  /** Off-screen capture target for Discover share (view-shot). */
+  /** Off-screen capture target for Discover share (view-shot Sky 1080×1350). */
   shareCapture: {
     position: "absolute",
-    left: -4000,
+    left: -5000,
     top: 0,
     opacity: 1,
   },

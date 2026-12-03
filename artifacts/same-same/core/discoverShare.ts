@@ -1,29 +1,163 @@
 /**
- * Discover share: discovery text for the OS sheet / baked into a share image.
+ * Discover share: Sky card copy + text fallback for the OS sheet.
  * Never includes names, account details, or GPS coordinates.
  */
+import { emotionDisplayLabel } from "../data/emotions";
+import { topicDisplayLabel } from "../data/topics";
+import { waveSplashCountryName } from "./waveSplashCountry";
+import type { PlaceTier, TimeTier, WaveKinship } from "./waveKinship";
+
+/** Sky share card canvas — 4:5 at 1080×1350. */
+export const DISCOVER_SHARE_CARD_W = 1080;
+export const DISCOVER_SHARE_CARD_H = 1350;
+/** Right photo column width (photos bleed top / right / bottom). */
+export const DISCOVER_SHARE_PHOTO_W = 623;
+
+export const DISCOVER_SHARE_TAGLINE = "We all live on the same planet.";
+
+/** Feeling line colour on the Sky card. */
+export const DISCOVER_SHARE_FEELING_COLOR = "#187346";
+/** Closeness mid-line colour on the Sky card. */
+export const DISCOVER_SHARE_CLOSENESS_COLOR = "#0E62D0";
+
+export type DiscoverShareSideCopy = {
+  /** CITY, COUNTRY in small caps — country only when city is unknown. */
+  place: string | null;
+  topic: string | null;
+  /** Feeling display label (without the "feeling " prefix). */
+  feeling: string | null;
+};
 
 export type DiscoverShareCopy = {
+  /** Time + place closeness, e.g. "Same day. Same planet." — never feeling. */
+  closeness: string;
+  tagline: string;
+  mine: DiscoverShareSideCopy;
+  theirs: DiscoverShareSideCopy;
+  /**
+   * Legacy fields kept for the plain-text share sheet / older call sites.
+   * `headline` mirrors closeness; placeNote/facts stay empty on Sky cards.
+   */
   headline: string;
   placeNote: string | null;
   facts: string | null;
 };
 
+const TIME_WORD: Record<TimeTier, string> = {
+  day: "Same day",
+  week: "Same week",
+  month: "Same month",
+  year: "Same year",
+};
+
+const PLACE_WORD: Record<PlaceTier, string> = {
+  country: "Same country",
+  continent: "Same continent",
+  planet: "Same planet",
+};
+
+/**
+ * Mid-line closeness for the Sky card — app time + place tiers only.
+ * Example: "Same day. Same planet." Never includes feeling.
+ */
+export function discoverShareClosenessLine(kinship: Pick<WaveKinship, "time" | "place">): string {
+  const place = PLACE_WORD[kinship.place];
+  if (!kinship.time) return place;
+  return `${TIME_WORD[kinship.time]}. ${place}.`;
+}
+
+/** Small-caps place label: optional city + country, never exact GPS. */
+export function discoverSharePlaceLabel(input: {
+  city?: string | null;
+  countryCode?: string | null;
+  countryLabel?: string | null;
+}): string | null {
+  const country =
+    input.countryLabel?.trim() ||
+    waveSplashCountryName(input.countryCode) ||
+    null;
+  const city = input.city?.trim() || null;
+  if (city && country) return `${city}, ${country}`.toUpperCase();
+  if (country) return country.toUpperCase();
+  if (city) return city.toUpperCase();
+  return null;
+}
+
+export function discoverShareSideCopy(input: {
+  city?: string | null;
+  countryCode?: string | null;
+  countryLabel?: string | null;
+  topic?: string | null;
+  emotion?: string | null;
+}): DiscoverShareSideCopy {
+  return {
+    place: discoverSharePlaceLabel(input),
+    topic: topicDisplayLabel(input.topic),
+    feeling: emotionDisplayLabel(input.emotion),
+  };
+}
+
+/** Build Sky card copy from kinship + both Wave sides. */
+export function buildDiscoverShareCopy(input: {
+  kinship: Pick<WaveKinship, "time" | "place">;
+  mine: {
+    city?: string | null;
+    countryCode?: string | null;
+    countryLabel?: string | null;
+    topic?: string | null;
+    emotion?: string | null;
+  };
+  theirs: {
+    city?: string | null;
+    countryCode?: string | null;
+    countryLabel?: string | null;
+    topic?: string | null;
+    emotion?: string | null;
+  };
+}): DiscoverShareCopy {
+  const closeness = discoverShareClosenessLine(input.kinship);
+  return {
+    closeness,
+    tagline: DISCOVER_SHARE_TAGLINE,
+    mine: discoverShareSideCopy(input.mine),
+    theirs: discoverShareSideCopy(input.theirs),
+    headline: closeness,
+    placeNote: null,
+    facts: null,
+  };
+}
+
 /** Plain-text message (fallback when photos cannot be attached). */
 export function discoverShareMessage(copy: DiscoverShareCopy): string {
-  const parts = [copy.headline.trim()];
+  const parts = [copy.closeness.trim() || copy.headline.trim()];
+  const mineBits = [copy.mine.place, copy.mine.topic, copy.mine.feeling && `feeling ${copy.mine.feeling}`]
+    .filter(Boolean)
+    .join(" · ");
+  const theirsBits = [
+    copy.theirs.place,
+    copy.theirs.topic,
+    copy.theirs.feeling && `feeling ${copy.theirs.feeling}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (mineBits) parts.push(mineBits);
+  if (theirsBits) parts.push(theirsBits);
   if (copy.placeNote?.trim()) parts.push(copy.placeNote.trim());
   if (copy.facts?.trim()) parts.push(copy.facts.trim());
+  parts.push(copy.tagline.trim() || DISCOVER_SHARE_TAGLINE);
   parts.push("Shared from SameWave");
   return parts.filter(Boolean).join("\n");
 }
 
-/** True when at least one photo URI can be drawn into the share card. */
+/**
+ * Image share needs both Wave photos. If either is missing, callers fall back
+ * to text-only Share.
+ */
 export function canShareDiscoverPhotos(
   mineUri: string | null | undefined,
   theirsUri: string | null | undefined,
 ): boolean {
-  return Boolean(mineUri?.trim() || theirsUri?.trim());
+  return Boolean(mineUri?.trim() && theirsUri?.trim());
 }
 
 export function isShareCancelError(error: unknown): boolean {

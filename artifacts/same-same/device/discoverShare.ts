@@ -1,7 +1,7 @@
 /**
  * Capture a Discover share card and open the OS share sheet.
  * Uses react-native-view-shot + expo-sharing (both in Expo Go SDK 58).
- * Falls back to text-only Share when photos cannot be captured.
+ * Falls back to text-only Share when a photo is missing or capture fails.
  */
 import type { RefObject } from "react";
 import * as FileSystem from "expo-file-system/legacy";
@@ -11,6 +11,8 @@ import { captureRef } from "react-native-view-shot";
 
 import {
   canShareDiscoverPhotos,
+  DISCOVER_SHARE_CARD_H,
+  DISCOVER_SHARE_CARD_W,
   discoverShareMessage,
   isShareCancelError,
   type DiscoverShareCopy,
@@ -44,15 +46,17 @@ export async function shareDiscoverCard(input: {
     if (wantImage) {
       try {
         const captured = await captureRef(input.cardRef.current, {
-          format: "jpg",
-          quality: 0.92,
+          format: "png",
+          quality: 1,
+          width: DISCOVER_SHARE_CARD_W,
+          height: DISCOVER_SHARE_CARD_H,
           result: "tmpfile",
         });
         imageUri = captured.startsWith("file://") ? captured : `file://${captured}`;
         // Prefer cache dir copy so we can delete after share.
         const cacheRoot = FileSystem.cacheDirectory;
         if (cacheRoot) {
-          const dest = `${cacheRoot}discover-share-${Date.now()}.jpg`;
+          const dest = `${cacheRoot}discover-share-${Date.now()}.png`;
           await FileSystem.copyAsync({ from: imageUri, to: dest });
           await cleanupShareFile(imageUri);
           imageUri = dest;
@@ -64,9 +68,9 @@ export async function shareDiscoverCard(input: {
 
     if (imageUri && (await Sharing.isAvailableAsync())) {
       await Sharing.shareAsync(imageUri, {
-        mimeType: "image/jpeg",
+        mimeType: "image/png",
         dialogTitle: "Share discovery",
-        UTI: "public.jpeg",
+        UTI: "public.png",
       });
       return "shared";
     }

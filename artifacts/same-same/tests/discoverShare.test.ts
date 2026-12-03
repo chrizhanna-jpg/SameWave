@@ -5,30 +5,89 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  buildDiscoverShareCopy,
   canShareDiscoverPhotos,
+  DISCOVER_SHARE_CARD_H,
+  DISCOVER_SHARE_CARD_W,
+  DISCOVER_SHARE_PHOTO_W,
+  discoverShareClosenessLine,
   discoverShareMessage,
+  discoverSharePlaceLabel,
   isShareCancelError,
 } from "../core/discoverShare";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
 
-test("discoverShareMessage is kinship text only — no names or GPS", () => {
-  const msg = discoverShareMessage({
-    headline: "Same day, same planet",
-    placeNote: "Both in Europe",
-    facts: "15 Jun · France · Italy",
+test("Sky card constants are 1080×1350 with 623px photo column", () => {
+  assert.equal(DISCOVER_SHARE_CARD_W, 1080);
+  assert.equal(DISCOVER_SHARE_CARD_H, 1350);
+  assert.equal(DISCOVER_SHARE_PHOTO_W, 623);
+});
+
+test("discoverShareClosenessLine uses time + place tiers, never feeling", () => {
+  assert.equal(
+    discoverShareClosenessLine({ time: "day", place: "planet" }),
+    "Same day. Same planet.",
+  );
+  assert.equal(
+    discoverShareClosenessLine({ time: "week", place: "country" }),
+    "Same week. Same country.",
+  );
+  assert.equal(
+    discoverShareClosenessLine({ time: "month", place: "continent" }),
+    "Same month. Same continent.",
+  );
+  assert.equal(discoverShareClosenessLine({ time: null, place: "planet" }), "Same planet");
+  assert.doesNotMatch(
+    discoverShareClosenessLine({ time: "day", place: "planet" }),
+    /feeling/i,
+  );
+});
+
+test("discoverSharePlaceLabel is small-caps country (city when known)", () => {
+  assert.equal(discoverSharePlaceLabel({ countryLabel: "France" }), "FRANCE");
+  assert.equal(
+    discoverSharePlaceLabel({ city: "Paris", countryLabel: "France" }),
+    "PARIS, FRANCE",
+  );
+  assert.equal(discoverSharePlaceLabel({}), null);
+});
+
+test("buildDiscoverShareCopy wires closeness, sides, tagline — no names", () => {
+  const copy = buildDiscoverShareCopy({
+    kinship: { time: "day", place: "planet" },
+    mine: { countryLabel: "France", topic: "coffee", emotion: "calm" },
+    theirs: { countryLabel: "Japan", topic: "family", emotion: "hope" },
   });
-  assert.match(msg, /Same day, same planet/);
-  assert.match(msg, /Both in Europe/);
+  assert.equal(copy.closeness, "Same day. Same planet.");
+  assert.match(copy.tagline, /same planet/i);
+  assert.equal(copy.mine.place, "FRANCE");
+  assert.equal(copy.mine.topic, "Coffee & tea");
+  assert.equal(copy.mine.feeling, "Calm");
+  assert.doesNotMatch(JSON.stringify(copy), /\bYou\b|\bThem\b|@|account|latitude|longitude|GPS/i);
+  assert.doesNotMatch(copy.closeness, /feeling/i);
+});
+
+test("discoverShareMessage is kinship text only — no names or GPS", () => {
+  const msg = discoverShareMessage(
+    buildDiscoverShareCopy({
+      kinship: { time: "day", place: "planet" },
+      mine: { countryLabel: "France", topic: "coffee", emotion: "calm" },
+      theirs: { countryLabel: "Italy", topic: "family", emotion: "hope" },
+    }),
+  );
+  assert.match(msg, /Same day\. Same planet\./);
   assert.match(msg, /SameWave/);
+  assert.match(msg, /We all live on the same planet/);
   assert.doesNotMatch(msg, /\bYou\b|\bThem\b|@|account|latitude|longitude|GPS/i);
 });
 
-test("canShareDiscoverPhotos needs at least one uri", () => {
+test("canShareDiscoverPhotos requires both uris (text fallback if a photo is missing)", () => {
   assert.equal(canShareDiscoverPhotos(null, null), false);
-  assert.equal(canShareDiscoverPhotos("file://a.jpg", null), true);
-  assert.equal(canShareDiscoverPhotos(null, "https://x/b.jpg"), true);
+  assert.equal(canShareDiscoverPhotos("file://a.jpg", null), false);
+  assert.equal(canShareDiscoverPhotos(null, "https://x/b.jpg"), false);
+  assert.equal(canShareDiscoverPhotos("file://a.jpg", "https://x/b.jpg"), true);
 });
 
 test("isShareCancelError recognises cancel/dismiss", () => {
@@ -38,22 +97,42 @@ test("isShareCancelError recognises cancel/dismiss", () => {
   assert.equal(isShareCancelError(null), false);
 });
 
-test("Wave Discover hosts share control and off-screen share card", () => {
+test("Wave Discover hosts share control and off-screen Sky share card", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(wave, /Share discovery/);
   assert.match(wave, /onShareDiscover/);
   assert.match(wave, /DiscoverShareCard/);
   assert.match(wave, /shareDiscoverCard/);
+  assert.match(wave, /buildDiscoverShareCopy/);
   assert.match(wave, /accessibilityLabel="Share discovery"/);
   assert.match(wave, /name="share"/);
 });
 
-test("discover share uses view-shot + expo-sharing with text fallback", () => {
+test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => {
+  const card = readFileSync(path.join(root, "components/DiscoverShareCard.tsx"), "utf8");
+  assert.match(card, /DISCOVER_SHARE_CARD_W|1080/);
+  assert.match(card, /DISCOVER_SHARE_CARD_H|1350/);
+  assert.match(card, /DISCOVER_SHARE_PHOTO_W|623/);
+  assert.match(card, /logoWaveCurve|seamStrokePath|waveClipAbove|waveClipBelow/);
+  assert.match(card, /waveJoin\.(stroke|shadow)/);
+  assert.match(card, /#187346|DISCOVER_SHARE_FEELING_COLOR/);
+  assert.match(card, /#0E62D0|DISCOVER_SHARE_CLOSENESS_COLOR/);
+  assert.match(card, /font\.bold|Inter/);
+  assert.match(card, /preserveAspectRatio="xMidYMid slice"/);
+  assert.match(card, /samewave-glyph/);
+  assert.doesNotMatch(card, /Same feeling/i);
+});
+
+test("discover share captures PNG 1080×1350 with text fallback", () => {
   const device = readFileSync(path.join(root, "device/discoverShare.ts"), "utf8");
   assert.match(device, /react-native-view-shot/);
   assert.match(device, /expo-sharing/);
   assert.match(device, /Sharing\.shareAsync/);
   assert.match(device, /Share\.share/);
+  assert.match(device, /format:\s*"png"/);
+  assert.match(device, /DISCOVER_SHARE_CARD_W|width:\s*1080|width:\s*DISCOVER_SHARE/);
+  assert.match(device, /DISCOVER_SHARE_CARD_H|height:\s*1350|height:\s*DISCOVER_SHARE/);
+  assert.match(device, /image\/png/);
   assert.match(device, /cacheDirectory|deleteAsync/);
   assert.match(device, /canShareDiscoverPhotos/);
 });
