@@ -36,8 +36,16 @@ import {
   isZoomChipActive,
   zoomFromPinchScale,
 } from "@/core/cameraZoom";
+import {
+  CAPTURE_FIX_TIMEOUT_MS,
+  GETTING_LOCATION_MESSAGE,
+} from "@/core/locationFix";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
-import { countryHere } from "@/device/location";
+import {
+  countryHere,
+  stopLocationWarmup,
+  warmLocation,
+} from "@/device/location";
 import { chooseFromLibrary, cropToWaveSlot } from "@/device/photos";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
@@ -63,6 +71,8 @@ export default function CaptureScreen() {
   const [restarts, setRestarts] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** Non-error status while waiting on a cold GPS fix. */
+  const [status, setStatus] = useState<string | null>(null);
   const [room, setRoom] = useState<number | null>(null);
   const [zoom, setZoom] = useState(ZOOM_1X);
   const zoomRef = useRef(zoom);
@@ -83,13 +93,17 @@ export default function CaptureScreen() {
       setLive(true);
       setRestarts(0);
       setProblem(null);
+      setStatus(null);
       setZoom(ZOOM_1X);
+      // Warm GPS as soon as Capture is up — cold open has no last-known fix yet.
+      warmLocation();
       // Root layout paints the system background baby-blue; while the camera is
       // open keep Android's edge-to-edge nav/status chrome dark so no light bar shows.
       void SystemUI.setBackgroundColorAsync(CAMERA_CHROME).catch(() => undefined);
       return () => {
         setLive(false);
         setReady(false);
+        stopLocationWarmup();
         void SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
       };
     }, []),
@@ -125,9 +139,12 @@ export default function CaptureScreen() {
     if (!camera.current || busy || !ready) return;
     setBusy(true);
     setProblem(null);
+    setStatus(GETTING_LOCATION_MESSAGE);
     try {
-      // GPS required — refuse the shot if location is denied or unavailable.
-      const located = await countryHere();
+      // GPS required — wait for a real fix (warm cache / last-known / current).
+      // Status copy avoids treating a still-warming provider as "no GPS".
+      const located = await countryHere({ timeoutMs: CAPTURE_FIX_TIMEOUT_MS });
+      setStatus(null);
       if (!located) {
         setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
         setBusy(false);
@@ -149,6 +166,7 @@ export default function CaptureScreen() {
       });
       router.replace("/ripple");
     } catch {
+      setStatus(null);
       setProblem("The photo didn't take. Try once more.");
       setBusy(false);
     }
@@ -262,6 +280,10 @@ export default function CaptureScreen() {
         {problem ? (
           <Txt variant="quiet" tone="ember" center style={styles.problem}>
             {problem}
+          </Txt>
+        ) : status ? (
+          <Txt variant="quiet" tone="haze" center style={styles.problem}>
+            {status}
           </Txt>
         ) : null}
       </View>
