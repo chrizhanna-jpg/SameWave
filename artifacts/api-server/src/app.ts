@@ -16,13 +16,14 @@ import legalRouter, {
 import moderationPageRouter, {
   sendModerationPage,
 } from "./routes/moderationPage";
-import { resolveAndroidLatest, getAndroidLatestDebugInfo } from "./androidLatest";
+import { getAndroidLatestDebugInfo } from "./androidLatest";
 import {
   DEFAULT_MATCHING_CONFIG,
   getMatchingConfig,
   matchingConfigPublicBody,
 } from "./lib/matchingConfig";
 import { getDailyTopicOverride } from "./lib/dailyTopicOverride";
+import { resolveAndroidLatestWithOverride } from "./lib/androidLatestOverride";
 import { getPresetCatalogPublic } from "./lib/presetCatalog";
 import { logger } from "./lib/logger";
 import {
@@ -68,34 +69,41 @@ app.get("/api/public/clerk-config", (_req, res) => {
 });
 
 // Play Store update nudge — latest Android build the API knows about.
+// Resolve: DB override (moderator) → env/file. Shape unchanged for build 57.
 // features.* flags are remote switches (default off) flipped via Render env.
-app.get("/api/public/app-config", (_req, res) => {
-  const { latestVersionCode, latestVersionName, updateMessage } =
-    resolveAndroidLatest();
-  const defaultInvite =
-    "https://play.google.com/store/apps/details?id=echo.samewaveripple.app";
-  const playStoreUrl =
-    process.env.ANDROID_PLAY_STORE_URL?.trim() || defaultInvite;
-  // Invite prompt link (closed-test+). Build 57 ignores unknown top-level fields.
-  // Empty INVITE_URL hides the prompt; unset → Play Store listing.
-  const inviteEnv = process.env.INVITE_URL?.trim();
-  const inviteUrl =
-    inviteEnv === ""
-      ? null
-      : inviteEnv || playStoreUrl;
-  res.json({
-    android: {
-      latestVersionCode,
-      latestVersionName,
-      playStoreUrl,
-      ...(updateMessage ? { updateMessage } : {}),
-    },
-    inviteUrl,
-    features: {
-      // Render: FEATURE_RECORD_SOUND=1 to show "Record a sound" on Ripple.
-      recordSound: process.env.FEATURE_RECORD_SOUND?.trim() === "1",
-    },
-  });
+app.get("/api/public/app-config", async (_req, res) => {
+  try {
+    const { latestVersionCode, latestVersionName, updateMessage } =
+      await resolveAndroidLatestWithOverride();
+    const defaultInvite =
+      "https://play.google.com/store/apps/details?id=echo.samewaveripple.app";
+    const playStoreUrl =
+      process.env.ANDROID_PLAY_STORE_URL?.trim() || defaultInvite;
+    // Invite prompt link (closed-test+). Build 57 ignores unknown top-level fields.
+    // Empty INVITE_URL hides the prompt; unset → Play Store listing.
+    const inviteEnv = process.env.INVITE_URL?.trim();
+    const inviteUrl =
+      inviteEnv === ""
+        ? null
+        : inviteEnv || playStoreUrl;
+    res.set("Cache-Control", "public, max-age=30");
+    res.json({
+      android: {
+        latestVersionCode,
+        latestVersionName,
+        playStoreUrl,
+        ...(updateMessage ? { updateMessage } : {}),
+      },
+      inviteUrl,
+      features: {
+        // Render: FEATURE_RECORD_SOUND=1 to show "Record a sound" on Ripple.
+        recordSound: process.env.FEATURE_RECORD_SOUND?.trim() === "1",
+      },
+    });
+  } catch (err) {
+    logger.warn({ err }, "app-config resolve failed");
+    res.status(500).json({ error: "app-config failed" });
+  }
 });
 
 // Match ranking weights + showAll — public, read-only.
