@@ -45,3 +45,13 @@ export function parseInviteUrl(value: unknown): string | null {
   if (!/^https?:\/\//i.test(trimmed)) return null;
   return trimmed;
 }
+
+/**
+ * Older servers omit inviteUrl — use Play Store default.
+ * Explicit null / empty string hides the prompt (INVITE_URL="").
+ */
+export function inviteUrlFromAppConfig(body: unknown): string | null {
+  if (!body || typeof body !== "object") return DEFAULT_INVITE_URL;
+  if (!("inviteUrl" in body)) return DEFAULT_INVITE_URL;
+  return parseInviteUrl((body as { inviteUrl?: unknown }).inviteUrl);
+}

@@ -5,7 +5,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { apiOrigin } from "@/config/env";
-import { parseInviteUrl } from "@/core/inviteFriend";
+import { inviteUrlFromAppConfig, parseInviteUrl } from "@/core/inviteFriend";
 
 const CACHE_KEY = "samewave.inviteUrl.v1";
 const FETCH_MS = 2500;
@@ -49,8 +49,8 @@ export async function fetchInviteUrl(): Promise<string | null> {
       memory = cached;
       return cached;
     }
-    const body = (await response.json()) as { inviteUrl?: unknown };
-    const next = parseInviteUrl(body.inviteUrl);
+    const body = (await response.json()) as unknown;
+    const next = inviteUrlFromAppConfig(body);
     memory = next;
     await writeCache(next);
     return next;

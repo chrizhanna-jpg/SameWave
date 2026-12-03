@@ -10,6 +10,7 @@ import {
   INVITE_FRIEND_LINE,
   INVITE_FRIEND_SKIP,
   inviteShareMessage,
+  inviteUrlFromAppConfig,
   parseInviteUrl,
   shouldShowInviteFriendPrompt,
 } from "../core/inviteFriend";
@@ -66,6 +67,17 @@ test("parseInviteUrl accepts https links only", () => {
   assert.equal(parseInviteUrl(""), null);
   assert.equal(parseInviteUrl("not-a-url"), null);
   assert.equal(parseInviteUrl(null), null);
+});
+
+test("inviteUrlFromAppConfig defaults when field missing; null hides prompt", () => {
+  assert.equal(inviteUrlFromAppConfig({}), DEFAULT_INVITE_URL);
+  assert.equal(inviteUrlFromAppConfig({ features: {} }), DEFAULT_INVITE_URL);
+  assert.equal(inviteUrlFromAppConfig({ inviteUrl: null }), null);
+  assert.equal(inviteUrlFromAppConfig({ inviteUrl: "" }), null);
+  assert.equal(
+    inviteUrlFromAppConfig({ inviteUrl: "https://samewave.app/i" }),
+    "https://samewave.app/i",
+  );
 });
 
 test("invite share message embeds the link", () => {
