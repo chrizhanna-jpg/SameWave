@@ -159,7 +159,7 @@ const TERMS_HTML = layout(
   "Terms of Service",
   `
   <h1>Terms of Service</h1>
-  <p class="meta">Echo (the "App"). Last updated: April 2026.</p>
+  <p class="meta">Echo (the "App"). Last updated: 3 December 2026.</p>
 
   <p>By using Echo you agree to these terms. If you do not agree, do not use the App.</p>
 
@@ -178,6 +178,10 @@ const TERMS_HTML = layout(
 
   <h2>Reporting</h2>
   <p>Every photo can be reported from inside the App. Photos that exceed a moderation threshold are hidden automatically while we review.</p>
+
+  <h2>Sharing Wave discoveries</h2>
+  <p>When you share a Wave discovery from SameWave, the shared content may include both photos from that Wave, including the photo taken by the other person, together with the discovery text. By choosing to share, you agree to this and accept responsibility for where you share it.</p>
+  <p>By taking part in a Wave, you agree that the other person in that Wave may share the discovery, including your photo, in this way. Shared content does not include your name, account details or exact location. If you don't want a photo you contributed to be shareable, you can delete it from your moments.</p>
 
   <h2>No guarantees</h2>
   <p>Echo is provided "as is". We make no guarantee that matches will appear, that photos will be retained, or that the service will be available without interruption.</p>

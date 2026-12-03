@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
+import { DiscoverShareCard } from "@/components/DiscoverShareCard";
 import { Frost, SoftIconDisc } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { InviteFriendPrompt } from "@/components/InviteFriendPrompt";
@@ -29,6 +30,7 @@ import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap } from "@/core/bonuses";
+import type { DiscoverShareCopy } from "@/core/discoverShare";
 import { shouldShowInviteFriendPrompt } from "@/core/inviteFriend";
 import { fetchInviteUrl } from "@/core/inviteUrlClient";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
@@ -62,6 +64,7 @@ import {
   ceremonyVibeIdForSide,
   shouldPlayWaveCeremonyAudio,
 } from "@/core/receiverCeremonyAudio";
+import { shareDiscoverCard } from "@/device/discoverShare";
 import {
   markInviteFriendPrompted,
   readInviteFriendPrompted,
@@ -172,6 +175,8 @@ export default function WaveScreen() {
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [invitePrompted, setInvitePrompted] = useState(true);
   const [inviteVisible, setInviteVisible] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const shareCardRef = useRef<View>(null);
 
   const fade = useRef(new Animated.Value(0)).current;
   const splash = useRef(new Animated.Value(0)).current;
@@ -376,6 +381,30 @@ export default function WaveScreen() {
     if (!wave) return null;
     return resolveWaveMineDisplayUri(wave, ripples);
   }, [wave, ripples]);
+
+  const discoverShareCopy = useMemo<DiscoverShareCopy | null>(() => {
+    if (!kinship) return null;
+    return {
+      headline: kinship.headline,
+      placeNote: kinship.placeNote,
+      facts: kinshipFacts,
+    };
+  }, [kinship, kinshipFacts]);
+
+  const onShareDiscover = useCallback(async () => {
+    if (!discoverShareCopy || shareBusy) return;
+    setShareBusy(true);
+    try {
+      await shareDiscoverCard({
+        cardRef: shareCardRef,
+        copy: discoverShareCopy,
+        mineUri: topMineUri,
+        theirsUri: wave?.theirs.uri ?? null,
+      });
+    } finally {
+      setShareBusy(false);
+    }
+  }, [discoverShareCopy, shareBusy, topMineUri, wave?.theirs.uri]);
 
   useEffect(() => {
     if (!wave) return;
@@ -863,21 +892,37 @@ export default function WaveScreen() {
                   <Icon name="close" color={colors.slate} />
                 </SoftIconDisc>
               </Pressable>
-              <Pressable
-                onPress={toggleMusicMute}
-                hitSlop={layout.hitSlop}
-                accessibilityRole="button"
-                accessibilityLabel={musicMuted ? "Unmute music" : "Mute music"}
-                accessibilityState={{ checked: musicMuted }}
-                accessibilityHint="Silences or restores Wave pair music for this session"
-              >
-                <SoftIconDisc size={CLOSE_SIZE}>
-                  <Icon
-                    name={musicMuted ? "speakerMuted" : "speaker"}
-                    color={colors.slate}
-                  />
-                </SoftIconDisc>
-              </Pressable>
+              <View style={styles.topRowRight}>
+                {discoverShareCopy ? (
+                  <Pressable
+                    onPress={() => void onShareDiscover()}
+                    hitSlop={layout.hitSlop}
+                    disabled={shareBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share discovery"
+                    accessibilityHint="Opens the system share sheet with Wave photos and discovery text"
+                  >
+                    <SoftIconDisc size={CLOSE_SIZE}>
+                      <Icon name="share" color={colors.slate} />
+                    </SoftIconDisc>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={toggleMusicMute}
+                  hitSlop={layout.hitSlop}
+                  accessibilityRole="button"
+                  accessibilityLabel={musicMuted ? "Unmute music" : "Mute music"}
+                  accessibilityState={{ checked: musicMuted }}
+                  accessibilityHint="Silences or restores Wave pair music for this session"
+                >
+                  <SoftIconDisc size={CLOSE_SIZE}>
+                    <Icon
+                      name={musicMuted ? "speakerMuted" : "speaker"}
+                      color={colors.slate}
+                    />
+                  </SoftIconDisc>
+                </Pressable>
+              </View>
             </View>
 
             <Animated.View style={{ opacity: headline }}>
@@ -978,6 +1023,16 @@ export default function WaveScreen() {
                   {describeGap(wave.mine.takenAt, wave.theirs.takenAt)}
                 </Txt>
               ) : null}
+              {discoverShareCopy ? (
+                <Button
+                  kind="soft"
+                  label={shareBusy ? "Sharing…" : "Share discovery"}
+                  onPress={() => void onShareDiscover()}
+                  busy={shareBusy}
+                  style={styles.shareDiscover}
+                  accessibilityHint="Opens the system share sheet with Wave photos and discovery text"
+                />
+              ) : null}
               <Button
                 kind="quiet"
                 tone="ember"
@@ -1035,6 +1090,16 @@ export default function WaveScreen() {
         </Animated.View>
       </Animated.View>
       <WavePhotoTraceOverlay />
+      {discoverShareCopy ? (
+        <View style={styles.shareCapture} pointerEvents="none">
+          <DiscoverShareCard
+            ref={shareCardRef}
+            copy={discoverShareCopy}
+            mineUri={topMineUri}
+            theirsUri={wave.theirs.uri}
+          />
+        </View>
+      ) : null}
       {inviteUrl ? (
         <InviteFriendPrompt
           visible={inviteVisible}
@@ -1143,7 +1208,20 @@ const styles = StyleSheet.create({
     minHeight: layout.iconButtonSize,
     marginHorizontal: -space.sm,
   },
+  topRowRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
   sheetHeadline: { marginTop: space.xs, marginBottom: space.md },
+  /** Off-screen capture target for Discover share (view-shot). */
+  shareCapture: {
+    position: "absolute",
+    left: -4000,
+    top: 0,
+    opacity: 1,
+  },
+  shareDiscover: { marginTop: space.md, alignSelf: "stretch" },
   hint: {
     flexDirection: "row",
     alignItems: "center",
