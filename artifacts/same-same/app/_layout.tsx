@@ -179,9 +179,10 @@ function Routes() {
         <>
           <OpenWaveFromPush />
           <PushDeniedNudgeHost />
-          <UpdateBanner />
         </>
       ) : null}
+      {/* Update nudge is non-blocking and can show before sign-in. */}
+      <UpdateBanner />
     </>
   );
 }

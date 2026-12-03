@@ -67,12 +67,19 @@ export function currentNativeVersionCode(): number | null {
  * Optional Expo Go / preview-only override so we can verify the banner
  * against a high latestVersionCode without writing prod. Server remains
  * source of truth when this env is unset.
+ *
+ * Read via a dynamic key so Metro does not rewrite to `expo/virtual/env`
+ * (that snapshot can omit newly added EXPO_PUBLIC_* vars).
  */
 function testLatestOverride(): number | null {
   if (!isExpoGo() && typeof __DEV__ !== "undefined" && !__DEV__) return null;
-  return parsePositiveVersionCode(
-    process.env.EXPO_PUBLIC_UPDATE_BANNER_TEST_LATEST,
-  );
+  const key = "EXPO_PUBLIC_" + "UPDATE_BANNER_TEST_LATEST";
+  const raw =
+    (typeof process !== "undefined" &&
+      process.env &&
+      (process.env as Record<string, string | undefined>)[key]) ||
+    undefined;
+  return parsePositiveVersionCode(raw);
 }
 
 export async function fetchAndroidUpdateConfig(): Promise<AndroidUpdateConfig | null> {
