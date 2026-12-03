@@ -13,10 +13,14 @@
  * Approved by Chris — edit this file only when intentionally changing the list.
  */
 
+import { humanizePresetId } from "../core/presetLabel";
 import { closestPresets } from "./typeahead";
 
 /** Session cache of maintenance-promoted Topics (filled by topicSuggestions). */
 let promotedExtras: Topic[] = [];
+
+/** Server extras from GET /api/config/catalog — never replace built-ins. */
+let serverExtras: Topic[] = [];
 
 export function setPromotedTopicsCache(topics: readonly Topic[]): void {
   promotedExtras = [...topics];
@@ -24,6 +28,39 @@ export function setPromotedTopicsCache(topics: readonly Topic[]): void {
 
 export function peekPromotedTopics(): readonly Topic[] {
   return promotedExtras;
+}
+
+export function applyExtraTopics(list: readonly unknown[]): void {
+  const builtin = new Set(TOPICS.map((t) => t.id));
+  const next: Topic[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const id = typeof row.id === "string" ? row.id.trim().toLowerCase() : "";
+    if (!/^[a-z][a-z0-9]{1,63}$/.test(id) || builtin.has(id) || seen.has(id)) continue;
+    const label = typeof row.label === "string" ? row.label.trim() : "";
+    if (!label) continue;
+    const description =
+      typeof row.description === "string" ? row.description.trim() : "";
+    const aliases = Array.isArray(row.aliases)
+      ? row.aliases
+          .filter((a): a is string => typeof a === "string")
+          .map((a) => a.trim())
+          .filter(Boolean)
+      : [];
+    seen.add(id);
+    next.push({ id, label, description, aliases });
+  }
+  serverExtras = next;
+}
+
+export function resetExtraTopicsForTests(): void {
+  serverExtras = [];
+}
+
+export function peekServerExtraTopics(): readonly Topic[] {
+  return serverExtras;
 }
 
 export interface Topic {
@@ -62,7 +99,7 @@ export function topicDisplayLabel(id: string | null | undefined): string | null 
   if (id === SOMETHING_ELSE_ID) return SOMETHING_ELSE_LABEL;
   const suggestion = topicSuggestionLabel(id);
   if (suggestion) return suggestion;
-  return topicFor(id)?.label ?? null;
+  return topicFor(id)?.label ?? humanizePresetId(id);
 }
 
 export const SUGGESTION_LIMIT = 6;
@@ -205,13 +242,23 @@ export const TOPICS: readonly Topic[] = [
   { id: "time", label: "Time", description: "Clocks, watches, and the time of day you noticed", aliases: ["clock", "clocks", "watch", "watches", "watchs", "wristwatch", "timepiece", "alarm clock", "wall clock", "pocket watch"] },
 ];
 
-/** Hardcoded presets plus topics promoted on this device. */
+/** Hardcoded presets plus device-promoted and server catalog extras. */
 export function allOfficialTopics(): readonly Topic[] {
   const promoted = peekPromotedTopics();
-  if (promoted.length === 0) return TOPICS;
+  if (promoted.length === 0 && serverExtras.length === 0) return TOPICS;
   const seen = new Set(TOPICS.map((t) => t.id));
-  const extras = promoted.filter((t) => !seen.has(t.id));
+  const extras: Topic[] = [];
+  for (const t of [...promoted, ...serverExtras]) {
+    if (seen.has(t.id)) continue;
+    seen.add(t.id);
+    extras.push(t);
+  }
   return extras.length === 0 ? TOPICS : [...TOPICS, ...extras];
+}
+
+/** Alias used by daily topic pool / tests. */
+export function allTopics(): readonly Topic[] {
+  return allOfficialTopics();
 }
 
 export function topicFor(id: string | null | undefined): Topic | null {
