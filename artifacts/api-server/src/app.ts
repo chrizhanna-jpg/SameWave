@@ -72,15 +72,25 @@ app.get("/api/public/clerk-config", (_req, res) => {
 app.get("/api/public/app-config", (_req, res) => {
   const { latestVersionCode, latestVersionName, updateMessage } =
     resolveAndroidLatest();
+  const defaultInvite =
+    "https://play.google.com/store/apps/details?id=echo.samewaveripple.app";
+  const playStoreUrl =
+    process.env.ANDROID_PLAY_STORE_URL?.trim() || defaultInvite;
+  // Invite prompt link (closed-test+). Build 57 ignores unknown top-level fields.
+  // Empty INVITE_URL hides the prompt; unset → Play Store listing.
+  const inviteEnv = process.env.INVITE_URL?.trim();
+  const inviteUrl =
+    inviteEnv === ""
+      ? null
+      : inviteEnv || playStoreUrl;
   res.json({
     android: {
       latestVersionCode,
       latestVersionName,
-      playStoreUrl:
-        process.env.ANDROID_PLAY_STORE_URL?.trim() ||
-        "https://play.google.com/store/apps/details?id=echo.samewaveripple.app",
+      playStoreUrl,
       ...(updateMessage ? { updateMessage } : {}),
     },
+    inviteUrl,
     features: {
       // Render: FEATURE_RECORD_SOUND=1 to show "Record a sound" on Ripple.
       recordSound: process.env.FEATURE_RECORD_SOUND?.trim() === "1",

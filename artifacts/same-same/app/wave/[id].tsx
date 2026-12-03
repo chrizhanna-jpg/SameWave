@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { Frost, SoftIconDisc } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
+import { InviteFriendPrompt } from "@/components/InviteFriendPrompt";
 import { RippleRings } from "@/components/RippleRings";
 import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
@@ -28,6 +29,8 @@ import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap } from "@/core/bonuses";
+import { shouldShowInviteFriendPrompt } from "@/core/inviteFriend";
+import { fetchInviteUrl } from "@/core/inviteUrlClient";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
 import {
@@ -59,6 +62,10 @@ import {
   ceremonyVibeIdForSide,
   shouldPlayWaveCeremonyAudio,
 } from "@/core/receiverCeremonyAudio";
+import {
+  markInviteFriendPrompted,
+  readInviteFriendPrompted,
+} from "@/device/inviteFriendPrefs";
 import { NATIVE_DRIVER, useMotionPreference } from "@/device/motion";
 import {
   playClip,
@@ -161,6 +168,10 @@ export default function WaveScreen() {
   const [musicMuted, setMusicMuted] = useState(() => isWaveCeremonyMuted());
   const [reporting, setReporting] = useState(false);
   const [reportDone, setReportDone] = useState(false);
+  /** One-time invite prompt after ceremony — never returns to Match (#68). */
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [invitePrompted, setInvitePrompted] = useState(true);
+  const [inviteVisible, setInviteVisible] = useState(false);
 
   const fade = useRef(new Animated.Value(0)).current;
   const splash = useRef(new Animated.Value(0)).current;
@@ -441,6 +452,45 @@ export default function WaveScreen() {
     // foreground auto-reveal / a later push-tap will not surprise-replay.
     if (reveal !== "1") markWaveRevealed(wave.id);
   }, [wave, markWaveSeen, markWaveRevealed, reveal]);
+
+  // Load one-time invite gate + configurable invite URL (server default = Play Store).
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [prompted, url] = await Promise.all([
+        readInviteFriendPrompted(),
+        fetchInviteUrl(),
+      ]);
+      if (cancelled) return;
+      setInvitePrompted(prompted);
+      setInviteUrl(url);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // After ceremony settles on "done", offer invite once (if link + never prompted).
+  useEffect(() => {
+    if (phase !== "done") return;
+    if (shotWaveSplash || shotWaveDiscover) return;
+    if (
+      !shouldShowInviteFriendPrompt({
+        ceremonyDone: true,
+        inviteUrl,
+        alreadyPrompted: invitePrompted,
+      })
+    ) {
+      return;
+    }
+    setInviteVisible(true);
+  }, [phase, inviteUrl, invitePrompted, shotWaveSplash, shotWaveDiscover]);
+
+  const onInvitePromptDone = useCallback(() => {
+    setInviteVisible(false);
+    setInvitePrompted(true);
+    void markInviteFriendPrompted();
+  }, []);
 
   useEffect(() => {
     if (!wave) return;
@@ -985,6 +1035,13 @@ export default function WaveScreen() {
         </Animated.View>
       </Animated.View>
       <WavePhotoTraceOverlay />
+      {inviteUrl ? (
+        <InviteFriendPrompt
+          visible={inviteVisible}
+          inviteUrl={inviteUrl}
+          onDone={onInvitePromptDone}
+        />
+      ) : null}
     </View>
   );
 }
