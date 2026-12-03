@@ -10,5 +10,7 @@ export * from "./matchingSettings";
 export * from "./matchPresentationDaily";
 export * from "./matchPresentationByUser";
 export * from "./dailyTopicOverride";
+export * from "./androidLatest";
 export * from "./catalogTopics";
 export * from "./catalogEmotions";
+

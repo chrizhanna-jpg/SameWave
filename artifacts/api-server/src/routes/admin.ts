@@ -22,6 +22,11 @@ import {
   setDailyTopicOverride,
 } from "../lib/dailyTopicOverride";
 import {
+  clearAndroidLatestOverride,
+  getAndroidLatestOverrideAdmin,
+  setAndroidLatestOverride,
+} from "../lib/androidLatestOverride";
+import {
   getPresetCatalogAdmin,
   setCatalogEmotionActive,
   setCatalogTopicActive,
@@ -426,6 +431,68 @@ router.delete("/admin/daily-topic", async (req, res) => {
   recordModerationAudit({
     username: who,
     action: "daily-topic-clear",
+    detail: "cleared",
+  });
+  res.set("Cache-Control", "private, no-store");
+  res.json(result);
+});
+
+// ---- GET /api/admin/android-latest ----------------------------------------
+// Moderator Android latestVersionCode for in-app update banner.
+router.get("/admin/android-latest", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const body = await getAndroidLatestOverrideAdmin();
+    res.set("Cache-Control", "private, no-store");
+    res.json(body);
+  } catch (err) {
+    req.log.error({ err }, "admin android latest get failed");
+    res.status(500).json({ error: "android latest failed" });
+  }
+});
+
+// ---- PUT /api/admin/android-latest ----------------------------------------
+router.put("/admin/android-latest", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const body = (req.body ?? {}) as {
+    versionCode?: unknown;
+    versionName?: unknown;
+    updateMessage?: unknown;
+  };
+  const result = await setAndroidLatestOverride({
+    versionCode: body.versionCode,
+    versionName: body.versionName,
+    updateMessage: body.updateMessage,
+  });
+  if ("error" in result) {
+    res
+      .status(result.error.includes("versionCode") ? 400 : 500)
+      .json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: "android-latest-set",
+    detail: String(result.versionCode ?? ""),
+    label: result.versionName ?? undefined,
+  });
+  res.set("Cache-Control", "private, no-store");
+  res.json(result);
+});
+
+// ---- DELETE /api/admin/android-latest -------------------------------------
+router.delete("/admin/android-latest", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const result = await clearAndroidLatestOverride();
+  if ("error" in result) {
+    res.status(500).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: "android-latest-clear",
     detail: "cleared",
   });
   res.set("Cache-Control", "private, no-store");

@@ -203,6 +203,25 @@ const PAGE = `<!doctype html>
       </section>
 
       <section class="panel">
+        <h2>Android update banner</h2>
+        <p class="sub">Set the latest Play Store <span class="mono">versionCode</span>. Closed-test builds below that show a slim in-app banner. Clear to fall back to env / <span class="mono">android-latest.json</span>. Public: <span class="mono">GET /api/public/app-config</span> → <span class="mono">android.latestVersionCode</span>.</p>
+        <div class="field">
+          <label for="androidLatestCode">latestVersionCode</label>
+          <input id="androidLatestCode" type="number" min="1" step="1" placeholder="e.g. 58" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;background:#fff;color:var(--ink);margin-bottom:10px;" />
+          <label for="androidLatestName">versionName (optional)</label>
+          <input id="androidLatestName" type="text" placeholder="1.4.0" autocomplete="off" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;background:#fff;color:var(--ink);margin-bottom:10px;" />
+          <label for="androidLatestMessage">Banner message (optional)</label>
+          <input id="androidLatestMessage" type="text" maxlength="500" placeholder="A new version of SameWave is ready" autocomplete="off" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;background:#fff;color:var(--ink);margin-bottom:10px;" />
+          <div class="hint" id="androidLatestHint" style="font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;color:var(--muted);margin-bottom:10px;">Loading…</div>
+          <div class="row">
+            <button id="androidLatestSave" type="button">Save latest version</button>
+            <button id="androidLatestClear" class="soft" type="button">Clear override</button>
+            <span id="androidLatestStatus" class="status"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
         <h2>Extra Topics &amp; Feelings</h2>
         <p class="sub">Add entries the app merges with built-ins. No seed — you add (e.g. Newborn, Delighted). Built-in ids cannot be overwritten. Public: <span class="mono">GET /api/config/catalog</span>.</p>
         <div class="grid">
@@ -393,6 +412,69 @@ const PAGE = `<!doctype html>
         hint.textContent = "Active override: " + (body.label || current) + (body.updatedAt ? (" · set " + when(body.updatedAt)) : "");
       } else {
         hint.textContent = "No override — everyone sees the UTC Daily topic rotation.";
+      }
+    }
+
+    function fillAndroidLatest(body) {
+      const codeEl = document.getElementById("androidLatestCode");
+      const nameEl = document.getElementById("androidLatestName");
+      const msgEl = document.getElementById("androidLatestMessage");
+      const hint = document.getElementById("androidLatestHint");
+      if (!codeEl || !hint) return;
+      const overrideCode = body && body.versionCode != null ? body.versionCode : "";
+      codeEl.value = overrideCode === "" ? "" : String(overrideCode);
+      nameEl.value = (body && body.versionName) || "";
+      msgEl.value = (body && body.updateMessage) || "";
+      const eff = body && body.effective ? body.effective : null;
+      if (overrideCode === "" || overrideCode == null) {
+        hint.textContent = eff
+          ? ("No DB override — public app-config uses env/file → versionCode " + eff.latestVersionCode + (eff.latestVersionName ? (" (" + eff.latestVersionName + ")") : "") + ".")
+          : "No DB override — env/file fallback.";
+      } else {
+        hint.textContent = "DB override active → versionCode " + overrideCode
+          + (body.versionName ? (" (" + body.versionName + ")") : "")
+          + (body.updatedAt ? (" · updated " + when(body.updatedAt)) : "") + ".";
+      }
+    }
+
+    async function saveAndroidLatest() {
+      const status = document.getElementById("androidLatestStatus");
+      const versionCode = document.getElementById("androidLatestCode").value;
+      const versionName = document.getElementById("androidLatestName").value;
+      const updateMessage = document.getElementById("androidLatestMessage").value;
+      status.textContent = "Saving…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/android-latest", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            versionCode: versionCode === "" ? null : Number(versionCode),
+            versionName: versionName || null,
+            updateMessage: updateMessage || null,
+          }),
+        });
+        fillAndroidLatest(body);
+        status.textContent = "Saved";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = (e && e.message) || "Save failed";
+        status.className = "status err";
+      }
+    }
+
+    async function clearAndroidLatest() {
+      const status = document.getElementById("androidLatestStatus");
+      status.textContent = "Clearing…";
+      status.className = "status";
+      try {
+        const body = await api("/api/admin/android-latest", { method: "DELETE" });
+        fillAndroidLatest(body);
+        status.textContent = "Cleared";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = (e && e.message) || "Clear failed";
+        status.className = "status err";
       }
     }
 
@@ -809,13 +891,14 @@ const PAGE = `<!doctype html>
     async function refresh() {
       liveStatus.textContent = "Refreshing…";
       liveStatus.className = "status";
-      const [activity, suggestions, audit, matching, presentation, dailyTopic, catalog] = await Promise.all([
+      const [activity, suggestions, audit, matching, presentation, dailyTopic, androidLatest, catalog] = await Promise.all([
         api("/api/admin/activity"),
         api("/api/admin/topic-suggestions"),
         api("/api/moderation/audit"),
         api("/api/admin/matching"),
         api("/api/admin/match-presentation"),
         api("/api/admin/daily-topic"),
+        api("/api/admin/android-latest"),
         api("/api/admin/catalog"),
       ]);
       latestPosts = activity.posts || [];
@@ -827,6 +910,7 @@ const PAGE = `<!doctype html>
       fillMatching(matching);
       renderPresentation(presentation);
       fillDailyTopic(dailyTopic || { topics: [] });
+      fillAndroidLatest(androidLatest || {});
       fillCatalog(catalog || { topics: [], emotions: [] });
       liveStatus.textContent = "Updated " + when(activity.fetchedAt || new Date().toISOString()) + " · auto-refresh 8s";
       liveStatus.className = "status ok";
@@ -843,6 +927,8 @@ const PAGE = `<!doctype html>
     document.getElementById("matchReset").addEventListener("click", () => resetMatching());
     document.getElementById("dailyTopicSave").addEventListener("click", () => saveDailyTopic());
     document.getElementById("dailyTopicClear").addEventListener("click", () => clearDailyTopic());
+    document.getElementById("androidLatestSave").addEventListener("click", () => saveAndroidLatest());
+    document.getElementById("androidLatestClear").addEventListener("click", () => clearAndroidLatest());
     document.getElementById("catTopicSave").addEventListener("click", () => saveCatalogTopic());
     document.getElementById("catEmotionSave").addEventListener("click", () => saveCatalogEmotion());
     document.getElementById("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
