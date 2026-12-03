@@ -71,7 +71,11 @@ app.get("/api/public/clerk-config", (_req, res) => {
 // Play Store update nudge — latest Android build the API knows about.
 // Resolve: DB override (moderator) → env/file. Shape unchanged for build 57.
 // features.* flags are remote switches (default off) flipped via Render env.
-app.get("/api/public/app-config", async (_req, res) => {
+app.get("/api/public/app-config", async (req, res) => {
+  // Registered before app.use(cors(...)) so set ACAO here for browser Metro.
+  const origin = typeof req.headers.origin === "string" ? req.headers.origin : "*";
+  res.set("Access-Control-Allow-Origin", origin);
+  res.set("Vary", "Origin");
   try {
     const { latestVersionCode, latestVersionName, updateMessage } =
       await resolveAndroidLatestWithOverride();

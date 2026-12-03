@@ -116,6 +116,7 @@ test("default banner copy and Play Store URLs", () => {
 test("UpdateBanner is wired into root layout and uses expo-application", () => {
   const layout = readFileSync(path.join(root, "app/_layout.tsx"), "utf8");
   assert.match(layout, /UpdateBanner/);
+  assert.match(layout, /Non-blocking/);
 
   const banner = readFileSync(path.join(root, "components/UpdateBanner.tsx"), "utf8");
   assert.match(banner, /updateBannerMessage/);

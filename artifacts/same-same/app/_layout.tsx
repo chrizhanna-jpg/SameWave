@@ -181,8 +181,6 @@ function Routes() {
           <PushDeniedNudgeHost />
         </>
       ) : null}
-      {/* Update nudge is non-blocking and can show before sign-in. */}
-      <UpdateBanner />
     </>
   );
 }
@@ -257,7 +255,11 @@ export default function RootLayout() {
           {fontsReady ? (
             <SessionProvider>
               <AppStateProvider>
-                <Routes />
+                <View style={{ flex: 1 }}>
+                  <Routes />
+                  {/* Non-blocking; can show before sign-in. Above Stack. */}
+                  <UpdateBanner />
+                </View>
               </AppStateProvider>
             </SessionProvider>
           ) : (

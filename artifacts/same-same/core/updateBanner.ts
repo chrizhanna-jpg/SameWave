@@ -47,6 +47,12 @@ export function peekDismissedUpdateVersionCode(): number | null {
 }
 
 /**
+ * Keep in sync with `app.json` android.versionCode — used when native /
+ * Constants are unavailable (web Metro, some Expo Go hosts).
+ */
+export const APP_ANDROID_VERSION_CODE = 57;
+
+/**
  * Native Android versionCode via expo-application.
  * In Expo Go the host app's versionCode is Expo Go's — use the SameWave
  * manifest versionCode so closed-test previews can exercise the banner.
@@ -60,7 +66,10 @@ export function currentNativeVersionCode(): number | null {
     Constants.expoConfig?.android?.versionCode,
   );
   if (fromConfig != null) return fromConfig;
-  return parsePositiveVersionCode(Constants.nativeBuildVersion);
+  const fromNativeBuild = parsePositiveVersionCode(Constants.nativeBuildVersion);
+  if (fromNativeBuild != null) return fromNativeBuild;
+  // Web / incomplete Constants — fall back to the shipped app versionCode.
+  return APP_ANDROID_VERSION_CODE;
 }
 
 /**

@@ -34,13 +34,20 @@ export function UpdateBanner() {
     const next = await fetchAndroidUpdateConfig();
     setConfig(next);
     const current = currentNativeVersionCode();
-    setVisible(
-      shouldShowUpdateBanner({
-        currentVersionCode: current,
-        latestVersionCode: next?.latestVersionCode ?? null,
-        dismissedForVersionCode: peekDismissedUpdateVersionCode(),
-      }),
-    );
+    const show = shouldShowUpdateBanner({
+      currentVersionCode: current,
+      latestVersionCode: next?.latestVersionCode ?? null,
+      dismissedForVersionCode: peekDismissedUpdateVersionCode(),
+    });
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      // Helps closed-test preview verification in browser / Metro logs.
+      console.log("[update-banner]", {
+        current,
+        latest: next?.latestVersionCode ?? null,
+        show,
+      });
+    }
+    setVisible(show);
   }, []);
 
   useEffect(() => {
