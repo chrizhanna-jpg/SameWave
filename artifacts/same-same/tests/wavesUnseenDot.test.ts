@@ -68,6 +68,20 @@ test("TabBar uses one combined blue badge — no separate new-caught dot", () =>
   assert.match(bar, /99\+/);
 });
 
+test("Waves headings use badge new-item counts; Account holds Waves made total", () => {
+  const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
+  assert.match(
+    waves,
+    /makeWaveCount = withOptionalSampleOffers\(offers,\s*\{\s*useSampleData,\s*\}\)\.length/,
+  );
+  assert.match(waves, /wavesCaughtCount = newWaves\.length/);
+  const account = readFileSync(path.join(root, "app/account.tsx"), "utf8");
+  assert.match(account, /WAVES_MADE_LABEL/);
+  assert.match(account, /Waves made/);
+  assert.match(account, /stripPreviewOnlyWaves\(waves,\s*samplesAvailable\)/);
+  assert.match(account, /wavesMadeCount/);
+});
+
 test("Waves tab marks new caught Waves seen when tiles are shown", () => {
   const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   assert.match(waves, /newWaves/);

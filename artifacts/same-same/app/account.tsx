@@ -31,6 +31,7 @@ import {
   PAST_MOMENTS_EMPTY,
   type PastMoment,
 } from "@/core/pastMoments";
+import { stripPreviewOnlyWaves } from "@/core/stripSampleWaves";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
@@ -42,6 +43,9 @@ export const DELETE_ACCOUNT_CONFIRM_BODY =
   "This permanently deletes your photos, Waves, and sign-in. This can’t be undone.";
 export const DELETE_ACCOUNT_CONFIRM_CANCEL = "Cancel";
 export const DELETE_ACCOUNT_CONFIRM_CONFIRM = "Delete forever";
+
+/** Total mutual Waves on Account — real only (samples excluded). */
+export const WAVES_MADE_LABEL = "Waves made";
 
 /** Preview / __DEV__ link to the location diagnostic (stubbed in production exports). */
 function LocationDiagAccountRow() {
@@ -78,6 +82,9 @@ export default function AccountScreen() {
   const [pastMoments, setPastMoments] = useState<PastMoment[] | null>(null);
   const [pastMomentsError, setPastMomentsError] = useState(false);
   const samplesAvailable = testPhotosBuildEnabled();
+  /** Real mutual Waves only — heading total moved here from the Waves tab. */
+  const realWaves = stripPreviewOnlyWaves(waves, samplesAvailable);
+  const wavesMadeCount = realWaves.length;
 
   const refreshNotificationState = useCallback(async () => {
     const [perm, enabled] = await Promise.all([
@@ -407,13 +414,16 @@ export default function AccountScreen() {
         <Txt variant="heading" style={styles.section}>
           Your Waves
         </Txt>
-        {waves.length === 0 ? (
+        <Txt tone="secondary" style={styles.wavesMade}>
+          {WAVES_MADE_LABEL}: {wavesMadeCount}
+        </Txt>
+        {realWaves.length === 0 ? (
           <Txt tone="secondary" style={styles.empty}>
             When a Ripple finds a match, the pair lives here.
           </Txt>
         ) : (
           <View style={styles.pairList}>
-            {waves.map((wave) => (
+            {realWaves.map((wave) => (
               <Pressable
                 key={wave.id}
                 onPress={() => router.push({ pathname: "/wave/[id]", params: { id: wave.id } })}
@@ -593,6 +603,7 @@ const styles = StyleSheet.create({
   },
   sectionFirst: { marginTop: space.lg },
   section: { marginTop: space.xl },
+  wavesMade: { marginTop: space.sm },
   empty: { marginTop: space.md },
   pairList: { marginTop: space.md, gap: space.sm },
   pairRow: {
