@@ -21,6 +21,10 @@ import { Frost } from "@/components/Frost";
 import { Photo } from "@/components/Photo";
 import { RippleSentSplash } from "@/components/RippleSentSplash";
 import { Screen, type ScreenScroll } from "@/components/Screen";
+import {
+  SectionHelpButton,
+  SectionHelpModal,
+} from "@/components/SectionHelp";
 import { SongPicker } from "@/components/SongPicker";
 import { SoundRecorder } from "@/components/SoundRecorder";
 import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
@@ -134,6 +138,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [soundHelpOpen, setSoundHelpOpen] = useState(false);
 
   /** UI-shot only: force Ripple-sent waiting chrome for headless screenshots. */
   const shotRippleSent =
@@ -434,12 +439,19 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         {draft.emotion ? (
           <>
             <View>
-              <Txt variant="heading" style={[styles.section, styles.sectionBold]}>
-                A sound for it
-              </Txt>
-              <Txt tone="secondary" style={styles.hint}>
-                Picked from how you&apos;re feeling — change it if you like.
-              </Txt>
+              <View style={[styles.section, styles.soundHeadingRow]}>
+                <Txt
+                  variant="heading"
+                  style={[styles.sectionBold, styles.soundHeading]}
+                  accessibilityRole="header"
+                >
+                  A sound for it
+                </Txt>
+                <SectionHelpButton
+                  onPress={() => setSoundHelpOpen(true)}
+                  accessibilityLabel="About A sound for it"
+                />
+              </View>
               <SongPicker
                 value={draft.song}
                 onChange={onSong}
@@ -458,6 +470,13 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
           </>
         ) : null}
       </Frost>
+
+      <SectionHelpModal
+        visible={soundHelpOpen}
+        title="A sound for it"
+        body="Picked from how you're feeling — change it if you like."
+        onClose={() => setSoundHelpOpen(false)}
+      />
 
       {/* Outside the frost card so a hairline never strikes through the label. */}
       <View style={styles.send}>
@@ -532,7 +551,12 @@ const styles = StyleSheet.create({
   sectionBold: { fontFamily: font.bold, fontWeight: "700" },
   /** Shared title typography used by Ripple + Waves section headers. */
   sectionTitleRippleType: { fontSize: 16, lineHeight: 22, letterSpacing: 0 },
-  hint: { marginTop: 0, marginBottom: space.sm },
+  soundHeadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  soundHeading: { flexShrink: 1, marginBottom: 0 },
   lockedChip: {
     marginTop: space.sm,
     paddingVertical: space.md,
