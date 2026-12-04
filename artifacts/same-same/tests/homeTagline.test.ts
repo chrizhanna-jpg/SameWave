@@ -16,6 +16,21 @@ test("Home keeps the existing tagline and adds bold Catch a Wave line under it",
   assert.ok(existing >= 0 && brand > existing);
 });
 
+test("Home brand mark is 30% larger with no SameWave wordmark text", () => {
+  assert.match(home, /HOME_BRAND_MARK_SIZE\s*=\s*Math\.round\(120\s*\*\s*1\.3\)/);
+  assert.match(home, /<BrandMark\s+size=\{HOME_BRAND_MARK_SIZE\}\s*\/>/);
+  assert.doesNotMatch(home, /withName/);
+  // BrandMark keeps accessibilityLabel="SameWave" on the glyph itself.
+  const brandMark = readFileSync(
+    path.join(here, "../components/BrandMark.tsx"),
+    "utf8",
+  );
+  assert.match(brandMark, /accessibilityLabel="SameWave"/);
+  // Brand card stays centred; minHeight leaves room without crowding actions.
+  assert.match(home, /alignItems:\s*"center"/);
+  assert.match(home, /minHeight:\s*200/);
+});
+
 test("Home pins the two cards above the tab bar (no scroll under the bar)", () => {
   assert.match(home, /useTabBarClearance/);
   // Clearance lives on the pinned footer, not as Screen scroll padding.
