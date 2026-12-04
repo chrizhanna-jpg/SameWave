@@ -58,10 +58,23 @@ fi
 # 5. Tunnel: keep it if running, otherwise start it.
 #    A running ngrok process is not enough: it can stay alive after its
 #    session to the public edge drops (e.g. after the VM idles), which makes
-#    the public host answer "endpoint is offline" (ERR_NGROK_3200). Restart
-#    it whenever the public host reports that.
+#    the public host answer "endpoint is offline" (ERR_NGROK_3200) or a plain
+#    404 text/plain. Restart whenever the edge is not a 200 Expo manifest.
 tunnel_offline() {
-  curl -s -m 20 -i "https://$HOST" 2>/dev/null | grep -q "ERR_NGROK_3200"
+  local tmp code
+  tmp="$(mktemp)"
+  code="$(curl -sS -m 20 -D "$tmp" -o /dev/null -w "%{http_code}" \
+    -H "Accept: application/expo+json" \
+    -H "Expo-Platform: android" \
+    "https://$HOST" 2>/dev/null || echo "000")"
+  if grep -qi "ERR_NGROK_3200" "$tmp" 2>/dev/null; then
+    rm -f "$tmp"
+    return 0
+  fi
+  rm -f "$tmp"
+  # Alive edge serving Metro answers 200 application/expo+json. Anything else
+  # (404/502/000) means reclaim the reserved hostname.
+  [ "$code" != "200" ]
 }
 if pgrep -f "ngrok http $PORT --url https://$HOST" >/dev/null && ! tunnel_offline; then
   ok "ngrok tunnel already running for $HOST"
