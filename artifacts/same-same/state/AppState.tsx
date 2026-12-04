@@ -39,6 +39,13 @@ import {
   resolvePreviewOffer,
   undoPreviewWave,
 } from "@/core/sampleOffers";
+import {
+  stripPreviewOnlyIds,
+  stripPreviewOnlyPairKeys,
+  stripPreviewOnlyRememberedAt,
+  stripPreviewOnlyWaves,
+} from "@/core/stripSampleWaves";
+import { testPhotosBuildEnabled } from "@/core/testPhotos";
 import type { Candidate, Offer, Ripple, Wave } from "@/core/types";
 import {
   pinMineUriForRemember,
@@ -323,14 +330,34 @@ function emptyData(): Data {
   };
 }
 
-/** Wave photos that are still text are too large to store; they come back on the next sync. */
+/**
+ * Wave photos that are still text are too large to store; they come back on
+ * the next sync. Preview-only sample Waves are omitted when TEST_PHOTOS is off
+ * so they cannot resurrect on the keepsake map after a real sync.
+ */
 function wavesForStorage(waves: Wave[]): Wave[] {
   const light = (uri: string | null) => (uri && uri.startsWith("data:") ? null : uri);
-  return waves.map((wave) => ({
+  return stripPreviewOnlyWaves(waves, testPhotosBuildEnabled()).map((wave) => ({
     ...wave,
     mine: { ...wave.mine, uri: light(wave.mine.uri) },
     theirs: { ...wave.theirs, uri: light(wave.theirs.uri) },
   }));
+}
+
+/** Drop sticky sample/preview Wave protect stamps when samples are off. */
+function prunePreviewOnlyWaveProtect(
+  waves: readonly Wave[],
+  rememberedAt: Map<string, number>,
+  pairKeys: Set<string>,
+): { waves: Wave[]; rememberedAt: Map<string, number>; pairKeys: Set<string> } {
+  const samplesOn = testPhotosBuildEnabled();
+  const nextAt = stripPreviewOnlyRememberedAt(rememberedAt, samplesOn);
+  const nextWaves = stripPreviewOnlyWaves(waves, samplesOn);
+  const nextPairs = stripPreviewOnlyPairKeys(pairKeys, waves, samplesOn);
+  for (const wave of nextWaves) {
+    if (nextAt.has(wave.id)) nextPairs.add(wavePhotoPairKey(wave));
+  }
+  return { waves: nextWaves, rememberedAt: nextAt, pairKeys: nextPairs };
 }
 
 async function withCachedPhotos(waves: Wave[]): Promise<Wave[]> {
@@ -433,16 +460,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const mergeIncomingWaves = useCallback((local: Wave[], remote: Wave[]) => {
+    const samplesOn = testPhotosBuildEnabled();
+    // Never let preview-only Waves outrank /api/echoes/mine when samples are off.
+    const beforeProtect = rememberedWaveAtRef.current.size;
+    const pruned = prunePreviewOnlyWaveProtect(
+      local,
+      rememberedWaveAtRef.current,
+      rememberedPairKeysRef.current,
+    );
+    rememberedWaveAtRef.current = pruned.rememberedAt;
+    rememberedPairKeysRef.current = pruned.pairKeys;
+    if (pruned.rememberedAt.size !== beforeProtect) {
+      persistRememberedWaves();
+    }
+    const localClean = pruned.waves;
     const protectIds = new Set<string>([
-      ...dataRef.current.seenWaveIds,
-      ...dataRef.current.revealedWaveIds,
+      ...stripPreviewOnlyIds(dataRef.current.seenWaveIds, samplesOn),
+      ...stripPreviewOnlyIds(dataRef.current.revealedWaveIds, samplesOn),
       ...rememberedWaveAtRef.current.keys(),
     ]);
     const protectPairKeys = new Set<string>(rememberedPairKeysRef.current);
     const ripples = dataRef.current.ripples;
-    const beforeIds = local.map((w) => w.id);
+    const beforeIds = localClean.map((w) => w.id);
     const remoteIds = remote.map((w) => w.id);
-    const merged = mergeWaves(local, remote, Date.now(), {
+    const merged = mergeWaves(localClean, remote, Date.now(), {
       protectIds,
       protectPairKeys,
       rememberedAtById: rememberedWaveAtRef.current,
@@ -701,21 +742,51 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         // Restore protect stamps across Fast Refresh / process death so a
         // stale shorter listWaves cannot wipe Waves caught after make.
-        rememberedWaveAtRef.current = new Map(
+        // When TEST_PHOTOS is off, drop preview-only sample Wave ids so they
+        // cannot stick on Planet / Waves after a real /echoes/mine sync.
+        const samplesOn = testPhotosBuildEnabled();
+        const rawSavedWaves = Array.isArray(savedWaves) ? savedWaves : [];
+        const rawRemembered = new Map(
           Object.entries(savedRemembered?.rememberedAt ?? {}).filter(
             (entry): entry is [string, number] =>
               typeof entry[0] === "string" && typeof entry[1] === "number",
           ),
         );
-        rememberedPairKeysRef.current = new Set(
+        const rawPairKeys = new Set(
           Array.isArray(savedRemembered?.pairKeys) ? savedRemembered.pairKeys : [],
         );
-        if (Array.isArray(savedWaves)) {
-          for (const wave of savedWaves) {
-            if (rememberedWaveAtRef.current.has(wave.id)) {
-              rememberedPairKeysRef.current.add(wavePhotoPairKey(wave));
-            }
-          }
+        const pruned = prunePreviewOnlyWaveProtect(
+          rawSavedWaves,
+          rawRemembered,
+          rawPairKeys,
+        );
+        rememberedWaveAtRef.current = pruned.rememberedAt;
+        rememberedPairKeysRef.current = pruned.pairKeys;
+        const bootWaves = pruned.waves;
+        const bootSeen = stripPreviewOnlyIds(
+          Array.isArray(seenWaveIds) ? seenWaveIds : [],
+          samplesOn,
+        );
+        const bootRevealed = stripPreviewOnlyIds(
+          [
+            ...new Set([
+              ...(Array.isArray(revealedWaveIds) ? revealedWaveIds : []),
+              ...(Array.isArray(seenWaveIds) ? seenWaveIds : []),
+            ]),
+          ],
+          samplesOn,
+        );
+        const bootHiddenWaveIds = stripPreviewOnlyIds(
+          Array.isArray(hidden?.waveIds) ? hidden.waveIds : [],
+          samplesOn,
+        );
+        if (!samplesOn && rawSavedWaves.length !== bootWaves.length) {
+          // Rewrite storage without sample Waves so they cannot come back.
+          void writeJson(accountKey(accountId, "waves"), wavesForStorage(bootWaves));
+          void writeJson(accountKey(accountId, "rememberedWaves"), {
+            rememberedAt: Object.fromEntries(rememberedWaveAtRef.current),
+            pairKeys: [...rememberedPairKeysRef.current],
+          });
         }
         commit((current) => ({
           ...current,
@@ -723,19 +794,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           profile,
           country: profile.countryCode ? "known" : "checking",
           ripples,
-          seenWaveIds: Array.isArray(seenWaveIds) ? seenWaveIds : [],
+          seenWaveIds: bootSeen,
           // Seed from seen so Waves opened before this field existed skip auto-reveal.
-          revealedWaveIds: [
-            ...new Set([
-              ...(Array.isArray(revealedWaveIds) ? revealedWaveIds : []),
-              ...(Array.isArray(seenWaveIds) ? seenWaveIds : []),
-            ]),
-          ],
+          revealedWaveIds: bootRevealed,
           hidden: {
             photoIds: Array.isArray(hidden?.photoIds) ? hidden.photoIds : [],
-            waveIds: Array.isArray(hidden?.waveIds) ? hidden.waveIds : [],
+            waveIds: bootHiddenWaveIds,
           },
-          waves: Array.isArray(savedWaves) ? savedWaves : [],
+          waves: bootWaves,
           wavesKnown: Array.isArray(savedWaves),
         }));
         save("profile");
