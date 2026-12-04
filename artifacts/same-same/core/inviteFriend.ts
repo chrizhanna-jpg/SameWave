@@ -13,6 +13,12 @@ export const INVITE_FRIEND_SKIP = "Skip";
 export const DEFAULT_INVITE_URL =
   "https://play.google.com/store/apps/details?id=echo.samewaveripple.app";
 
+/**
+ * After reveal + music start finish (`phase === "done"`), wait this long
+ * before showing the invite so it does not land on top of the ceremony.
+ */
+export const INVITE_FRIEND_POST_CEREMONY_DELAY_MS = 3000;
+
 /** Share-sheet body; `{url}` is replaced with the configured invite link. */
 export const INVITE_FRIEND_SHARE_MESSAGE =
   "I've been using SameWave — anonymous photo ripples with people who share your moment. Try it: {url}";
@@ -22,8 +28,8 @@ export function inviteShareMessage(inviteUrl: string): string {
 }
 
 /**
- * Show only when ceremony is done, we have a link, and the user has never
- * dismissed (share or skip).
+ * Wave screen: arm the post-ceremony delay only when ceremony is done, we
+ * have a link, and the user has never dismissed (share or skip).
  */
 export function shouldShowInviteFriendPrompt(input: {
   ceremonyDone: boolean;
@@ -35,6 +41,32 @@ export function shouldShowInviteFriendPrompt(input: {
   const url = input.inviteUrl?.trim() ?? "";
   if (!url) return false;
   return true;
+}
+
+/**
+ * Home: show only when Wave left before the delay fired (pending), link
+ * present, and still never prompted. Same once-only gate as the Wave path.
+ */
+export function shouldShowInviteFriendOnHome(input: {
+  pendingFromWave: boolean;
+  inviteUrl: string | null;
+  alreadyPrompted: boolean;
+}): boolean {
+  if (!input.pendingFromWave) return false;
+  return shouldShowInviteFriendPrompt({
+    ceremonyDone: true,
+    inviteUrl: input.inviteUrl,
+    alreadyPrompted: input.alreadyPrompted,
+  });
+}
+
+/** True when leaving Wave should park the invite for the next Home visit. */
+export function shouldDeferInviteFriendToHome(input: {
+  delayArmed: boolean;
+  alreadyShown: boolean;
+  alreadyPrompted: boolean;
+}): boolean {
+  return input.delayArmed && !input.alreadyShown && !input.alreadyPrompted;
 }
 
 /** Normalise server / cache value; empty → null (hide prompt). */

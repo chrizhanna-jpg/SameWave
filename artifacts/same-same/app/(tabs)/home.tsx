@@ -8,6 +8,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
 import { Frost, FrostIconWell } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
+import { InviteFriendPrompt } from "@/components/InviteFriendPrompt";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import {
@@ -20,7 +21,14 @@ import {
 } from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
+import { shouldShowInviteFriendOnHome } from "@/core/inviteFriend";
+import { fetchInviteUrl } from "@/core/inviteUrlClient";
 import { sceneFor } from "@/data/scenes";
+import {
+  markInviteFriendPrompted,
+  readInviteFriendPendingHome,
+  readInviteFriendPrompted,
+} from "@/device/inviteFriendPrefs";
 import { chooseFromLibrary } from "@/device/photos";
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
@@ -54,6 +62,9 @@ export default function HomeScreen() {
   } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
   const [today, setToday] = useState(() => dailyTopicFor());
+  /** Deferred invite when Wave was left before the post-ceremony delay fired. */
+  const [inviteVisible, setInviteVisible] = useState(false);
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
   const tabClearance = useTabBarClearance(space.lg);
 
@@ -74,6 +85,39 @@ export default function HomeScreen() {
     if (!postSendWaiting || !travelling) return;
     router.replace("/ripple");
   }, [postSendWaiting, travelling, router]);
+
+  // One-time invite deferred from Wave leave — still once-only via prompted flag.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void (async () => {
+        const [pending, prompted, url] = await Promise.all([
+          readInviteFriendPendingHome(),
+          readInviteFriendPrompted(),
+          fetchInviteUrl(),
+        ]);
+        if (cancelled) return;
+        setInviteUrl(url);
+        if (
+          shouldShowInviteFriendOnHome({
+            pendingFromWave: pending,
+            inviteUrl: url,
+            alreadyPrompted: prompted,
+          })
+        ) {
+          setInviteVisible(true);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+
+  const onInvitePromptDone = useCallback(() => {
+    setInviteVisible(false);
+    void markInviteFriendPrompted();
+  }, []);
 
   // Post-Ripple push: system prompt when undetermined; settings nudge when denied.
   useEffect(() => {
@@ -247,6 +291,13 @@ export default function HomeScreen() {
           </Frost>
         </View>
       </View>
+      {inviteUrl ? (
+        <InviteFriendPrompt
+          visible={inviteVisible}
+          inviteUrl={inviteUrl}
+          onDone={onInvitePromptDone}
+        />
+      ) : null}
     </Screen>
   );
 }
