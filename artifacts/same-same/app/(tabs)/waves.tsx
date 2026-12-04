@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 // Image.prefetch used for Make a wave tops so they keep pace with bottoms.
 import {
   ActivityIndicator,
-  Modal,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -16,11 +15,15 @@ import {
   View,
 } from "react-native";
 
-import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { Photo } from "@/components/Photo";
 import { Screen } from "@/components/Screen";
+import {
+  SECTION_HELP_CLOSE,
+  SectionHelpButton,
+  SectionHelpModal,
+} from "@/components/SectionHelp";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
 import {
@@ -50,7 +53,7 @@ import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { findWaveByPhotos, sortOffers, sortWaves } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
-import { colors, font, layout, radius, space } from "@/theme";
+import { colors, font, radius, space } from "@/theme";
 
 /** Chris (29 Nov): short section help on the Waves tab. */
 export const MAKE_A_WAVE_HELP_TITLE = "Make a wave";
@@ -59,7 +62,8 @@ export const MAKE_A_WAVE_HELP_BODY =
 export const WAVES_CAUGHT_HELP_TITLE = "Waves caught";
 export const WAVES_CAUGHT_HELP_BODY =
   "These are waves you’ve already made — times you and someone else both agreed your moments matched.";
-export const WAVES_SECTION_HELP_CLOSE = "Close";
+/** @deprecated Prefer SECTION_HELP_CLOSE — kept for existing Waves tests. */
+export const WAVES_SECTION_HELP_CLOSE = SECTION_HELP_CLOSE;
 
 /** Floor for stacked square thumbs; PairRow onLayout grows them into empty row space. */
 const TILE_MIN = 76;
@@ -516,37 +520,12 @@ export default function WavesScreen() {
         )}
       </View>
 
-      <Modal
+      <SectionHelpModal
         visible={sectionHelp !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSectionHelp(null)}
-      >
-        <View style={styles.helpScrim}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setSectionHelp(null)}
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss help"
-          />
-          <View style={styles.helpCardWrap} accessibilityViewIsModal>
-            <Frost kind="card" intensity={80} contentStyle={styles.helpPad}>
-              <Txt variant="heading" style={styles.helpTitle}>
-                {helpTitle}
-              </Txt>
-              <Txt tone="secondary" style={styles.helpBody}>
-                {helpBody}
-              </Txt>
-              <Button
-                kind="soft"
-                label={WAVES_SECTION_HELP_CLOSE}
-                onPress={() => setSectionHelp(null)}
-                style={styles.helpClose}
-              />
-            </Frost>
-          </View>
-        </View>
-      </Modal>
+        title={helpTitle}
+        body={helpBody}
+        onClose={() => setSectionHelp(null)}
+      />
     </Screen>
   );
 }
@@ -613,15 +592,7 @@ function SectionHeading({
             </Text>
           </Text>
         </View>
-        <Pressable
-          onPress={onHelp}
-          hitSlop={layout.hitSlop}
-          accessibilityRole="button"
-          accessibilityLabel={helpAccessibilityLabel}
-          style={styles.sectionHelpHit}
-        >
-          <Icon name="help" size={18} color={colors.waterMuted} />
-        </Pressable>
+        <SectionHelpButton onPress={onHelp} accessibilityLabel={helpAccessibilityLabel} />
       </View>
     </Frost>
   );
@@ -900,34 +871,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sectionTitle: { marginBottom: 0, flexShrink: 1, flexGrow: 1, minWidth: 0 },
-  /** Compact ? beside the section title — hitSlop keeps the tap target easy. */
-  sectionHelpHit: {
-    width: 24,
-    height: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  helpScrim: {
-    flex: 1,
-    backgroundColor: colors.overlayDark,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: space.lg,
-  },
-  helpCardWrap: {
-    width: "100%",
-    maxWidth: 360,
-  },
-  helpPad: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.lg,
-    gap: space.sm,
-    backgroundColor: colors.background,
-  },
-  helpTitle: { marginBottom: 0 },
-  helpBody: { marginBottom: space.sm },
-  helpClose: { alignSelf: "stretch", marginTop: space.sm },
   rowWrap: { flex: 1, alignSelf: "stretch", minHeight: 0 },
   rowScroll: { flex: 1, alignSelf: "stretch" },
   rowContent: {

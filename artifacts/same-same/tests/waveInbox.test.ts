@@ -206,7 +206,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /About Waves caught/);
   assert.match(waves, /MAKE_A_WAVE_HELP_BODY|When someone sends you a ripple/);
   assert.match(waves, /WAVES_CAUGHT_HELP_BODY|waves you’ve already made/);
-  assert.match(waves, /setSectionHelp|<Modal/);
+  assert.match(waves, /setSectionHelp|SectionHelpModal/);
   // Pending → Match decision (not WaveJoin shortcut).
   assert.match(waves, /pathname:\s*"\/match"/);
   assert.match(waves, /stage:\s*"wave"/);

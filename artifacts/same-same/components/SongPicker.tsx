@@ -61,26 +61,18 @@ export function SongPicker({ value, onChange, previewSeed, onSearchFocusChange }
 
   if (selected && !open) {
     return (
-      <View style={styles.chosenWrap}>
-        <Pressable
-          onPress={() => {
-            setOpen(true);
-            setQuery("");
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`Song ${selected.label}. Tap to change.`}
-          style={styles.chosen}
-        >
-          <View style={styles.chosenText}>
-            <Txt>{selected.label}</Txt>
-            <Txt variant="quiet" tone="secondary">
-              {trackTitle(selected, previewSeed)}
-            </Txt>
-          </View>
-          <Txt variant="quiet" tone="secondary">
-            Change
+      <View
+        style={styles.chosen}
+        accessibilityLabel={`Song ${selected.label}, ${trackTitle(selected, previewSeed)}`}
+      >
+        <View style={styles.chosenText}>
+          <Txt numberOfLines={1} ellipsizeMode="tail">
+            {selected.label}
           </Txt>
-        </Pressable>
+          <Txt variant="quiet" tone="secondary" numberOfLines={1} ellipsizeMode="tail">
+            {trackTitle(selected, previewSeed)}
+          </Txt>
+        </View>
         <Pressable
           onPress={() => {
             if (playingId === selected.id) {
@@ -95,6 +87,19 @@ export function SongPicker({ value, onChange, previewSeed, onSearchFocusChange }
           style={styles.previewBtn}
         >
           <Txt variant="quiet">{playingId === selected.id ? "Stop" : "Preview"}</Txt>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            setOpen(true);
+            setQuery("");
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Change song"
+          style={styles.changeBtn}
+        >
+          <Txt variant="quiet" tone="secondary">
+            Change
+          </Txt>
         </Pressable>
       </View>
     );
@@ -127,8 +132,10 @@ export function SongPicker({ value, onChange, previewSeed, onSearchFocusChange }
               style={[styles.row, on && styles.rowOn]}
             >
               <View style={styles.rowText}>
-                <Txt>{vibe.label}</Txt>
-                <Txt variant="quiet" tone="secondary">
+                <Txt numberOfLines={1} ellipsizeMode="tail">
+                  {vibe.label}
+                </Txt>
+                <Txt variant="quiet" tone="secondary" numberOfLines={1} ellipsizeMode="tail">
                   {trackTitle(vibe, previewSeed)}
                 </Txt>
               </View>
@@ -163,27 +170,31 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   rowOn: { backgroundColor: colors.waterPale },
-  rowText: { gap: 2 },
-  chosenWrap: { gap: space.sm },
+  rowText: { gap: 2, minWidth: 0 },
+  /** Name left · Preview centre · Change right — one row, no second Preview line. */
   chosen: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     paddingHorizontal: space.md,
     paddingVertical: space.md,
     borderRadius: radius.md,
     backgroundColor: colors.waterPale,
-    gap: space.md,
+    gap: space.sm,
   },
-  chosenText: { flex: 1, gap: 2 },
+  chosenText: { flex: 1, minWidth: 0, gap: 2 },
   previewBtn: {
-    alignSelf: "flex-start",
+    flexShrink: 0,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.line,
+  },
+  changeBtn: {
+    flexShrink: 0,
+    paddingVertical: space.sm,
+    paddingLeft: space.xs,
   },
   empty: { padding: space.md },
 });
