@@ -29,6 +29,9 @@ import { setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, layout, space } from "@/theme";
 
+/** Home brand glyph — 30% above the prior 120; wordmark text removed. */
+export const HOME_BRAND_MARK_SIZE = Math.round(120 * 1.3);
+
 /**
  * Home tab: brand, topic, send actions, Account. Default launch tab.
  * Ocean swell: once per cold start (splash, or Home once if splash skipped it).
@@ -197,7 +200,7 @@ export default function HomeScreen() {
           accessibilityLabel="Home cards"
         >
           <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand}>
-            <BrandMark size={120} withName />
+            <BrandMark size={HOME_BRAND_MARK_SIZE} />
             <Txt tone="secondary" center style={styles.tagline}>
               Someone, somewhere is having a similar moment.
             </Txt>
@@ -293,7 +296,9 @@ const styles = StyleSheet.create({
     paddingVertical: space.xl,
     paddingHorizontal: space.lg,
     gap: space.md,
-    minHeight: 220,
+    // Logo-only (no wordmark): room for 156pt glyph + two lines on SE / S25
+    // without forcing empty height that pushes the action card.
+    minHeight: 200,
   },
   tagline: { maxWidth: 300 },
   /** Same size/colour as the tagline above; Inter_700Bold. */
