@@ -55,11 +55,11 @@ import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, radius, space } from "@/theme";
 
-/** Chris (29 Nov): short section help on the Waves tab. */
-export const MAKE_A_WAVE_HELP_TITLE = "Make a wave";
+/** Chris: short section help on the Waves tab. */
+export const MAKE_A_WAVE_HELP_TITLE = "Making Waves";
 export const MAKE_A_WAVE_HELP_BODY =
   "When someone sends you a ripple, it appears here. If you agree the moments match, you make a wave.";
-export const WAVES_CAUGHT_HELP_TITLE = "Waves caught";
+export const WAVES_CAUGHT_HELP_TITLE = "Waves";
 export const WAVES_CAUGHT_HELP_BODY =
   "These are waves you’ve already made — times you and someone else both agreed your moments matched.";
 /** @deprecated Prefer SECTION_HELP_CLOSE — kept for existing Waves tests. */
@@ -89,7 +89,7 @@ const HEADING_WAVE_MARK_W = 36;
 const PairTileSizeContext = React.createContext(TILE_MIN);
 
 /**
- * Waves tab: half Make a wave / half Waves caught. Each section is a
+ * Waves tab: half Making Waves / half Waves. Each section is a
  * horizontal strip of stacked photo-pair tiles (no captions). Tap opens
  * Match (pending) or WaveJoin (mutual).
  */
@@ -117,13 +117,27 @@ type HeadingTone = {
   metaColor?: string;
 };
 
+/** Shared heading colours so Making Waves / Waves match. */
+const SECTION_HEADING_TONE: HeadingTone = {
+  mainColor: colors.textPrimary,
+  metaColor: colors.waveHeading,
+};
+
 /**
  * Web does not honour `adjustsFontSizeToFit`, so size the heading from the
  * measured row width. Bold Inter advance ≈ 0.56em for mixed case.
+ * Both Waves sections share one size: fit for the longer title so they match.
  */
+const SECTION_HEADING_FIT_SAMPLE =
+  "Making Waves (99 ripples received)";
+
 function fitHeadingSize(fullText: string, width: number, maxSize = 20, minSize = 12): number {
   if (width <= 0 || fullText.length === 0) return maxSize;
-  const size = width / (fullText.length * 0.56);
+  const sample =
+    fullText.length >= SECTION_HEADING_FIT_SAMPLE.length
+      ? fullText
+      : SECTION_HEADING_FIT_SAMPLE;
+  const size = width / (sample.length * 0.56);
   return Math.max(minSize, Math.min(maxSize, Math.floor(size * 10) / 10));
 }
 
@@ -335,8 +349,8 @@ export default function WavesScreen() {
   const makeWaveCount = ripplesReceived.length;
   const wavesCaughtCount = caughtItems.length;
   const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
-  const makeWaveTitle = `Make a wave (${makeWaveCount} ${rippleWord} received)`;
-  const wavesCaughtTitle = `Waves caught (${wavesCaughtCount})`;
+  const makeWaveTitle = `Making Waves (${makeWaveCount} ${rippleWord} received)`;
+  const wavesCaughtTitle = `Waves (${wavesCaughtCount})`;
 
   const helpTitle =
     sectionHelp === "make"
@@ -360,12 +374,12 @@ export default function WavesScreen() {
     >
       <View style={styles.half} accessibilityLabel={makeWaveTitle}>
         <SectionHeading
-          titleMain="Make a wave"
+          titleMain="Making Waves"
           titleMeta={`(${makeWaveCount} ${rippleWord} received)`}
-          tone={{ mainColor: colors.textPrimary, metaColor: colors.rippleHeading }}
+          tone={SECTION_HEADING_TONE}
           showMark={false}
           onHelp={() => setSectionHelp("make")}
-          helpAccessibilityLabel="About Make a wave"
+          helpAccessibilityLabel="About Making Waves"
         />
 
         {loadingRipples ? (
@@ -443,12 +457,12 @@ export default function WavesScreen() {
 
       <View style={styles.half} accessibilityLabel={wavesCaughtTitle}>
         <SectionHeading
-          titleMain="Waves caught"
+          titleMain="Waves"
           titleMeta={`(${wavesCaughtCount})`}
-          tone={{ mainColor: colors.textPrimary, metaColor: colors.waveHeading }}
+          tone={SECTION_HEADING_TONE}
           showMark
           onHelp={() => setSectionHelp("caught")}
-          helpAccessibilityLabel="About Waves caught"
+          helpAccessibilityLabel="About Waves"
         />
 
         {loadingWaves ? (
@@ -565,11 +579,9 @@ function SectionHeading({
       contentStyle={[styles.sectionPad, styles.sectionTitleFill]}
     >
       <View style={styles.headingRow}>
-        {showMark ? (
-          <View style={styles.logoMark} accessibilityElementsHidden>
-            <WaveMark width={HEADING_WAVE_MARK_W} />
-          </View>
-        ) : null}
+        <View style={styles.logoMark} accessibilityElementsHidden>
+          {showMark ? <WaveMark width={HEADING_WAVE_MARK_W} /> : null}
+        </View>
         <View
           style={styles.sectionTitle}
           onLayout={(event) => {

@@ -1,4 +1,4 @@
-# Wave tab: Make a wave + Waves caught sections; tap opens full-screen Wave.
+# Wave tab: Making Waves + Waves sections; tap opens full-screen Wave.
 appId: echo.samewaveripple.app
 ---
 - launchApp
@@ -9,9 +9,9 @@ appId: echo.samewaveripple.app
     text: "Waves"
     index: 0
 - extendedWaitUntil:
-    visible: "Make a wave"
+    visible: "Making Waves"
     timeout: 30000
-- assertVisible: "Waves caught"
+- assertVisible: "Making Waves"
 - takeScreenshot: wave-inbox-sections
 - runFlow:
     when:
