@@ -37,6 +37,13 @@ import {
   moderatorUsernameFromRequest,
   recordModerationAudit,
 } from "../lib/moderationAuth";
+import {
+  keepReportedPhoto,
+  listReportedPhotos,
+  loadReportedPhotoThumb,
+  removeReportedPhoto,
+  REPORT_HIDE_THRESHOLD,
+} from "../lib/reportedPhotos";
 
 const router: IRouter = Router();
 
@@ -614,6 +621,93 @@ router.put("/admin/catalog/emotions/:id/active", async (req, res) => {
   });
   res.set("Cache-Control", "private, no-store");
   res.json(result);
+});
+
+// ---- GET /api/admin/reported-photos ---------------------------------------
+// Photos with ≥1 distinct report. Moderators only. No reporter identities.
+router.get("/admin/reported-photos", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const photos = await listReportedPhotos(80);
+    res.set("Cache-Control", "private, no-store");
+    res.json({
+      photos,
+      hideThreshold: REPORT_HIDE_THRESHOLD,
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    req.log.error({ err }, "admin reported-photos list failed");
+    res.status(500).json({ error: "reported photos failed" });
+  }
+});
+
+// ---- GET /api/admin/reported-photos/:id/thumb -----------------------------
+// Thumbnail for the review queue (ignores report-count hide).
+router.get("/admin/reported-photos/:id/thumb", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const thumb = await loadReportedPhotoThumb(req.params.id ?? "");
+    if (!thumb) {
+      res.status(404).json({ error: "thumb not found" });
+      return;
+    }
+    res.set("Cache-Control", "private, no-store");
+    res.type(thumb.mime);
+    res.send(thumb.buf);
+  } catch (err) {
+    req.log.error({ err }, "admin reported-photos thumb failed");
+    res.status(500).json({ error: "thumb failed" });
+  }
+});
+
+// ---- POST /api/admin/reported-photos/:id/keep -----------------------------
+// Clear reports + report_count → restore to candidate pool.
+router.post("/admin/reported-photos/:id/keep", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const result = await keepReportedPhoto(req.params.id ?? "");
+    if (!result.ok) {
+      res.status(result.error === "photo not found" ? 404 : 400).json(result);
+      return;
+    }
+    const who = moderatorUsernameFromRequest(req) || "moderator";
+    recordModerationAudit({
+      username: who,
+      action: "report-keep",
+      label: result.photoId,
+      detail: "cleared reports",
+    });
+    res.set("Cache-Control", "private, no-store");
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err }, "admin reported-photos keep failed");
+    res.status(500).json({ error: "keep failed" });
+  }
+});
+
+// ---- POST /api/admin/reported-photos/:id/remove ---------------------------
+// Permanent take-down (status=removed).
+router.post("/admin/reported-photos/:id/remove", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const result = await removeReportedPhoto(req.params.id ?? "");
+    if (!result.ok) {
+      res.status(result.error === "photo not found" ? 404 : 400).json(result);
+      return;
+    }
+    const who = moderatorUsernameFromRequest(req) || "moderator";
+    recordModerationAudit({
+      username: who,
+      action: "report-remove",
+      label: result.photoId,
+      detail: "status=removed",
+    });
+    res.set("Cache-Control", "private, no-store");
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err }, "admin reported-photos remove failed");
+    res.status(500).json({ error: "remove failed" });
+  }
 });
 
 export default router;
