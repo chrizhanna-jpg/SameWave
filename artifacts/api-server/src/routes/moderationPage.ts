@@ -89,12 +89,16 @@ const PAGE = `<!doctype html>
     .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-family: ui-sans-serif, system-ui, sans-serif; }
     .stat .n { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
     .stat .l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-top: 4px; }
+    .reported-row { display: grid; grid-template-columns: 72px 1fr auto; gap: 12px; align-items: start; }
+    .reported-thumb { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; background: var(--soft); border: 1px solid var(--line); }
+    .reported-thumb.missing { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
+    .pill.hide { background: #fde8e4; color: var(--danger, #a33); }
   </style>
 </head>
 <body>
   <header>
     <h1>SameWave moderation</h1>
-    <p class="sub">Individual moderator login required. Near-real-time activity (8s poll). Country-level only — no GPS. Every promote / leave is audited.</p>
+    <p class="sub">Individual moderator login required. Near-real-time activity (8s poll). Country-level only — no GPS. Every promote / leave / Keep / Remove is audited.</p>
   </header>
   <main>
     <section id="gate" class="gate">
@@ -262,6 +266,14 @@ const PAGE = `<!doctype html>
         </div>
       </section>
 
+      <section class="panel" id="reportedPanel">
+        <div class="meta" style="margin-bottom:8px">
+          <h2 style="margin:0">Reported photos</h2>
+        </div>
+        <p class="sub" id="reportedMeta">Photos with at least one report. Keep restores to the pool; Remove takes down permanently. Auto-hidden at 3 reports.</p>
+        <div id="reportedPhotos" class="card-list"></div>
+      </section>
+
       <section class="panel new-posts">
         <div class="meta" style="margin-bottom:8px">
           <h2 style="margin:0">New posts</h2>
@@ -314,9 +326,12 @@ const PAGE = `<!doctype html>
     const byUserEl = document.getElementById("byUser");
     const auditEl = document.getElementById("audit");
     const suggestMeta = document.getElementById("suggestMeta");
+    const reportedPhotosEl = document.getElementById("reportedPhotos");
+    const reportedMeta = document.getElementById("reportedMeta");
     let timer = null;
     let busy = false;
     let me = null;
+    let reportedBusy = false;
     let postFilter = "new";
     let latestPosts = [];
     let matchDefaults = { showAll: true, weights: { emotion: 70, topic: 45, sameDayTopic: 220, relatedEmotionFactor: 0.45 } };
@@ -888,10 +903,71 @@ const PAGE = `<!doctype html>
       ).join("") || '<tr><td colspan="4">No actions yet this process.</td></tr>';
     }
 
+    async function reportedAction(photoId, action) {
+      if (reportedBusy) return;
+      reportedBusy = true;
+      try {
+        await api("/api/admin/reported-photos/" + encodeURIComponent(photoId) + "/" + action, {
+          method: "POST",
+          body: "{}",
+        });
+        await refresh();
+      } catch (e) {
+        reportedMeta.textContent = e.message || (action + " failed");
+        reportedMeta.className = "sub status err";
+      } finally {
+        reportedBusy = false;
+      }
+    }
+
+    function renderReported(photos, hideThreshold) {
+      const threshold = Number(hideThreshold) || 3;
+      reportedMeta.className = "sub";
+      reportedMeta.textContent = (photos || []).length
+        ? ((photos || []).length + " reported · auto-hide at " + threshold + " · most-reported first")
+        : ("No reported photos · auto-hide at " + threshold);
+      if (!(photos || []).length) {
+        reportedPhotosEl.innerHTML = '<div class="item"><strong>Queue empty</strong><div class="hint">Reports appear here once someone flags a photo.</div></div>';
+        return;
+      }
+      reportedPhotosEl.innerHTML = (photos || []).map((p) => {
+        const reasons = (p.reasons || []).filter(Boolean);
+        const reasonLine = reasons.length ? reasons.map(esc).join(" · ") : "No reason given";
+        const thumb = p.thumbAvailable
+          ? '<img class="reported-thumb" alt="" src="/api/admin/reported-photos/' + encodeURIComponent(p.photoId) + '/thumb" />'
+          : '<div class="reported-thumb missing">No thumb</div>';
+        const hidePill = p.autoHidden ? ' <span class="pill hide">Auto-hidden</span>' : "";
+        return '<div class="item">'
+          + '<div class="reported-row">'
+          + thumb
+          + '<div>'
+          + '<strong>' + esc(p.reportCount) + ' report' + (p.reportCount === 1 ? "" : "s") + '</strong>'
+          + hidePill
+          + '<div class="hint mono">' + esc(p.photoId) + '</div>'
+          + '<div class="hint">' + esc(reasonLine) + '</div>'
+          + '<div class="hint">First ' + when(p.firstReportedAt) + ' · Last ' + when(p.lastReportedAt) + '</div>'
+          + '</div>'
+          + '<div class="row">'
+          + '<button type="button" data-keep="' + esc(p.photoId) + '">Keep</button>'
+          + '<button type="button" class="soft" data-remove="' + esc(p.photoId) + '">Remove</button>'
+          + '</div>'
+          + '</div></div>';
+      }).join("");
+      reportedPhotosEl.querySelectorAll("[data-keep]").forEach((btn) => {
+        btn.addEventListener("click", () => reportedAction(btn.getAttribute("data-keep"), "keep"));
+      });
+      reportedPhotosEl.querySelectorAll("[data-remove]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!confirm("Remove this photo permanently from the pool?")) return;
+          reportedAction(btn.getAttribute("data-remove"), "remove");
+        });
+      });
+    }
+
     async function refresh() {
       liveStatus.textContent = "Refreshing…";
       liveStatus.className = "status";
-      const [activity, suggestions, audit, matching, presentation, dailyTopic, androidLatest, catalog] = await Promise.all([
+      const [activity, suggestions, audit, matching, presentation, dailyTopic, androidLatest, catalog, reported] = await Promise.all([
         api("/api/admin/activity"),
         api("/api/admin/topic-suggestions"),
         api("/api/moderation/audit"),
@@ -900,12 +976,14 @@ const PAGE = `<!doctype html>
         api("/api/admin/daily-topic"),
         api("/api/admin/android-latest"),
         api("/api/admin/catalog"),
+        api("/api/admin/reported-photos"),
       ]);
       latestPosts = activity.posts || [];
       renderNewPosts();
       renderUsers(activity.users || []);
       renderSuggestions(suggestions.suggestions || []);
       renderAudit(audit.entries || []);
+      renderReported(reported.photos || [], reported.hideThreshold);
       if (matching && matching.defaults) matchDefaults = matching.defaults;
       fillMatching(matching);
       renderPresentation(presentation);
