@@ -1,17 +1,31 @@
 /**
  * Client-only sample / preview Waves must not stick on the keepsake map when
  * EXPO_PUBLIC_TEST_PHOTOS is off. Real `/echoes/mine` Waves are never stripped.
+ *
+ * Prefixes are inlined here on purpose: when TEST_PHOTOS is off, Metro resolves
+ * `assets/test-photos/sampleIds` to `stub.disabled.js`, where `isSampleWaveId`
+ * / `isSamplePhotoId` always return false and the prefix constants are "".
+ * Importing those helpers made PR #83's strip a no-op in Expo Go preview.
  */
-import {
-  isSamplePhotoId,
-  isSampleWaveId,
-  SAMPLE_WAVE_ID_PREFIX,
-} from "../assets/test-photos/sampleIds";
 import type { Wave } from "./types";
 import { wavePhotoPairKey } from "./waves";
 
-/** Map-only demo arcs that never come from the API. */
-const PREVIEW_MAP_WAVE_PREFIXES = ["preview-demo-", "preview-global-"] as const;
+/** Must match `SAMPLE_WAVE_ID_PREFIX` / map fixture ids — do not import sampleIds. */
+export const SAMPLE_WAVE_ID_PREFIX = "test_wave_";
+/** Must match `SAMPLE_PHOTO_ID_PREFIX` — do not import sampleIds (Metro stubs it). */
+export const SAMPLE_PHOTO_ID_PREFIX = "test_sample_";
+
+const PREVIEW_ONLY_WAVE_PREFIXES = [
+  SAMPLE_WAVE_ID_PREFIX,
+  "preview-demo-",
+  "preview-global-",
+] as const;
+
+const PREVIEW_ONLY_PHOTO_PREFIXES = [
+  SAMPLE_PHOTO_ID_PREFIX,
+  "preview-demo-",
+  "preview-global-",
+] as const;
 
 type WaveLike = {
   id: string;
@@ -19,16 +33,21 @@ type WaveLike = {
   theirs?: { photoId?: string | null };
 };
 
+function startsWithAny(value: string, prefixes: readonly string[]): boolean {
+  return prefixes.some((p) => value.startsWith(p));
+}
+
 /** True for test_wave_* and preview-demo / preview-global map fixtures. */
 export function isPreviewOnlyWaveId(id: string): boolean {
   const trimmed = String(id ?? "").trim();
   if (!trimmed) return false;
-  if (isSampleWaveId(trimmed)) return true;
-  return PREVIEW_MAP_WAVE_PREFIXES.some((p) => trimmed.startsWith(p));
+  return startsWithAny(trimmed, PREVIEW_ONLY_WAVE_PREFIXES);
 }
 
-function isPreviewMapPhotoId(photoId: string): boolean {
-  return PREVIEW_MAP_WAVE_PREFIXES.some((p) => photoId.startsWith(p));
+function isPreviewOnlyPhotoId(photoId: string): boolean {
+  const trimmed = String(photoId ?? "").trim();
+  if (!trimmed) return false;
+  return startsWithAny(trimmed, PREVIEW_ONLY_PHOTO_PREFIXES);
 }
 
 /**
@@ -40,8 +59,8 @@ export function isPreviewOnlyWave(wave: WaveLike): boolean {
   if (isPreviewOnlyWaveId(wave.id)) return true;
   const mine = String(wave.mine?.photoId ?? "").trim();
   const theirs = String(wave.theirs?.photoId ?? "").trim();
-  if (mine && (isSamplePhotoId(mine) || isPreviewMapPhotoId(mine))) return true;
-  if (theirs && (isSamplePhotoId(theirs) || isPreviewMapPhotoId(theirs))) return true;
+  if (mine && isPreviewOnlyPhotoId(mine)) return true;
+  if (theirs && isPreviewOnlyPhotoId(theirs)) return true;
   return false;
 }
 
@@ -105,6 +124,3 @@ export function stripPreviewOnlyPairKeys(
   }
   return next;
 }
-
-/** Re-export prefix for tests / callers that assert the strip rule. */
-export { SAMPLE_WAVE_ID_PREFIX };

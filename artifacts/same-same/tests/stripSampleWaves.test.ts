@@ -157,3 +157,15 @@ test("AppState strips preview Waves on load/merge/storage when TEST_PHOTOS is of
   assert.match(waves, /purgePreviewOnlyWaves\(\)/);
   assert.match(waves, /stripPreviewOnlyWaves\(/);
 });
+
+test("stripSampleWaves never imports Metro-stubbed sampleIds helpers", () => {
+  const src = readFileSync(path.join(root, "core/stripSampleWaves.ts"), "utf8");
+  // Metro replaces assets/test-photos/sampleIds with stub.disabled.js when
+  // TEST_PHOTOS is off — those helpers always return false there. Prefixes
+  // must be inlined so Expo Go preview actually strips test_wave_*.
+  assert.doesNotMatch(src, /from ["'].*test-photos\/sampleIds["']/);
+  assert.doesNotMatch(src, /import\s*\{[^}]*isSample(?:Wave|Photo)Id/);
+  assert.match(src, /SAMPLE_WAVE_ID_PREFIX\s*=\s*"test_wave_"/);
+  assert.match(src, /SAMPLE_PHOTO_ID_PREFIX\s*=\s*"test_sample_"/);
+  assert.match(src, /stub\.disabled|do not import sampleIds/);
+});
