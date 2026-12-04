@@ -1,4 +1,4 @@
-# Tab bar: Home, Ripple, Waves, Map — labels visible (unclipped).
+# Tab bar: Home, Ripple, Waves, Planet — labels visible (unclipped).
 appId: echo.samewaveripple.app
 ---
 - launchApp
@@ -8,5 +8,5 @@ appId: echo.samewaveripple.app
 - assertVisible: "Home"
 - assertVisible: "Ripple"
 - assertVisible: "Waves"
-- assertVisible: "Map"
+- assertVisible: "Planet"
 - takeScreenshot: tab-bar-labels

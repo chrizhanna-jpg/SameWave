@@ -37,7 +37,7 @@ interface TabBarProps {
 }
 
 /**
- * Frosted bottom bar. Four labels (Home / Ripple / Waves / Map) must stay
+ * Frosted bottom bar. Four labels (Home / Ripple / Waves / Planet) must stay
  * fully visible at 320dp and 360dp, including font scale up to 1.3 and the
  * Waves inbox badge — tighten gap + allow font shrink rather than truncate.
  */
