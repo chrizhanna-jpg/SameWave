@@ -37,8 +37,8 @@ import { setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, layout, space } from "@/theme";
 
-/** Home brand glyph — 30% above the prior 120; wordmark text removed. */
-export const HOME_BRAND_MARK_SIZE = Math.round(120 * 1.3);
+/** Home brand glyph — 30% above the 156pt mark (120 × 1.3 from PR #85). */
+export const HOME_BRAND_MARK_SIZE = Math.round(156 * 1.3);
 
 /**
  * Home tab: brand, topic, send actions, Account. Default launch tab.
@@ -246,7 +246,7 @@ export default function HomeScreen() {
           <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand}>
             <BrandMark size={HOME_BRAND_MARK_SIZE} />
             <Txt tone="secondary" center style={styles.tagline}>
-              Someone, somewhere is having a similar moment.
+              {"Someone, somewhere is\nhaving a similar moment."}
             </Txt>
             <Txt tone="secondary" center style={styles.brandLine}>
               Send a Ripple, Catch a Wave
@@ -344,11 +344,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
-    paddingVertical: space.xl,
+    paddingVertical: space.sm,
     paddingHorizontal: space.lg,
-    gap: space.md,
-    // Logo-only (no wordmark): room for 156pt glyph + two lines on SE / S25
-    // without forcing empty height that pushes the action card.
+    gap: space.xs,
+    // 203pt glyph + explicit two-line tagline. Tight padding keeps the card
+    // about the same height as the 156pt one-line card so SE / S25 still
+    // clear the action row. Centred; minHeight is only a floor.
     minHeight: 200,
   },
   tagline: { maxWidth: 300 },
