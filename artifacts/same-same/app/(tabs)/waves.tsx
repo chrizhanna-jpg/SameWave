@@ -379,8 +379,15 @@ export default function WavesScreen() {
     }
   };
 
-  const makeWaveCount = ripplesReceived.length;
-  const wavesCaughtCount = caughtItems.length;
+  /**
+   * Heading counts = Waves tab badge parts only (new items), not list lengths.
+   * Making Waves → pending Ripples (same as TabBar); Waves → unseen caught
+   * (newWaves / seenWaveIds). Badge = sum of these two.
+   */
+  const makeWaveCount = withOptionalSampleOffers(offers, {
+    useSampleData,
+  }).length;
+  const wavesCaughtCount = newWaves.length;
   const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
   const makeWaveTitle = `Making Waves (${makeWaveCount} ${rippleWord} received)`;
   const wavesCaughtTitle = `Waves (${wavesCaughtCount})`;

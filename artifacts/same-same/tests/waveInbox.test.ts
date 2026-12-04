@@ -142,6 +142,14 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /makeWaveCount === 1 \? "ripple" : "ripples"/);
   assert.match(waves, /Making Waves \(\$\{makeWaveCount\} \$\{rippleWord\} received\)/);
   assert.match(waves, /titleMeta=\{`\(\$\{makeWaveCount\} \$\{rippleWord\} received\)`\}/);
+  // Heading counts = badge parts (pending Ripples + unseen caught), not list lengths.
+  assert.match(
+    waves,
+    /makeWaveCount = withOptionalSampleOffers\(offers,\s*\{\s*useSampleData,\s*\}\)\.length/,
+  );
+  assert.match(waves, /wavesCaughtCount = newWaves\.length/);
+  assert.doesNotMatch(waves, /makeWaveCount = ripplesReceived\.length/);
+  assert.doesNotMatch(waves, /wavesCaughtCount = caughtItems\.length/);
   assert.match(waves, /Nothing to make a wave yet|Checking for moments/);
   assert.match(waves, /No Waves caught yet/);
   assert.match(waves, /When someone waved on your Ripple, your moments stay here\./);
