@@ -5,13 +5,16 @@
  * people sharing the **same local calendar day** anywhere on Earth
  * ("Same day, same planet"). Country/continent only flavour within a time tier.
  *
+ * Time tiers (closest first): day → week → calendar month → calendar quarter
+ * (Jan–Mar / Apr–Jun / Jul–Sep / Oct–Dec) → calendar year.
+ *
  * Local calendar day: offset ISO date prefix (`2026-06-15T…+01:00`); `Z` → UTC day.
  * Continents: `continentFor` (static country table in data/countries).
  */
 import { continentFor, normalizeCountryCode } from "../data/countries";
 
 export type PlaceTier = "planet" | "continent" | "country";
-export type TimeTier = "year" | "month" | "week" | "day";
+export type TimeTier = "year" | "quarter" | "month" | "week" | "day";
 
 export type WaveKinshipMoment = {
   takenAt: string | null | undefined;
@@ -27,7 +30,8 @@ export type WaveKinship = {
   placeNote: string | null;
   /**
    * Visual / haptic weight. Time dominates:
-   * day ≈ 40–43, week ≈ 30–33, month ≈ 20–23, year ≈ 10–13, planet-only = 0.
+   * day ≈ 40–43, week ≈ 30–33, month ≈ 20–23, quarter ≈ 15–18,
+   * year ≈ 10–13, planet-only = 0.
    */
   intensity: number;
 };
@@ -36,6 +40,7 @@ const TIME_BASE: Record<TimeTier, number> = {
   day: 40,
   week: 30,
   month: 20,
+  quarter: 15,
   year: 10,
 };
 
@@ -77,15 +82,39 @@ export function isoWeekKey(day: string): string | null {
   return `${weekYear}-W${String(week).padStart(2, "0")}`;
 }
 
+/**
+ * Calendar quarter key `YYYY-Qn` from a local `YYYY-MM-DD`.
+ * Q1 Jan–Mar, Q2 Apr–Jun, Q3 Jul–Sep, Q4 Oct–Dec (same calendar year).
+ */
+export function calendarQuarterKey(day: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return null;
+  const year = m[1];
+  const month = Number(m[2]);
+  if (!month || month < 1 || month > 12) return null;
+  const quarter = Math.floor((month - 1) / 3) + 1;
+  return `${year}-Q${quarter}`;
+}
+
 function closestTime(dayA: string | null, dayB: string | null): TimeTier | null {
   if (!dayA || !dayB) return null;
   if (dayA === dayB) return "day";
   const weekA = isoWeekKey(dayA);
   const weekB = isoWeekKey(dayB);
   if (weekA && weekB && weekA === weekB) return "week";
+  // Calendar month (YYYY-MM), not a rolling window.
   if (dayA.slice(0, 7) === dayB.slice(0, 7)) return "month";
+  const quarterA = calendarQuarterKey(dayA);
+  const quarterB = calendarQuarterKey(dayB);
+  if (quarterA && quarterB && quarterA === quarterB) return "quarter";
   if (dayA.slice(0, 4) === dayB.slice(0, 4)) return "year";
   return null;
+}
+
+function placeHeadline(timeWord: string, place: PlaceTier): string {
+  if (place === "country") return `${timeWord}, same country`;
+  if (place === "continent") return `${timeWord}, same continent`;
+  return `${timeWord}, same planet`;
 }
 
 function closestPlace(a: string | null | undefined, b: string | null | undefined): PlaceTier {
@@ -115,26 +144,13 @@ export function waveKinship(a: WaveKinshipMoment, b: WaveKinshipMoment): WaveKin
     if (place === "country") placeNote = "Same country too";
     else if (place === "continent") placeNote = "Same continent too";
   } else if (time === "week") {
-    headline =
-      place === "country"
-        ? "Same week, same country"
-        : place === "continent"
-          ? "Same week, same continent"
-          : "Same week, same planet";
+    headline = placeHeadline("Same week", place);
   } else if (time === "month") {
-    headline =
-      place === "country"
-        ? "Same month, same country"
-        : place === "continent"
-          ? "Same month, same continent"
-          : "Same month, same planet";
+    headline = placeHeadline("Same month", place);
+  } else if (time === "quarter") {
+    headline = placeHeadline("Same quarter", place);
   } else if (time === "year") {
-    headline =
-      place === "country"
-        ? "Same year, same country"
-        : place === "continent"
-          ? "Same year, same continent"
-          : "Same year, same planet";
+    headline = placeHeadline("Same year", place);
   } else {
     headline = "Same planet";
   }
@@ -160,7 +176,13 @@ export function kinshipHapticStyle(
   kinship: WaveKinship,
 ): "Light" | "Medium" | "Heavy" {
   if (kinship.time === "day") return "Heavy";
-  if (kinship.time === "week" || kinship.time === "month") return "Medium";
+  if (
+    kinship.time === "week" ||
+    kinship.time === "month" ||
+    kinship.time === "quarter"
+  ) {
+    return "Medium";
+  }
   return "Light";
 }
 

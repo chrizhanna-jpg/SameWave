@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  calendarQuarterKey,
   formatKinshipDay,
   isoWeekKey,
   KINSHIP_SPLASH_HOLD_MS,
@@ -32,6 +33,61 @@ test("localCalendarDay prefers offset-local date over UTC", () => {
 test("isoWeekKey groups mid-June 2026 days together", () => {
   assert.equal(isoWeekKey("2026-06-15"), isoWeekKey("2026-06-18"));
   assert.notEqual(isoWeekKey("2026-06-15"), isoWeekKey("2026-06-28"));
+});
+
+test("calendarQuarterKey uses Jan-Mar / Apr-Jun / Jul-Sep / Oct-Dec", () => {
+  assert.equal(calendarQuarterKey("2026-03-31"), "2026-Q1");
+  assert.equal(calendarQuarterKey("2026-04-01"), "2026-Q2");
+  assert.equal(calendarQuarterKey("2026-11-02"), "2026-Q4");
+  assert.equal(calendarQuarterKey("2026-12-04"), "2026-Q4");
+  assert.equal(calendarQuarterKey("bad"), null);
+});
+
+test("same month is calendar YYYY-MM, not a rolling window", () => {
+  // 29 days apart but still calendar June → month.
+  const june = waveKinship(
+    { takenAt: "2026-06-01T12:00:00+01:00", countryCode: "GB" },
+    { takenAt: "2026-06-30T12:00:00+01:00", countryCode: "GB" },
+  );
+  assert.equal(june.time, "month");
+  // Different calendar months in Q2 (weeks far apart) → quarter, not month.
+  const acrossMonths = waveKinship(
+    { takenAt: "2026-04-15T12:00:00+01:00", countryCode: "FR" },
+    { takenAt: "2026-06-20T12:00:00+01:00", countryCode: "FR" },
+  );
+  assert.equal(acrossMonths.time, "quarter");
+  assert.equal(acrossMonths.headline, "Same quarter, same country");
+});
+
+test("same quarter sits between month and year", () => {
+  // Quarter boundary: 31 Mar vs 1 Apr are never the same quarter.
+  assert.notEqual(calendarQuarterKey("2026-03-31"), calendarQuarterKey("2026-04-01"));
+  const mar31Apr1 = waveKinship(
+    { takenAt: "2026-03-31T12:00:00+00:00", countryCode: "GB" },
+    { takenAt: "2026-04-01T12:00:00+00:00", countryCode: "GB" },
+  );
+  assert.notEqual(mar31Apr1.time, "quarter");
+
+  // Weeks apart across the Q1/Q2 boundary → year (not quarter).
+  const acrossQuarters = waveKinship(
+    { takenAt: "2026-03-15T12:00:00+00:00", countryCode: "GB" },
+    { takenAt: "2026-04-20T12:00:00+00:00", countryCode: "GB" },
+  );
+  assert.equal(acrossQuarters.time, "year");
+  assert.equal(acrossQuarters.headline, "Same year, same country");
+
+  // Same Q4, different months: 2 Nov vs 4 Dec.
+  const sameQuarter = waveKinship(
+    { takenAt: "2026-11-02T12:00:00+00:00", countryCode: "FR" },
+    { takenAt: "2026-12-04T12:00:00+00:00", countryCode: "DE" },
+  );
+  assert.equal(sameQuarter.time, "quarter");
+  assert.notEqual(sameQuarter.time, "month");
+  assert.equal(sameQuarter.headline, "Same quarter, same continent");
+  // Intensity sits between month (~20+) and year (~10+).
+  assert.ok(sameQuarter.intensity < 20);
+  assert.ok(sameQuarter.intensity > 10);
+  assert.equal(kinshipHapticStyle(sameQuarter), "Medium");
 });
 
 test("kinship splash hold is long enough to read (~3–4s)", () => {

@@ -38,6 +38,10 @@ test("discoverShareClosenessLine uses time + place tiers, never feeling", () => 
     discoverShareClosenessLine({ time: "month", place: "continent" }),
     "Same month. Same continent.",
   );
+  assert.equal(
+    discoverShareClosenessLine({ time: "quarter", place: "planet" }),
+    "Same quarter. Same planet.",
+  );
   assert.equal(discoverShareClosenessLine({ time: null, place: "planet" }), "Same planet");
   assert.doesNotMatch(
     discoverShareClosenessLine({ time: "day", place: "planet" }),

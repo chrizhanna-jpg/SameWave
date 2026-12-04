@@ -45,7 +45,7 @@ type PreviewOfferSpec = {
  *  2) Same day, same planet! + same-country nicety (GB)
  *  3) Same week, same country (US)
  *  4) Same month, same continent (IT / ES)
- *  5) Same year, same planet (JP / GB)
+ *  5) Same year, same planet (JP / GB) — Sep vs Jun, not same quarter
  *  6) Same week, same continent (NL / IE)
  *  7) Same week, same planet (NL / JP)
  */

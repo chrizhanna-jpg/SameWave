@@ -47,6 +47,7 @@ const TIME_WORD: Record<TimeTier, string> = {
   day: "Same day",
   week: "Same week",
   month: "Same month",
+  quarter: "Same quarter",
   year: "Same year",
 };
 
