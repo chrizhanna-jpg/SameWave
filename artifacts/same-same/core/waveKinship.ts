@@ -198,9 +198,38 @@ export function formatKinshipDay(iso: string | null | undefined): string | null 
   return `${date} ${MONTH_SHORT[month - 1]} ${year}`;
 }
 
+/** One side's quiet fact: `20 Nov 2026 · France` (or date / country alone). */
+export function kinshipFactEntry(
+  takenAt: string | null | undefined,
+  countryLabel: string | null | undefined,
+): string | null {
+  const day = formatKinshipDay(takenAt);
+  const country = countryLabel?.trim() || null;
+  const parts = [day, country].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 /**
- * Quiet facts under Discover: dates and country names for each side.
- * Example: `20 Nov 2026 · France  ·  20 Nov 2026 · Germany`
+ * Quiet facts under Discover — You first, then Them, each on its own line.
+ * Example entries: `["20 Nov 2026 · France", "20 Nov 2026 · Germany"]`
+ */
+export function kinshipFactsLines(input: {
+  mineTakenAt: string | null | undefined;
+  theirsTakenAt: string | null | undefined;
+  mineCountryLabel: string | null | undefined;
+  theirsCountryLabel: string | null | undefined;
+}): string[] {
+  const lines: string[] = [];
+  const mine = kinshipFactEntry(input.mineTakenAt, input.mineCountryLabel);
+  const theirs = kinshipFactEntry(input.theirsTakenAt, input.theirsCountryLabel);
+  if (mine) lines.push(mine);
+  if (theirs) lines.push(theirs);
+  return lines;
+}
+
+/**
+ * Newline-joined facts (You then Them). Prefer {@link kinshipFactsLines} for UI
+ * so each entry can stay on one row with shrink/ellipsis.
  */
 export function kinshipFactsLine(input: {
   mineTakenAt: string | null | undefined;
@@ -208,14 +237,6 @@ export function kinshipFactsLine(input: {
   mineCountryLabel: string | null | undefined;
   theirsCountryLabel: string | null | undefined;
 }): string | null {
-  const mineDay = formatKinshipDay(input.mineTakenAt);
-  const theirsDay = formatKinshipDay(input.theirsTakenAt);
-  const mineCountry = input.mineCountryLabel?.trim() || null;
-  const theirsCountry = input.theirsCountryLabel?.trim() || null;
-  const mineParts = [mineDay, mineCountry].filter(Boolean);
-  const theirsParts = [theirsDay, theirsCountry].filter(Boolean);
-  if (mineParts.length === 0 && theirsParts.length === 0) return null;
-  if (mineParts.length === 0) return theirsParts.join(" · ");
-  if (theirsParts.length === 0) return mineParts.join(" · ");
-  return `${mineParts.join(" · ")}  ·  ${theirsParts.join(" · ")}`;
+  const lines = kinshipFactsLines(input);
+  return lines.length > 0 ? lines.join("\n") : null;
 }

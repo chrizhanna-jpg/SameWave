@@ -8,8 +8,11 @@ import { space } from "@/theme";
 
 interface Props {
   kinship: WaveKinship;
-  /** Dates + countries line from {@link kinshipFactsLine}. */
-  facts: string | null;
+  /**
+   * Per-side date + country lines from {@link kinshipFactsLines}
+   * (You first, then Them). Each entry renders on its own row.
+   */
+  facts: readonly string[] | null;
   /**
    * `photo` — dark Scrim over the Wave pair chrome (under Discover).
    * `sheet` — quiet text on the light Discover sheet.
@@ -29,6 +32,8 @@ export function WaveKinshipDetails({
   surface = "photo",
   style,
 }: Props) {
+  const factLines = facts?.filter((line) => line.trim().length > 0) ?? [];
+
   const body = (
     <View style={styles.copy}>
       <Txt
@@ -51,16 +56,25 @@ export function WaveKinshipDetails({
           {kinship.placeNote}
         </Txt>
       ) : null}
-      {facts ? (
-        <Txt
-          variant="quiet"
-          center
-          tone={surface === "photo" ? "white" : "secondary"}
-          overPhoto={surface === "photo"}
-          style={styles.facts}
-        >
-          {facts}
-        </Txt>
+      {factLines.length > 0 ? (
+        <View style={styles.facts}>
+          {factLines.map((line, index) => (
+            <Txt
+              key={`fact-${index}`}
+              variant="quiet"
+              center
+              tone={surface === "photo" ? "white" : "secondary"}
+              overPhoto={surface === "photo"}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+              ellipsizeMode="tail"
+              style={styles.factLine}
+            >
+              {line}
+            </Txt>
+          ))}
+        </View>
       ) : null}
     </View>
   );
@@ -75,8 +89,22 @@ export function WaveKinshipDetails({
 const styles = StyleSheet.create({
   photo: { marginBottom: space.sm, paddingVertical: space.xs },
   sheet: { marginBottom: space.md, gap: 2 },
-  copy: { alignItems: "center", gap: 2, paddingHorizontal: space.sm },
+  copy: {
+    alignItems: "center",
+    alignSelf: "stretch",
+    gap: 2,
+    paddingHorizontal: space.sm,
+  },
   headline: { textAlign: "center" },
   note: { opacity: 0.9 },
-  facts: { opacity: 0.8, marginTop: 2 },
+  facts: {
+    alignSelf: "stretch",
+    marginTop: 2,
+    gap: 1,
+    opacity: 0.8,
+  },
+  factLine: {
+    alignSelf: "stretch",
+    textAlign: "center",
+  },
 });
