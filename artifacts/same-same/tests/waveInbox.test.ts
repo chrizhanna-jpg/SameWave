@@ -199,7 +199,14 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // Waves titles: measured one-line fit (web-safe; no adjustsFontSizeToFit reliance).
   assert.match(waves, /fitHeadingSize/);
   assert.match(waves, /SECTION_HEADING_FIT_SAMPLE/);
+  assert.match(waves, /SECTION_HEADING_MAX_SIZE\s*=\s*23/);
+  assert.match(waves, /SECTION_HEADING_MIN_SIZE\s*=\s*12/);
+  assert.match(waves, /SECTION_HEADING_CHAR_ADVANCE\s*=\s*0\.52/);
+  assert.match(waves, /fitSample=\{headingFitSample\}/);
   assert.match(waves, /SECTION_HEADING_TONE/);
+  assert.match(waves, /numberOfLines=\{1\}/);
+  assert.match(waves, /ellipsizeMode="clip"/);
+  assert.match(waves, /textAlign:\s*"left"/);
   assert.match(waves, /fontFamily:\s*font\.bold/);
   assert.match(waves, /fontWeight:\s*"700"/);
   assert.match(waves, /numberOfLines=\{1\}/);

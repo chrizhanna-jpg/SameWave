@@ -125,19 +125,33 @@ const SECTION_HEADING_TONE: HeadingTone = {
 
 /**
  * Web does not honour `adjustsFontSizeToFit`, so size the heading from the
- * measured row width. Bold Inter advance ≈ 0.56em for mixed case.
- * Both Waves sections share one size: fit for the longer title so they match.
+ * measured row width. Inter Bold mixed-case advance ≈ 0.52em (was 0.56;
+ * measured from Inter_700Bold — the looser figure kept phone titles ~2pt small).
+ * Both Waves sections share one size: fit for the longer live title (or the
+ * 99-ripples sample) so they match. Cap 23 (~2–3pt above the old 20). Still
+ * one line; title flexes before the ? so the help control is never crowded.
  */
 const SECTION_HEADING_FIT_SAMPLE =
   "Making Waves (99 ripples received)";
+const SECTION_HEADING_MAX_SIZE = 23;
+const SECTION_HEADING_MIN_SIZE = 12;
+/** Inter_700Bold average advance for mixed case + slight tracking slack. */
+const SECTION_HEADING_CHAR_ADVANCE = 0.52;
 
-function fitHeadingSize(fullText: string, width: number, maxSize = 20, minSize = 12): number {
+function fitHeadingSize(
+  fullText: string,
+  width: number,
+  maxSize = SECTION_HEADING_MAX_SIZE,
+  minSize = SECTION_HEADING_MIN_SIZE,
+  sharedSample?: string,
+): number {
   if (width <= 0 || fullText.length === 0) return maxSize;
-  const sample =
-    fullText.length >= SECTION_HEADING_FIT_SAMPLE.length
-      ? fullText
+  const floor =
+    sharedSample && sharedSample.length > 0
+      ? sharedSample
       : SECTION_HEADING_FIT_SAMPLE;
-  const size = width / (sample.length * 0.56);
+  const sample = fullText.length >= floor.length ? fullText : floor;
+  const size = width / (sample.length * SECTION_HEADING_CHAR_ADVANCE);
   return Math.max(minSize, Math.min(maxSize, Math.floor(size * 10) / 10));
 }
 
@@ -351,6 +365,9 @@ export default function WavesScreen() {
   const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
   const makeWaveTitle = `Making Waves (${makeWaveCount} ${rippleWord} received)`;
   const wavesCaughtTitle = `Waves (${wavesCaughtCount})`;
+  /** Longer live title wins so both headings share one fitted size. */
+  const headingFitSample =
+    makeWaveTitle.length >= wavesCaughtTitle.length ? makeWaveTitle : wavesCaughtTitle;
 
   const helpTitle =
     sectionHelp === "make"
@@ -376,6 +393,7 @@ export default function WavesScreen() {
         <SectionHeading
           titleMain="Making Waves"
           titleMeta={`(${makeWaveCount} ${rippleWord} received)`}
+          fitSample={headingFitSample}
           tone={SECTION_HEADING_TONE}
           showMark
           onHelp={() => setSectionHelp("make")}
@@ -459,6 +477,7 @@ export default function WavesScreen() {
         <SectionHeading
           titleMain="Waves"
           titleMeta={`(${wavesCaughtCount})`}
+          fitSample={headingFitSample}
           tone={SECTION_HEADING_TONE}
           showMark
           onHelp={() => setSectionHelp("caught")}
@@ -547,6 +566,7 @@ export default function WavesScreen() {
 function SectionHeading({
   titleMain,
   titleMeta,
+  fitSample,
   tone,
   showMark = false,
   onHelp,
@@ -554,6 +574,8 @@ function SectionHeading({
 }: {
   titleMain: string;
   titleMeta: string;
+  /** Shared longer title so Making Waves / Waves resolve to the same size. */
+  fitSample?: string;
   tone?: HeadingTone;
   /** WaveMark on both Making Waves / Waves so titles share the same left edge. */
   showMark?: boolean;
@@ -562,7 +584,13 @@ function SectionHeading({
 }) {
   const [titleWidth, setTitleWidth] = useState(0);
   const fullTitle = `${titleMain} ${titleMeta}`.trim();
-  const fontSize = fitHeadingSize(fullTitle, titleWidth);
+  const fontSize = fitHeadingSize(
+    fullTitle,
+    titleWidth,
+    SECTION_HEADING_MAX_SIZE,
+    SECTION_HEADING_MIN_SIZE,
+    fitSample,
+  );
   const titleType = {
     fontFamily: font.bold,
     fontWeight: "700" as const,
