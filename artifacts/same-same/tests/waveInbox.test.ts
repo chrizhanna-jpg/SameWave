@@ -187,11 +187,15 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // Section heading boxes span the full content width.
   assert.match(waves, /alignSelf:\s*"stretch"/);
   assert.match(waves, /marginHorizontal:\s*ROW_INSET/);
-  // WaveMark glyph only on Waves; both rows reserve the same mark slot for alignment.
+  // WaveMark on both Making Waves / Waves — shared left edge and ? alignment.
   assert.match(waves, /HEADING_WAVE_MARK_W/);
   assert.match(waves, /showMark/);
-  assert.match(waves, /showMark=\{false\}/);
+  assert.match(waves, /titleMain="Making Waves"[\s\S]*?showMark/);
+  assert.match(waves, /titleMain="Waves"[\s\S]*?showMark/);
+  assert.match(waves, /logoMark[\s\S]*?flexShrink:\s*0/);
+  assert.match(waves, /textAlign:\s*"left"/);
   assert.match(waves, /<WaveMark\s+width=\{HEADING_WAVE_MARK_W\}\s*\/>/);
+  assert.doesNotMatch(waves, /showMark=\{false\}/);
   // Waves titles: measured one-line fit (web-safe; no adjustsFontSizeToFit reliance).
   assert.match(waves, /fitHeadingSize/);
   assert.match(waves, /SECTION_HEADING_FIT_SAMPLE/);
