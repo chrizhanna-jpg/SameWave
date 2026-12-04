@@ -24,6 +24,7 @@ import {
   SectionHelpButton,
   SectionHelpModal,
 } from "@/components/SectionHelp";
+import { RippleMark } from "@/components/RippleMark";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
 import {
@@ -33,6 +34,7 @@ import {
   stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
+import { stripPreviewOnlyWaves } from "@/core/stripSampleWaves";
 import {
   peekSamplePhotosToggle,
   readSamplePhotosToggle,
@@ -81,10 +83,12 @@ const UI_SHOT_MAKE_WAVE_PAD = 20;
 const SCROLL_HINT_FADE_OPACITY = 0.28;
 const SCROLL_HINT_CHEVRON_OPACITY = 0.35;
 /**
- * Same glyph as Match "Offer a Wave" (`WaveMark` / samewave-glyph.png).
- * Width chosen so glyph height ≈ heading cap (~18).
+ * Shared mark column so Making Waves / Waves titles share a left edge.
+ * Wave glyph width chosen so height ≈ heading cap (~18). Ripple mark matches
+ * Compose "Send a ripple" size and sits centred in the same column.
  */
 const HEADING_WAVE_MARK_W = 36;
+const HEADING_RIPPLE_MARK_SIZE = 28;
 
 const PairTileSizeContext = React.createContext(TILE_MIN);
 
@@ -125,18 +129,21 @@ const SECTION_HEADING_TONE: HeadingTone = {
 
 /**
  * Web does not honour `adjustsFontSizeToFit`, so size the heading from the
- * measured row width. Inter Bold mixed-case advance ≈ 0.52em (was 0.56;
- * measured from Inter_700Bold — the looser figure kept phone titles ~2pt small).
- * Both Waves sections share one size: fit for the longer live title (or the
- * 99-ripples sample) so they match. Cap 23 (~2–3pt above the old 20). Still
- * one line; title flexes before the ? so the help control is never crowded.
+ * measured row width. Inter Bold mixed-case advance ≈ 0.52em (measured from
+ * Inter_700Bold). Both sections share one size from the longer live title.
+ * Cap 23 (~2–3pt above the old 20). Always keep the full meta — including
+ * "received" — on one line without crowding the ? (letterSpacing + 2px slack).
+ * Before layout, use minSize so we never flash a 23pt clip of "received".
  */
 const SECTION_HEADING_FIT_SAMPLE =
   "Making Waves (99 ripples received)";
 const SECTION_HEADING_MAX_SIZE = 23;
 const SECTION_HEADING_MIN_SIZE = 12;
-/** Inter_700Bold average advance for mixed case + slight tracking slack. */
+/** Inter_700Bold average advance for mixed case. */
 const SECTION_HEADING_CHAR_ADVANCE = 0.52;
+/** Matches titleType letterSpacing — folded into the fit so "received" stays. */
+const SECTION_HEADING_LETTER_SPACING = -0.15;
+const SECTION_HEADING_FIT_SLACK_PX = 2;
 
 function fitHeadingSize(
   fullText: string,
@@ -145,13 +152,18 @@ function fitHeadingSize(
   minSize = SECTION_HEADING_MIN_SIZE,
   sharedSample?: string,
 ): number {
-  if (width <= 0 || fullText.length === 0) return maxSize;
+  if (width <= 0 || fullText.length === 0) return minSize;
   const floor =
     sharedSample && sharedSample.length > 0
       ? sharedSample
       : SECTION_HEADING_FIT_SAMPLE;
   const sample = fullText.length >= floor.length ? fullText : floor;
-  const size = width / (sample.length * SECTION_HEADING_CHAR_ADVANCE);
+  const n = Math.max(1, sample.length);
+  const size =
+    (width -
+      SECTION_HEADING_FIT_SLACK_PX -
+      SECTION_HEADING_LETTER_SPACING * (n - 1)) /
+    (n * SECTION_HEADING_CHAR_ADVANCE);
   return Math.max(minSize, Math.min(maxSize, Math.floor(size * 10) / 10));
 }
 
@@ -169,6 +181,7 @@ export default function WavesScreen() {
     wavesKnown,
     sync,
     syncNow,
+    purgePreviewOnlyWaves,
     newWaves,
     considerPushPrompt,
     markWaveSeen,
@@ -188,10 +201,11 @@ export default function WavesScreen() {
     return subscribeSamplePhotosToggle(setUseSampleData);
   }, []);
 
-  // Sync once on focus only — do not re-run when `waves` changes or an
-  // optimistic catch-now insert races a second /echoes/mine merge.
+  // Purge sticky sample Waves immediately, then sync. Do not re-run when
+  // `waves` changes or an optimistic catch-now insert races a second merge.
   useFocusEffect(
     useCallback(() => {
+      purgePreviewOnlyWaves();
       traceWaveList("wavesTab.focus", {
         localIds: waves.map((w) => w.id),
         focus: true,
@@ -200,7 +214,7 @@ export default function WavesScreen() {
       void syncNow({ force: true });
       // Intentionally omit waves / sync from deps — identity churn re-fired sync.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only sync
-    }, [syncNow]),
+    }, [syncNow, purgePreviewOnlyWaves]),
   );
 
   // Denied-permission settings nudge when inbox / new Wave needs attention.
@@ -248,9 +262,14 @@ export default function WavesScreen() {
 
   // Strip order = when each Wave was caught/formed (mutualAt → formedAt), newest left.
   // Re-sort here so a remember-"now" stamp cannot leave AppState order wrong.
+  // Belt-and-suspenders: also strip preview-only rows here so the count and
+  // carousel never show samples while AppState finishes purging.
   const mutualWaves = useMemo(() => {
     return sortWaves(
-      withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
+      stripPreviewOnlyWaves(
+        withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
+        testPhotosBuildEnabled(),
+      ),
     );
   }, [waves, useSampleData]);
 
@@ -395,7 +414,7 @@ export default function WavesScreen() {
           titleMeta={`(${makeWaveCount} ${rippleWord} received)`}
           fitSample={headingFitSample}
           tone={SECTION_HEADING_TONE}
-          showMark
+          mark="ripple"
           onHelp={() => setSectionHelp("make")}
           helpAccessibilityLabel="About Making Waves"
         />
@@ -479,7 +498,7 @@ export default function WavesScreen() {
           titleMeta={`(${wavesCaughtCount})`}
           fitSample={headingFitSample}
           tone={SECTION_HEADING_TONE}
-          showMark
+          mark="wave"
           onHelp={() => setSectionHelp("caught")}
           helpAccessibilityLabel="About Waves"
         />
@@ -568,7 +587,7 @@ function SectionHeading({
   titleMeta,
   fitSample,
   tone,
-  showMark = false,
+  mark = "wave",
   onHelp,
   helpAccessibilityLabel,
 }: {
@@ -577,8 +596,8 @@ function SectionHeading({
   /** Shared longer title so Making Waves / Waves resolve to the same size. */
   fitSample?: string;
   tone?: HeadingTone;
-  /** WaveMark on both Making Waves / Waves so titles share the same left edge. */
-  showMark?: boolean;
+  /** Ripple mark on Making Waves; WaveMark on Waves — same column / left edge. */
+  mark?: "ripple" | "wave";
   onHelp: () => void;
   helpAccessibilityLabel: string;
 }) {
@@ -596,7 +615,7 @@ function SectionHeading({
     fontWeight: "700" as const,
     fontSize,
     lineHeight: fontSize + 4,
-    letterSpacing: -0.15,
+    letterSpacing: SECTION_HEADING_LETTER_SPACING,
     textAlign: "left" as const,
   };
 
@@ -609,7 +628,15 @@ function SectionHeading({
     >
       <View style={styles.headingRow}>
         <View style={styles.logoMark} accessibilityElementsHidden>
-          {showMark ? <WaveMark width={HEADING_WAVE_MARK_W} /> : null}
+          {mark === "ripple" ? (
+            <RippleMark
+              size={HEADING_RIPPLE_MARK_SIZE}
+              animated={false}
+              color={colors.waterMuted}
+            />
+          ) : (
+            <WaveMark width={HEADING_WAVE_MARK_W} />
+          )}
         </View>
         <View
           style={styles.sectionTitle}
@@ -622,6 +649,8 @@ function SectionHeading({
             accessibilityRole="header"
             accessibilityLabel={fullTitle}
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={SECTION_HEADING_MIN_SIZE / SECTION_HEADING_MAX_SIZE}
             ellipsizeMode="clip"
             style={titleType}
           >

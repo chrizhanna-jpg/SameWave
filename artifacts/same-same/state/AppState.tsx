@@ -242,6 +242,12 @@ export interface AppStateValue {
   /** Clears waiting only if a Ripple was offered (Ripple-tab confirmation). */
   dismissRippleSentWaiting(): void;
   syncNow(options?: { force?: boolean }): Promise<void>;
+  /**
+   * Drop sticky preview-only sample Waves from memory + storage when
+   * TEST_PHOTOS is off. Safe to call on Waves tab open so the count/carousel
+   * clear before /echoes/mine returns (no manual AsyncStorage wipe).
+   */
+  purgePreviewOnlyWaves(): void;
   /** Match screen: remember candidates already shown without counting a background look. */
   recordMatchSeen(myPhotoId: string, theirIds: readonly string[]): void;
   /** Match screen closed / mutual Wave: count one look so background reach waits. */
@@ -458,6 +464,38 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     },
     [persistRememberedWaves],
   );
+
+  /** Immediate local purge — Waves tab open must not wait on sync. */
+  const purgePreviewOnlyWaves = useCallback(() => {
+    if (testPhotosBuildEnabled()) return;
+    const before = dataRef.current.waves;
+    const beforeProtect = rememberedWaveAtRef.current.size;
+    const pruned = prunePreviewOnlyWaveProtect(
+      before,
+      rememberedWaveAtRef.current,
+      rememberedPairKeysRef.current,
+    );
+    rememberedWaveAtRef.current = pruned.rememberedAt;
+    rememberedPairKeysRef.current = pruned.pairKeys;
+    const wavesChanged = pruned.waves.length !== before.length;
+    const protectChanged = pruned.rememberedAt.size !== beforeProtect;
+    if (!wavesChanged && !protectChanged) return;
+    if (wavesChanged) {
+      commit((current) => ({
+        ...current,
+        waves: pruned.waves,
+        seenWaveIds: stripPreviewOnlyIds(current.seenWaveIds, false),
+        revealedWaveIds: stripPreviewOnlyIds(current.revealedWaveIds, false),
+        hidden: {
+          ...current.hidden,
+          waveIds: stripPreviewOnlyIds(current.hidden.waveIds, false),
+        },
+      }));
+      save("waves");
+      save("revealed");
+    }
+    if (protectChanged) persistRememberedWaves();
+  }, [commit, persistRememberedWaves, save]);
 
   const mergeIncomingWaves = useCallback((local: Wave[], remote: Wave[]) => {
     const samplesOn = testPhotosBuildEnabled();
@@ -1715,6 +1753,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       dismissHomePhotoWaiting,
       dismissRippleSentWaiting,
       syncNow,
+      purgePreviewOnlyWaves,
       recordMatchSeen,
       finishMatchLook,
       markWaveSeen,
@@ -1764,6 +1803,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setCountry,
       sendRipple,
       syncNow,
+      purgePreviewOnlyWaves,
       recordMatchSeen,
       finishMatchLook,
       markWaveSeen,

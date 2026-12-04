@@ -141,6 +141,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /rippleWord/);
   assert.match(waves, /makeWaveCount === 1 \? "ripple" : "ripples"/);
   assert.match(waves, /Making Waves \(\$\{makeWaveCount\} \$\{rippleWord\} received\)/);
+  assert.match(waves, /titleMeta=\{`\(\$\{makeWaveCount\} \$\{rippleWord\} received\)`\}/);
   assert.match(waves, /Nothing to make a wave yet|Checking for moments/);
   assert.match(waves, /No Waves caught yet/);
   assert.match(waves, /When someone waved on your Ripple, your moments stay here\./);
@@ -187,33 +188,34 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // Section heading boxes span the full content width.
   assert.match(waves, /alignSelf:\s*"stretch"/);
   assert.match(waves, /marginHorizontal:\s*ROW_INSET/);
-  // WaveMark on both Making Waves / Waves — shared left edge and ? alignment.
+  // Shared mark column: RippleMark on Making Waves, WaveMark on Waves.
   assert.match(waves, /HEADING_WAVE_MARK_W/);
-  assert.match(waves, /showMark/);
-  assert.match(waves, /titleMain="Making Waves"[\s\S]*?showMark/);
-  assert.match(waves, /titleMain="Waves"[\s\S]*?showMark/);
+  assert.match(waves, /HEADING_RIPPLE_MARK_SIZE/);
+  assert.match(waves, /titleMain="Making Waves"[\s\S]*?mark="ripple"/);
+  assert.match(waves, /titleMain="Waves"[\s\S]*?mark="wave"/);
   assert.match(waves, /logoMark[\s\S]*?flexShrink:\s*0/);
   assert.match(waves, /textAlign:\s*"left"/);
   assert.match(waves, /<WaveMark\s+width=\{HEADING_WAVE_MARK_W\}\s*\/>/);
-  assert.doesNotMatch(waves, /showMark=\{false\}/);
-  // Waves titles: measured one-line fit (web-safe; no adjustsFontSizeToFit reliance).
+  assert.match(waves, /<RippleMark[\s\S]*?size=\{HEADING_RIPPLE_MARK_SIZE\}/);
+  assert.match(waves, /purgePreviewOnlyWaves/);
+  assert.match(waves, /stripPreviewOnlyWaves/);
+  // Waves titles: measured one-line fit + native adjustsFontSizeToFit safety.
   assert.match(waves, /fitHeadingSize/);
   assert.match(waves, /SECTION_HEADING_FIT_SAMPLE/);
   assert.match(waves, /SECTION_HEADING_MAX_SIZE\s*=\s*23/);
   assert.match(waves, /SECTION_HEADING_MIN_SIZE\s*=\s*12/);
   assert.match(waves, /SECTION_HEADING_CHAR_ADVANCE\s*=\s*0\.52/);
+  assert.match(waves, /SECTION_HEADING_FIT_SLACK_PX/);
   assert.match(waves, /fitSample=\{headingFitSample\}/);
   assert.match(waves, /SECTION_HEADING_TONE/);
   assert.match(waves, /numberOfLines=\{1\}/);
+  assert.match(waves, /adjustsFontSizeToFit/);
   assert.match(waves, /ellipsizeMode="clip"/);
   assert.match(waves, /textAlign:\s*"left"/);
   assert.match(waves, /fontFamily:\s*font\.bold/);
   assert.match(waves, /fontWeight:\s*"700"/);
-  assert.match(waves, /numberOfLines=\{1\}/);
   assert.match(waves, /titleMain="Making Waves"/);
-  assert.match(waves, /ellipsizeMode="clip"/);
   assert.doesNotMatch(waves, /tintColor=\{colors\.softAccent\}/);
-  assert.doesNotMatch(waves, /RippleMark/);
   // Section help beside both headings (empty + populated).
   assert.match(waves, /About Making Waves/);
   assert.match(waves, /About Waves/);
@@ -238,6 +240,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /if \(!isPreviewOfferId\(offer\.id\)\)/);
   // Calm canvas: tiled wave mark pattern (no photo scene); Frost panels kept for AA.
   assert.match(waves, /mark="wave"/);
+  assert.match(waves, /mark="ripple"/);
   assert.match(waves, /scene="none"/);
   assert.match(waves, /titleMain="Making Waves"/);
   assert.match(waves, /titleMain="Waves"/);

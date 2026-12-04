@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Wave } from "../core/types";
 import {
+  isPreviewOnlyWave,
   isPreviewOnlyWaveId,
   stripPreviewOnlyIds,
   stripPreviewOnlyPairKeys,
@@ -87,6 +88,32 @@ test("stripPreviewOnlyWaves drops samples when off and keeps them when on", () =
   );
 });
 
+test("isPreviewOnlyWave also drops UUID Waves that still hold sample photo ids", () => {
+  const sticky: Wave = {
+    ...real("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
+    mine: {
+      photoId: "test_sample_01",
+      uri: null,
+      countryCode: "GB",
+      takenAt: "2026-11-20T11:00:00.000Z",
+    },
+    theirs: {
+      photoId: "test_sample_08",
+      uri: null,
+      countryCode: "JP",
+      takenAt: "2026-11-20T11:10:00.000Z",
+    },
+  };
+  assert.equal(isPreviewOnlyWaveId(sticky.id), false);
+  assert.equal(isPreviewOnlyWave(sticky), true);
+  assert.deepEqual(
+    stripPreviewOnlyWaves([sticky, real("11111111-2222-3333-4444-555555555555")], false).map(
+      (w) => w.id,
+    ),
+    ["11111111-2222-3333-4444-555555555555"],
+  );
+});
+
 test("stripPreviewOnlyRememberedAt and pair keys leave real Wave protects", () => {
   const live = real("339dd0ea-6b3e-463d-acb2-1d9bcd042533");
   const fixture = sample("kinship_week_planet");
@@ -123,6 +150,10 @@ test("AppState strips preview Waves on load/merge/storage when TEST_PHOTOS is of
   assert.match(app, /wavesForStorage/);
   assert.match(app, /testPhotosBuildEnabled\(\)/);
   assert.match(app, /mergeIncomingWaves/);
+  assert.match(app, /purgePreviewOnlyWaves/);
   // Storage path must strip samples so they cannot resurrect.
   assert.match(app, /stripPreviewOnlyWaves\(waves,\s*testPhotosBuildEnabled\(\)\)/);
+  const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
+  assert.match(waves, /purgePreviewOnlyWaves\(\)/);
+  assert.match(waves, /stripPreviewOnlyWaves\(/);
 });
