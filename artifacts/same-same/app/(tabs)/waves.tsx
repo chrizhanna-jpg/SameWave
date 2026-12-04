@@ -377,7 +377,7 @@ export default function WavesScreen() {
           titleMain="Making Waves"
           titleMeta={`(${makeWaveCount} ${rippleWord} received)`}
           tone={SECTION_HEADING_TONE}
-          showMark={false}
+          showMark
           onHelp={() => setSectionHelp("make")}
           helpAccessibilityLabel="About Making Waves"
         />
@@ -555,7 +555,7 @@ function SectionHeading({
   titleMain: string;
   titleMeta: string;
   tone?: HeadingTone;
-  /** WaveMark only beside Waves caught — Make a wave stays text-only. */
+  /** WaveMark on both Making Waves / Waves so titles share the same left edge. */
   showMark?: boolean;
   onHelp: () => void;
   helpAccessibilityLabel: string;
@@ -569,6 +569,7 @@ function SectionHeading({
     fontSize,
     lineHeight: fontSize + 4,
     letterSpacing: -0.15,
+    textAlign: "left" as const,
   };
 
   return (
@@ -876,13 +877,21 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
     gap: space.sm,
   },
-  /** Cap-height logo beside the title — full colour like the wave button. */
+  /** Cap-height logo beside the title — fixed column so both headings share a left edge. */
   logoMark: {
     width: HEADING_WAVE_MARK_W,
+    minWidth: HEADING_WAVE_MARK_W,
+    flexShrink: 0,
     alignItems: "center",
     justifyContent: "center",
   },
-  sectionTitle: { marginBottom: 0, flexShrink: 1, flexGrow: 1, minWidth: 0 },
+  sectionTitle: {
+    marginBottom: 0,
+    flexShrink: 1,
+    flexGrow: 1,
+    minWidth: 0,
+    alignItems: "flex-start",
+  },
   rowWrap: { flex: 1, alignSelf: "stretch", minHeight: 0 },
   rowScroll: { flex: 1, alignSelf: "stretch" },
   rowContent: {
