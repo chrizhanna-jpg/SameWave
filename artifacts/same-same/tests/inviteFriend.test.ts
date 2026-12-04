@@ -8,10 +8,13 @@ import {
   DEFAULT_INVITE_URL,
   INVITE_FRIEND_BUTTON,
   INVITE_FRIEND_LINE,
+  INVITE_FRIEND_POST_CEREMONY_DELAY_MS,
   INVITE_FRIEND_SKIP,
   inviteShareMessage,
   inviteUrlFromAppConfig,
   parseInviteUrl,
+  shouldDeferInviteFriendToHome,
+  shouldShowInviteFriendOnHome,
   shouldShowInviteFriendPrompt,
 } from "../core/inviteFriend";
 
@@ -61,6 +64,72 @@ test("invite prompt shows once when ceremony done, link present, never prompted"
   );
 });
 
+test("invite waits ~3s after ceremony; leave Wave defers to Home once", () => {
+  assert.equal(INVITE_FRIEND_POST_CEREMONY_DELAY_MS, 3000);
+  assert.equal(
+    shouldDeferInviteFriendToHome({
+      delayArmed: true,
+      alreadyShown: false,
+      alreadyPrompted: false,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldDeferInviteFriendToHome({
+      delayArmed: true,
+      alreadyShown: true,
+      alreadyPrompted: false,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldDeferInviteFriendToHome({
+      delayArmed: false,
+      alreadyShown: false,
+      alreadyPrompted: false,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowInviteFriendOnHome({
+      pendingFromWave: true,
+      inviteUrl: DEFAULT_INVITE_URL,
+      alreadyPrompted: false,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldShowInviteFriendOnHome({
+      pendingFromWave: true,
+      inviteUrl: DEFAULT_INVITE_URL,
+      alreadyPrompted: true,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldShowInviteFriendOnHome({
+      pendingFromWave: false,
+      inviteUrl: DEFAULT_INVITE_URL,
+      alreadyPrompted: false,
+    }),
+    false,
+  );
+
+  const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(wave, /INVITE_FRIEND_POST_CEREMONY_DELAY_MS/);
+  assert.match(wave, /markInviteFriendPendingHome/);
+  assert.match(wave, /shouldDeferInviteFriendToHome/);
+
+  const home = readFileSync(path.join(root, "app/(tabs)/home.tsx"), "utf8");
+  assert.match(home, /shouldShowInviteFriendOnHome/);
+  assert.match(home, /readInviteFriendPendingHome/);
+  assert.match(home, /InviteFriendPrompt/);
+
+  const prefs = readFileSync(path.join(root, "device/inviteFriendPrefs.ts"), "utf8");
+  assert.match(prefs, /inviteFriendPendingHome/);
+  assert.match(prefs, /markInviteFriendPendingHome/);
+});
+
 test("parseInviteUrl accepts https links only", () => {
   assert.equal(parseInviteUrl(DEFAULT_INVITE_URL), DEFAULT_INVITE_URL);
   assert.equal(parseInviteUrl("  https://samewave.app/invite  "), "https://samewave.app/invite");
@@ -93,6 +162,7 @@ test("Wave screen hosts invite prompt after ceremony; never returns to Match", (
   assert.match(wave, /markInviteFriendPrompted/);
   assert.match(wave, /fetchInviteUrl/);
   assert.match(wave, /phase !== "done"/);
+  assert.match(wave, /INVITE_FRIEND_POST_CEREMONY_DELAY_MS/);
   // #68: close still goes to Waves / origin — not Match.
   assert.match(wave, /closeToOrigin|\/\(tabs\)\/waves/);
   assert.doesNotMatch(wave, /router\.(push|replace)\(["']\/match/);

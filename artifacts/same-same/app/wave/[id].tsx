@@ -31,7 +31,11 @@ import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap } from "@/core/bonuses";
 import { buildDiscoverShareCopy, type DiscoverShareCopy } from "@/core/discoverShare";
-import { shouldShowInviteFriendPrompt } from "@/core/inviteFriend";
+import {
+  INVITE_FRIEND_POST_CEREMONY_DELAY_MS,
+  shouldDeferInviteFriendToHome,
+  shouldShowInviteFriendPrompt,
+} from "@/core/inviteFriend";
 import { fetchInviteUrl } from "@/core/inviteUrlClient";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
@@ -66,6 +70,7 @@ import {
 } from "@/core/receiverCeremonyAudio";
 import { shareDiscoverCard } from "@/device/discoverShare";
 import {
+  markInviteFriendPendingHome,
   markInviteFriendPrompted,
   readInviteFriendPrompted,
 } from "@/device/inviteFriendPrefs";
@@ -177,6 +182,11 @@ export default function WaveScreen() {
   const [inviteVisible, setInviteVisible] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const shareCardRef = useRef<View>(null);
+  /** Post-ceremony delay armed; leave before show → defer to Home. */
+  const inviteDelayArmedRef = useRef(false);
+  const inviteShownRef = useRef(false);
+  const invitePromptedRef = useRef(invitePrompted);
+  invitePromptedRef.current = invitePrompted;
 
   const fade = useRef(new Animated.Value(0)).current;
   const splash = useRef(new Animated.Value(0)).current;
@@ -518,7 +528,7 @@ export default function WaveScreen() {
     };
   }, []);
 
-  // After ceremony settles on "done", offer invite once (if link + never prompted).
+  // After reveal + music start finish (phase "done"), wait ~3s then invite once.
   useEffect(() => {
     if (phase !== "done") return;
     if (shotWaveSplash || shotWaveDiscover) return;
@@ -529,12 +539,36 @@ export default function WaveScreen() {
         alreadyPrompted: invitePrompted,
       })
     ) {
+      inviteDelayArmedRef.current = false;
       return;
     }
-    setInviteVisible(true);
+    inviteDelayArmedRef.current = true;
+    const timer = setTimeout(() => {
+      inviteShownRef.current = true;
+      setInviteVisible(true);
+    }, INVITE_FRIEND_POST_CEREMONY_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [phase, inviteUrl, invitePrompted, shotWaveSplash, shotWaveDiscover]);
 
+  // Leave Wave before the delayed prompt → show once on next Home (still once-only).
+  useEffect(() => {
+    return () => {
+      if (
+        shouldDeferInviteFriendToHome({
+          delayArmed: inviteDelayArmedRef.current,
+          alreadyShown: inviteShownRef.current,
+          alreadyPrompted: invitePromptedRef.current,
+        })
+      ) {
+        void markInviteFriendPendingHome();
+      }
+    };
+  }, []);
+
   const onInvitePromptDone = useCallback(() => {
+    inviteShownRef.current = true;
     setInviteVisible(false);
     setInvitePrompted(true);
     void markInviteFriendPrompted();
