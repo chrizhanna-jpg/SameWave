@@ -135,12 +135,12 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.doesNotMatch(waves, /label="Dismiss"/);
   assert.doesNotMatch(waves, /respondToOffer/);
   assert.doesNotMatch(waves, /onWaveBack|onDismiss/);
-  assert.match(waves, /Make a wave/);
-  assert.match(waves, /Waves caught/);
-  assert.match(waves, /makeWaveTitle|Make a wave \(\$\{/);
+  assert.match(waves, /Making Waves/);
+  assert.match(waves, /titleMain="Waves"/);
+  assert.match(waves, /makeWaveTitle|Making Waves \(\$\{/);
   assert.match(waves, /rippleWord/);
   assert.match(waves, /makeWaveCount === 1 \? "ripple" : "ripples"/);
-  assert.match(waves, /Make a wave \(\$\{makeWaveCount\} \$\{rippleWord\} received\)/);
+  assert.match(waves, /Making Waves \(\$\{makeWaveCount\} \$\{rippleWord\} received\)/);
   assert.match(waves, /Nothing to make a wave yet|Checking for moments/);
   assert.match(waves, /No Waves caught yet/);
   assert.match(waves, /When someone waved on your Ripple, your moments stay here\./);
@@ -181,29 +181,31 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /Open their moment|They waved pair|Make a wave pair|Mutual pair/);
   assert.doesNotMatch(waves, /\bInbox\b/);
   assert.doesNotMatch(waves, /Your Waves/);
-  // No top "Waves" title; even half/half sections.
-  assert.doesNotMatch(waves, /headingFrost|accessibilityLabel="Waves"/);
+  // Even half/half sections — bottom heading is "Waves" (not a top screen title).
+  assert.doesNotMatch(waves, /headingFrost/);
   assert.match(waves, /styles\.half/);
   // Section heading boxes span the full content width.
   assert.match(waves, /alignSelf:\s*"stretch"/);
   assert.match(waves, /marginHorizontal:\s*ROW_INSET/);
-  // WaveMark only beside Waves caught — Make a wave is text-only.
+  // WaveMark glyph only on Waves; both rows reserve the same mark slot for alignment.
   assert.match(waves, /HEADING_WAVE_MARK_W/);
   assert.match(waves, /showMark/);
   assert.match(waves, /showMark=\{false\}/);
   assert.match(waves, /<WaveMark\s+width=\{HEADING_WAVE_MARK_W\}\s*\/>/);
   // Waves titles: measured one-line fit (web-safe; no adjustsFontSizeToFit reliance).
   assert.match(waves, /fitHeadingSize/);
+  assert.match(waves, /SECTION_HEADING_FIT_SAMPLE/);
+  assert.match(waves, /SECTION_HEADING_TONE/);
   assert.match(waves, /fontFamily:\s*font\.bold/);
   assert.match(waves, /fontWeight:\s*"700"/);
   assert.match(waves, /numberOfLines=\{1\}/);
-  assert.match(waves, /titleMain="Make a wave"/);
+  assert.match(waves, /titleMain="Making Waves"/);
   assert.match(waves, /ellipsizeMode="clip"/);
   assert.doesNotMatch(waves, /tintColor=\{colors\.softAccent\}/);
   assert.doesNotMatch(waves, /RippleMark/);
   // Section help beside both headings (empty + populated).
-  assert.match(waves, /About Make a wave/);
-  assert.match(waves, /About Waves caught/);
+  assert.match(waves, /About Making Waves/);
+  assert.match(waves, /About Waves/);
   assert.match(waves, /MAKE_A_WAVE_HELP_BODY|When someone sends you a ripple/);
   assert.match(waves, /WAVES_CAUGHT_HELP_BODY|waves you’ve already made/);
   assert.match(waves, /setSectionHelp|SectionHelpModal/);
@@ -226,12 +228,12 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   // Calm canvas: tiled wave mark pattern (no photo scene); Frost panels kept for AA.
   assert.match(waves, /mark="wave"/);
   assert.match(waves, /scene="none"/);
-  assert.match(waves, /titleMain="Make a wave"/);
-  assert.match(waves, /titleMain="Waves caught"/);
+  assert.match(waves, /titleMain="Making Waves"/);
+  assert.match(waves, /titleMain="Waves"/);
   assert.match(waves, /mainColor:\s*colors\.textPrimary/);
-  assert.match(waves, /metaColor:\s*colors\.(rippleHeading|waveHeading)/);
+  assert.match(waves, /metaColor:\s*colors\.waveHeading/);
   assert.match(waves, /readableFill/);
-  assert.match(waves, /colors\.background/);
+  assert.match(waves, /colors\.surface/);
   assert.match(waves, /intensity=\{7[28]\}|intensity=\{68\}/);
   // Horizontal strips replace the old height-capped vertical list.
   assert.doesNotMatch(waves, /makeWaveListMax|MAKE_WAVE_LIST_MAX/);

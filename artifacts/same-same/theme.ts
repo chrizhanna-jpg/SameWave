@@ -48,7 +48,7 @@ export const colors = {
   /** Nice green title box fill for Ripple/Waves section headers. */
   niceGreen: "#D5E0C8",
   /**
-   * Section headings (Make a wave / Waves caught) — Deep water (kept).
+   * Section headings (Making Waves / Waves) — Deep water (kept).
    */
   rippleHeading: "#1068E9",
   waveHeading: "#1068E9",
