@@ -47,7 +47,7 @@ import {
 } from "@/core/waveCeremonyMute";
 import {
   KINSHIP_SPLASH_HOLD_MS,
-  kinshipFactsLine,
+  kinshipFactsLines,
   kinshipHapticStyle,
   waveKinship,
 } from "@/core/waveKinship";
@@ -358,11 +358,11 @@ export default function WaveScreen() {
     [wave],
   );
 
-  /** Persistent kinship facts under Discover (dates + countries). */
+  /** Persistent kinship facts under Discover — You then Them, one line each. */
   const kinshipFacts = useMemo(
     () =>
       wave
-        ? kinshipFactsLine({
+        ? kinshipFactsLines({
             mineTakenAt: wave.mine.takenAt,
             theirsTakenAt: wave.theirs.takenAt,
             mineCountryLabel: sheetCountries.mine,

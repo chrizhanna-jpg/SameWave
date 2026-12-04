@@ -92,7 +92,7 @@ test("Wave kinship celebration lives inside splash wordmark with scaled haptic",
   assert.match(wave, /KINSHIP_SPLASH_HOLD_MS/);
   assert.match(wave, /Animated\.delay\(KINSHIP_SPLASH_HOLD_MS\)/);
   assert.match(wave, /WaveKinshipDetails/);
-  assert.match(wave, /kinshipFactsLine/);
+  assert.match(wave, /kinshipFactsLines/);
   const kinshipUi = readFileSync(path.join(root, "components/WaveKinshipCelebration.tsx"), "utf8");
   assert.match(kinshipUi, /kinshipShowsBurst/);
   assert.match(kinshipUi, /logoWaveGreen/);

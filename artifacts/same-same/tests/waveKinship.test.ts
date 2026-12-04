@@ -8,7 +8,9 @@ import {
   formatKinshipDay,
   isoWeekKey,
   KINSHIP_SPLASH_HOLD_MS,
+  kinshipFactEntry,
   kinshipFactsLine,
+  kinshipFactsLines,
   kinshipHapticStyle,
   kinshipShowsBurst,
   localCalendarDay,
@@ -37,8 +39,22 @@ test("kinship splash hold is long enough to read (~3–4s)", () => {
   assert.ok(KINSHIP_SPLASH_HOLD_MS <= 4000);
 });
 
-test("kinship facts format local days and country labels", () => {
+test("kinship facts format local days and country labels — You then Them, one line each", () => {
   assert.equal(formatKinshipDay("2026-11-20T14:30:00.000Z"), "20 Nov 2026");
+  assert.equal(
+    kinshipFactEntry("2026-12-03T10:00:00+00:00", "United Kingdom"),
+    "3 Dec 2026 · United Kingdom",
+  );
+  assert.deepEqual(
+    kinshipFactsLines({
+      mineTakenAt: "2026-12-03T10:00:00+00:00",
+      theirsTakenAt: "2026-12-02T18:00:00+00:00",
+      mineCountryLabel: "United Kingdom",
+      theirsCountryLabel: "United Kingdom",
+    }),
+    ["3 Dec 2026 · United Kingdom", "2 Dec 2026 · United Kingdom"],
+  );
+  // Newline-joined string keeps You-then-Them order (no mid-entry join).
   assert.equal(
     kinshipFactsLine({
       mineTakenAt: "2026-11-20T14:30:00+01:00",
@@ -46,7 +62,16 @@ test("kinship facts format local days and country labels", () => {
       mineCountryLabel: "France",
       theirsCountryLabel: "Germany",
     }),
-    "20 Nov 2026 · France  ·  20 Nov 2026 · Germany",
+    "20 Nov 2026 · France\n20 Nov 2026 · Germany",
+  );
+  assert.doesNotMatch(
+    kinshipFactsLine({
+      mineTakenAt: "2026-12-03T10:00:00+00:00",
+      theirsTakenAt: "2026-12-02T18:00:00+00:00",
+      mineCountryLabel: "United Kingdom",
+      theirsCountryLabel: "United Kingdom",
+    }) ?? "",
+    /United Kingdom\s+·\s+2 Dec/,
   );
 });
 
