@@ -9,7 +9,8 @@ const mapTab = readFileSync(path.join(here, "../app/(tabs)/map.tsx"), "utf8");
 const worldMap = readFileSync(path.join(here, "../components/WorldMap.tsx"), "utf8");
 const geometry = readFileSync(path.join(here, "../core/mapGeometry.ts"), "utf8");
 
-test("Map tab has My waves / All waves segmented scope and live Wave count", () => {
+test("Planet tab has My waves / All waves segmented scope and live Wave count", () => {
+  assert.match(mapTab, /Planet filter:/);
   assert.match(mapTab, /type WaveScope = "mine" \| "all"/);
   assert.match(mapTab, /label="My waves"/);
   assert.match(mapTab, /label="All waves"/);

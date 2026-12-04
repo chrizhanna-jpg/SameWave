@@ -124,7 +124,7 @@ function countriesReachedFromWaves(waves: Wave[]): number {
 }
 
 /**
- * Map tab: keepsake map of past Waves (moved from the Waves tab).
+ * Planet tab (route `map`): keepsake map of past Waves.
  * Preview sample Waves land here only after a local match-back (or live sync)
  * — fixtures are not auto-seeded onto an empty map.
  */
@@ -251,7 +251,7 @@ export default function MapScreen() {
           <Txt
             variant="quiet"
             tone="secondary"
-            accessibilityLabel={`Map filter: ${scope === "all" ? "All waves" : "My waves"}`}
+            accessibilityLabel={`Planet filter: ${scope === "all" ? "All waves" : "My waves"}`}
             style={styles.scopeMeta}
           >
             {scope === "all" ? "All waves" : "My waves"}
