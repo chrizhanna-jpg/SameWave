@@ -32,12 +32,16 @@ export function WaveReceived({ wave, onContinue }: Props) {
           uri: wave.mine.uri,
           ownPhotoId: wave.mine.photoId,
           recyclingKey: `received-mine:${wave.id}:${wave.mine.photoId}:${wave.mine.uri ?? ""}`,
+          blurIn: true,
+          blurPreview: true,
           accessibilityLabel: "Your photo",
         }}
         bottom={{
           uri: wave.theirs.uri,
           ownPhotoId: wave.theirs.photoId,
           recyclingKey: `received-theirs:${wave.id}:${wave.theirs.photoId}:${wave.theirs.uri ?? ""}`,
+          blurIn: true,
+          blurPreview: true,
           accessibilityLabel: "Their photo",
         }}
       />

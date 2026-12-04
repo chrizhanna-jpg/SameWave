@@ -870,6 +870,7 @@ export default function WaveScreen() {
               ownPhotoId: wave.mine.photoId,
               recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}`,
               blurIn: true,
+              blurPreview: true,
               quiet: true,
               accessibilityLabel: "Your photo",
             }}
@@ -878,6 +879,7 @@ export default function WaveScreen() {
               ownPhotoId: wave.theirs.photoId,
               recyclingKey: `wave-theirs:${wave.id}:${wave.theirs.photoId}`,
               blurIn: true,
+              blurPreview: true,
               quiet: true,
               accessibilityLabel: "Their photo",
             }}

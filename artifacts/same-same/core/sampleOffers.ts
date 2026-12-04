@@ -36,18 +36,20 @@ type PreviewOfferSpec = {
   theirTopic: string;
   theirCountryCode: string;
   createdAt: string;
+  /** Making Waves tile shows one photo. Full screen is still the pair. */
+  singlePhoto?: boolean;
 };
 
 /**
  * Seven pairs = all 14 fixtures once. Kinship tiers (time-primary) via
  * Match / Ripples received → Offer a Wave:
  *  1) Same day, same planet! (FR/DE) — top mission beat
- *  2) Same day, same planet! + same-country nicety (GB)
+ *  2) Same day, same planet! + same-country nicety (GB) — single-photo tile
  *  3) Same week, same country (US)
  *  4) Same month, same continent (IT / ES)
- *  5) Same year, same planet (JP / GB) — Sep vs Jun, not same quarter
+ *  5) Same year, same planet (AU / GB) — Sep vs Jun, not same quarter
  *  6) Same week, same continent (NL / IE)
- *  7) Same week, same planet (NL / JP)
+ *  7) Same week, same planet (NL / IN)
  */
 export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   {
@@ -73,6 +75,7 @@ export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
     theirTopic: "coffee",
     theirCountryCode: "GB",
     createdAt: "2026-11-19T11:05:00.000Z",
+    singlePhoto: true,
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}3`,
@@ -131,7 +134,7 @@ export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
     theirPhotoId: "test_sample_12",
     theirEmotion: "wonder",
     theirTopic: "city",
-    theirCountryCode: "JP",
+    theirCountryCode: "IN",
     createdAt: "2026-11-14T13:45:00.000Z",
   },
 ];
@@ -287,6 +290,20 @@ export function stripUiShotOfferPad(id: string): string {
 
 export function isPreviewOfferId(id: string): boolean {
   return stripUiShotOfferPad(id).startsWith(PREVIEW_OFFER_ID_PREFIX);
+}
+
+/** Spec says this Making Waves row is one photo. Ignores the build gate. */
+export function previewOfferIsSinglePhoto(offerId: string): boolean {
+  return specFor(offerId)?.singlePhoto === true;
+}
+
+/**
+ * Single-photo tile only in a TEST_PHOTOS build. Production / AAB always
+ * paints the pair, and the offer never leaves the device.
+ */
+export function isPreviewSinglePhotoOffer(offerId: string): boolean {
+  if (!testPhotosBuildEnabled()) return false;
+  return previewOfferIsSinglePhoto(offerId);
 }
 
 export function previewWaveIdForOffer(offerId: string): string | null {
