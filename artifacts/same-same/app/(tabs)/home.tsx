@@ -246,7 +246,7 @@ export default function HomeScreen() {
           <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand}>
             <BrandMark size={HOME_BRAND_MARK_SIZE} />
             <Txt tone="secondary" center style={styles.tagline}>
-              Someone, somewhere is having a similar moment.
+              Someone, somewhere is{"\n"}having a similar moment.
             </Txt>
             <Txt tone="secondary" center style={styles.brandLine}>
               Send a Ripple, Catch a Wave
