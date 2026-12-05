@@ -102,6 +102,49 @@ test("Chris steps: two Make-a-wave ceremonies then open all then one more → 1"
   assert.equal(count(live, seen, baseline), 1);
 });
 
+test("Making Waves Ripple tap → ceremony → Waves tab: no from=waves on ceremony Wave", () => {
+  const wavesSrc = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
+  const matchSrc = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  const app = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
+
+  assert.match(wavesSrc, /openOffer/);
+  assert.match(
+    wavesSrc,
+    /pathname:\s*"\/match"[\s\S]*?from:\s*"waves"[\s\S]*?stage:\s*"wave"/,
+  );
+  assert.match(matchSrc, /inboxDecision/);
+  assert.match(
+    matchSrc,
+    /router\.replace\(\{\s*pathname:\s*"\/wave\/\[id\]"[\s\S]*?from:\s*""/,
+  );
+  assert.doesNotMatch(matchSrc, /wave\/\[id\][\s\S]*from:\s*"waves"/);
+  assert.match(waveScreen, /waveOpenClearsNewBadge\(fromTab\)/);
+  assert.match(waveScreen, /if \(waveOpenClearsNewBadge\(fromTab\)\) \{[\s\S]*?markWaveSeen/);
+  assert.doesNotMatch(app, /markWaveRevealed[\s\S]*seenWaveIds:\s*existingForSeen/);
+});
+
+test("Chris ceremony only: one Making Waves accept then close → 1 new, badge +1", () => {
+  resetDemoInboxForTests();
+  if (!demoOn) return;
+
+  let seen: string[] = [];
+  let revealed: string[] = [];
+  let live: Wave[] = [];
+  const baseline = "2026-11-01T00:00:00.000Z";
+
+  const seeded = dedupeWavesByPhotoPair(mergeDemoInboxWaves(live));
+  seen = markUnopenedWavesSeen(seeded, seen, null);
+  assert.equal(count(live, seen, baseline), 0);
+
+  const { waves, formed } = makeFromRipple(live, "demo-inbox-offer-1");
+  live = waves;
+  revealed = simulateMatchCeremony(revealed, formed.id);
+  assert.equal(count(live, seen, baseline), 1);
+  assert.equal(revealed.includes(formed.id), true);
+  assert.equal(seen.includes(formed.id), false);
+});
+
 test("markWaveRevealed no longer writes seenWaveIds (wave screen + AppState)", () => {
   const app = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
   const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");

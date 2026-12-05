@@ -15,6 +15,7 @@ import {
 import {
   countDemoPendingOffers,
   countDemoUnopenedWaves,
+  DEMO_WAVE_PREFIX,
   demoInboxBuildEnabled,
   demoInboxDefaultSeenWaveIds,
   demoWaveAfterAccept,
@@ -156,6 +157,36 @@ test("demo inbox injects two sent Ripples for Account preview", () => {
     return;
   }
   assert.equal(mergeDemoSentRipples([]).length, 2);
+});
+
+test("mergeDemoInboxWaves keeps just-accepted demo Wave left of demo caught fixtures", () => {
+  resetDemoInboxForTests();
+  if (!demoOn) return;
+  resolveDemoOffer("demo-inbox-offer-1", "accepted");
+  const formed = demoWaveAfterAccept("demo-inbox-offer-1");
+  assert.ok(formed);
+  const merged = mergeDemoInboxWaves([formed!]);
+  assert.equal(merged[0]?.id, formed!.id);
+  assert.ok(
+    merged.some((w) => w.id === `${DEMO_WAVE_PREFIX}caught_new_1`),
+    "demo caught fixtures still present behind the fresh accept",
+  );
+});
+
+test("live Wave wins strip tiebreak over demo fixture at same catch ms", () => {
+  resetDemoInboxForTests();
+  if (!demoOn) return;
+  const stamp = "2026-12-05T22:00:00.000Z";
+  resolveDemoOffer("demo-inbox-offer-1", "accepted");
+  const demo = demoWaveAfterAccept("demo-inbox-offer-1");
+  assert.ok(demo);
+  const live: import("../core/types").Wave = {
+    ...demo!,
+    id: "echo-live-1",
+    formedAt: stamp,
+  };
+  const merged = mergeDemoInboxWaves([live, { ...demo!, formedAt: stamp }]);
+  assert.equal(merged[0]?.id, "echo-live-1");
 });
 
 test("demo caught Waves set startedByMe for Account Your Waves sections", () => {

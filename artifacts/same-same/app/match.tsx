@@ -778,7 +778,10 @@ export default function MatchScreen() {
         formedWaveId: formed?.id ?? null,
       });
       setBusy(false);
-      router.replace({ pathname: "/wave/[id]", params: { id: waveId } });
+      router.replace({
+        pathname: "/wave/[id]",
+        params: { id: waveId, from: "" },
+      });
       return;
     }
 
@@ -854,7 +857,10 @@ export default function MatchScreen() {
       }
       setBusy(false);
       if (formed) {
-        router.replace({ pathname: "/wave/[id]", params: { id: formed.id } });
+        router.replace({
+          pathname: "/wave/[id]",
+          params: { id: formed.id, from: "" },
+        });
       } else {
         router.replace("/ripple");
       }

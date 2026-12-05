@@ -159,6 +159,8 @@ const DEMO_CAUGHT_SPECS: readonly DemoWaveSpec[] = [
 ];
 
 const verdicts = new Map<string, "accepted" | "dismissed">();
+/** Stable catch time per accepted demo Ripple — never refresh on each merge. */
+const acceptedAt = new Map<string, string>();
 const removedUploadIds = new Set<string>();
 let demoRippleRemovedNoticePending = false;
 const demoRippleRemovedNoticeListeners = new Set<() => void>();
@@ -322,11 +324,18 @@ export function resolveDemoOffer(
 ): void {
   if (!demoInboxBuildEnabled()) return;
   if (!isDemoOfferId(offerId)) return;
-  verdicts.set(stripUiShotOfferPad(offerId), verdict);
+  const bare = stripUiShotOfferPad(offerId);
+  verdicts.set(bare, verdict);
+  if (verdict === "accepted") {
+    acceptedAt.set(bare, new Date().toISOString());
+  } else {
+    acceptedAt.delete(bare);
+  }
 }
 
 export function resetDemoInboxForTests(): void {
   verdicts.clear();
+  acceptedAt.clear();
   removedUploadIds.clear();
 }
 
@@ -342,7 +351,7 @@ export function demoWaveAfterAccept(offerId: string): Wave | null {
   if (!spec) return null;
   return {
     id: spec.waveId,
-    formedAt: new Date().toISOString(),
+    formedAt: acceptedAt.get(bare) ?? spec.createdAt,
     startedByMe: false,
     mine: {
       photoId: spec.minePhotoId,
@@ -386,9 +395,17 @@ export function mergeDemoInboxWaves(waves: readonly Wave[]): Wave[] {
   if (!demoInboxBuildEnabled()) return [...waves];
   const existingIds = new Set(waves.map((w) => w.id));
   const existingPairs = new Set(waves.map((w) => wavePhotoPairKey(w)));
-  const extra = DEMO_CAUGHT_SPECS.map(waveFromCaught).filter(
-    (w) => !existingIds.has(w.id) && !existingPairs.has(wavePhotoPairKey(w)),
+  // Preview-only caught fixtures use fixed morning timestamps. Once a mutual
+  // Wave uses non-demo photos, injecting fixtures reorders the strip (server
+  // mutualAt can be older than the fixture formedAt labels).
+  const hasRealAccountWaves = waves.some(
+    (w) => !isDemoPhotoId(w.mine.photoId) && !isDemoPhotoId(w.theirs.photoId),
   );
+  const extra = hasRealAccountWaves
+    ? []
+    : DEMO_CAUGHT_SPECS.map(waveFromCaught).filter(
+        (w) => !existingIds.has(w.id) && !existingPairs.has(wavePhotoPairKey(w)),
+      );
   for (const w of extra) {
     existingIds.add(w.id);
     existingPairs.add(wavePhotoPairKey(w));
@@ -399,8 +416,8 @@ export function mergeDemoInboxWaves(waves: readonly Wave[]): Wave[] {
       !existingIds.has(w.id) &&
       !existingPairs.has(wavePhotoPairKey(w)),
   );
-  return dedupeWavesByPhotoPair(
-    sortWaves([...accepted, ...extra, ...waves]),
+  return sortWaves(
+    dedupeWavesByPhotoPair(sortWaves([...waves, ...accepted, ...extra])),
   );
 }
 

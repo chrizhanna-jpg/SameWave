@@ -29,7 +29,10 @@ export function compareNewestFirst(
   if (ta == null) return 1;
   if (tb == null) return -1;
   if (tb !== ta) return tb - ta;
-  // Deterministic when caught in the same millisecond.
+  // Same catch ms: live/server rows beat client demo fixtures (Expo preview inbox).
+  const aDemo = a.id.startsWith("demo_wave_");
+  const bDemo = b.id.startsWith("demo_wave_");
+  if (aDemo !== bDemo) return aDemo ? 1 : -1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 

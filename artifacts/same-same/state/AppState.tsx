@@ -1074,7 +1074,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const merged = demoInboxBuildEnabled()
       ? mergeDemoInboxWaves(visibleWaves)
       : visibleWaves;
-    return dedupeWavesByPhotoPair(merged);
+    return sortWaves(dedupeWavesByPhotoPair(merged));
   }, [visibleWaves]);
 
   const newWaves = useMemo(
