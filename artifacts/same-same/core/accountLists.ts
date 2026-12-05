@@ -89,7 +89,7 @@ export function buildAccountSentRipples(
   );
 }
 
-export const ACCOUNT_WAVES_YOU_CREATED_TITLE = "Waves you sent back on the Ripple";
+export const ACCOUNT_WAVES_YOU_CREATED_TITLE = "Waves you made";
 export const ACCOUNT_WAVES_OTHERS_SENT_TITLE = "Waves other people sent you";
 
 export const ACCOUNT_WAVES_CREATED_MENU_SUBTITLE =
