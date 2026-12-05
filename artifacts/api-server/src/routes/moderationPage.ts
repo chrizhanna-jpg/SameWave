@@ -359,6 +359,7 @@ const PAGE = `<!doctype html>
     let postFilter = "new";
     let latestPosts = [];
     let latestByUser = [];
+    let lastUploadSummary = null;
     let photoEchoTags = {};
     let newPostsShown = 50;
     const userUploadsShown = {};
@@ -964,15 +965,46 @@ const PAGE = `<!doctype html>
     function isFresh(iso, windowMs) {
       return ageMs(iso) <= windowMs;
     }
+    function formatUsersPosted(users, posts) {
+      const u = Math.max(0, Math.floor(Number(users) || 0));
+      const p = Math.max(0, Math.floor(Number(posts) || 0));
+      const userWord = u === 1 ? "user" : "users";
+      const postWord = p === 1 ? "photo" : "photos";
+      return u + " " + userWord + " posted " + p + " " + postWord;
+    }
+    function distinctUploadersInPosts(postRows) {
+      const seen = new Set();
+      for (const row of postRows || []) {
+        const key = row.userId || row.userLabel;
+        if (key) seen.add(key);
+      }
+      return seen.size;
+    }
     function renderNewPosts() {
       const windowMs = postFilter === "new" ? 30 * 60 * 1000
         : postFilter === "hour" ? 60 * 60 * 1000
         : Infinity;
       const rows = (latestPosts || []).filter((p) => isFresh(p.createdAt, windowMs));
-      const freshCount = (latestPosts || []).filter((p) => isFresh(p.createdAt, 30 * 60 * 1000)).length;
-      newPostsMeta.textContent = freshCount
-        ? (freshCount + " post" + (freshCount === 1 ? "" : "s") + " in the last 30 minutes · showing " + (postFilter === "new" ? "New (30m)" : postFilter === "hour" ? "Last hour" : "All recent"))
-        : "No posts in the last 30 minutes — widen the filter or wait for the next poll.";
+      const summary = lastUploadSummary || {};
+      const allTime = summary.allTime || {};
+      const allTimeLine = "All time: " + formatUsersPosted(allTime.distinctUploaders, allTime.posts);
+      let windowUsers;
+      let windowPosts;
+      if (postFilter === "new") {
+        const w = summary.last30Minutes || {};
+        windowUsers = w.distinctUploaders;
+        windowPosts = w.posts;
+      } else if (postFilter === "hour") {
+        const w = summary.lastHour || {};
+        windowUsers = w.distinctUploaders;
+        windowPosts = w.posts;
+      } else {
+        windowPosts = rows.length;
+        windowUsers = distinctUploadersInPosts(rows);
+      }
+      const filterLabel = postFilter === "new" ? "last 30 minutes" : postFilter === "hour" ? "last hour" : "recent feed";
+      const windowLine = formatUsersPosted(windowUsers, windowPosts) + " (" + filterLabel + ")";
+      newPostsMeta.textContent = windowLine + " · " + allTimeLine;
       if (!rows.length) {
         newPostsEl.innerHTML = '<div class="item"><strong>No posts in this window</strong><div class="hint">Try Last hour or All recent.</div></div>';
         return;
@@ -1103,6 +1135,7 @@ const PAGE = `<!doctype html>
         api("/api/admin/reported-photos"),
       ]);
       latestPosts = activity.posts || [];
+      lastUploadSummary = activity.uploadSummary || null;
       renderUsers(activity.users || []);
       renderSuggestions(suggestions.suggestions || []);
       renderAudit(audit.entries || []);
