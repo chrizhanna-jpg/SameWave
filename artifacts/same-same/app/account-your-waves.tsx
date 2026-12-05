@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useMemo } from "react";
 import { Pressable, View } from "react-native";
 
@@ -9,14 +9,13 @@ import { Photo } from "@/components/Photo";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import {
+  ACCOUNT_WAVES_CREATED_EMPTY,
   ACCOUNT_WAVES_OTHERS_SENT_TITLE,
+  ACCOUNT_WAVES_RECEIVED_EMPTY,
   ACCOUNT_WAVES_YOU_CREATED_TITLE,
+  parseAccountWavesFilter,
   splitAccountWavesByStarter,
 } from "@/core/accountLists";
-import {
-  dedupeWavesByPhotoPair,
-  sortWaves,
-} from "@/core/waves";
 import {
   demoBundledThumbForPhotoId,
   demoInboxBuildEnabled,
@@ -27,6 +26,7 @@ import {
 } from "@/core/demoInbox";
 import type { Wave } from "@/core/types";
 import { sceneFor } from "@/data/scenes";
+import { dedupeWavesByPhotoPair, sortWaves } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 
 function waveThumb(wave: Wave, side: "mine" | "theirs") {
@@ -77,8 +77,14 @@ function WaveRows({
   );
 }
 
+const SECTION_HINT_CREATED =
+  "Their Ripple came first — you waved back to make the match.";
+const SECTION_HINT_RECEIVED = "You offered the Ripple first — they waved back.";
+
 export default function AccountYourWavesScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ filter?: string }>();
+  const filter = parseAccountWavesFilter(params.filter);
   const { waves } = useAppState();
 
   const { wavesYouCreated, wavesOthersSentYou } = useMemo(() => {
@@ -88,45 +94,35 @@ export default function AccountYourWavesScreen() {
     return splitAccountWavesByStarter(merged);
   }, [waves]);
 
+  const list = filter === "received" ? wavesOthersSentYou : wavesYouCreated;
+  const title =
+    filter === "received"
+      ? ACCOUNT_WAVES_OTHERS_SENT_TITLE
+      : ACCOUNT_WAVES_YOU_CREATED_TITLE;
+  const hint = filter === "received" ? SECTION_HINT_RECEIVED : SECTION_HINT_CREATED;
+  const emptyCopy =
+    filter === "received" ? ACCOUNT_WAVES_RECEIVED_EMPTY : ACCOUNT_WAVES_CREATED_EMPTY;
+
   const openWave = (wave: Wave) => {
     router.push({ pathname: "/wave/[id]", params: { id: wave.id, from: "account" } });
   };
-
-  const empty = wavesYouCreated.length === 0 && wavesOthersSentYou.length === 0;
 
   return (
     <Screen scroll scene={sceneFor.account}>
       <Header />
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
-        <Txt variant="title">Your Waves</Txt>
+        <Txt variant="title">{title}</Txt>
         <Txt tone="secondary" style={styles.hint}>
-          Mutual pairs — whether you waved first or answered theirs.
+          {hint}
         </Txt>
-        {empty ? (
+        {list.length === 0 ? (
           <Txt tone="secondary" style={styles.empty}>
-            When a Ripple becomes mutual, the Wave lives here.
+            {emptyCopy}
           </Txt>
         ) : (
-          <>
-            {wavesYouCreated.length > 0 ? (
-              <View style={{ marginTop: 12 }}>
-                <Txt variant="heading">{ACCOUNT_WAVES_YOU_CREATED_TITLE}</Txt>
-                <Txt tone="quiet" variant="quiet" style={styles.hint}>
-                  Their Ripple came first — you waved back to make the match.
-                </Txt>
-                <WaveRows waves={wavesYouCreated} onOpen={openWave} />
-              </View>
-            ) : null}
-            {wavesOthersSentYou.length > 0 ? (
-              <View style={{ marginTop: wavesYouCreated.length > 0 ? 20 : 12 }}>
-                <Txt variant="heading">{ACCOUNT_WAVES_OTHERS_SENT_TITLE}</Txt>
-                <Txt tone="quiet" variant="quiet" style={styles.hint}>
-                  You offered the Ripple first — they waved back.
-                </Txt>
-                <WaveRows waves={wavesOthersSentYou} onOpen={openWave} />
-              </View>
-            ) : null}
-          </>
+          <View style={{ marginTop: 12 }}>
+            <WaveRows waves={list} onOpen={openWave} />
+          </View>
         )}
       </Frost>
     </Screen>

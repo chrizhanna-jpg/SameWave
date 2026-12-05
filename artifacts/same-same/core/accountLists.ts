@@ -92,6 +92,25 @@ export function buildAccountSentRipples(
 export const ACCOUNT_WAVES_YOU_CREATED_TITLE = "Waves you created";
 export const ACCOUNT_WAVES_OTHERS_SENT_TITLE = "Waves other people sent you";
 
+export const ACCOUNT_WAVES_CREATED_MENU_SUBTITLE =
+  "You waved back on their Ripple";
+export const ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE =
+  "They waved back on your Ripple";
+
+export const ACCOUNT_WAVES_CREATED_EMPTY =
+  "When you make a Wave from someone's Ripple, it appears here.";
+export const ACCOUNT_WAVES_RECEIVED_EMPTY =
+  "When someone waves on your Ripple and you match, it appears here.";
+
+export type AccountWavesFilter = "created" | "received";
+
+export function parseAccountWavesFilter(
+  raw: string | string[] | undefined,
+): AccountWavesFilter {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return value === "received" ? "received" : "created";
+}
+
 /** Split mutual Waves for Account by who sent the first same-vote. */
 export function splitAccountWavesByStarter(waves: readonly Wave[]): {
   wavesYouCreated: Wave[];

@@ -26,6 +26,12 @@ import {
   writeNotificationsEnabled,
 } from "@/device/notificationPrefs";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
+import {
+  ACCOUNT_WAVES_CREATED_MENU_SUBTITLE,
+  ACCOUNT_WAVES_OTHERS_SENT_TITLE,
+  ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE,
+  ACCOUNT_WAVES_YOU_CREATED_TITLE,
+} from "@/core/accountLists";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
@@ -179,14 +185,38 @@ export default function AccountScreen() {
         </Pressable>
 
         <Pressable
-          onPress={() => router.push("/account-your-waves")}
+          onPress={() =>
+            router.push({
+              pathname: "/account-your-waves",
+              params: { filter: "created" },
+            })
+          }
           accessibilityRole="button"
           style={listStyles.menuRow}
         >
           <View style={listStyles.menuFill}>
-            <Txt>Your Waves</Txt>
+            <Txt>{ACCOUNT_WAVES_YOU_CREATED_TITLE}</Txt>
             <Txt variant="quiet" tone="secondary">
-              You both agreed your moments matched
+              {ACCOUNT_WAVES_CREATED_MENU_SUBTITLE}
+            </Txt>
+          </View>
+          <Txt tone="secondary">Open</Txt>
+        </Pressable>
+
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: "/account-your-waves",
+              params: { filter: "received" },
+            })
+          }
+          accessibilityRole="button"
+          style={listStyles.menuRow}
+        >
+          <View style={listStyles.menuFill}>
+            <Txt>{ACCOUNT_WAVES_OTHERS_SENT_TITLE}</Txt>
+            <Txt variant="quiet" tone="secondary">
+              {ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE}
             </Txt>
           </View>
           <Txt tone="secondary">Open</Txt>

@@ -5,8 +5,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  ACCOUNT_WAVES_CREATED_MENU_SUBTITLE,
   ACCOUNT_WAVES_OTHERS_SENT_TITLE,
+  ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE,
   ACCOUNT_WAVES_YOU_CREATED_TITLE,
+  parseAccountWavesFilter,
   buildAccountRippleOffers,
   buildAccountSentRipples,
   buildUploadMomentRows,
@@ -102,11 +105,15 @@ test("splitAccountWavesByStarter sorts into created vs others-sent sections", ()
   assert.deepEqual(wavesYouCreated.map((w) => w.id), ["c", "b"]);
 });
 
-test("account Your Waves screen uses section titles", () => {
+test("account Your Waves screen filters by starter route param", () => {
   const wavesSrc = readFileSync(path.join(root, "app/account-your-waves.tsx"), "utf8");
-  assert.match(wavesSrc, /ACCOUNT_WAVES_YOU_CREATED_TITLE/);
-  assert.match(wavesSrc, /ACCOUNT_WAVES_OTHERS_SENT_TITLE/);
+  assert.match(wavesSrc, /parseAccountWavesFilter/);
   assert.match(wavesSrc, /splitAccountWavesByStarter/);
+  assert.match(wavesSrc, /ACCOUNT_WAVES_CREATED_EMPTY/);
+  assert.match(wavesSrc, /ACCOUNT_WAVES_RECEIVED_EMPTY/);
+  assert.equal(parseAccountWavesFilter("created"), "created");
+  assert.equal(parseAccountWavesFilter("received"), "received");
+  assert.equal(parseAccountWavesFilter(undefined), "created");
   assert.equal(ACCOUNT_WAVES_YOU_CREATED_TITLE, "Waves you created");
   assert.equal(ACCOUNT_WAVES_OTHERS_SENT_TITLE, "Waves other people sent you");
 });
@@ -160,8 +167,17 @@ test("Account menu routes to sub-screens", () => {
   assert.match(account, /account-past-moments/);
   assert.match(account, /account-your-ripples/);
   assert.match(account, /account-your-waves/);
+  assert.match(account, /filter: "created"/);
+  assert.match(account, /filter: "received"/);
   assert.match(account, /Ripples you sent/);
+  assert.match(account, /ACCOUNT_WAVES_YOU_CREATED_TITLE/);
+  assert.match(account, /ACCOUNT_WAVES_OTHERS_SENT_TITLE/);
+  assert.match(account, /ACCOUNT_WAVES_CREATED_MENU_SUBTITLE/);
+  assert.match(account, /ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE/);
+  assert.doesNotMatch(account, /Your Waves/);
   assert.doesNotMatch(account, /pairList/);
+  assert.equal(ACCOUNT_WAVES_CREATED_MENU_SUBTITLE.length > 0, true);
+  assert.equal(ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE.length > 0, true);
   assert.match(sent, /buildAccountSentRipples/);
   assert.match(sent, /listSentRipples|sentRipples/);
   assert.match(sent, /Waiting for the other person/);
