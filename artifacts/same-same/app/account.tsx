@@ -186,7 +186,7 @@ export default function AccountScreen() {
           <View style={listStyles.menuFill}>
             <Txt>Your Waves</Txt>
             <Txt variant="quiet" tone="secondary">
-              Waves you’ve already made
+              You both agreed your moments matched
             </Txt>
           </View>
           <Txt tone="secondary">Open</Txt>
