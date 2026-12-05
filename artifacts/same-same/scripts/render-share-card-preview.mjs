@@ -20,11 +20,14 @@ const TEXT_BLOCK_W = TEXT_W - TEXT_BLOCK_LEFT - RIGHT_INSET;
 const BASE = 112;
 const SCALE = 3.6;
 const LOGO_PX = Math.round(BASE * SCALE);
-const HEADER_PAD_TOP = GRID * 3;
+const HEADER_PAD_TOP = GRID * 2;
+const LOGO_TO_TAGLINE_GAP = GRID;
+const LOGO_SCALE_SPACER = Math.max(0, Math.round(BASE * (SCALE - 1)) - (GRID + 3));
 const TAGLINE_FONT = 17;
 const TAGLINE_LH = GRID * 3;
-const TAGLINE_TOP = HEADER_PAD_TOP + LOGO_PX + GRID * 2;
-const CAP_A_TOP = TAGLINE_TOP + TAGLINE_LH * 2 + GRID * 4;
+const TAGLINE_TOP =
+  HEADER_PAD_TOP + BASE + LOGO_SCALE_SPACER + LOGO_TO_TAGLINE_GAP;
+const CAP_A_TOP = TAGLINE_TOP + TAGLINE_LH * 2 + GRID * 3;
 
 const CLOSENESS_LONGEST = "Same quarter. Same continent.";
 const HERO_MAX = 30;
@@ -50,7 +53,7 @@ const html = `<!DOCTYPE html>
 body { background: #888; }
 .card { width: 1080px; height: 1350px; display: flex; font-family: Inter, system-ui, sans-serif; }
 .left { width: ${TEXT_W}px; background: #E7F3FB; position: relative; padding: 40px ${RIGHT_INSET}px 40px 0; overflow: hidden; }
-.logo-wrap { position: absolute; left: 0; width: ${TEXT_W}px; top: ${HEADER_PAD_TOP}px; display: flex; justify-content: center; }
+.logo-wrap { position: absolute; left: 0; width: ${TEXT_W}px; top: ${HEADER_PAD_TOP}px; display: flex; justify-content: center; height: ${BASE + LOGO_SCALE_SPACER}px; align-items: flex-start; overflow: visible; }
 .logo-wrap img { width: ${LOGO_PX}px; height: ${LOGO_PX}px; object-fit: contain; }
 .home-tagline { position: absolute; left: 0; width: ${TEXT_W}px; top: ${TAGLINE_TOP}px; padding: 0 ${RIGHT_INSET}px 0 ${TEXT_BLOCK_LEFT}px; text-align: center; font-size: ${TAGLINE_FONT}px; line-height: ${TAGLINE_LH}px; font-weight: 400; color: #2A3340; }
 .cap, .hero, .strap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; }
