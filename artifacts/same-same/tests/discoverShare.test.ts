@@ -97,15 +97,20 @@ test("isShareCancelError recognises cancel/dismiss", () => {
   assert.equal(isShareCancelError(null), false);
 });
 
-test("Wave Discover hosts share control and off-screen Sky share card", () => {
+test("Wave Share lives only in tap-to-reveal chrome (not Discover sheet)", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(wave, /Share discovery/);
+  assert.match(wave, /accessibilityLabel="Share"/);
   assert.match(wave, /onShareDiscover/);
   assert.match(wave, /DiscoverShareCard/);
   assert.match(wave, /shareDiscoverCard/);
-  assert.match(wave, /buildDiscoverShareCopy/);
-  assert.match(wave, /accessibilityLabel="Share discovery"/);
+  assert.match(wave, /buildWaveShareCopy/);
+  assert.match(wave, /isShareableWaveId/);
   assert.match(wave, /name="share"/);
+  // Share icon sits inside the chrome block that showChrome / hideChrome toggle.
+  assert.match(wave, /\{chrome \? \([\s\S]*accessibilityLabel="Share"[\s\S]*\) : null\}/);
+  // No always-visible Share soft button on the Discover details sheet.
+  assert.doesNotMatch(wave, /label=\{shareBusy \? "Sharing…" : "Share"\}/);
+  assert.doesNotMatch(wave, /Share discovery/);
 });
 
 test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => {
