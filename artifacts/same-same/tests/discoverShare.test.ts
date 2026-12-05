@@ -18,7 +18,9 @@ import {
   isShareCancelError,
   SHARE_CARD_CLOSENESS_LONGEST,
   shareCardClosenessFontSize,
+  SHARE_CARD_STRAPLINE_FONT_SIZE,
   shareCardHomeTaglineFontSize,
+  shareCardHomeTaglineMeasuredWidth,
 } from "../core/discoverShare";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -188,13 +190,14 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /no rules, ticks, or connectors on the left at the seam/i);
 });
 
-test("shareCardHomeTaglineFontSize spans ~95% of scaled logo width", () => {
+test("shareCardHomeTaglineFontSize prefers strapline 30px when wide line fits logo band", () => {
   const logoW = Math.round(112 * 3.6);
   const size = shareCardHomeTaglineFontSize(logoW);
-  assert.ok(size >= 28 && size <= 34);
-  assert.ok(
-    DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE.length * size * 0.52 >= logoW * 0.88,
-  );
+  assert.equal(SHARE_CARD_STRAPLINE_FONT_SIZE, 30);
+  assert.equal(size, 30);
+  const measured = shareCardHomeTaglineMeasuredWidth(size);
+  const ratio = measured / logoW;
+  assert.ok(ratio >= 0.85 && ratio <= 1);
 });
 
 test("shareCardClosenessFontSize fits the longest kinship line in the text block", () => {

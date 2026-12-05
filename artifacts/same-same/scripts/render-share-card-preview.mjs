@@ -24,10 +24,17 @@ const HEADER_TOP_GAP = GRID * 2;
 const LOGO_VISUAL_H = Math.round(BASE * SCALE);
 const LOGO_TO_TAGLINE_GAP = GRID;
 const TAGLINE_WIDE = "having a similar moment.";
-const TAGLINE_FONT = Math.max(
-  17,
-  Math.min(34, Math.floor((LOGO_VISUAL_H * 0.95) / (TAGLINE_WIDE.length * 0.52))),
-);
+const STRAPLINE_FONT = 30;
+const charFactor = 0.52;
+const widthAt = (px) => TAGLINE_WIDE.length * px * charFactor;
+const ratioAt = (px) => widthAt(px) / LOGO_VISUAL_H;
+const TAGLINE_FONT =
+  ratioAt(STRAPLINE_FONT) >= 0.85 && ratioAt(STRAPLINE_FONT) <= 1
+    ? STRAPLINE_FONT
+    : Math.min(
+        34,
+        Math.max(17, Math.floor((LOGO_VISUAL_H * 0.95) / (TAGLINE_WIDE.length * charFactor))),
+      );
 const TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
 const TAGLINE_BLOCK = TAGLINE_LH * 2;
 const CAPTION_BLOCK_H = 18 + 8 + 34 + 8 + 24 + 8 + 56;

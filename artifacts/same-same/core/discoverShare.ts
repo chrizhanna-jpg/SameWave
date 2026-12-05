@@ -23,18 +23,64 @@ export const DISCOVER_SHARE_HOME_TAGLINE =
 /** Widest Home tagline line on the share card (sets scale to ~logo width). */
 export const DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE = "having a similar moment.";
 
-const SHARE_CARD_HOME_TAGLINE_WIDTH_RATIO = 0.95;
+/** Strapline body size on the share card (`SHARE_CARD_STRAPLINE_SCALE` = 1.5 in the component). */
+export const SHARE_CARD_STRAPLINE_FONT_SIZE = Math.round(20 * 1.5);
+
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MIN = 0.85;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MAX = 1;
+const SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR = 0.52;
 const SHARE_CARD_HOME_TAGLINE_TYPE_MIN = 17;
 const SHARE_CARD_HOME_TAGLINE_TYPE_MAX = 34;
 
-/** Size Home tagline so the wide line spans ~90–100% of the scaled logo width. */
+/** Inter regular/medium heuristic width for the Home tagline’s wide line. */
+export function shareCardHomeTaglineMeasuredWidth(fontSize: number): number {
+  return DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE.length * fontSize * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR;
+}
+
+/**
+ * Prefer strapline font size (30px) when the wide line is ~85–100% of logo width;
+ * otherwise the closest size in that band.
+ */
 export function shareCardHomeTaglineFontSize(logoVisualWidth: number): number {
-  const target = logoVisualWidth * SHARE_CARD_HOME_TAGLINE_WIDTH_RATIO;
-  const estimated = target / (DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE.length * 0.52);
-  return Math.max(
-    SHARE_CARD_HOME_TAGLINE_TYPE_MIN,
-    Math.min(SHARE_CARD_HOME_TAGLINE_TYPE_MAX, Math.floor(estimated)),
+  const wide = DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE;
+  const widthAt = (px: number) => wide.length * px * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR;
+  const ratioAt = (px: number) => widthAt(px) / logoVisualWidth;
+  const preferred = SHARE_CARD_STRAPLINE_FONT_SIZE;
+  const inBand = (px: number) =>
+    ratioAt(px) >= SHARE_CARD_HOME_TAGLINE_WIDTH_MIN &&
+    ratioAt(px) <= SHARE_CARD_HOME_TAGLINE_WIDTH_MAX;
+
+  if (inBand(preferred)) return preferred;
+
+  const maxPx = Math.floor(
+    (SHARE_CARD_HOME_TAGLINE_WIDTH_MAX * logoVisualWidth) /
+      (wide.length * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR),
   );
+  const minPx = Math.ceil(
+    (SHARE_CARD_HOME_TAGLINE_WIDTH_MIN * logoVisualWidth) /
+      (wide.length * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR),
+  );
+  const clamped = Math.max(
+    SHARE_CARD_HOME_TAGLINE_TYPE_MIN,
+    Math.min(SHARE_CARD_HOME_TAGLINE_TYPE_MAX, preferred),
+  );
+
+  if (clamped > maxPx) return maxPx;
+  if (clamped < minPx) return minPx;
+
+  let best = minPx;
+  let bestDist = Math.abs(ratioAt(minPx) - SHARE_CARD_HOME_TAGLINE_WIDTH_MAX);
+  for (let px = minPx; px <= maxPx; px++) {
+    const dist = Math.min(
+      Math.abs(ratioAt(px) - SHARE_CARD_HOME_TAGLINE_WIDTH_MIN),
+      Math.abs(ratioAt(px) - SHARE_CARD_HOME_TAGLINE_WIDTH_MAX),
+    );
+    if (dist < bestDist || (dist === bestDist && Math.abs(px - preferred) < Math.abs(best - preferred))) {
+      best = px;
+      bestDist = dist;
+    }
+  }
+  return best;
 }
 
 /** Feeling line colour on the Sky card. */
