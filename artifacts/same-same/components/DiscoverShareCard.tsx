@@ -10,7 +10,6 @@ import type { DiscoverShareCopy, DiscoverShareSideCopy } from "@/core/discoverSh
 import {
   DISCOVER_SHARE_CARD_H,
   DISCOVER_SHARE_CARD_W,
-  DISCOVER_SHARE_FEELING_COLOR,
   DISCOVER_SHARE_PHOTO_W,
 } from "@/core/discoverShare";
 import {
@@ -25,7 +24,7 @@ import { colors, font, waveJoin } from "@/theme";
 
 /** 8pt spatial rhythm for the Sky text panel. */
 const GRID = 8;
-const LEFT_INSET = GRID * 4;
+const LEFT_INSET = GRID * 6;
 
 /** Footer strapline scale — readable on social previews (base marks: 32 / 36, text 20). */
 export const SHARE_CARD_STRAPLINE_SCALE = 1.5;
@@ -39,17 +38,28 @@ const STRAPLINE_LINE_HEIGHT = Math.round(26 * SHARE_CARD_STRAPLINE_SCALE);
  * No separate wordmark — `BrandMark` without `withName`.
  */
 const SHARE_CARD_BRAND_MARK_BASE_SIZE = 112;
-const SHARE_CARD_BRAND_MARK_SCALE_PRIOR = 1.5 * 1.2;
-export const SHARE_CARD_BRAND_MARK_SCALE = SHARE_CARD_BRAND_MARK_SCALE_PRIOR * 2;
+const SHARE_CARD_BRAND_MARK_SCALE_PRIOR = 1.5 * 1.2 * 2;
+/** Target 1.3× prior 3.6×; clamp to column width + seam clearance. */
+const SHARE_CARD_BRAND_MARK_SCALE_TARGET = SHARE_CARD_BRAND_MARK_SCALE_PRIOR * 1.3;
+const TEXT_W = DISCOVER_SHARE_CARD_W - DISCOVER_SHARE_PHOTO_W;
+const SHARE_CARD_BRAND_MARK_SCALE_MAX =
+  TEXT_W / SHARE_CARD_BRAND_MARK_BASE_SIZE;
+export const SHARE_CARD_BRAND_MARK_SCALE = Math.min(
+  SHARE_CARD_BRAND_MARK_SCALE_TARGET,
+  SHARE_CARD_BRAND_MARK_SCALE_MAX,
+  4.31,
+);
 export const SHARE_CARD_BRAND_MARK_SIZE = Math.round(
   SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
 );
-/** Square icon only — no extra Txt under the mark. */
 const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE;
 
-/** Typography: hero closeness → topic → small place/feeling. */
-const TYPE_HERO = 32;
-const TYPE_HERO_LH = 40;
+/** Longest kinship line on the card — single-line hero must fit `CONTENT_W`. */
+export const SHARE_CARD_CLOSENESS_LONGEST = "Same quarter. Same continent.";
+const TYPE_HERO = 30;
+const TYPE_HERO_LH = 36;
+const TYPE_HERO_MIN = 26;
+
 const TYPE_TOPIC = 28;
 const TYPE_TOPIC_LH = 34;
 const TYPE_CAPTION = 17;
@@ -65,8 +75,8 @@ const SKY_WASH = "#E7F3FB";
 const SKY_MOTIF = "rgba(14, 98, 208, 0.07)";
 const CONNECTOR = "rgba(14, 98, 208, 0.38)";
 
-/** Approximate caption stack height for vertical centering on each photo half. */
-const CAPTION_BLOCK_H = TYPE_META_LH + GRID + TYPE_TOPIC_LH + GRID + TYPE_CAPTION_LH;
+const CAPTION_BLOCK_H =
+  TYPE_META_LH + GRID + TYPE_TOPIC_LH + GRID + TYPE_CAPTION_LH + GRID * 2 + 20;
 
 type Props = {
   copy: DiscoverShareCopy;
@@ -74,7 +84,6 @@ type Props = {
   theirsUri: string | null;
 };
 
-const TEXT_W = DISCOVER_SHARE_CARD_W - DISCOVER_SHARE_PHOTO_W;
 const CONTENT_W = TEXT_W - LEFT_INSET - GRID * 2;
 
 /**
@@ -101,16 +110,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     () => seamStrokePath(photoW, photoH, band),
     [photoW, photoH, band],
   );
-  const motifWave = useMemo(() => {
-    const curve = logoWaveCurve(CONTENT_W, 56);
-    const parts = [`M ${curve.start.x} ${curve.start.y}`];
-    for (const c of curve.curves) {
-      parts.push(`C ${c.c1.x} ${c.c1.y} ${c.c2.x} ${c.c2.y} ${c.end.x} ${c.end.y}`);
-    }
-    return parts.join(" ");
-  }, []);
 
-  /** Locked to the Wave join — closeness always sits level with the photo seam. */
   const PHOTO_SEAM_Y = mid;
   const closenessTop = PHOTO_SEAM_Y - TYPE_HERO_LH / 2;
   const closenessBottom = PHOTO_SEAM_Y + TYPE_HERO_LH / 2;
@@ -133,39 +133,22 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
   return (
     <View ref={ref} style={styles.card} collapsable={false}>
       <View style={styles.textPanel}>
-        <Svg
-          width={TEXT_W}
-          height={photoH}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        >
-          <Path
-            d={motifWave}
-            transform={`translate(${LEFT_INSET}, ${PHOTO_SEAM_Y + GRID * 6})`}
-            fill="none"
-            stroke={SKY_MOTIF}
-            strokeWidth={5}
-            strokeLinecap="round"
-          />
-          <Path
-            d={motifWave}
-            transform={`translate(${LEFT_INSET + GRID * 2}, ${photoH * 0.14}) scale(0.82)`}
-            fill="none"
-            stroke={SKY_MOTIF}
-            strokeWidth={4}
-            strokeLinecap="round"
-          />
-        </Svg>
-
-        <View style={styles.logoScaleOuter}>
-          <View style={styles.logoScaleInner}>
-            <BrandMark size={SHARE_CARD_BRAND_MARK_BASE_SIZE} style={styles.logo} />
+        <View style={styles.logoRow}>
+          <View style={styles.logoScaleOuter}>
+            <View style={styles.logoScaleInner}>
+              <BrandMark size={SHARE_CARD_BRAND_MARK_BASE_SIZE} style={styles.logo} />
+            </View>
           </View>
         </View>
 
         <CaptionBlock side={copy.mine} anchorY={mineAnchorY} />
 
-        <Text style={[styles.closeness, { top: closenessTop }]}>
+        <Text
+          style={[styles.closeness, { top: closenessTop }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={TYPE_HERO_MIN / TYPE_HERO}
+        >
           {copy.closeness}
         </Text>
         <View
@@ -248,6 +231,25 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
   );
 });
 
+function captionMotifPath(width: number): string {
+  const curve = logoWaveCurve(width, 36);
+  const parts = [`M ${curve.start.x} ${curve.start.y}`];
+  for (const c of curve.curves) {
+    parts.push(`C ${c.c1.x} ${c.c1.y} ${c.c2.x} ${c.c2.y} ${c.end.x} ${c.end.y}`);
+  }
+  return parts.join(" ");
+}
+
+function CaptionWaveMotif() {
+  const width = Math.round(CONTENT_W * 0.92);
+  const d = useMemo(() => captionMotifPath(width), [width]);
+  return (
+    <Svg width={width} height={20} style={styles.captionMotif} pointerEvents="none">
+      <Path d={d} fill="none" stroke={SKY_MOTIF} strokeWidth={4} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 function CaptionBlock({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY: number }) {
   const top = anchorY - CAPTION_BLOCK_H / 2;
   const connectorTop = anchorY - top - 1;
@@ -259,6 +261,7 @@ function CaptionBlock({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY:
       {side.feeling ? (
         <Text style={styles.feeling}>{`feeling ${side.feeling}`}</Text>
       ) : null}
+      <CaptionWaveMotif />
       <View style={[styles.connector, { top: connectorTop }]} />
       <View style={[styles.connectorDot, { top: connectorTop - 3 }]} />
     </View>
@@ -315,25 +318,33 @@ const styles = StyleSheet.create({
     paddingRight: GRID * 2,
     overflow: "visible",
   },
+  logoRow: {
+    width: TEXT_W,
+    marginLeft: -LEFT_INSET,
+    alignItems: "center",
+    marginBottom:
+      GRID * 4 + SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1),
+    overflow: "visible",
+  },
   logoScaleOuter: {
-    width: CONTENT_W / SHARE_CARD_BRAND_MARK_SCALE,
-    maxWidth: CONTENT_W,
-    marginBottom: GRID * 4 + SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1),
+    width: SHARE_CARD_BRAND_MARK_BASE_SIZE,
     overflow: "visible",
   },
   logoScaleInner: {
     transform: [{ scale: SHARE_CARD_BRAND_MARK_SCALE }],
-    transformOrigin: "top left",
-    alignSelf: "flex-start",
+    transformOrigin: "top center",
+    alignSelf: "center",
   },
   logo: {
-    alignSelf: "flex-start",
-    maxWidth: "100%",
+    alignSelf: "center",
   },
   caption: {
     position: "absolute",
     left: 0,
     width: CONTENT_W,
+  },
+  captionMotif: {
+    marginTop: GRID * 2,
   },
   place: {
     fontFamily: font.medium,
@@ -382,7 +393,6 @@ const styles = StyleSheet.create({
     color: BRAND_BLUE,
     zIndex: 2,
   },
-  /** Visual tie from closeness copy to the photo join (same Y as `seamMidY`). */
   closenessSeamTick: {
     position: "absolute",
     left: 0,
