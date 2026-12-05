@@ -132,7 +132,7 @@ test("history has each photo once, newest first, with the best picture known", (
 test("every feeling offered when sending is one the server accepts and has clips", () => {
   const serverAccepts = [
     "joy", "overjoyed", "elated", "amusement", "cheers", "yum", "love", "caring", "romance",
-    "gratitude", "pride", "hope", "wonder", "beautiful", "fascinated", "calm", "content", "chilling",
+    "gratitude", "pride", "hope", "wonder", "beautiful", "weird", "fascinated", "calm", "content", "chilling",
     "relaxed", "tired", "nostalgia", "longing", "sad", "heartbroken", "lonely", "grief",
     "fear", "scared", "afraid", "anger", "stress", "passion",
   ];

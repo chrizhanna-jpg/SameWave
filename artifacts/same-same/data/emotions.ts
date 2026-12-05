@@ -52,7 +52,7 @@ export interface Emotion {
  *   Strength → pride, Surprised → wonder, Wonder → awe,
  *   Curious → curious (song → fascinated),
  *   Beautiful → beautiful (song → beautiful),
- *   Weird → weird (song → wonder),
+ *   Weird → weird (song → weird),
  *   Relaxing → relaxing (song → relaxed), Rest → rest (song → content),
  *   Loss → grief, Hurt → heartbroken,
  *   Shame → longing (closest allowed self-conscious unease),
@@ -174,6 +174,7 @@ export const EMOTIONS: readonly Emotion[] = [
     aliases: [
       "inquisitive",
       "intrigued",
+      "interesting",
       "wondering",
       "eager to learn",
       "questioning",

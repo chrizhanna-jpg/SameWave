@@ -47,6 +47,7 @@ const SERVER_MUSIC_GENRES = new Set([
   "wonder",
   "fascinated",
   "beautiful",
+  "weird",
   "calm",
   "content",
   "chilling",
@@ -167,8 +168,8 @@ test("every emotion maps to a library mood that exists in vibes", () => {
   assert.equal(EMOTION_TO_MUSIC.stressful, "stress");
   assert.equal(defaultMusicForEmotion("intense"), "passion");
   assert.equal(EMOTION_TO_MUSIC.intense, "passion");
-  assert.equal(defaultMusicForEmotion("weird"), "wonder");
-  assert.equal(EMOTION_TO_MUSIC.weird, "wonder");
+  assert.equal(defaultMusicForEmotion("weird"), "weird");
+  assert.equal(EMOTION_TO_MUSIC.weird, "weird");
   assert.equal(defaultMusicForEmotion("curious"), "fascinated");
   assert.equal(EMOTION_TO_MUSIC.curious, "fascinated");
   assert.equal(defaultMusicForEmotion("beautiful"), "beautiful");

@@ -165,6 +165,16 @@ export const VIBES: readonly Vibe[] = [
     ],
   },
   {
+    id: "weird",
+    label: "Weird",
+    clips: [
+      "Sneaky%20Snitch.mp3",
+      "Fluffing%20a%20Duck.mp3",
+      "Investigations.mp3",
+      "Monkeys%20Spinning%20Monkeys.mp3",
+    ],
+  },
+  {
     id: "calm",
     label: "Calm",
     clips: [

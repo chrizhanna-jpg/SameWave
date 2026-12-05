@@ -26,8 +26,6 @@ const EMOTION_MUSIC_OVERRIDES: Readonly<Record<string, string>> = Object.freeze(
   fun: "joy",
   // Curious defaults to the Fascinated music vibe.
   curious: "fascinated",
-  // Weird has no dedicated vibe — Wonder clips fit odd / surreal.
-  weird: "wonder",
   // Feeling Relaxing defaults to the existing Relaxed music vibe.
   relaxing: "relaxed",
   // Feeling Rest defaults to the existing Content music vibe.

@@ -42,8 +42,8 @@ test("Weird relates to Surprised / Fun / Wonder for matching", () => {
   assert.equal(emotionAffinity("weird", "anger"), 0);
 });
 
-test("Weird defaults to wonder music vibe", () => {
-  assert.equal(defaultMusicForEmotion("weird"), "wonder");
+test("Weird defaults to the weird music vibe", () => {
+  assert.equal(defaultMusicForEmotion("weird"), "weird");
 });
 
 test("build-57 style label fallback still shows Weird for the id", () => {
