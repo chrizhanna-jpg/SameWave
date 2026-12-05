@@ -34,15 +34,18 @@ const STRAPLINE_WAVE_MARK_WIDTH = Math.round(36 * SHARE_CARD_STRAPLINE_SCALE);
 const STRAPLINE_FONT_SIZE = Math.round(20 * SHARE_CARD_STRAPLINE_SCALE);
 const STRAPLINE_LINE_HEIGHT = Math.round(26 * SHARE_CARD_STRAPLINE_SCALE);
 
-/** Full logo — prior 1.5× mark, plus 1.2× for Chris (→ 1.8× base 112pt). */
+/**
+ * Full-colour app icon lockup (wave + globe + SameWave name in the asset).
+ * No separate wordmark — `BrandMark` without `withName`.
+ */
 const SHARE_CARD_BRAND_MARK_BASE_SIZE = 112;
-const SHARE_CARD_BRAND_MARK_SCALE_PRIOR = 1.5;
-export const SHARE_CARD_BRAND_MARK_SCALE =
-  SHARE_CARD_BRAND_MARK_SCALE_PRIOR * 1.2;
+const SHARE_CARD_BRAND_MARK_SCALE_PRIOR = 1.5 * 1.2;
+export const SHARE_CARD_BRAND_MARK_SCALE = SHARE_CARD_BRAND_MARK_SCALE_PRIOR * 2;
 export const SHARE_CARD_BRAND_MARK_SIZE = Math.round(
   SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
 );
-const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE + 16 + 30;
+/** Square icon only — no extra Txt under the mark. */
+const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE;
 
 /** Typography: hero closeness → topic → small place/feeling. */
 const TYPE_HERO = 32;
@@ -156,7 +159,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
 
         <View style={styles.logoScaleOuter}>
           <View style={styles.logoScaleInner}>
-            <BrandMark size={SHARE_CARD_BRAND_MARK_BASE_SIZE} withName style={styles.logo} />
+            <BrandMark size={SHARE_CARD_BRAND_MARK_BASE_SIZE} style={styles.logo} />
           </View>
         </View>
 
