@@ -24,10 +24,12 @@ import {
 } from "@/core/waveJoin";
 import { colors, font, waveJoin } from "@/theme";
 
-/** Match ComposeRipple “Send a ripple” heading mark at card scale. */
-const STRAPLINE_RIPPLE_MARK_SIZE = 32;
-/** Match Waves tab heading wave glyph width. */
-const STRAPLINE_WAVE_MARK_WIDTH = 36;
+/** Footer strapline scale — readable on social previews (base marks: 32 / 36, text 20). */
+export const SHARE_CARD_STRAPLINE_SCALE = 1.5;
+const STRAPLINE_RIPPLE_MARK_SIZE = Math.round(32 * SHARE_CARD_STRAPLINE_SCALE);
+const STRAPLINE_WAVE_MARK_WIDTH = Math.round(36 * SHARE_CARD_STRAPLINE_SCALE);
+const STRAPLINE_FONT_SIZE = Math.round(20 * SHARE_CARD_STRAPLINE_SCALE);
+const STRAPLINE_LINE_HEIGHT = Math.round(26 * SHARE_CARD_STRAPLINE_SCALE);
 
 /** Full logo on the share card — 1.5× the previous 112pt BrandMark (icon + wordmark). */
 const SHARE_CARD_BRAND_MARK_BASE_SIZE = 112;
@@ -138,7 +140,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
         />
 
         <View style={styles.strapline} pointerEvents="none">
-          <View style={styles.straplineRow}>
+          <View style={styles.straplinePhrase}>
             <Text style={styles.straplineText}>Send a ripple</Text>
             <RippleMark
               size={STRAPLINE_RIPPLE_MARK_SIZE}
@@ -146,7 +148,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
               animated={false}
             />
           </View>
-          <View style={styles.straplineRow}>
+          <View style={styles.straplinePhrase}>
             <Text style={styles.straplineText}>catch a wave</Text>
             <WaveMark width={STRAPLINE_WAVE_MARK_WIDTH} />
           </View>
@@ -350,20 +352,28 @@ const styles = StyleSheet.create({
   },
   strapline: {
     position: "absolute",
-    left: 28,
-    right: 28,
-    bottom: 40,
-    gap: 10,
+    left: 20,
+    right: 20,
+    bottom: 32,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "center",
+    columnGap: 14,
+    rowGap: 12,
+    maxWidth: TEXT_W - 40,
+    alignSelf: "center",
   },
-  straplineRow: {
+  straplinePhrase: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    flexShrink: 0,
   },
   straplineText: {
     fontFamily: font.bold,
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: STRAPLINE_FONT_SIZE,
+    lineHeight: STRAPLINE_LINE_HEIGHT,
     color: INK,
   },
   photoColumn: {

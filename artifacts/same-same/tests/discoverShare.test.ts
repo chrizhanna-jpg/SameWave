@@ -127,6 +127,9 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /SHARE_CARD_BRAND_MARK_SCALE\s*=\s*1\.5/);
   assert.match(card, /SHARE_CARD_BRAND_MARK_BASE_SIZE\s*=\s*112/);
   assert.match(card, /logoScaleInner/);
+  assert.match(card, /SHARE_CARD_STRAPLINE_SCALE\s*=\s*1\.5/);
+  assert.match(card, /straplinePhrase/);
+  assert.match(card, /flexWrap:\s*"wrap"/);
   assert.match(card, /Send a ripple/);
   assert.match(card, /catch a wave/);
   assert.match(card, /RippleMark/);
