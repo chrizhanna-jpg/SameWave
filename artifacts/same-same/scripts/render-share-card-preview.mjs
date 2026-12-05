@@ -37,7 +37,6 @@ body { background: #888; }
 .feel { font-size: 17px; color: #187346; margin-bottom: 16px; }
 .wave-motif { display: block; width: 92%; height: 16px; margin-bottom: 8px; opacity: .35; }
 .hero { position: absolute; left: ${LEFT_INSET}px; top: 657px; width: ${CONTENT_W}px; font-size: 30px; font-weight: 700; line-height: 36px; color: #0E62D0; white-space: nowrap; }
-.seam { position: absolute; left: ${LEFT_INSET}px; right: ${GRID * 2}px; top: 674px; height: 2px; background: rgba(14,98,208,.22); }
 .strap { position: absolute; left: ${LEFT_INSET}px; bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
 .strap span { font-size: 30px; font-weight: 700; color: #2A3340; }
 .strap img { width: 48px; }
@@ -54,7 +53,6 @@ body { background: #888; }
       <svg class="wave-motif" viewBox="0 0 360 20"><path d="M0 12 Q90 4 180 12 T360 12" fill="none" stroke="rgba(14,98,208,.25)" stroke-width="4"/></svg>
     </div>
     <div class="hero">Same quarter. Same continent.</div>
-    <div class="seam"></div>
     <div class="cap cap-b">
       <div class="place">Tokyo, Japan</div>
       <div class="topic">Family</div>

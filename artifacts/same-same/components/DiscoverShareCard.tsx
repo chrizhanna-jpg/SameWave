@@ -73,7 +73,6 @@ const INK = "#2A3340";
 const INK_MUTED = "rgba(42, 51, 64, 0.62)";
 const SKY_WASH = "#E7F3FB";
 const SKY_MOTIF = "rgba(14, 98, 208, 0.07)";
-const CONNECTOR = "rgba(14, 98, 208, 0.38)";
 
 const CAPTION_BLOCK_H =
   TYPE_META_LH + GRID + TYPE_TOPIC_LH + GRID + TYPE_CAPTION_LH + GRID * 2 + 20;
@@ -151,10 +150,6 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
         >
           {copy.closeness}
         </Text>
-        <View
-          style={[styles.closenessSeamTick, { top: PHOTO_SEAM_Y - 1 }]}
-          pointerEvents="none"
-        />
 
         <CaptionBlock side={copy.theirs} anchorY={theirsAnchorY} />
 
@@ -252,7 +247,6 @@ function CaptionWaveMotif() {
 
 function CaptionBlock({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY: number }) {
   const top = anchorY - CAPTION_BLOCK_H / 2;
-  const connectorTop = anchorY - top - 1;
 
   return (
     <View style={[styles.caption, { top }]} pointerEvents="none">
@@ -262,8 +256,6 @@ function CaptionBlock({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY:
         <Text style={styles.feeling}>{`feeling ${side.feeling}`}</Text>
       ) : null}
       <CaptionWaveMotif />
-      <View style={[styles.connector, { top: connectorTop }]} />
-      <View style={[styles.connectorDot, { top: connectorTop - 3 }]} />
     </View>
   );
 }
@@ -368,21 +360,6 @@ const styles = StyleSheet.create({
     lineHeight: TYPE_CAPTION_LH,
     color: BRAND_GREEN,
   },
-  connector: {
-    position: "absolute",
-    right: 0,
-    width: GRID * 2,
-    height: 2,
-    backgroundColor: CONNECTOR,
-  },
-  connectorDot: {
-    position: "absolute",
-    right: -GRID,
-    width: GRID,
-    height: GRID,
-    borderRadius: GRID / 2,
-    backgroundColor: CONNECTOR,
-  },
   closeness: {
     position: "absolute",
     left: 0,
@@ -392,14 +369,6 @@ const styles = StyleSheet.create({
     lineHeight: TYPE_HERO_LH,
     color: BRAND_BLUE,
     zIndex: 2,
-  },
-  closenessSeamTick: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: CONNECTOR,
-    opacity: 0.55,
   },
   strapline: {
     position: "absolute",

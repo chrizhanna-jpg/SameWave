@@ -150,6 +150,7 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.doesNotMatch(card, /\bCircle\b/);
   assert.doesNotMatch(card, /We all live on the same planet/);
   assert.doesNotMatch(card, /Same feeling/i);
+  assert.doesNotMatch(card, /connectorDot|styles\.connector\b|closenessSeamTick/);
 });
 
 test("discover share captures PNG 1080×1350 with text fallback", () => {
