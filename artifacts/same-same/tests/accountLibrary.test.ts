@@ -115,7 +115,10 @@ test("account Your Waves screen filters by starter route param", () => {
   assert.equal(parseAccountWavesFilter("received"), "received");
   assert.equal(parseAccountWavesFilter(undefined), "created");
   assert.equal(ACCOUNT_WAVES_YOU_CREATED_TITLE, "Waves you made");
-  assert.equal(ACCOUNT_WAVES_OTHERS_SENT_TITLE, "Waves other people sent you");
+  assert.equal(
+    ACCOUNT_WAVES_OTHERS_SENT_TITLE,
+    "Their Wave in response to your Ripple",
+  );
 });
 
 test("waveFromCard maps startedByMe from API", () => {
