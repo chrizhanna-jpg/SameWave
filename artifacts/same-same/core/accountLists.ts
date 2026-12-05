@@ -1,0 +1,76 @@
+import type { Offer, Wave } from "@/core/types";
+import type { PastMoment } from "@/core/pastMoments";
+import type { HistoryPhoto } from "@/core/history";
+import { findWaveByPhotos } from "@/core/waves";
+
+/** Upload-only rows for Account → Past moments (not pending/mutual Ripples). */
+export function isUploadOnlyPastMoment(moment: PastMoment): boolean {
+  return !moment.waveId && !moment.echoAttached;
+}
+
+export type UploadMomentRow = {
+  photoId: string;
+  uri: string | null;
+  moment: PastMoment | null;
+  sentAt: string | null;
+};
+
+export function buildUploadMomentRows(input: {
+  pastMoments: PastMoment[] | null;
+  pastMomentsError: boolean;
+  history: readonly HistoryPhoto[];
+  waves: readonly Wave[];
+  offers: readonly Offer[];
+  pendingOfferPhotoIds: ReadonlySet<string>;
+}): UploadMomentRow[] {
+  const { pastMoments, pastMomentsError, history, waves, offers, pendingOfferPhotoIds } =
+    input;
+  const fromServer = pastMoments !== null;
+  if (fromServer) {
+    return pastMoments
+      .filter(isUploadOnlyPastMoment)
+      .map((m) => {
+        const local = history.find((h) => h.photoId === m.id);
+        const wave =
+          (m.waveId ? waves.find((w) => w.id === m.waveId) : null) ??
+          waves.find((w) => w.mine.photoId === m.id || w.theirs.photoId === m.id);
+        return {
+          photoId: m.id,
+          uri: local?.uri ?? wave?.mine.uri ?? null,
+          moment: m,
+          sentAt: m.createdAt,
+        };
+      });
+  }
+  if (pastMomentsError) {
+    const offerMine = new Set(offers.map((o) => o.myPhotoId));
+    return history
+      .filter((photo) => {
+        const paired = waves.find(
+          (w) => w.mine.photoId === photo.photoId || w.theirs.photoId === photo.photoId,
+        );
+        if (paired) return false;
+        if (offerMine.has(photo.photoId) || pendingOfferPhotoIds.has(photo.photoId)) {
+          return false;
+        }
+        return true;
+      })
+      .map((photo) => ({
+        photoId: photo.photoId,
+        uri: photo.uri,
+        moment: null,
+        sentAt: photo.sentAt,
+      }));
+  }
+  return [];
+}
+
+/** Pending inbox Ripples (two-photo), not yet caught as Waves. */
+export function buildAccountRippleOffers(
+  offers: readonly Offer[],
+  waves: readonly Wave[],
+): Offer[] {
+  return offers.filter(
+    (offer) => !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId),
+  );
+}

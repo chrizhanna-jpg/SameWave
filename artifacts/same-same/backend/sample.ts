@@ -253,6 +253,12 @@ export function createSampleBackend(
       await save();
     },
 
+    async removeUpload(photoId) {
+      const current = await load();
+      current.ripples = current.ripples.filter((r) => r.photoId !== photoId);
+      await save();
+    },
+
     async deleteAccount() {
       const current = await load();
       current.ripples = [];

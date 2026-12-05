@@ -38,6 +38,8 @@ import {
   demoInboxDefaultSeenWaveIds,
   demoWaveAfterAccept,
   isDemoOfferId,
+  isDemoPhotoId,
+  removeDemoUpload,
   resolveDemoOffer,
 } from "@/core/demoInbox";
 import {
@@ -265,6 +267,8 @@ export interface AppStateValue {
   finishMatchLook(myPhotoId: string, theirIds: readonly string[]): void;
   markWaveSeen(waveId: string): void;
   deletePhoto(photoId: string): Promise<void>;
+  /** Soft-remove an upload (Past moments). Waves already caught are kept. */
+  removeUpload(photoId: string): Promise<void>;
   /** Full account wipe on the server, then local clear. Caller signs out after. */
   deleteAccount(): Promise<void>;
   reportWave(wave: Wave, reason: string): Promise<void>;
@@ -1613,6 +1617,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [backend, commit, save],
   );
 
+  const removeUpload = useCallback(
+    async (photoId: string) => {
+      if (demoInboxBuildEnabled() && isDemoPhotoId(photoId)) {
+        removeDemoUpload(photoId);
+      } else {
+        try {
+          await backend.removeUpload(photoId);
+        } catch (error) {
+          if (errorKind(error) !== "not-found") throw error;
+        }
+      }
+      const ripple = dataRef.current.ripples.find((r) => r.photoId === photoId);
+      commit((current) => ({
+        ...current,
+        ripples: current.ripples.filter((r) => r.photoId !== photoId),
+        offers: current.offers.filter((o) => o.myPhotoId !== photoId),
+        hidden: {
+          ...current.hidden,
+          photoIds: [...new Set([...current.hidden.photoIds, photoId])],
+        },
+      }));
+      save("ripples");
+      save("hidden");
+      await removeRipplePhoto(ripple?.localUri ?? null);
+    },
+    [backend, commit, save],
+  );
+
   const deleteAccount = useCallback(async () => {
     await backend.deleteAccount();
     const localUris = dataRef.current.ripples.map((r) => r.localUri);
@@ -1794,6 +1826,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       markWaveSeen,
       ensureRippleForMatch,
       deletePhoto,
+      removeUpload,
       deleteAccount,
       reportWave,
       shouldAskForPushes: data.ready && !data.profile.pushAsked && sentThisSession,
@@ -1845,6 +1878,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       markWaveSeen,
       ensureRippleForMatch,
       deletePhoto,
+      removeUpload,
       deleteAccount,
       reportWave,
       askForPushes,

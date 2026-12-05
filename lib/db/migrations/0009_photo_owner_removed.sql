@@ -1,0 +1,4 @@
+-- Owner soft-delete uses photos.status = 'owner_removed' (varchar column already exists).
+-- Apply on Neon TEST (br-ancient-pine-aqwxwgt2) before relying on POST /api/photos/:id/remove-upload.
+-- Do NOT apply to production from agent runs without an explicit deploy step.
+-- No DDL required; this file documents the status value for ops.

@@ -252,8 +252,8 @@ test("Terms include Sharing Wave discoveries section", () => {
   assert.match(legal, /Last updated: 3 December 2026/);
 });
 
-test("Account past moments can delete a contributed photo", () => {
-  const account = readFileSync(path.join(root, "app/account.tsx"), "utf8");
-  assert.match(account, /deletePhoto/);
-  assert.match(account, /Delete this Ripple|Past moments/);
+test("Account past moments can remove an upload", () => {
+  const past = readFileSync(path.join(root, "app/account-past-moments.tsx"), "utf8");
+  assert.match(past, /removeUpload/);
+  assert.match(past, /Remove upload/);
 });

@@ -12,6 +12,8 @@ import {
   mergeDemoInboxOffers,
   mergeDemoInboxWaves,
   resetDemoInboxForTests,
+  removeDemoUpload,
+  isDemoUploadRemoved,
 } from "../core/demoInbox";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -55,6 +57,18 @@ test("TabBar and waves screen wire demo inbox merges", () => {
 test("production eas profile does not set EXPO_PUBLIC_DEMO_INBOX", () => {
   const eas = readFileSync(path.join(root, "eas.json"), "utf8");
   assert.doesNotMatch(eas, /EXPO_PUBLIC_DEMO_INBOX/);
+});
+
+test("demo remove upload hides demo photo locally", () => {
+  resetDemoInboxForTests();
+  if (!demoOn) {
+    removeDemoUpload("demo_photo_01");
+    assert.equal(isDemoUploadRemoved("demo_photo_01"), false);
+    return;
+  }
+  removeDemoUpload("demo_photo_01");
+  assert.equal(isDemoUploadRemoved("demo_photo_01"), true);
+  assert.equal(countDemoPendingOffers(), 2);
 });
 
 test("metro allows demo inbox JPEG requires without full TEST_PHOTOS", () => {

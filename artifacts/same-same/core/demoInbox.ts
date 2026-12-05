@@ -112,6 +112,25 @@ const DEMO_CAUGHT_SPECS: readonly DemoWaveSpec[] = [
 ];
 
 const verdicts = new Map<string, "accepted" | "dismissed">();
+const removedUploadIds = new Set<string>();
+
+export function isDemoPhotoId(photoId: string): boolean {
+  return String(photoId ?? "").startsWith(DEMO_PHOTO_PREFIX);
+}
+
+export function removeDemoUpload(photoId: string): void {
+  if (!demoInboxBuildEnabled() || !isDemoPhotoId(photoId)) return;
+  removedUploadIds.add(photoId);
+  for (const spec of DEMO_OFFER_SPECS) {
+    if (spec.minePhotoId === photoId) {
+      verdicts.set(spec.id, "dismissed");
+    }
+  }
+}
+
+export function isDemoUploadRemoved(photoId: string): boolean {
+  return removedUploadIds.has(photoId);
+}
 
 const THUMB_SOURCES: ReadonlyArray<() => ImageSource> = [
   () => require("../assets/test-photos/01-mountain-lake.jpg") as ImageSource,
@@ -200,6 +219,7 @@ export function resolveDemoOffer(
 
 export function resetDemoInboxForTests(): void {
   verdicts.clear();
+  removedUploadIds.clear();
 }
 
 export function demoWaveIdForOffer(offerId: string): string | null {
