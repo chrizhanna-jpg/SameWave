@@ -1,12 +1,16 @@
 /**
  * Wave splash kinship — time-primary celebration tiers.
  *
- * Mission: everybody lives on the same planet. The biggest moment is two
- * people sharing the **same local calendar day** anywhere on Earth
- * ("Same day, same planet"). Country/continent only flavour within a time tier.
+ * Mission: everybody lives on the same planet. The top beats are two people
+ * sharing an absolute UTC hour anywhere on Earth ("Same hour, same planet"),
+ * then the same local calendar day ("Same day, same planet"). Country/continent
+ * only flavour within a time tier.
  *
- * Time tiers (closest first): day → week → calendar month → calendar quarter
- * (Jan–Mar / Apr–Jun / Jul–Sep / Oct–Dec) → calendar year.
+ * Time tiers (closest first): hour → day → week → calendar month → calendar
+ * quarter (Jan–Mar / Apr–Jun / Jul–Sep / Oct–Dec) → calendar year.
+ *
+ * Same hour: absolute UTC instants within 60 minutes (timezone-agnostic).
+ * Missing or unparseable takenAt skips hour and falls back to calendar tiers.
  *
  * Local calendar day: offset ISO date prefix (`2026-06-15T…+01:00`); `Z` → UTC day.
  * Continents: `continentFor` (static country table in data/countries).
@@ -14,7 +18,7 @@
 import { continentFor, normalizeCountryCode } from "../data/countries";
 
 export type PlaceTier = "planet" | "continent" | "country";
-export type TimeTier = "year" | "quarter" | "month" | "week" | "day";
+export type TimeTier = "year" | "quarter" | "month" | "week" | "day" | "hour";
 
 export type WaveKinshipMoment = {
   takenAt: string | null | undefined;
@@ -24,19 +28,23 @@ export type WaveKinshipMoment = {
 export type WaveKinship = {
   place: PlaceTier;
   time: TimeTier | null;
-  /** Primary splash line — same day always foregrounds the planet. */
+  /** Primary splash line — same hour / same day always foreground the planet. */
   headline: string;
   /** Optional quieter place nicety (e.g. same country under same-day planet). */
   placeNote: string | null;
   /**
    * Visual / haptic weight. Time dominates:
-   * day ≈ 40–43, week ≈ 30–33, month ≈ 20–23, quarter ≈ 15–18,
+   * hour ≈ 50–53, day ≈ 40–43, week ≈ 30–33, month ≈ 20–23, quarter ≈ 15–18,
    * year ≈ 10–13, planet-only = 0.
    */
   intensity: number;
 };
 
+/** Absolute UTC window for Same hour (inclusive). */
+export const SAME_HOUR_MS = 60 * 60 * 1000;
+
 const TIME_BASE: Record<TimeTier, number> = {
+  hour: 50,
   day: 40,
   week: 30,
   month: 20,
@@ -96,6 +104,29 @@ export function calendarQuarterKey(day: string): string | null {
   return `${year}-Q${quarter}`;
 }
 
+/**
+ * Absolute UTC ms from a takenAt ISO. Null when missing or unparseable
+ * (untrusted) — callers fall back to calendar day/week/month tiers.
+ */
+export function absoluteTakenAtMs(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const trimmed = iso.trim();
+  if (!trimmed) return null;
+  const ms = Date.parse(trimmed);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** True when both times parse and |Δ| ≤ 60 minutes on the UTC timeline. */
+export function sameAbsoluteHour(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  const ta = absoluteTakenAtMs(a);
+  const tb = absoluteTakenAtMs(b);
+  if (ta === null || tb === null) return false;
+  return Math.abs(ta - tb) <= SAME_HOUR_MS;
+}
+
 function closestTime(dayA: string | null, dayB: string | null): TimeTier | null {
   if (!dayA || !dayB) return null;
   if (dayA === dayB) return "day";
@@ -133,13 +164,21 @@ function capitalize(line: string): string {
 
 export function waveKinship(a: WaveKinshipMoment, b: WaveKinshipMoment): WaveKinship {
   const place = closestPlace(a.countryCode, b.countryCode);
-  const time = closestTime(localCalendarDay(a.takenAt), localCalendarDay(b.takenAt));
+  // Absolute UTC hour first; missing/unparseable takenAt falls through to days.
+  const time: TimeTier | null = sameAbsoluteHour(a.takenAt, b.takenAt)
+    ? "hour"
+    : closestTime(localCalendarDay(a.takenAt), localCalendarDay(b.takenAt));
 
   let headline: string;
   let placeNote: string | null = null;
 
-  if (time === "day") {
-    // Top mission beat — always foreground the planet on same day.
+  if (time === "hour") {
+    // Tightest beat — absolute UTC hour, still foreground the planet.
+    headline = "Same hour, same planet!";
+    if (place === "country") placeNote = "Same country too";
+    else if (place === "continent") placeNote = "Same continent too";
+  } else if (time === "day") {
+    // Mission beat — always foreground the planet on same day.
     headline = "Same day, same planet!";
     if (place === "country") placeNote = "Same country too";
     else if (place === "continent") placeNote = "Same continent too";
@@ -175,7 +214,7 @@ export function kinshipShowsBurst(kinship: WaveKinship): boolean {
 export function kinshipHapticStyle(
   kinship: WaveKinship,
 ): "Light" | "Medium" | "Heavy" {
-  if (kinship.time === "day") return "Heavy";
+  if (kinship.time === "hour" || kinship.time === "day") return "Heavy";
   if (
     kinship.time === "week" ||
     kinship.time === "month" ||

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  absoluteTakenAtMs,
   calendarQuarterKey,
   formatKinshipDay,
   isoWeekKey,
@@ -15,6 +16,8 @@ import {
   kinshipHapticStyle,
   kinshipShowsBurst,
   localCalendarDay,
+  sameAbsoluteHour,
+  SAME_HOUR_MS,
   waveKinship,
 } from "../core/waveKinship";
 import {
@@ -131,6 +134,63 @@ test("kinship facts format local days and country labels — You then Them, one 
   );
 });
 
+test("same hour uses absolute UTC within 60 minutes (cross-timezone)", () => {
+  assert.equal(SAME_HOUR_MS, 60 * 60 * 1000);
+  // Donegal morning (+01) and Sydney afternoon (+10) — same UTC instant window.
+  const donegal = "2026-06-15T06:30:00+01:00"; // 05:30 UTC
+  const sydney = "2026-06-15T15:45:00+10:00"; // 05:45 UTC
+  assert.equal(sameAbsoluteHour(donegal, sydney), true);
+  const crossTz = waveKinship(
+    { takenAt: donegal, countryCode: "IE" },
+    { takenAt: sydney, countryCode: "AU" },
+  );
+  assert.equal(crossTz.time, "hour");
+  assert.equal(crossTz.headline, "Same hour, same planet!");
+  assert.equal(crossTz.place, "planet");
+  assert.equal(kinshipHapticStyle(crossTz), "Heavy");
+  assert.ok(crossTz.intensity >= 50);
+
+  // Different local calendar days, still within 60 UTC minutes.
+  const lateIe = waveKinship(
+    { takenAt: "2026-06-15T23:50:00+01:00", countryCode: "IE" }, // 22:50 UTC day 15
+    { takenAt: "2026-06-16T08:20:00+10:00", countryCode: "AU" }, // 22:20 UTC day 15
+  );
+  assert.notEqual(
+    localCalendarDay("2026-06-15T23:50:00+01:00"),
+    localCalendarDay("2026-06-16T08:20:00+10:00"),
+  );
+  assert.equal(lateIe.time, "hour");
+});
+
+test("same hour misses at 61 minutes and falls back to day/week", () => {
+  const miss = waveKinship(
+    { takenAt: "2026-06-15T12:00:00+01:00", countryCode: "FR" },
+    { takenAt: "2026-06-15T13:01:00+01:00", countryCode: "DE" },
+  );
+  assert.equal(sameAbsoluteHour("2026-06-15T12:00:00+01:00", "2026-06-15T13:01:00+01:00"), false);
+  assert.equal(miss.time, "day");
+  assert.equal(miss.headline, "Same day, same planet!");
+
+  // Exactly 60 minutes still counts.
+  const edge = waveKinship(
+    { takenAt: "2026-06-15T12:00:00Z", countryCode: "GB" },
+    { takenAt: "2026-06-15T13:00:00Z", countryCode: "GB" },
+  );
+  assert.equal(edge.time, "hour");
+});
+
+test("missing or unparseable takenAt skips hour and falls back", () => {
+  assert.equal(absoluteTakenAtMs(null), null);
+  assert.equal(absoluteTakenAtMs("not-a-date"), null);
+  assert.equal(sameAbsoluteHour("2026-06-15T12:00:00Z", null), false);
+  const missing = waveKinship(
+    { takenAt: null, countryCode: "FR" },
+    { takenAt: "2026-06-15T12:00:00+01:00", countryCode: "DE" },
+  );
+  assert.equal(missing.time, null);
+  assert.equal(missing.headline, "Same planet");
+});
+
 test("same day always headlines same planet and outranks country-only flavour", () => {
   const dayPlanet = waveKinship(
     { takenAt: "2026-06-15T12:35:00+01:00", countryCode: "FR" },
@@ -141,15 +201,16 @@ test("same day always headlines same planet and outranks country-only flavour", 
   assert.equal(dayPlanet.placeNote, "Same continent too");
   assert.equal(kinshipHapticStyle(dayPlanet), "Heavy");
   assert.ok(dayPlanet.intensity >= 40);
+  assert.ok(dayPlanet.intensity < 50);
 
-  const dayCountry = waveKinship(
+  const hourCountry = waveKinship(
     { takenAt: "2026-06-15T12:00:00+01:00", countryCode: "GB" },
     { takenAt: "2026-06-15T12:00:45+01:00", countryCode: "GB" },
   );
-  assert.equal(dayCountry.headline, "Same day, same planet!");
-  assert.equal(dayCountry.placeNote, "Same country too");
-  // Country is a nicety — still same day band, not a higher tier than day+planet.
-  assert.ok(dayCountry.intensity - dayPlanet.intensity <= 3);
+  assert.equal(hourCountry.time, "hour");
+  assert.equal(hourCountry.headline, "Same hour, same planet!");
+  assert.equal(hourCountry.placeNote, "Same country too");
+  assert.ok(hourCountry.intensity > dayPlanet.intensity);
 
   const weekCountry = waveKinship(
     { takenAt: "2026-06-15T12:00:00-04:00", countryCode: "US" },
@@ -182,8 +243,8 @@ test("preview offer pairs cover several kinship tiers", () => {
     },
     test_wave_kinship_same_day_country: {
       place: "country",
-      time: "day",
-      headline: "Same day, same planet!",
+      time: "hour",
+      headline: "Same hour, same planet!",
       placeNote: "Same country too",
     },
     test_wave_kinship_week_country: {

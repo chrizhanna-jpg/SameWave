@@ -44,6 +44,7 @@ export type DiscoverShareCopy = {
 };
 
 const TIME_WORD: Record<TimeTier, string> = {
+  hour: "Same hour",
   day: "Same day",
   week: "Same week",
   month: "Same month",
