@@ -41,6 +41,11 @@ export interface Wave {
   formedAt: string | null;
   mine: WaveSide;
   theirs: WaveSide;
+  /**
+   * From `/echoes/mine`: true when your same-vote came first; false when theirs
+   * did; null when either vote is missing (Account lists as “Waves you created”).
+   */
+  startedByMe?: boolean | null;
 }
 
 /** A photo the user has sent. Kept on the device as the account's history. */

@@ -348,6 +348,11 @@ type EchoCard = {
   mutualAt: string | Date | null;
   /** True when this user sent the first Ripple on the pair. */
   youSentFirst?: boolean;
+  /**
+   * Mutual Waves only: true when this user's same-vote came first, false when
+   * the other person's did, null when either vote is missing.
+   */
+  startedByMe?: boolean | null;
   mine: {
     id: string;
     uri: string;
@@ -474,6 +479,24 @@ function photoSideFromRow(
   };
 }
 
+/** Read-only: who offered the first same-vote on this pair (no schema change). */
+export function startedByMeFromVoteRows(
+  row: Record<string, unknown>,
+  meId: string,
+  firstRippleUserId?: string | null,
+): boolean | null {
+  const myAt = isoOrNull(row.mySameVoteAt);
+  const theirAt = isoOrNull(row.theirSameVoteAt);
+  if (!myAt || !theirAt) return null;
+  const tMine = Date.parse(myAt);
+  const tTheirs = Date.parse(theirAt);
+  if (!Number.isFinite(tMine) || !Number.isFinite(tTheirs)) return null;
+  if (tMine < tTheirs) return true;
+  if (tTheirs < tMine) return false;
+  if (firstRippleUserId) return firstRippleUserId === meId;
+  return null;
+}
+
 function buildEchoCard(
   row: Record<string, unknown>,
   meId: string,
@@ -486,13 +509,17 @@ function buildEchoCard(
   const stateRaw = String(row.state);
   const firstRippleUserId =
     typeof row.firstRippleUserId === "string" ? row.firstRippleUserId : null;
+  const mutual = stateRaw === "mutual";
   return {
     id: String(row.id),
-    state: stateRaw === "mutual" ? "mutual" : "pending",
+    state: mutual ? "mutual" : "pending",
     theme: String(row.theme ?? ""),
     createdAt: row.createdAt as string | Date,
     mutualAt: (row.mutualAt as string | Date | null) ?? null,
     youSentFirst: firstRippleUserId ? firstRippleUserId === meId : undefined,
+    startedByMe: mutual
+      ? startedByMeFromVoteRows(row, meId, firstRippleUserId)
+      : undefined,
     mine,
     theirs,
   };
@@ -660,7 +687,32 @@ router.get("/echoes/mine", async (req, res) => {
             AND v.photo_id IN (e.photo_low_id, e.photo_high_id)
           ORDER BY v.created_at ASC
           LIMIT 1
-        ) AS "firstRippleUserId"
+        ) AS "firstRippleUserId",
+        (
+          SELECT v.created_at
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.voter_user_id = ${user.id}
+            AND v.photo_id = CASE
+              WHEN e.user_low_id = ${user.id} THEN e.photo_high_id
+              ELSE e.photo_low_id
+            END
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "mySameVoteAt",
+        (
+          SELECT v.created_at
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.voter_user_id <> ${user.id}
+            AND v.voter_user_id IN (e.user_low_id, e.user_high_id)
+            AND v.photo_id = CASE
+              WHEN e.user_low_id = ${user.id} THEN e.photo_low_id
+              ELSE e.photo_high_id
+            END
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "theirSameVoteAt"
       FROM echoes e
       JOIN photos pl ON pl.id = e.photo_low_id
       JOIN photos ph ON ph.id = e.photo_high_id

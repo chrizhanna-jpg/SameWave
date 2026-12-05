@@ -5,10 +5,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  ACCOUNT_WAVES_OTHERS_SENT_TITLE,
+  ACCOUNT_WAVES_YOU_CREATED_TITLE,
   buildAccountRippleOffers,
   buildAccountSentRipples,
   buildUploadMomentRows,
   isUploadOnlyPastMoment,
+  splitAccountWavesByStarter,
 } from "../core/accountLists";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -69,6 +72,57 @@ test("account ripples exclude caught pairs", () => {
     ],
   );
   assert.equal(offers.length, 0);
+});
+
+test("splitAccountWavesByStarter sorts into created vs others-sent sections", () => {
+  const { wavesYouCreated, wavesOthersSentYou } = splitAccountWavesByStarter([
+    {
+      id: "a",
+      formedAt: "2026-01-02T00:00:00.000Z",
+      startedByMe: true,
+      mine: { photoId: "m1", uri: null, countryCode: "GB", takenAt: null },
+      theirs: { photoId: "t1", uri: null, countryCode: "DE", takenAt: null },
+    },
+    {
+      id: "b",
+      formedAt: "2026-01-01T00:00:00.000Z",
+      startedByMe: false,
+      mine: { photoId: "m2", uri: null, countryCode: "GB", takenAt: null },
+      theirs: { photoId: "t2", uri: null, countryCode: "DE", takenAt: null },
+    },
+    {
+      id: "c",
+      formedAt: "2026-01-03T00:00:00.000Z",
+      startedByMe: null,
+      mine: { photoId: "m3", uri: null, countryCode: "GB", takenAt: null },
+      theirs: { photoId: "t3", uri: null, countryCode: "DE", takenAt: null },
+    },
+  ]);
+  assert.deepEqual(wavesOthersSentYou.map((w) => w.id), ["a"]);
+  assert.deepEqual(wavesYouCreated.map((w) => w.id), ["c", "b"]);
+});
+
+test("account Your Waves screen uses section titles", () => {
+  const wavesSrc = readFileSync(path.join(root, "app/account-your-waves.tsx"), "utf8");
+  assert.match(wavesSrc, /ACCOUNT_WAVES_YOU_CREATED_TITLE/);
+  assert.match(wavesSrc, /ACCOUNT_WAVES_OTHERS_SENT_TITLE/);
+  assert.match(wavesSrc, /splitAccountWavesByStarter/);
+  assert.equal(ACCOUNT_WAVES_YOU_CREATED_TITLE, "Waves you created");
+  assert.equal(ACCOUNT_WAVES_OTHERS_SENT_TITLE, "Waves other people sent you");
+});
+
+test("waveFromCard maps startedByMe from API", () => {
+  const { waveFromCard } = require("../backend/http") as {
+    waveFromCard: (raw: unknown) => { startedByMe?: boolean | null };
+  };
+  const wave = waveFromCard({
+    id: "w",
+    createdAt: "2026-01-01T00:00:00Z",
+    startedByMe: true,
+    mine: { id: "a", uri: "https://a" },
+    theirs: { id: "b", uri: "https://b" },
+  });
+  assert.equal(wave?.startedByMe, true);
 });
 
 test("account sent Ripples exclude pairs that became Waves", () => {

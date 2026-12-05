@@ -228,6 +228,7 @@ test("Waves come back with my photo and theirs, and capture country wins", async
       theme: null,
       emotion: null,
     },
+    startedByMe: null,
   });
 });
 
@@ -317,6 +318,30 @@ test("a pass is a 'different' vote without a voter photo", async () => {
   await backend.pass("theirs-3");
   assert.equal(calls[0]!.url, "https://api.example/api/photos/theirs-3/vote");
   assert.deepEqual(calls[0]!.body, { verdict: "different" });
+});
+
+test("mutual Waves map startedByMe from /echoes/mine", async () => {
+  const { backend } = fakeServer((call) =>
+    call.method === "GET" && call.url.includes("/echoes/mine")
+      ? {
+          status: 200,
+          body: {
+            echoes: [
+              {
+                id: "mut-1",
+                state: "mutual",
+                mutualAt: "2026-10-05T00:00:00Z",
+                startedByMe: false,
+                mine: { id: "mine-1", uri: "https://mine" },
+                theirs: { id: "theirs-1", uri: "https://theirs" },
+              },
+            ],
+          },
+        }
+      : { status: 200, body: { echoes: [] } },
+  );
+  const list = await backend.listWaves();
+  assert.equal(list[0]?.startedByMe, false);
 });
 
 test("outgoing sent Ripples are read from /echoes/outbox", async () => {

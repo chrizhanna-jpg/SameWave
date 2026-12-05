@@ -63,6 +63,8 @@ type DemoWaveSpec = {
   thumbMine: number;
   thumbTheirs: number;
   formedAt: string;
+  /** Account → Your Waves section split (demo only). */
+  startedByMe: boolean | null;
 };
 
 const DEMO_OFFER_SPECS: readonly DemoOfferSpec[] = [
@@ -134,6 +136,7 @@ const DEMO_CAUGHT_SPECS: readonly DemoWaveSpec[] = [
     thumbMine: 6,
     thumbTheirs: 7,
     formedAt: "2026-12-05T08:00:00.000Z",
+    startedByMe: false,
   },
   {
     id: `${DEMO_WAVE_PREFIX}caught_new_2`,
@@ -142,6 +145,7 @@ const DEMO_CAUGHT_SPECS: readonly DemoWaveSpec[] = [
     thumbMine: 8,
     thumbTheirs: 9,
     formedAt: "2026-12-05T07:30:00.000Z",
+    startedByMe: true,
   },
   {
     id: DEMO_OPENED_WAVE_ID,
@@ -150,6 +154,7 @@ const DEMO_CAUGHT_SPECS: readonly DemoWaveSpec[] = [
     thumbMine: 10,
     thumbTheirs: 11,
     formedAt: "2026-12-05T07:00:00.000Z",
+    startedByMe: false,
   },
 ];
 
@@ -272,6 +277,7 @@ function waveFromCaught(spec: DemoWaveSpec): Wave {
   return {
     id: spec.id,
     formedAt: spec.formedAt,
+    startedByMe: spec.startedByMe,
     mine: {
       photoId: spec.minePhotoId,
       uri: null,
@@ -337,6 +343,7 @@ export function demoWaveAfterAccept(offerId: string): Wave | null {
   return {
     id: spec.waveId,
     formedAt: new Date().toISOString(),
+    startedByMe: false,
     mine: {
       photoId: spec.minePhotoId,
       uri: null,

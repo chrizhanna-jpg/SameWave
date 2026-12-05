@@ -186,6 +186,8 @@ export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
         formedAt: preferServerCatchTime(wave.formedAt, prior.formedAt),
         mine: mergeWaveSide(prior.mine, wave.mine),
         theirs: mergeWaveSide(prior.theirs, wave.theirs),
+        startedByMe:
+          wave.startedByMe !== undefined ? wave.startedByMe : prior.startedByMe,
       }
     : wave;
   return sortWaves([...rest, next]);
@@ -260,6 +262,8 @@ export function mergeWaves(
       formedAt: preferServerCatchTime(wave.formedAt, prior?.formedAt),
       mine: mergeWaveSide(prior?.mine, wave.mine),
       theirs: mergeWaveSide(prior?.theirs, wave.theirs),
+      startedByMe:
+        wave.startedByMe !== undefined ? wave.startedByMe : prior?.startedByMe,
     });
     pairToId.set(pair, wave.id);
   }

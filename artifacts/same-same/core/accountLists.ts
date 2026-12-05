@@ -88,3 +88,20 @@ export function buildAccountSentRipples(
     (row) => row.sentAt,
   );
 }
+
+export const ACCOUNT_WAVES_YOU_CREATED_TITLE = "Waves you created";
+export const ACCOUNT_WAVES_OTHERS_SENT_TITLE = "Waves other people sent you";
+
+/** Split mutual Waves for Account by who sent the first same-vote. */
+export function splitAccountWavesByStarter(waves: readonly Wave[]): {
+  wavesYouCreated: Wave[];
+  wavesOthersSentYou: Wave[];
+} {
+  const wavesYouCreated: Wave[] = [];
+  const wavesOthersSentYou: Wave[] = [];
+  for (const wave of sortNewestFirst(waves, (w) => w.formedAt)) {
+    if (wave.startedByMe === true) wavesOthersSentYou.push(wave);
+    else wavesYouCreated.push(wave);
+  }
+  return { wavesYouCreated, wavesOthersSentYou };
+}

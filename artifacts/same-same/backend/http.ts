@@ -112,7 +112,16 @@ export function waveFromCard(raw: unknown): Wave | null {
   const mine = waveSide(card.mine);
   const theirs = waveSide(card.theirs);
   if (!id || !mine || !theirs) return null;
-  return { id, formedAt: isoOrNull(card.mutualAt) ?? isoOrNull(card.createdAt), mine, theirs };
+  const mutual = card.state === "mutual" || card.mutualAt != null;
+  const startedByMe =
+    card.startedByMe === true ? true : card.startedByMe === false ? false : null;
+  return {
+    id,
+    formedAt: isoOrNull(card.mutualAt) ?? isoOrNull(card.createdAt),
+    mine,
+    theirs,
+    startedByMe: mutual ? startedByMe : undefined,
+  };
 }
 
 /** Map one `/echoes/inbox` card (server wire name) into an Offer. */

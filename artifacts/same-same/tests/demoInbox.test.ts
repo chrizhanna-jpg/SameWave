@@ -112,6 +112,16 @@ test("demo inbox injects two sent Ripples for Account preview", () => {
   assert.equal(mergeDemoSentRipples([]).length, 2);
 });
 
+test("demo caught Waves set startedByMe for Account Your Waves sections", () => {
+  resetDemoInboxForTests();
+  if (!demoOn) return;
+  const merged = mergeDemoInboxWaves([]);
+  const startedTrue = merged.filter((w) => w.startedByMe === true);
+  const startedFalse = merged.filter((w) => w.startedByMe === false);
+  assert.ok(startedTrue.length >= 1);
+  assert.ok(startedFalse.length >= 1);
+});
+
 test("production eas profile does not set EXPO_PUBLIC_DEMO_INBOX", () => {
   const eas = readFileSync(path.join(root, "eas.json"), "utf8");
   assert.doesNotMatch(eas, /EXPO_PUBLIC_DEMO_INBOX/);
