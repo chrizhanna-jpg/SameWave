@@ -25,28 +25,35 @@ const LOGO_VISUAL_H = Math.round(BASE * SCALE);
 const LOGO_TO_TAGLINE_GAP = GRID;
 const TAGLINE_WIDE = "having a similar moment.";
 const STRAPLINE_FONT = 30;
-const charFactor = 0.52;
+const charFactor = 0.56;
 const widthAt = (px) => TAGLINE_WIDE.length * px * charFactor;
-const ratioAt = (px) => widthAt(px) / LOGO_VISUAL_H;
+const maxTagPx = Math.floor((0.95 * LOGO_VISUAL_H) / (TAGLINE_WIDE.length * charFactor));
+const minTagPx = Math.ceil((0.9 * LOGO_VISUAL_H) / (TAGLINE_WIDE.length * charFactor));
 const TAGLINE_FONT =
-  ratioAt(STRAPLINE_FONT) >= 0.85 && ratioAt(STRAPLINE_FONT) <= 1
+  STRAPLINE_FONT >= minTagPx &&
+  STRAPLINE_FONT <= maxTagPx &&
+  widthAt(STRAPLINE_FONT) / LOGO_VISUAL_H <= 0.95
     ? STRAPLINE_FONT
-    : Math.min(
-        34,
-        Math.max(17, Math.floor((LOGO_VISUAL_H * 0.95) / (TAGLINE_WIDE.length * charFactor))),
-      );
+    : maxTagPx;
 const TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
 const TAGLINE_BLOCK = TAGLINE_LH * 2;
 const CAPTION_BLOCK_H = 18 + 8 + 34 + 8 + 24 + 8 + 56;
 const CLOSENESS_TOP = 675 - Math.round(25 * 1.2) / 2;
 const CLOSENESS_CAP = CLOSENESS_TOP - GRID * 2 - CAPTION_BLOCK_H / 2;
 let LOGO_SCALE_SPACER = Math.max(0, LOGO_VISUAL_H - BASE - GRID * 3);
-let taglineBottom =
-  HEADER_TOP_GAP + BASE + LOGO_SCALE_SPACER + LOGO_TO_TAGLINE_GAP + TAGLINE_BLOCK;
-const headerOverflow =
-  taglineBottom + GRID * 3 + CAPTION_BLOCK_H / 2 - CLOSENESS_CAP;
-if (headerOverflow > 0) LOGO_SCALE_SPACER = Math.max(0, LOGO_SCALE_SPACER - headerOverflow);
+const headerAnchorFor = (spacer) =>
+  HEADER_TOP_GAP +
+  BASE +
+  spacer +
+  LOGO_TO_TAGLINE_GAP +
+  TAGLINE_BLOCK +
+  GRID * 3 +
+  CAPTION_BLOCK_H / 2;
+while (LOGO_SCALE_SPACER > 0 && headerAnchorFor(LOGO_SCALE_SPACER) > CLOSENESS_CAP) {
+  LOGO_SCALE_SPACER -= 1;
+}
 const TAGLINE_TOP = HEADER_TOP_GAP + BASE + LOGO_SCALE_SPACER + LOGO_TO_TAGLINE_GAP;
+const TAGLINE_LEFT = (TEXT_W - LOGO_PX) / 2;
 const CAP_A_TOP = TAGLINE_TOP + TAGLINE_BLOCK + GRID * 3;
 
 const CLOSENESS_LONGEST = "Same quarter. Same continent.";
@@ -60,6 +67,7 @@ const heroLh = Math.round(heroSize * 1.2);
 
 const RIPPLE_MARK = 60;
 const WAVE_MARK_W = 68;
+const WAVE_MARK_H = Math.round(WAVE_MARK_W / (974 / 444));
 const rippleSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${RIPPLE_MARK}" height="${RIPPLE_MARK}" viewBox="0 0 48 48">
   <ellipse cx="24" cy="30" rx="18" ry="5.5" fill="none" stroke="#0E62D0" stroke-width="2.2" opacity="0.95"/>
   <ellipse cx="24" cy="28" rx="14" ry="4.2" fill="none" stroke="#0E62D0" stroke-width="1.8" opacity="0.72"/>
@@ -77,7 +85,7 @@ body { background: #888; }
 .left { width: ${TEXT_W}px; background: #E7F3FB; position: relative; padding: 40px ${RIGHT_INSET}px 40px 0; overflow: hidden; }
 .logo-wrap { position: absolute; left: 0; width: ${TEXT_W}px; top: ${HEADER_TOP_GAP}px; display: flex; justify-content: center; height: ${BASE + LOGO_SCALE_SPACER}px; align-items: flex-start; overflow: visible; }
 .logo-wrap img { width: ${LOGO_PX}px; height: ${LOGO_PX}px; object-fit: contain; }
-.home-tagline { position: absolute; left: 0; width: ${TEXT_W}px; top: ${TAGLINE_TOP}px; padding: 0 ${RIGHT_INSET}px 0 ${TEXT_BLOCK_LEFT}px; text-align: center; font-size: ${TAGLINE_FONT}px; line-height: ${TAGLINE_LH}px; font-weight: 400; color: #2A3340; margin: 0; }
+.home-tagline { position: absolute; left: ${TAGLINE_LEFT}px; width: ${LOGO_PX}px; top: ${TAGLINE_TOP}px; text-align: center; font-size: ${TAGLINE_FONT}px; line-height: ${TAGLINE_LH}px; font-weight: 400; color: #2A3340; margin: 0; overflow-wrap: break-word; }
 .cap, .hero, .strap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; }
 .cap-a { top: ${CAP_A_TOP}px; }
 .cap-b { top: 960px; }
@@ -87,10 +95,10 @@ body { background: #888; }
 .feel { font-size: 17px; font-weight: 700; color: #187346; display: block; }
 .motif { display: block; width: ${TEXT_BLOCK_W}px; height: 56px; margin-top: 8px; }
 .hero { top: 657px; font-size: ${heroSize}px; font-weight: 700; line-height: ${heroLh}px; color: #0E62D0; white-space: nowrap; overflow: hidden; }
-.strap { bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
-.strap span { font-size: 30px; font-weight: 700; color: #2A3340; }
-.strap .ripple { width: ${RIPPLE_MARK}px; height: ${RIPPLE_MARK}px; }
-.strap .wave { width: ${WAVE_MARK_W}px; height: auto; }
+.strap { bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; overflow: visible; }
+.strap span { font-size: 30px; font-weight: 700; line-height: 39px; color: #2A3340; }
+.strap .ripple { display: block; width: ${RIPPLE_MARK}px; height: ${RIPPLE_MARK}px; flex-shrink: 0; }
+.strap .wave { display: block; width: ${WAVE_MARK_W}px; height: ${WAVE_MARK_H}px; object-fit: contain; flex-shrink: 0; }
 .photos { width: 623px; background: linear-gradient(180deg,#5a7a9a 0 49%,#6a8a5a 49% 100%); position: relative; }
 .photos::after { content:''; position:absolute; left:0; right:0; top:48%; height:20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='623' height='20'%3E%3Cpath d='M0 10 Q120 2 240 10 T480 10 T623 10' fill='none' stroke='%23fff' stroke-width='5'/%3E%3C/svg%3E") center no-repeat; }
 </style></head><body>

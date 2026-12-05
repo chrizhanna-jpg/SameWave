@@ -165,16 +165,15 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
       closenessTop -
       SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP -
       CAPTION_BLOCK_H / 2;
-    const headerNeed = (blockBottom: number) =>
-      blockBottom + SHARE_CARD_TAGLINE_TO_CAPTION_GAP + CAPTION_BLOCK_H / 2 - closenessCap;
-    let taglineBottom =
+    const taglineBottomFor = (s: number) =>
       SHARE_CARD_HEADER_TOP_GAP +
       SHARE_CARD_BRAND_MARK_BASE_SIZE +
-      spacer +
+      s +
       SHARE_CARD_LOGO_TO_TAGLINE_GAP +
       homeTaglineBlockHeight;
-    const overflow = headerNeed(taglineBottom);
-    if (overflow > 0) spacer = Math.max(0, spacer - overflow);
+    const headerAnchorFor = (s: number) =>
+      taglineBottomFor(s) + SHARE_CARD_TAGLINE_TO_CAPTION_GAP + CAPTION_BLOCK_H / 2;
+    while (spacer > 0 && headerAnchorFor(spacer) > closenessCap) spacer -= 1;
     return spacer;
   }, [closenessTop, homeTaglineBlockHeight]);
 
@@ -435,8 +434,8 @@ const styles = StyleSheet.create({
   },
   homeTagline: {
     marginTop: SHARE_CARD_LOGO_TO_TAGLINE_GAP,
-    width: TEXT_W,
-    paddingHorizontal: TEXT_BLOCK_LEFT,
+    maxWidth: SHARE_CARD_LOGO_VISUAL_H,
+    alignSelf: "center",
     fontFamily: font.regular,
     color: INK,
     textAlign: "center",

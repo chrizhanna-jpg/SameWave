@@ -172,6 +172,7 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /flexWrap:\s*"wrap"/);
   assert.match(card, /DISCOVER_SHARE_HOME_TAGLINE/);
   assert.match(card, /styles\.homeTagline/);
+  assert.match(card, /maxWidth: SHARE_CARD_LOGO_VISUAL_H/);
   assert.match(card, /SHARE_CARD_HEADER_TOP_GAP = GRID \* 2/);
   assert.match(card, /logoRow:[\s\S]*?paddingTop: SHARE_CARD_HEADER_TOP_GAP/);
   assert.match(card, /logoScaleSpacer/);
@@ -193,14 +194,14 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /no rules, ticks, or connectors on the left at the seam/i);
 });
 
-test("shareCardHomeTaglineFontSize prefers strapline 30px when wide line fits logo band", () => {
+test("shareCardHomeTaglineFontSize keeps wide line within 90-95% of logo width", () => {
   const logoW = Math.round(112 * 3.6);
   const size = shareCardHomeTaglineFontSize(logoW);
   assert.equal(SHARE_CARD_STRAPLINE_FONT_SIZE, 30);
-  assert.equal(size, 30);
+  assert.ok(size <= 30);
   const measured = shareCardHomeTaglineMeasuredWidth(size);
   const ratio = measured / logoW;
-  assert.ok(ratio >= 0.85 && ratio <= 1);
+  assert.ok(ratio >= 0.9 && ratio <= 0.95);
 });
 
 test("shareCardClosenessFontSize fits the longest kinship line in the text block", () => {

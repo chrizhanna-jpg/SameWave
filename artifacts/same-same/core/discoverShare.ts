@@ -26,9 +26,11 @@ export const DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE = "having a similar moment.";
 /** Strapline body size on the share card (`SHARE_CARD_STRAPLINE_SCALE` = 1.5 in the component). */
 export const SHARE_CARD_STRAPLINE_FONT_SIZE = Math.round(20 * 1.5);
 
-const SHARE_CARD_HOME_TAGLINE_WIDTH_MIN = 0.85;
-const SHARE_CARD_HOME_TAGLINE_WIDTH_MAX = 1;
-const SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR = 0.52;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MIN = 0.9;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MAX = 0.95;
+/** Regular Inter at export scale — slightly wider than bold closeness heuristic. */
+const SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR = 0.56;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET = 0.925;
 const SHARE_CARD_HOME_TAGLINE_TYPE_MIN = 17;
 const SHARE_CARD_HOME_TAGLINE_TYPE_MAX = 34;
 
@@ -38,19 +40,14 @@ export function shareCardHomeTaglineMeasuredWidth(fontSize: number): number {
 }
 
 /**
- * Prefer strapline font size (30px) when the wide line is ~85–100% of logo width;
- * otherwise the closest size in that band.
+ * Prefer strapline font size (30px) when the wide line stays within ~90–95% of logo
+ * width; otherwise the closest size in that band (never wider than 95%).
  */
 export function shareCardHomeTaglineFontSize(logoVisualWidth: number): number {
   const wide = DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE;
   const widthAt = (px: number) => wide.length * px * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR;
   const ratioAt = (px: number) => widthAt(px) / logoVisualWidth;
   const preferred = SHARE_CARD_STRAPLINE_FONT_SIZE;
-  const inBand = (px: number) =>
-    ratioAt(px) >= SHARE_CARD_HOME_TAGLINE_WIDTH_MIN &&
-    ratioAt(px) <= SHARE_CARD_HOME_TAGLINE_WIDTH_MAX;
-
-  if (inBand(preferred)) return preferred;
 
   const maxPx = Math.floor(
     (SHARE_CARD_HOME_TAGLINE_WIDTH_MAX * logoVisualWidth) /
@@ -60,21 +57,26 @@ export function shareCardHomeTaglineFontSize(logoVisualWidth: number): number {
     (SHARE_CARD_HOME_TAGLINE_WIDTH_MIN * logoVisualWidth) /
       (wide.length * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR),
   );
-  const clamped = Math.max(
-    SHARE_CARD_HOME_TAGLINE_TYPE_MIN,
-    Math.min(SHARE_CARD_HOME_TAGLINE_TYPE_MAX, preferred),
-  );
 
-  if (clamped > maxPx) return maxPx;
-  if (clamped < minPx) return minPx;
+  if (
+    preferred >= minPx &&
+    preferred <= maxPx &&
+    ratioAt(preferred) <= SHARE_CARD_HOME_TAGLINE_WIDTH_MAX
+  ) {
+    return preferred;
+  }
+
+  if (minPx > maxPx) {
+    return Math.max(
+      SHARE_CARD_HOME_TAGLINE_TYPE_MIN,
+      Math.min(SHARE_CARD_HOME_TAGLINE_TYPE_MAX, maxPx),
+    );
+  }
 
   let best = minPx;
-  let bestDist = Math.abs(ratioAt(minPx) - SHARE_CARD_HOME_TAGLINE_WIDTH_MAX);
+  let bestDist = Math.abs(ratioAt(minPx) - SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET);
   for (let px = minPx; px <= maxPx; px++) {
-    const dist = Math.min(
-      Math.abs(ratioAt(px) - SHARE_CARD_HOME_TAGLINE_WIDTH_MIN),
-      Math.abs(ratioAt(px) - SHARE_CARD_HOME_TAGLINE_WIDTH_MAX),
-    );
+    const dist = Math.abs(ratioAt(px) - SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET);
     if (dist < bestDist || (dist === bestDist && Math.abs(px - preferred) < Math.abs(best - preferred))) {
       best = px;
       bestDist = dist;
