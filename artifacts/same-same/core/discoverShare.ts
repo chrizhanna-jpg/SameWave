@@ -13,7 +13,8 @@ export const DISCOVER_SHARE_CARD_H = 1350;
 /** Right photo column width (photos bleed top / right / bottom). */
 export const DISCOVER_SHARE_PHOTO_W = 623;
 
-export const DISCOVER_SHARE_TAGLINE = "We all live on the same planet.";
+/** Plain-text footer on the share card and in the OS share sheet fallback. */
+export const DISCOVER_SHARE_TAGLINE = "Send a ripple, catch a wave.";
 
 /** Feeling line colour on the Sky card. */
 export const DISCOVER_SHARE_FEELING_COLOR = "#187346";

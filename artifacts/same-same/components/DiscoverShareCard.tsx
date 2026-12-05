@@ -1,6 +1,9 @@
 import React, { forwardRef, useId, useMemo } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg";
+import { StyleSheet, Text, View } from "react-native";
+import Svg, { ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg";
+
+import { BrandMark } from "@/components/BrandMark";
+import { WaveMark } from "@/components/WaveMark";
 
 import type { DiscoverShareCopy, DiscoverShareSideCopy } from "@/core/discoverShare";
 import {
@@ -9,7 +12,6 @@ import {
   DISCOVER_SHARE_CLOSENESS_COLOR,
   DISCOVER_SHARE_FEELING_COLOR,
   DISCOVER_SHARE_PHOTO_W,
-  DISCOVER_SHARE_TAGLINE,
 } from "@/core/discoverShare";
 import {
   joinBandHeight,
@@ -20,8 +22,6 @@ import {
   waveClipBelow,
 } from "@/core/waveJoin";
 import { font, waveJoin } from "@/theme";
-
-const glyph = require("../assets/images/samewave-glyph.png");
 
 type Props = {
   copy: DiscoverShareCopy;
@@ -81,10 +81,6 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         >
-          {/* Faint globe motifs */}
-          <Circle cx={TEXT_W * 0.72} cy={photoH * 0.22} r={118} stroke={SKY_MOTIF} strokeWidth={18} fill="none" />
-          <Circle cx={TEXT_W * 0.72} cy={photoH * 0.22} r={72} stroke={SKY_MOTIF} strokeWidth={10} fill="none" />
-          <Circle cx={TEXT_W * 0.28} cy={photoH * 0.78} r={96} stroke={SKY_MOTIF} strokeWidth={14} fill="none" />
           <Path
             d={motifWave}
             transform={`translate(24, ${photoH * 0.52})`}
@@ -103,7 +99,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
           />
         </Svg>
 
-        <Image source={glyph} style={styles.logo} resizeMode="contain" accessibilityLabel="SameWave" />
+        <BrandMark size={112} withName style={styles.logo} />
 
         <CaptionBlock
           side={copy.mine}
@@ -119,7 +115,16 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
           connectorY={bottomMidY}
         />
 
-        <Text style={styles.tagline}>{copy.tagline || DISCOVER_SHARE_TAGLINE}</Text>
+        <View style={styles.strapline} pointerEvents="none">
+          <View style={styles.straplineRow}>
+            <Text style={styles.straplineText}>Send a ripple</Text>
+            <WaveMark width={32} />
+          </View>
+          <View style={styles.straplineRow}>
+            <Text style={styles.straplineText}>catch a wave</Text>
+            <WaveMark width={32} />
+          </View>
+        </View>
       </View>
 
       <View style={styles.photoColumn}>
@@ -250,9 +255,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
   },
   logo: {
-    width: 168,
-    height: 76,
+    alignSelf: "flex-start",
     marginBottom: 12,
+    maxWidth: TEXT_W - 56,
   },
   caption: {
     position: "absolute",
@@ -306,12 +311,20 @@ const styles = StyleSheet.create({
     lineHeight: 32,
     color: DISCOVER_SHARE_CLOSENESS_COLOR,
   },
-  tagline: {
+  strapline: {
     position: "absolute",
     left: 28,
     right: 28,
     bottom: 40,
-    fontFamily: font.regular,
+    gap: 10,
+  },
+  straplineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  straplineText: {
+    fontFamily: font.bold,
     fontSize: 20,
     lineHeight: 26,
     color: INK,

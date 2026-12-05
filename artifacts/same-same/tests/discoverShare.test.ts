@@ -65,7 +65,7 @@ test("buildDiscoverShareCopy wires closeness, sides, tagline — no names", () =
     theirs: { countryLabel: "Japan", topic: "family", emotion: "hope" },
   });
   assert.equal(copy.closeness, "Same day. Same planet.");
-  assert.match(copy.tagline, /same planet/i);
+  assert.match(copy.tagline, /Send a ripple, catch a wave/i);
   assert.equal(copy.mine.place, "FRANCE");
   assert.equal(copy.mine.topic, "Coffee & tea");
   assert.equal(copy.mine.feeling, "Calm");
@@ -83,7 +83,7 @@ test("discoverShareMessage is kinship text only — no names or GPS", () => {
   );
   assert.match(msg, /Same day\. Same planet\./);
   assert.match(msg, /SameWave/);
-  assert.match(msg, /We all live on the same planet/);
+  assert.match(msg, /Send a ripple, catch a wave/);
   assert.doesNotMatch(msg, /\bYou\b|\bThem\b|@|account|latitude|longitude|GPS/i);
 });
 
@@ -123,7 +123,12 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /#0E62D0|DISCOVER_SHARE_CLOSENESS_COLOR/);
   assert.match(card, /font\.bold|Inter/);
   assert.match(card, /preserveAspectRatio="xMidYMid slice"/);
-  assert.match(card, /samewave-glyph/);
+  assert.match(card, /BrandMark/);
+  assert.match(card, /Send a ripple/);
+  assert.match(card, /catch a wave/);
+  assert.match(card, /WaveMark/);
+  assert.doesNotMatch(card, /\bCircle\b/);
+  assert.doesNotMatch(card, /We all live on the same planet/);
   assert.doesNotMatch(card, /Same feeling/i);
 });
 
