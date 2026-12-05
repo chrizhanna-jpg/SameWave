@@ -471,6 +471,15 @@ export function unrevealedWaves(
     .sort((a, b) => (time(a.formedAt) ?? 0) - (time(b.formedAt) ?? 0));
 }
 
+/**
+ * True when the Wave screen was opened from a list (Waves / map / Account) so
+ * the caught-Wave "new" badge should clear. Match-after-accept and other
+ * arrivals play the ceremony but keep the badge until a list open.
+ */
+export function waveOpenClearsNewBadge(fromTab: string | undefined): boolean {
+  return fromTab === "waves" || fromTab === "map" || fromTab === "account";
+}
+
 /** Idempotent append for a revealed Wave id. */
 export function withRevealedWaveId(
   revealedIds: readonly string[],

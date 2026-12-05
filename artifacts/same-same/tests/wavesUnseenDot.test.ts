@@ -82,6 +82,7 @@ test("Opening a Wave marks it seen on the detail screen, not on tab focus", () =
   const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   const detail = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.doesNotMatch(waves, /markWaveSeen/);
+  assert.match(detail, /waveOpenClearsNewBadge\(fromTab\)/);
   assert.match(detail, /markWaveSeen\(wave\.id\)/);
 });
 

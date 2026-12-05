@@ -62,6 +62,7 @@ import {
   waveKinship,
 } from "@/core/waveKinship";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
+import { waveOpenClearsNewBadge } from "@/core/waves";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { waveSplashCountryPair } from "@/core/waveSplashCountry";
@@ -524,11 +525,13 @@ export default function WaveScreen() {
     if (!wave || seen.current) return;
     seen.current = true;
     if (isSampleWave(wave.id)) return;
-    markWaveSeen(wave.id);
+    if (waveOpenClearsNewBadge(fromTab)) {
+      markWaveSeen(wave.id);
+    }
     // Browsing from the map without a reveal still counts as revealed so
     // foreground auto-reveal / a later push-tap will not surprise-replay.
     if (reveal !== "1") markWaveRevealed(wave.id);
-  }, [wave, markWaveSeen, markWaveRevealed, reveal]);
+  }, [wave, fromTab, markWaveSeen, markWaveRevealed, reveal]);
 
   // Load one-time invite gate + configurable invite URL (server default = Play Store).
   useEffect(() => {

@@ -1568,19 +1568,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         persistRememberedWaves();
       }
       if (dataRef.current.revealedWaveIds.includes(waveId)) return;
-      const existingForSeen = waveForSeenMark(waveId);
       commit((current) => ({
         ...current,
         revealedWaveIds: withRevealedWaveId(current.revealedWaveIds, waveId),
-        // Opening the reveal also counts as seen for the map badge.
-        seenWaveIds: existingForSeen
-          ? appendWaveSeenTokens(current.seenWaveIds, existingForSeen)
-          : current.seenWaveIds.includes(waveId)
-            ? current.seenWaveIds
-            : [...current.seenWaveIds, waveId],
       }));
       save("revealed");
-      save("seen");
     },
     [commit, persistRememberedWaves, save, stampRememberedWave, waveForSeenMark],
   );
