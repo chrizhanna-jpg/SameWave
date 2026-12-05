@@ -13,12 +13,132 @@ export const DISCOVER_SHARE_CARD_H = 1350;
 /** Right photo column width (photos bleed top / right / bottom). */
 export const DISCOVER_SHARE_PHOTO_W = 623;
 
-export const DISCOVER_SHARE_TAGLINE = "We all live on the same planet.";
+/** Plain-text footer on the share card and in the OS share sheet fallback. */
+export const DISCOVER_SHARE_TAGLINE = "Send a ripple, catch a wave.";
+
+/** Home brand card tagline (two lines) — mirrored on the Sky share card under the logo. */
+export const DISCOVER_SHARE_HOME_TAGLINE =
+  "Someone, somewhere is\nhaving a similar moment.";
+
+/** Widest Home tagline line on the share card (sets scale to ~logo width). */
+export const DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE = "having a similar moment.";
+
+/** `assets/images/icon.png` opaque pixels (512×512 asset space). */
+export const DISCOVER_SHARE_ICON_OPAQUE_BOUNDS = {
+  assetSize: 512,
+  top: 59,
+  left: 71,
+  width: 370,
+  height: 371,
+} as const;
+
+export type ShareCardIconVisibleMetrics = {
+  visibleTopTrim: number;
+  visibleWidth: number;
+  visibleHeight: number;
+  /** Distance from lockup top to opaque bottom, in scaled lockup px. */
+  visibleBottomInLockup: number;
+};
+
+/** Opaque icon bounds for the centred BrandMark lockup at `layoutSize × lockupScale`. */
+export function shareCardIconVisibleMetrics(
+  layoutSize: number,
+  lockupScale: number,
+): ShareCardIconVisibleMetrics {
+  const { assetSize, top, width, height } = DISCOVER_SHARE_ICON_OPAQUE_BOUNDS;
+  const lockup = layoutSize * lockupScale;
+  const unit = lockup / assetSize;
+  return {
+    visibleTopTrim: top * unit,
+    visibleWidth: width * unit,
+    visibleHeight: height * unit,
+    visibleBottomInLockup: (top + height) * unit,
+  };
+}
+
+/** Strapline body size on the share card (`SHARE_CARD_STRAPLINE_SCALE` = 1.5 in the component). */
+export const SHARE_CARD_STRAPLINE_FONT_SIZE = Math.round(20 * 1.5);
+
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MIN = 0.98;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MAX = 1;
+/** Regular Inter at export scale (tuned for visible-icon width match). */
+const SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR = 0.545;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET = 0.99;
+const SHARE_CARD_HOME_TAGLINE_TYPE_MIN = 17;
+const SHARE_CARD_HOME_TAGLINE_TYPE_MAX = 34;
+
+/** Inter regular/medium heuristic width for the Home tagline’s wide line. */
+export function shareCardHomeTaglineMeasuredWidth(fontSize: number): number {
+  return DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE.length * fontSize * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR;
+}
+
+/**
+ * Size the wide tagline line to ~98–100% of the visible icon width (opaque bbox).
+ */
+export function shareCardHomeTaglineFontSize(visibleIconWidth: number): number {
+  const wide = DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE;
+  const widthAt = (px: number) => wide.length * px * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR;
+  const ratioAt = (px: number) => widthAt(px) / visibleIconWidth;
+  const preferred = SHARE_CARD_STRAPLINE_FONT_SIZE;
+
+  const maxPx = Math.floor(
+    (SHARE_CARD_HOME_TAGLINE_WIDTH_MAX * visibleIconWidth) /
+      (wide.length * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR),
+  );
+  const minPx = Math.ceil(
+    (SHARE_CARD_HOME_TAGLINE_WIDTH_MIN * visibleIconWidth) /
+      (wide.length * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR),
+  );
+
+  if (
+    preferred >= minPx &&
+    preferred <= maxPx &&
+    ratioAt(preferred) <= SHARE_CARD_HOME_TAGLINE_WIDTH_MAX
+  ) {
+    return preferred;
+  }
+
+  if (minPx > maxPx) {
+    return Math.max(
+      SHARE_CARD_HOME_TAGLINE_TYPE_MIN,
+      Math.min(SHARE_CARD_HOME_TAGLINE_TYPE_MAX, maxPx),
+    );
+  }
+
+  let best = minPx;
+  let bestDist = Math.abs(ratioAt(minPx) - SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET);
+  for (let px = minPx; px <= maxPx; px++) {
+    const dist = Math.abs(ratioAt(px) - SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET);
+    if (dist < bestDist || (dist === bestDist && Math.abs(px - preferred) < Math.abs(best - preferred))) {
+      best = px;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
 
 /** Feeling line colour on the Sky card. */
 export const DISCOVER_SHARE_FEELING_COLOR = "#187346";
 /** Closeness mid-line colour on the Sky card. */
 export const DISCOVER_SHARE_CLOSENESS_COLOR = "#0E62D0";
+
+/** Longest kinship hero on the share card — must fit one line in the text block. */
+export const SHARE_CARD_CLOSENESS_LONGEST = "Same quarter. Same continent.";
+const SHARE_CARD_CLOSENESS_TYPE_MAX = 30;
+const SHARE_CARD_CLOSENESS_TYPE_MIN = 22;
+
+/** Fit closeness copy in one line within `maxWidth` (bold Inter heuristic). */
+export function shareCardClosenessFontSize(text: string, maxWidth: number): number {
+  const probe =
+    text.trim().length >= SHARE_CARD_CLOSENESS_LONGEST.length
+      ? text.trim()
+      : SHARE_CARD_CLOSENESS_LONGEST;
+  const estimated = maxWidth / (probe.length * 0.54);
+  return Math.max(
+    SHARE_CARD_CLOSENESS_TYPE_MIN,
+    Math.min(SHARE_CARD_CLOSENESS_TYPE_MAX, Math.floor(estimated)),
+  );
+}
 
 export type DiscoverShareSideCopy = {
   /** CITY, COUNTRY in small caps — country only when city is unknown. */
