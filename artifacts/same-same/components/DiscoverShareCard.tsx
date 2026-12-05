@@ -37,8 +37,13 @@ const RIGHT_INSET = GRID * 2;
 
 /** Footer strapline scale — readable on social previews (base marks: 32 / 36, text 20). */
 export const SHARE_CARD_STRAPLINE_SCALE = 1.5;
-const STRAPLINE_RIPPLE_MARK_SIZE = Math.round(32 * SHARE_CARD_STRAPLINE_SCALE);
-const STRAPLINE_WAVE_MARK_WIDTH = Math.round(36 * SHARE_CARD_STRAPLINE_SCALE);
+const STRAPLINE_MARK_UI_BOOST = 1.25;
+const STRAPLINE_RIPPLE_MARK_SIZE = Math.round(
+  32 * SHARE_CARD_STRAPLINE_SCALE * STRAPLINE_MARK_UI_BOOST,
+);
+const STRAPLINE_WAVE_MARK_WIDTH = Math.round(
+  36 * SHARE_CARD_STRAPLINE_SCALE * STRAPLINE_MARK_UI_BOOST,
+);
 const STRAPLINE_FONT_SIZE = SHARE_CARD_STRAPLINE_FONT_SIZE;
 const STRAPLINE_LINE_HEIGHT = Math.round(26 * SHARE_CARD_STRAPLINE_SCALE);
 
@@ -491,12 +496,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     columnGap: GRID * 2,
     rowGap: GRID * 2,
+    overflow: "visible",
   },
   straplinePhrase: {
     flexDirection: "row",
     alignItems: "center",
     gap: GRID + GRID / 2,
     flexShrink: 0,
+    overflow: "visible",
   },
   straplineText: {
     fontFamily: font.bold,

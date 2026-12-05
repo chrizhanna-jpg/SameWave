@@ -180,6 +180,9 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /mineAnchorFromCloseness/);
   assert.match(card, /Send a ripple/);
   assert.match(card, /catch a wave/);
+  assert.match(card, /STRAPLINE_MARK_UI_BOOST = 1\.25/);
+  assert.match(card, /STRAPLINE_RIPPLE_MARK_SIZE/);
+  assert.match(card, /STRAPLINE_WAVE_MARK_WIDTH/);
   assert.match(card, /RippleMark/);
   assert.match(card, /Send a ripple[\s\S]*RippleMark/);
   assert.match(card, /catch a wave[\s\S]*WaveMark/);

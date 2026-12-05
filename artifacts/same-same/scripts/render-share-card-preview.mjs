@@ -58,7 +58,9 @@ const heroSize = Math.max(
 );
 const heroLh = Math.round(heroSize * 1.2);
 
-const rippleSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+const RIPPLE_MARK = 60;
+const WAVE_MARK_W = 68;
+const rippleSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${RIPPLE_MARK}" height="${RIPPLE_MARK}" viewBox="0 0 48 48">
   <ellipse cx="24" cy="30" rx="18" ry="5.5" fill="none" stroke="#0E62D0" stroke-width="2.2" opacity="0.95"/>
   <ellipse cx="24" cy="28" rx="14" ry="4.2" fill="none" stroke="#0E62D0" stroke-width="1.8" opacity="0.72"/>
   <ellipse cx="24" cy="26" rx="10" ry="3" fill="none" stroke="#0E62D0" stroke-width="1.5" opacity="0.5"/>
@@ -87,8 +89,8 @@ body { background: #888; }
 .hero { top: 657px; font-size: ${heroSize}px; font-weight: 700; line-height: ${heroLh}px; color: #0E62D0; white-space: nowrap; overflow: hidden; }
 .strap { bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
 .strap span { font-size: 30px; font-weight: 700; color: #2A3340; }
-.strap .ripple { width: 48px; height: 48px; }
-.strap .wave { width: 54px; height: auto; }
+.strap .ripple { width: ${RIPPLE_MARK}px; height: ${RIPPLE_MARK}px; }
+.strap .wave { width: ${WAVE_MARK_W}px; height: auto; }
 .photos { width: 623px; background: linear-gradient(180deg,#5a7a9a 0 49%,#6a8a5a 49% 100%); position: relative; }
 .photos::after { content:''; position:absolute; left:0; right:0; top:48%; height:20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='623' height='20'%3E%3Cpath d='M0 10 Q120 2 240 10 T480 10 T623 10' fill='none' stroke='%23fff' stroke-width='5'/%3E%3C/svg%3E") center no-repeat; }
 </style></head><body>
