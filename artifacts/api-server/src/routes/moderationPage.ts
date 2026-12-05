@@ -93,6 +93,29 @@ const PAGE = `<!doctype html>
     .reported-thumb { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; background: var(--soft); border: 1px solid var(--line); }
     .reported-thumb.missing { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
     .pill.hide { background: #fde8e4; color: var(--danger, #a33); }
+    .new-post-row { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: start; }
+    .mod-thumb-wrap { position: relative; width: 56px; }
+    .mod-thumb {
+      width: 56px; height: 56px; border-radius: 10px; object-fit: cover;
+      background: var(--soft); border: 1px solid var(--line); display: block;
+    }
+    .mod-thumb.missing {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; color: var(--muted); text-align: center; padding: 4px;
+    }
+    .mod-thumb-label {
+      margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px; line-height: 1.2; word-break: break-all;
+    }
+    .mod-echo-tags { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 4px; }
+    .mod-echo-tag {
+      font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9px; font-weight: 600;
+      line-height: 1.2; padding: 1px 4px; border-radius: 4px; letter-spacing: 0.02em;
+    }
+    .mod-echo-tag.ripple { background: #e8f0ff; color: #1d4f8c; }
+    .mod-echo-tag.wave { background: #e6f5ec; color: #1f6b45; }
+    .mod-thumb-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-width: 520px; }
+    .user-thumb-more { margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -334,6 +357,12 @@ const PAGE = `<!doctype html>
     let reportedBusy = false;
     let postFilter = "new";
     let latestPosts = [];
+    let latestByUser = [];
+    let photoEchoTags = {};
+    let newPostsShown = 50;
+    const userUploadsShown = {};
+    let lastPresentation = null;
+    const THUMB_PAGE = 50;
     let matchDefaults = { showAll: true, weights: { emotion: 70, topic: 45, sameDayTopic: 220, relatedEmotionFactor: 0.45 } };
 
     function esc(s) {
@@ -389,8 +418,67 @@ const PAGE = `<!doctype html>
       };
     }
 
+    function modThumbUrl(photoId) {
+      return "/api/admin/photos/" + encodeURIComponent(photoId) + "/thumb";
+    }
+
+    function renderEchoTags(photoId) {
+      const t = photoEchoTags[photoId] || {};
+      const parts = [];
+      if (t.inRipple) parts.push('<span class="mod-echo-tag ripple">In Ripple</span>');
+      if (t.inWave) parts.push('<span class="mod-echo-tag wave">In Wave</span>');
+      return parts.length ? '<div class="mod-echo-tags">' + parts.join("") + "</div>" : "";
+    }
+
+    function renderModThumb(photoId, thumbAvailable, labelHtml) {
+      const thumb = thumbAvailable
+        ? '<img class="mod-thumb" loading="lazy" alt="" src="' + modThumbUrl(photoId) + '" />'
+        : '<div class="mod-thumb missing">No thumb</div>';
+      return '<div class="mod-thumb-wrap">' + thumb + (labelHtml || "") + renderEchoTags(photoId) + "</div>";
+    }
+
+    function collectDashboardPhotoIds() {
+      const ids = [];
+      for (const p of latestPosts || []) {
+        if (p && p.photoId) ids.push(p.photoId);
+      }
+      for (const u of latestByUser || []) {
+        for (const up of u.uploads || []) {
+          if (up && up.photoId) ids.push(up.photoId);
+        }
+      }
+      return ids;
+    }
+
+    async function loadPhotoEchoTags() {
+      const ids = [...new Set(collectDashboardPhotoIds().filter(Boolean))];
+      if (!ids.length) {
+        photoEchoTags = {};
+        return;
+      }
+      const body = await api("/api/admin/photo-echo-tags", {
+        method: "POST",
+        body: JSON.stringify({ photoIds: ids }),
+      });
+      photoEchoTags = body.tags || {};
+    }
+
+    function renderUserUploadThumbs(userId, uploads) {
+      const all = uploads || [];
+      if (!all.length) return "";
+      const shown = userUploadsShown[userId] ?? THUMB_PAGE;
+      const slice = all.slice(0, shown);
+      const grid = slice.map((up) => renderModThumb(up.photoId, up.thumbAvailable, "")).join("");
+      const more =
+        all.length > shown
+          ? '<div class="row user-thumb-more"><button type="button" class="soft" data-user-more="' + esc(userId) + '">Show more (' + esc(all.length - shown) + ")</button></div>"
+          : "";
+      return '<div class="mod-thumb-grid">' + grid + "</div>" + more;
+    }
+
     function renderPresentation(stats) {
       if (!stats) return;
+      lastPresentation = stats;
       document.getElementById("presentNote").textContent = stats.note || "Photos sent to phones — not confirmed views.";
       const t = stats.today || {};
       const w = stats.last7Days || {};
@@ -403,15 +491,26 @@ const PAGE = `<!doctype html>
         document.getElementById("byUserNote").textContent = stats.byUserNote;
       }
       const rows = stats.byUser || [];
-      byUserEl.innerHTML = rows.map((u) =>
-        "<tr><td class='mono'>" + esc(u.userLabel) + "</td>"
+      latestByUser = rows;
+      byUserEl.innerHTML = rows.map((u) => {
+        const userCell =
+          '<div class="mono">' + esc(u.userLabel) + "</div>" + renderUserUploadThumbs(u.userId, u.uploads);
+        return "<tr><td>" + userCell + "</td>"
         + "<td>" + esc(u.photosSentToday) + "</td>"
         + "<td>" + esc(u.photosSentLast7Days) + "</td>"
         + "<td>" + esc(u.photosSentAllTime) + "</td>"
         + "<td>" + esc(u.ripplesSentAllTime) + (u.ripplesSentLast7Days ? " <span class='pill'>" + esc(u.ripplesSentLast7Days) + " /7d</span>" : "") + "</td>"
         + "<td>" + esc(u.ripplesReceivedAllTime) + (u.ripplesReceivedLast7Days ? " <span class='pill'>" + esc(u.ripplesReceivedLast7Days) + " /7d</span>" : "") + "</td>"
-        + "<td>" + esc(u.wavesAllTime) + (u.wavesLast7Days ? " <span class='pill'>" + esc(u.wavesLast7Days) + " /7d</span>" : "") + "</td></tr>"
-      ).join("") || '<tr><td colspan="7">No Match deliveries recorded yet.</td></tr>';
+        + "<td>" + esc(u.wavesAllTime) + (u.wavesLast7Days ? " <span class='pill'>" + esc(u.wavesLast7Days) + " /7d</span>" : "") + "</td></tr>";
+      }).join("") || '<tr><td colspan="7">No Match deliveries recorded yet.</td></tr>';
+      byUserEl.querySelectorAll("[data-user-more]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-user-more");
+          if (!id) return;
+          userUploadsShown[id] = (userUploadsShown[id] ?? THUMB_PAGE) + THUMB_PAGE;
+          renderPresentation(lastPresentation);
+        });
+      });
     }
 
     function fillDailyTopic(body) {
@@ -869,7 +968,8 @@ const PAGE = `<!doctype html>
         newPostsEl.innerHTML = '<div class="item"><strong>No posts in this window</strong><div class="hint">Try Last hour or All recent.</div></div>';
         return;
       }
-      newPostsEl.innerHTML = rows.map((p) => {
+      const visible = rows.slice(0, newPostsShown);
+      const cards = visible.map((p) => {
         const theme = p.theme || "";
         const isSuggest = /^s:/i.test(theme);
         const topic = isSuggest ? theme.slice(2) : (theme || "Untitled moment");
@@ -878,15 +978,30 @@ const PAGE = `<!doctype html>
           p.homeCountry ? ("home " + country(p.homeCountry)) : null,
           p.captureCountry ? ("capture " + country(p.captureCountry)) : null,
         ].filter(Boolean).join(" · ") || "—";
-        return '<div class="item' + (fresh ? " newish" : "") + '">'
+        const label = '<div class="mod-thumb-label">' + esc(p.userLabel) + "</div>";
+        const thumbCol = renderModThumb(p.photoId, p.thumbAvailable, label);
+        return '<div class="item new-post-row' + (fresh ? " newish" : "") + '">'
+          + thumbCol
+          + "<div>"
           + (fresh ? '<span class="pill new">NEW</span> ' : "")
           + "<strong>" + esc(topic) + "</strong>"
           + (isSuggest ? ' <span class="pill suggest">Something else</span>' : "")
           + '<div class="hint">' + esc(ageLabel(p.createdAt)) + " · " + when(p.createdAt)
           + ' · <span class="mono">' + esc(p.userLabel) + "</span> · " + where
           + (p.emotion ? " · " + esc(p.emotion) : "")
-          + "</div></div>";
+          + "</div></div></div>";
       }).join("");
+      const moreBtn = rows.length > newPostsShown
+        ? '<div class="item"><button type="button" class="soft" id="newPostsMore">Show more (' + esc(rows.length - newPostsShown) + ")</button></div>"
+        : "";
+      newPostsEl.innerHTML = cards + moreBtn;
+      const more = document.getElementById("newPostsMore");
+      if (more) {
+        more.addEventListener("click", () => {
+          newPostsShown += THUMB_PAGE;
+          renderNewPosts();
+        });
+      }
     }
 
     function renderUsers(users) {
@@ -979,13 +1094,15 @@ const PAGE = `<!doctype html>
         api("/api/admin/reported-photos"),
       ]);
       latestPosts = activity.posts || [];
-      renderNewPosts();
       renderUsers(activity.users || []);
       renderSuggestions(suggestions.suggestions || []);
       renderAudit(audit.entries || []);
       renderReported(reported.photos || [], reported.hideThreshold);
       if (matching && matching.defaults) matchDefaults = matching.defaults;
       fillMatching(matching);
+      renderPresentation(presentation);
+      await loadPhotoEchoTags();
+      renderNewPosts();
       renderPresentation(presentation);
       fillDailyTopic(dailyTopic || { topics: [] });
       fillAndroidLatest(androidLatest || {});
@@ -1013,6 +1130,7 @@ const PAGE = `<!doctype html>
     document.querySelectorAll("[data-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         postFilter = btn.getAttribute("data-filter") || "new";
+        newPostsShown = THUMB_PAGE;
         document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
         renderNewPosts();
       });

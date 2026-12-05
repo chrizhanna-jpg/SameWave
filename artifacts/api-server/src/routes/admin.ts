@@ -38,6 +38,11 @@ import {
   recordModerationAudit,
 } from "../lib/moderationAuth";
 import {
+  batchPhotoEchoTags,
+  listModerationUploadsByUserIds,
+  PHOTO_THUMB_AVAILABLE_SQL,
+} from "../lib/moderationPhotoDisplay";
+import {
   keepReportedPhoto,
   listReportedPhotos,
   loadReportedPhotoThumb,
@@ -161,7 +166,8 @@ router.get("/admin/activity", async (req, res) => {
         p.created_at AS created_at,
         p.country_code AS post_country,
         p.capture_country_code AS capture_country,
-        u.country_code AS home_country
+        u.country_code AS home_country,
+        ${PHOTO_THUMB_AVAILABLE_SQL} AS thumb_available
       FROM photos p
       JOIN users u ON u.id = p.user_id
       WHERE p.status = 'active'
@@ -170,7 +176,7 @@ router.get("/admin/activity", async (req, res) => {
         AND p.user_id NOT LIKE 'stock_%'
         AND p.user_id NOT LIKE 'atlas_global_seed_%'
       ORDER BY p.created_at DESC
-      LIMIT 60
+      LIMIT 200
     `);
 
     const userRows = await db.execute(sql`
@@ -206,6 +212,7 @@ router.get("/admin/activity", async (req, res) => {
         homeCountry: r.home_country ? String(r.home_country) : null,
         captureCountry: r.capture_country ? String(r.capture_country) : null,
         postCountry: r.post_country ? String(r.post_country) : null,
+        thumbAvailable: Boolean(r.thumb_available),
       };
     });
 
@@ -375,10 +382,17 @@ router.get("/admin/match-presentation", async (req, res) => {
       getMatchPresentationStats(),
       getMatchPresentationByUser(100),
     ]);
+    const uploadsMap = await listModerationUploadsByUserIds(
+      byUser.map((row) => row.userId),
+    );
+    const byUserWithUploads = byUser.map((row) => ({
+      ...row,
+      uploads: uploadsMap.get(row.userId) ?? [],
+    }));
     res.set("Cache-Control", "private, no-store");
     res.json({
       ...stats,
-      byUser,
+      byUser: byUserWithUploads,
       byUserNote:
         "Per viewer: Match photos returned by /photos/candidates (today / 7d / all-time). Ripples sent = same votes; Ripples received = pending inbox offers; Waves = mutual echoes. No emails.",
       fetchedAt: new Date().toISOString(),
@@ -621,6 +635,43 @@ router.put("/admin/catalog/emotions/:id/active", async (req, res) => {
   });
   res.set("Cache-Control", "private, no-store");
   res.json(result);
+});
+
+// ---- POST /api/admin/photo-echo-tags ---------------------------------------
+// Batched Ripple / Wave tags for moderator thumbnails (one query).
+router.post("/admin/photo-echo-tags", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const body = (req.body ?? {}) as { photoIds?: unknown };
+  const photoIds = Array.isArray(body.photoIds)
+    ? body.photoIds.map((id) => String(id))
+    : [];
+  try {
+    const tags = await batchPhotoEchoTags(photoIds);
+    res.set("Cache-Control", "private, no-store");
+    res.json({ tags, fetchedAt: new Date().toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "admin photo-echo-tags failed");
+    res.status(500).json({ error: "photo echo tags failed" });
+  }
+});
+
+// ---- GET /api/admin/photos/:id/thumb ---------------------------------------
+// 480px deck preview bytes (same source as reported-photos thumb).
+router.get("/admin/photos/:id/thumb", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const thumb = await loadReportedPhotoThumb(req.params.id ?? "");
+    if (!thumb) {
+      res.status(404).json({ error: "thumb not found" });
+      return;
+    }
+    res.set("Cache-Control", "private, no-store");
+    res.type(thumb.mime);
+    res.send(thumb.buf);
+  } catch (err) {
+    req.log.error({ err }, "admin photo thumb failed");
+    res.status(500).json({ error: "thumb failed" });
+  }
 });
 
 // ---- GET /api/admin/reported-photos ---------------------------------------
