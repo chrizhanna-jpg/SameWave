@@ -10,7 +10,6 @@ import type { DiscoverShareCopy, DiscoverShareSideCopy } from "@/core/discoverSh
 import {
   DISCOVER_SHARE_CARD_H,
   DISCOVER_SHARE_CARD_W,
-  DISCOVER_SHARE_CLOSENESS_COLOR,
   DISCOVER_SHARE_FEELING_COLOR,
   DISCOVER_SHARE_PHOTO_W,
 } from "@/core/discoverShare";
@@ -24,6 +23,10 @@ import {
 } from "@/core/waveJoin";
 import { colors, font, waveJoin } from "@/theme";
 
+/** 8pt spatial rhythm for the Sky text panel. */
+const GRID = 8;
+const LEFT_INSET = GRID * 4;
+
 /** Footer strapline scale — readable on social previews (base marks: 32 / 36, text 20). */
 export const SHARE_CARD_STRAPLINE_SCALE = 1.5;
 const STRAPLINE_RIPPLE_MARK_SIZE = Math.round(32 * SHARE_CARD_STRAPLINE_SCALE);
@@ -31,14 +34,36 @@ const STRAPLINE_WAVE_MARK_WIDTH = Math.round(36 * SHARE_CARD_STRAPLINE_SCALE);
 const STRAPLINE_FONT_SIZE = Math.round(20 * SHARE_CARD_STRAPLINE_SCALE);
 const STRAPLINE_LINE_HEIGHT = Math.round(26 * SHARE_CARD_STRAPLINE_SCALE);
 
-/** Full logo on the share card — 1.5× the previous 112pt BrandMark (icon + wordmark). */
+/** Full logo — prior 1.5× mark, plus 1.2× for Chris (→ 1.8× base 112pt). */
 const SHARE_CARD_BRAND_MARK_BASE_SIZE = 112;
-export const SHARE_CARD_BRAND_MARK_SCALE = 1.5;
+const SHARE_CARD_BRAND_MARK_SCALE_PRIOR = 1.5;
+export const SHARE_CARD_BRAND_MARK_SCALE =
+  SHARE_CARD_BRAND_MARK_SCALE_PRIOR * 1.2;
 export const SHARE_CARD_BRAND_MARK_SIZE = Math.round(
   SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
 );
-/** Unscaled BrandMark block height (icon + wordmark spacing). */
 const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE + 16 + 30;
+
+/** Typography: hero closeness → topic → small place/feeling. */
+const TYPE_HERO = 32;
+const TYPE_HERO_LH = 40;
+const TYPE_TOPIC = 28;
+const TYPE_TOPIC_LH = 34;
+const TYPE_CAPTION = 17;
+const TYPE_CAPTION_LH = 24;
+const TYPE_META = 13;
+const TYPE_META_LH = 18;
+
+const BRAND_BLUE = "#0E62D0";
+const BRAND_GREEN = "#187346";
+const INK = "#2A3340";
+const INK_MUTED = "rgba(42, 51, 64, 0.62)";
+const SKY_WASH = "#E7F3FB";
+const SKY_MOTIF = "rgba(14, 98, 208, 0.07)";
+const CONNECTOR = "rgba(14, 98, 208, 0.38)";
+
+/** Approximate caption stack height for vertical centering on each photo half. */
+const CAPTION_BLOCK_H = TYPE_META_LH + GRID + TYPE_TOPIC_LH + GRID + TYPE_CAPTION_LH;
 
 type Props = {
   copy: DiscoverShareCopy;
@@ -47,11 +72,7 @@ type Props = {
 };
 
 const TEXT_W = DISCOVER_SHARE_CARD_W - DISCOVER_SHARE_PHOTO_W;
-/** Pale sky wash behind the left text panel. */
-const SKY_WASH = "#E7F3FB";
-const SKY_MOTIF = "rgba(14, 98, 208, 0.08)";
-const INK = "#2A3340";
-const CONNECTOR = "rgba(42, 51, 64, 0.35)";
+const CONTENT_W = TEXT_W - LEFT_INSET - GRID * 2;
 
 /**
  * Off-screen Sky share card (1080×1350 PNG target): left pale sky panel with
@@ -78,7 +99,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     [photoW, photoH, band],
   );
   const motifWave = useMemo(() => {
-    const curve = logoWaveCurve(TEXT_W - 48, 56);
+    const curve = logoWaveCurve(CONTENT_W, 56);
     const parts = [`M ${curve.start.x} ${curve.start.y}`];
     for (const c of curve.curves) {
       parts.push(`C ${c.c1.x} ${c.c1.y} ${c.c2.x} ${c.c2.y} ${c.end.x} ${c.end.y}`);
@@ -86,11 +107,12 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     return parts.join(" ");
   }, []);
 
-  const topMidY = mid / 2;
-  const bottomMidY = mid + (photoH - mid) / 2;
+  const topPhotoCenterY = topBox / 2;
+  const bottomPhotoCenterY = mid + bottomBox / 2;
   const logoBlockBottom =
-    36 + Math.round(SHARE_CARD_LOGO_APPROX_H * SHARE_CARD_BRAND_MARK_SCALE);
-  const mineCaptionTop = Math.max(topMidY - 70, logoBlockBottom + 14);
+    GRID * 5 + Math.round(SHARE_CARD_LOGO_APPROX_H * SHARE_CARD_BRAND_MARK_SCALE);
+  const mineAnchorY = Math.max(topPhotoCenterY, logoBlockBottom + GRID * 8 + CAPTION_BLOCK_H / 2);
+  const theirsAnchorY = bottomPhotoCenterY;
 
   return (
     <View ref={ref} style={styles.card} collapsable={false}>
@@ -103,18 +125,18 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
         >
           <Path
             d={motifWave}
-            transform={`translate(24, ${photoH * 0.52})`}
+            transform={`translate(${LEFT_INSET}, ${photoH * 0.5})`}
             fill="none"
             stroke={SKY_MOTIF}
-            strokeWidth={6}
+            strokeWidth={5}
             strokeLinecap="round"
           />
           <Path
             d={motifWave}
-            transform={`translate(40, ${photoH * 0.12}) scale(0.85)`}
+            transform={`translate(${LEFT_INSET + GRID * 2}, ${photoH * 0.14}) scale(0.82)`}
             fill="none"
             stroke={SKY_MOTIF}
-            strokeWidth={5}
+            strokeWidth={4}
             strokeLinecap="round"
           />
         </Svg>
@@ -125,26 +147,18 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
           </View>
         </View>
 
-        <CaptionBlock
-          side={copy.mine}
-          style={{ top: mineCaptionTop, right: 28 }}
-          connectorY={topMidY}
-        />
+        <CaptionBlock side={copy.mine} anchorY={mineAnchorY} />
 
-        <Text style={[styles.closeness, { top: mid - 22 }]}>{copy.closeness}</Text>
+        <Text style={[styles.closeness, { top: mid - TYPE_HERO_LH / 2 }]}>{copy.closeness}</Text>
 
-        <CaptionBlock
-          side={copy.theirs}
-          style={{ top: bottomMidY - 70, right: 28 }}
-          connectorY={bottomMidY}
-        />
+        <CaptionBlock side={copy.theirs} anchorY={theirsAnchorY} />
 
         <View style={styles.strapline} pointerEvents="none">
           <View style={styles.straplinePhrase}>
             <Text style={styles.straplineText}>Send a ripple</Text>
             <RippleMark
               size={STRAPLINE_RIPPLE_MARK_SIZE}
-              color={colors.waterMuted}
+              color={colors.brandBlue}
               animated={false}
             />
           </View>
@@ -212,24 +226,19 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
   );
 });
 
-function CaptionBlock({
-  side,
-  style,
-  connectorY,
-}: {
-  side: DiscoverShareSideCopy;
-  style: { top: number; right: number };
-  connectorY: number;
-}) {
+function CaptionBlock({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY: number }) {
+  const top = anchorY - CAPTION_BLOCK_H / 2;
+  const connectorTop = anchorY - top - 1;
+
   return (
-    <View style={[styles.caption, style]} pointerEvents="none">
+    <View style={[styles.caption, { top }]} pointerEvents="none">
       {side.place ? <Text style={styles.place}>{side.place}</Text> : null}
       {side.topic ? <Text style={styles.topic}>{side.topic}</Text> : null}
       {side.feeling ? (
         <Text style={styles.feeling}>{`feeling ${side.feeling}`}</Text>
       ) : null}
-      <View style={[styles.connector, { top: connectorY - style.top }]} />
-      <View style={[styles.connectorDot, { top: connectorY - style.top - 3 }]} />
+      <View style={[styles.connector, { top: connectorTop }]} />
+      <View style={[styles.connectorDot, { top: connectorTop - 3 }]} />
     </View>
   );
 }
@@ -279,14 +288,15 @@ const styles = StyleSheet.create({
     width: TEXT_W,
     height: DISCOVER_SHARE_CARD_H,
     backgroundColor: SKY_WASH,
-    paddingTop: 36,
-    paddingHorizontal: 28,
+    paddingTop: GRID * 5,
+    paddingLeft: LEFT_INSET,
+    paddingRight: GRID * 2,
     overflow: "visible",
   },
   logoScaleOuter: {
-    width: (TEXT_W - 56) / SHARE_CARD_BRAND_MARK_SCALE,
-    maxWidth: TEXT_W - 56,
-    marginBottom: 12 + SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1),
+    width: CONTENT_W / SHARE_CARD_BRAND_MARK_SCALE,
+    maxWidth: CONTENT_W,
+    marginBottom: GRID * 4 + SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1),
     overflow: "visible",
   },
   logoScaleInner: {
@@ -300,74 +310,71 @@ const styles = StyleSheet.create({
   },
   caption: {
     position: "absolute",
-    left: 28,
-    right: 28,
-    maxWidth: TEXT_W - 56,
+    left: 0,
+    width: CONTENT_W,
   },
   place: {
     fontFamily: font.medium,
-    fontSize: 18,
-    lineHeight: 22,
-    letterSpacing: 1.4,
-    color: INK,
+    fontSize: TYPE_META,
+    lineHeight: TYPE_META_LH,
+    letterSpacing: 1.2,
+    color: INK_MUTED,
     textTransform: "uppercase",
-    marginBottom: 6,
+    marginBottom: GRID,
   },
   topic: {
     fontFamily: font.bold,
-    fontSize: 36,
-    lineHeight: 42,
+    fontSize: TYPE_TOPIC,
+    lineHeight: TYPE_TOPIC_LH,
     color: INK,
-    marginBottom: 6,
+    marginBottom: GRID,
   },
   feeling: {
     fontFamily: font.medium,
-    fontSize: 22,
-    lineHeight: 28,
-    color: DISCOVER_SHARE_FEELING_COLOR,
+    fontSize: TYPE_CAPTION,
+    lineHeight: TYPE_CAPTION_LH,
+    color: BRAND_GREEN,
   },
   connector: {
     position: "absolute",
-    right: -28,
-    width: 28,
-    height: StyleSheet.hairlineWidth * 2,
+    right: 0,
+    width: GRID * 2,
+    height: 2,
     backgroundColor: CONNECTOR,
   },
   connectorDot: {
     position: "absolute",
-    right: -34,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    right: -GRID,
+    width: GRID,
+    height: GRID,
+    borderRadius: GRID / 2,
     backgroundColor: CONNECTOR,
   },
   closeness: {
     position: "absolute",
-    left: 28,
-    right: 28,
+    left: 0,
+    width: CONTENT_W,
     fontFamily: font.bold,
-    fontSize: 26,
-    lineHeight: 32,
-    color: DISCOVER_SHARE_CLOSENESS_COLOR,
+    fontSize: TYPE_HERO,
+    lineHeight: TYPE_HERO_LH,
+    color: BRAND_BLUE,
   },
   strapline: {
     position: "absolute",
-    left: 20,
-    right: 20,
-    bottom: 32,
+    left: 0,
+    width: CONTENT_W,
+    bottom: GRID * 5,
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "center",
+    justifyContent: "flex-start",
     alignItems: "center",
-    columnGap: 14,
-    rowGap: 12,
-    maxWidth: TEXT_W - 40,
-    alignSelf: "center",
+    columnGap: GRID * 2,
+    rowGap: GRID * 2,
   },
   straplinePhrase: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: GRID + GRID / 2,
     flexShrink: 0,
   },
   straplineText: {
