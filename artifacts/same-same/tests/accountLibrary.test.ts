@@ -124,12 +124,23 @@ test("waveFromCard maps startedByMe from API", () => {
   };
   const wave = waveFromCard({
     id: "w",
+    state: "mutual",
     createdAt: "2026-01-01T00:00:00Z",
+    mutualAt: "2026-01-01T00:00:00Z",
     startedByMe: true,
     mine: { id: "a", uri: "https://a" },
     theirs: { id: "b", uri: "https://b" },
   });
   assert.equal(wave?.startedByMe, true);
+  const pending = waveFromCard({
+    id: "p",
+    state: "pending",
+    createdAt: "2026-01-01T00:00:00Z",
+    startedByMe: true,
+    mine: { id: "a", uri: "https://a" },
+    theirs: { id: "b", uri: "https://b" },
+  });
+  assert.equal(pending?.startedByMe, undefined);
 });
 
 test("account sent Ripples exclude pairs that became Waves", () => {
