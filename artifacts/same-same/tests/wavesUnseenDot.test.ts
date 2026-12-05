@@ -91,6 +91,7 @@ test("seenWaveIds persist across restarts via AppState storage", () => {
   assert.match(app, /accountKey\(accountId, "seen"\)/);
   assert.match(app, /save\("seen"\)/);
   assert.match(app, /mergeDemoInboxWaves\(visibleWaves\)/);
+  assert.match(app, /dedupeWavesByPhotoPair\(merged\)/);
   assert.match(app, /unseenWaves\(wavesForUnopened, data\.seenWaveIds/);
   assert.match(app, /caughtWavesOpenedMigrated/);
 });

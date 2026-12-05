@@ -154,6 +154,20 @@ function mergeWaveSide(local: WaveSide | undefined, remote: WaveSide): WaveSide 
  * Insert or refresh one Wave without dropping the rest of the local list.
  * Same photo-pair replaces the prior row (server id wins).
  */
+/**
+ * Collapse duplicate rows for the same two photos (optimistic offer id + server
+ * echo id after Ripple → Wave). Oldest-first upsert so the newest row wins id.
+ */
+export function dedupeWavesByPhotoPair(waves: readonly Wave[]): Wave[] {
+  if (waves.length <= 1) return [...waves];
+  const oldestFirst = [...sortNewestFirst(waves, waveCreatedAt)].reverse();
+  let acc: Wave[] = [];
+  for (const wave of oldestFirst) {
+    acc = upsertWave(acc, wave);
+  }
+  return acc;
+}
+
 export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
   const pair = wavePhotoPairKey(wave);
   let prior: Wave | undefined;

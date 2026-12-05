@@ -6,7 +6,13 @@
 import type { ImageSource } from "expo-image";
 
 import type { Offer, Wave } from "@/core/types";
-import { sortOffers, sortWaves, unseenWaves } from "@/core/waves";
+import {
+  dedupeWavesByPhotoPair,
+  sortOffers,
+  sortWaves,
+  unseenWaves,
+  wavePhotoPairKey,
+} from "@/core/waves";
 
 export const DEMO_OFFER_PREFIX = "demo-inbox-offer-";
 export const DEMO_WAVE_PREFIX = "demo_wave_";
@@ -298,12 +304,24 @@ export function mergeDemoInboxOffers(offers: readonly Offer[]): Offer[] {
 
 export function mergeDemoInboxWaves(waves: readonly Wave[]): Wave[] {
   if (!demoInboxBuildEnabled()) return [...waves];
-  const existing = new Set(waves.map((w) => w.id));
-  const extra = DEMO_CAUGHT_SPECS.map(waveFromCaught).filter((w) => !existing.has(w.id));
-  const accepted = DEMO_OFFER_SPECS.map((s) => demoWaveAfterAccept(s.id)).filter(
-    (w): w is Wave => w != null && !existing.has(w.id),
+  const existingIds = new Set(waves.map((w) => w.id));
+  const existingPairs = new Set(waves.map((w) => wavePhotoPairKey(w)));
+  const extra = DEMO_CAUGHT_SPECS.map(waveFromCaught).filter(
+    (w) => !existingIds.has(w.id) && !existingPairs.has(wavePhotoPairKey(w)),
   );
-  return sortWaves([...accepted, ...extra, ...waves]);
+  for (const w of extra) {
+    existingIds.add(w.id);
+    existingPairs.add(wavePhotoPairKey(w));
+  }
+  const accepted = DEMO_OFFER_SPECS.map((s) => demoWaveAfterAccept(s.id)).filter(
+    (w): w is Wave =>
+      w != null &&
+      !existingIds.has(w.id) &&
+      !existingPairs.has(wavePhotoPairKey(w)),
+  );
+  return dedupeWavesByPhotoPair(
+    sortWaves([...accepted, ...extra, ...waves]),
+  );
 }
 
 export function countDemoPendingOffers(): number {
@@ -327,7 +345,7 @@ export function unopenedCaughtWaveCount(
   baselineAt: string | null,
 ): number {
   const merged = demoInboxBuildEnabled() ? mergeDemoInboxWaves(waves) : waves;
-  return unseenWaves(merged, seenWaveIds, baselineAt).length;
+  return unseenWaves(dedupeWavesByPhotoPair(merged), seenWaveIds, baselineAt).length;
 }
 
 export function demoInboxDefaultSeenWaveIds(): string[] {

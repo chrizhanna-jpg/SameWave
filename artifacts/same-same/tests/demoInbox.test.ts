@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { unseenWaves } from "../core/waves";
+import { mergeWaves, upsertWave, unseenWaves } from "../core/waves";
 
 import {
   countDemoPendingOffers,
@@ -80,6 +80,27 @@ test("accepting a demo Ripple adds one unopened Wave, not a double count", () =>
     unseenWaves([upserted], seen, null).length + countDemoUnopenedWaves(seen);
   assert.equal(unified, 3);
   assert.equal(doubleCounted, 4);
+});
+
+test("ripple-to-wave path: 2 unseen demo caught → 3 after one inbox accept", () => {
+  resetDemoInboxForTests();
+  if (!demoOn) return;
+  const seen = demoInboxDefaultSeenWaveIds();
+  assert.equal(unopenedCaughtWaveCount([], seen, null), 2);
+
+  // respondToOffer(demo): upsert formed Wave, then /echoes/mine may return the same pair under the echo id.
+  resolveDemoOffer("demo-inbox-offer-1", "accepted");
+  const formed = demoWaveAfterAccept("demo-inbox-offer-1");
+  assert.ok(formed);
+  let live: import("../core/types").Wave[] = [];
+  live = upsertWave(live, formed);
+  const serverEcho: import("../core/types").Wave = {
+    ...formed,
+    id: "echo-mutual-after-accept",
+    formedAt: "2026-12-05T16:40:00.000Z",
+  };
+  live = mergeWaves(live, [serverEcho]);
+  assert.equal(unopenedCaughtWaveCount(live, seen, null), 3);
 });
 
 test("production eas profile does not set EXPO_PUBLIC_DEMO_INBOX", () => {

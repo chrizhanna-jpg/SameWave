@@ -63,7 +63,12 @@ import { traceWaveList } from "@/core/waveLoopTrace";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { refreshRippleRemovedNotice } from "@/core/rippleRemovedNotice";
 import { wavesCaughtHeadingMeta } from "@/core/wavesCaughtHeading";
-import { findWaveByPhotos, sortOffers, sortWaves } from "@/core/waves";
+import {
+  dedupeWavesByPhotoPair,
+  findWaveByPhotos,
+  sortOffers,
+  sortWaves,
+} from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, radius, space } from "@/theme";
@@ -283,7 +288,9 @@ export default function WavesScreen() {
     const merged = mergeDemoInboxWaves(
       withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
     );
-    return sortWaves(stripPreviewOnlyWaves(merged, clientFixturesOn));
+    return sortWaves(
+      stripPreviewOnlyWaves(dedupeWavesByPhotoPair(merged), clientFixturesOn),
+    );
   }, [waves, useSampleData, clientFixturesOn]);
 
   const caughtItems = useMemo(() => {

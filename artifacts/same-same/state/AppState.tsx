@@ -65,6 +65,7 @@ import {
 } from "@/core/waveMineUri";
 import { traceWaveList, traceWavePhoto } from "@/core/waveLoopTrace";
 import {
+  dedupeWavesByPhotoPair,
   mergeWaves,
   sortOffers,
   sortWaves,
@@ -1030,11 +1031,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return sortWaves(next, rememberedWaveAtRef.current);
   }, [data.waves, data.hidden, data.ripples]);
 
-  const wavesForUnopened = useMemo(
-    () =>
-      demoInboxBuildEnabled() ? mergeDemoInboxWaves(visibleWaves) : visibleWaves,
-    [visibleWaves],
-  );
+  const wavesForUnopened = useMemo(() => {
+    const merged = demoInboxBuildEnabled()
+      ? mergeDemoInboxWaves(visibleWaves)
+      : visibleWaves;
+    return dedupeWavesByPhotoPair(merged);
+  }, [visibleWaves]);
 
   const newWaves = useMemo(
     () => unseenWaves(wavesForUnopened, data.seenWaveIds, data.profile.baselineAt),
