@@ -29,6 +29,15 @@ const STRAPLINE_RIPPLE_MARK_SIZE = 32;
 /** Match Waves tab heading wave glyph width. */
 const STRAPLINE_WAVE_MARK_WIDTH = 36;
 
+/** Full logo on the share card — 1.5× the previous 112pt BrandMark (icon + wordmark). */
+const SHARE_CARD_BRAND_MARK_BASE_SIZE = 112;
+export const SHARE_CARD_BRAND_MARK_SCALE = 1.5;
+export const SHARE_CARD_BRAND_MARK_SIZE = Math.round(
+  SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
+);
+/** Unscaled BrandMark block height (icon + wordmark spacing). */
+const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE + 16 + 30;
+
 type Props = {
   copy: DiscoverShareCopy;
   mineUri: string | null;
@@ -77,6 +86,9 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
 
   const topMidY = mid / 2;
   const bottomMidY = mid + (photoH - mid) / 2;
+  const logoBlockBottom =
+    36 + Math.round(SHARE_CARD_LOGO_APPROX_H * SHARE_CARD_BRAND_MARK_SCALE);
+  const mineCaptionTop = Math.max(topMidY - 70, logoBlockBottom + 14);
 
   return (
     <View ref={ref} style={styles.card} collapsable={false}>
@@ -105,11 +117,15 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
           />
         </Svg>
 
-        <BrandMark size={112} withName style={styles.logo} />
+        <View style={styles.logoScaleOuter}>
+          <View style={styles.logoScaleInner}>
+            <BrandMark size={SHARE_CARD_BRAND_MARK_BASE_SIZE} withName style={styles.logo} />
+          </View>
+        </View>
 
         <CaptionBlock
           side={copy.mine}
-          style={{ top: topMidY - 70, right: 28 }}
+          style={{ top: mineCaptionTop, right: 28 }}
           connectorY={topMidY}
         />
 
@@ -263,11 +279,22 @@ const styles = StyleSheet.create({
     backgroundColor: SKY_WASH,
     paddingTop: 36,
     paddingHorizontal: 28,
+    overflow: "visible",
+  },
+  logoScaleOuter: {
+    width: (TEXT_W - 56) / SHARE_CARD_BRAND_MARK_SCALE,
+    maxWidth: TEXT_W - 56,
+    marginBottom: 12 + SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1),
+    overflow: "visible",
+  },
+  logoScaleInner: {
+    transform: [{ scale: SHARE_CARD_BRAND_MARK_SCALE }],
+    transformOrigin: "top left",
+    alignSelf: "flex-start",
   },
   logo: {
     alignSelf: "flex-start",
-    marginBottom: 12,
-    maxWidth: TEXT_W - 56,
+    maxWidth: "100%",
   },
   caption: {
     position: "absolute",
