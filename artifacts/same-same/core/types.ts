@@ -43,7 +43,7 @@ export interface Wave {
   theirs: WaveSide;
   /**
    * From `/echoes/mine`: true when your same-vote came first; false when theirs
-   * did; null when either vote is missing (Account lists as “Waves you created”).
+   * did; null when either vote is missing (Account lists as “Waves you sent back on the Ripple”).
    */
   startedByMe?: boolean | null;
 }
