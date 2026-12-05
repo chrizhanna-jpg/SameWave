@@ -122,6 +122,9 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /#187346|BRAND_GREEN/);
   assert.match(card, /#0E62D0|BRAND_BLUE/);
   assert.match(card, /LEFT_INSET|GRID = 8/);
+  assert.match(card, /PHOTO_SEAM_Y/);
+  assert.match(card, /seamMidY\(photoH\)/);
+  assert.match(card, /closenessTop/);
   assert.match(card, /font\.bold|Inter/);
   assert.match(card, /preserveAspectRatio="xMidYMid slice"/);
   assert.match(card, /BrandMark/);

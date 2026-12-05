@@ -107,12 +107,25 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     return parts.join(" ");
   }, []);
 
+  /** Locked to the Wave join — closeness always sits level with the photo seam. */
+  const PHOTO_SEAM_Y = mid;
+  const closenessTop = PHOTO_SEAM_Y - TYPE_HERO_LH / 2;
+  const closenessBottom = PHOTO_SEAM_Y + TYPE_HERO_LH / 2;
+  const seamGap = GRID * 3;
+
   const topPhotoCenterY = topBox / 2;
   const bottomPhotoCenterY = mid + bottomBox / 2;
   const logoBlockBottom =
     GRID * 5 + Math.round(SHARE_CARD_LOGO_APPROX_H * SHARE_CARD_BRAND_MARK_SCALE);
-  const mineAnchorY = Math.max(topPhotoCenterY, logoBlockBottom + GRID * 8 + CAPTION_BLOCK_H / 2);
-  const theirsAnchorY = bottomPhotoCenterY;
+
+  const mineAnchorY = Math.max(
+    logoBlockBottom + CAPTION_BLOCK_H / 2 + GRID * 2,
+    Math.min(topPhotoCenterY, closenessTop - seamGap - CAPTION_BLOCK_H / 2),
+  );
+  const theirsAnchorY = Math.max(
+    bottomPhotoCenterY,
+    closenessBottom + seamGap + CAPTION_BLOCK_H / 2,
+  );
 
   return (
     <View ref={ref} style={styles.card} collapsable={false}>
@@ -125,7 +138,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
         >
           <Path
             d={motifWave}
-            transform={`translate(${LEFT_INSET}, ${photoH * 0.5})`}
+            transform={`translate(${LEFT_INSET}, ${PHOTO_SEAM_Y + GRID * 6})`}
             fill="none"
             stroke={SKY_MOTIF}
             strokeWidth={5}
@@ -149,7 +162,13 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
 
         <CaptionBlock side={copy.mine} anchorY={mineAnchorY} />
 
-        <Text style={[styles.closeness, { top: mid - TYPE_HERO_LH / 2 }]}>{copy.closeness}</Text>
+        <Text style={[styles.closeness, { top: closenessTop }]}>
+          {copy.closeness}
+        </Text>
+        <View
+          style={[styles.closenessSeamTick, { top: PHOTO_SEAM_Y - 1 }]}
+          pointerEvents="none"
+        />
 
         <CaptionBlock side={copy.theirs} anchorY={theirsAnchorY} />
 
@@ -358,6 +377,16 @@ const styles = StyleSheet.create({
     fontSize: TYPE_HERO,
     lineHeight: TYPE_HERO_LH,
     color: BRAND_BLUE,
+    zIndex: 2,
+  },
+  /** Visual tie from closeness copy to the photo join (same Y as `seamMidY`). */
+  closenessSeamTick: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 2,
+    backgroundColor: CONNECTOR,
+    opacity: 0.55,
   },
   strapline: {
     position: "absolute",
