@@ -43,21 +43,29 @@ let TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * G
 let TAGLINE_BLOCK = TAGLINE_LH * 2;
 const CAPTION_BLOCK_H = 18 + 8 + 34 + 8 + 24 + 8 + 56;
 const CLOSENESS_TOP = 675 - Math.round(25 * 1.2) / 2;
-const CLOSENESS_CAP = CLOSENESS_TOP - GRID * 2 - CAPTION_BLOCK_H / 2;
+const CLOSENESS_CAP = CLOSENESS_TOP - GRID * 3 - CAPTION_BLOCK_H / 2;
 
 const VISIBLE_BOTTOM_Y = HEADER_TOP_GAP - VISIBLE_TOP_TRIM + VISIBLE_BOTTOM_IN_LOCKUP;
 const LOGO_WRAP_TOP = HEADER_TOP_GAP - Math.round(VISIBLE_TOP_TRIM);
 const TAGLINE_TOP = VISIBLE_BOTTOM_Y + LOGO_TO_TAGLINE_GAP;
 const TAGLINE_LEFT = (TEXT_W - Math.round(VISIBLE_W)) / 2;
-let CAP_A_TOP = TAGLINE_TOP + TAGLINE_BLOCK + GRID * 3;
 const headerAnchor = () =>
   VISIBLE_BOTTOM_Y + LOGO_TO_TAGLINE_GAP + TAGLINE_BLOCK + GRID * 3 + CAPTION_BLOCK_H / 2;
 while (TAGLINE_FONT > 17 && headerAnchor() > CLOSENESS_CAP) {
   TAGLINE_FONT -= 1;
   TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
   TAGLINE_BLOCK = TAGLINE_LH * 2;
-  CAP_A_TOP = TAGLINE_TOP + TAGLINE_BLOCK + GRID * 3;
 }
+const TAGLINE_BOTTOM = TAGLINE_TOP + TAGLINE_BLOCK;
+const mineAnchorFromHeader = TAGLINE_BOTTOM + GRID * 3 + CAPTION_BLOCK_H / 2;
+const mineAnchorFromCloseness = CLOSENESS_TOP - GRID * 3 - CAPTION_BLOCK_H / 2;
+const mineAnchorMid =
+  (TAGLINE_BOTTOM + GRID * 3 + CLOSENESS_TOP - GRID * 3) / 2;
+const MINE_ANCHOR_Y = Math.min(
+  mineAnchorFromCloseness,
+  Math.max(mineAnchorFromHeader + GRID * 6, mineAnchorMid),
+);
+const CAP_A_TOP = MINE_ANCHOR_Y - CAPTION_BLOCK_H / 2;
 
 const CLOSENESS_LONGEST = "Same quarter. Same continent.";
 const HERO_MAX = 30;

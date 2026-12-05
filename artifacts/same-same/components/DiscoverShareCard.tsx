@@ -65,7 +65,9 @@ export const SHARE_CARD_HEADER_TOP_GAP = GRID * 2;
 /** ~8px under the visible icon bottom edge. */
 const SHARE_CARD_LOGO_TO_TAGLINE_GAP = GRID;
 const SHARE_CARD_TAGLINE_TO_CAPTION_GAP = GRID * 3;
-const SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP = GRID * 2;
+const SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP = GRID * 3;
+/** Nudge the top caption stack down toward the tagline–closeness band. */
+const SHARE_CARD_MINE_CAPTION_SHIFT = GRID * 6;
 
 const TYPE_HERO = 30;
 const TYPE_HERO_LH = 36;
@@ -191,10 +193,17 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     taglineBottom + SHARE_CARD_TAGLINE_TO_CAPTION_GAP + CAPTION_BLOCK_H / 2;
   const mineAnchorFromCloseness =
     closenessTop - SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP - CAPTION_BLOCK_H / 2;
+  const mineAnchorMid =
+    (taglineBottom + SHARE_CARD_TAGLINE_TO_CAPTION_GAP + closenessTop -
+      SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP) /
+    2;
 
   const mineAnchorY = Math.min(
     mineAnchorFromCloseness,
-    Math.max(mineAnchorFromHeader, topPhotoCenterY),
+    Math.max(
+      mineAnchorFromHeader + SHARE_CARD_MINE_CAPTION_SHIFT,
+      mineAnchorMid,
+    ),
   );
   const theirsAnchorY = Math.max(
     bottomPhotoCenterY,
