@@ -73,4 +73,5 @@ test("admin routes and moderation UI wire photo thumbs and echo tags", () => {
   assert.match(page, /newPostsMore/);
   assert.match(page, /data-user-more/);
   assert.match(page, /mod-thumb/);
+  assert.match(page, /lastUploadSummary/);
 });

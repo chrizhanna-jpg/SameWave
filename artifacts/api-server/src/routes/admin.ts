@@ -42,6 +42,7 @@ import {
   listModerationUploadsByUserIds,
   PHOTO_THUMB_AVAILABLE_SQL,
 } from "../lib/moderationPhotoDisplay";
+import { fetchModerationUploadSummary } from "../lib/moderationUploadSummary";
 import {
   keepReportedPhoto,
   listReportedPhotos,
@@ -179,7 +180,8 @@ router.get("/admin/activity", async (req, res) => {
       LIMIT 200
     `);
 
-    const userRows = await db.execute(sql`
+    const [userRows, uploadSummary] = await Promise.all([
+      db.execute(sql`
       SELECT
         u.id AS user_id,
         u.country_code AS home_country,
@@ -196,12 +198,15 @@ router.get("/admin/activity", async (req, res) => {
       GROUP BY u.id, u.country_code
       ORDER BY last_post_at DESC
       LIMIT 40
-    `);
+    `),
+      fetchModerationUploadSummary(),
+    ]);
 
     const posts = postRows.rows.map((raw) => {
       const r = raw as Record<string, unknown>;
       return {
         photoId: String(r.photo_id ?? ""),
+        userId: String(r.user_id ?? ""),
         userLabel: shortUserLabel(String(r.user_id ?? "")),
         theme: String(r.theme ?? ""),
         emotion: r.emotion ? String(r.emotion) : null,
@@ -230,7 +235,12 @@ router.get("/admin/activity", async (req, res) => {
     });
 
     res.set("Cache-Control", "private, no-store");
-    res.json({ posts, users, fetchedAt: new Date().toISOString() });
+    res.json({
+      posts,
+      users,
+      uploadSummary,
+      fetchedAt: new Date().toISOString(),
+    });
   } catch (err) {
     req.log.error({ err }, "admin activity failed");
     res.status(500).json({ error: "activity failed" });
