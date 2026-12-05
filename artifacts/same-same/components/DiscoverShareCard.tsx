@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, { ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg";
 
 import { BrandMark } from "@/components/BrandMark";
+import { RippleMark } from "@/components/RippleMark";
 import { WaveMark } from "@/components/WaveMark";
 
 import type { DiscoverShareCopy, DiscoverShareSideCopy } from "@/core/discoverShare";
@@ -21,7 +22,12 @@ import {
   waveClipAbove,
   waveClipBelow,
 } from "@/core/waveJoin";
-import { font, waveJoin } from "@/theme";
+import { colors, font, waveJoin } from "@/theme";
+
+/** Match ComposeRipple “Send a ripple” heading mark at card scale. */
+const STRAPLINE_RIPPLE_MARK_SIZE = 32;
+/** Match Waves tab heading wave glyph width. */
+const STRAPLINE_WAVE_MARK_WIDTH = 36;
 
 type Props = {
   copy: DiscoverShareCopy;
@@ -118,11 +124,15 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
         <View style={styles.strapline} pointerEvents="none">
           <View style={styles.straplineRow}>
             <Text style={styles.straplineText}>Send a ripple</Text>
-            <WaveMark width={32} />
+            <RippleMark
+              size={STRAPLINE_RIPPLE_MARK_SIZE}
+              color={colors.waterMuted}
+              animated={false}
+            />
           </View>
           <View style={styles.straplineRow}>
             <Text style={styles.straplineText}>catch a wave</Text>
-            <WaveMark width={32} />
+            <WaveMark width={STRAPLINE_WAVE_MARK_WIDTH} />
           </View>
         </View>
       </View>

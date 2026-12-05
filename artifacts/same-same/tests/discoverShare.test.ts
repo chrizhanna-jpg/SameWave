@@ -126,7 +126,9 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /BrandMark/);
   assert.match(card, /Send a ripple/);
   assert.match(card, /catch a wave/);
-  assert.match(card, /WaveMark/);
+  assert.match(card, /RippleMark/);
+  assert.match(card, /Send a ripple[\s\S]*RippleMark/);
+  assert.match(card, /catch a wave[\s\S]*WaveMark/);
   assert.doesNotMatch(card, /\bCircle\b/);
   assert.doesNotMatch(card, /We all live on the same planet/);
   assert.doesNotMatch(card, /Same feeling/i);
