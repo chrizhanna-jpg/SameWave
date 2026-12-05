@@ -89,7 +89,8 @@ const THEME_ADJACENCY: Record<string, string[]> = {
   made: ["objects", "hands", "joy", "hobbies"],
   playing: ["games", "hobbies", "joy"],
   smallthing: ["joy", "objects"],
-  reading: ["hobbies", "work"],
+  books: ["reading", "hobbies"],
+  reading: ["books", "hobbies", "work"],
   listening: ["music", "hobbies"],
   door: ["ritual", "wall"],
   water: ["nature", "sky"],
@@ -113,6 +114,7 @@ const THEME_HINTS: Record<string, string[]> = {
   shoes: ["shoe", "shoes", "sneaker", "footwear"],
   selfie: ["selfie", "mirror"],
   food: ["meal", "breakfast", "lunch", "dinner", "ate"],
+  books: ["book", "books", "novel", "spine"],
 };
 
 function tokenizeThemeText(s: string): string[] {

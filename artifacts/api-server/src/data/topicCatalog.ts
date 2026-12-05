@@ -263,6 +263,10 @@ export const TOPIC_CATALOG: readonly TopicCatalogEntry[] = [
     "label": "Reading"
   },
   {
+    "id": "books",
+    "label": "Books"
+  },
+  {
     "id": "art",
     "label": "Art"
   },
