@@ -318,57 +318,59 @@ export default function AccountScreen() {
 
         {__DEV__ || samplesAvailable ? <LocationDiagAccountRow /> : null}
 
-        <View style={styles.row}>
-          <View style={styles.fill}>
-            <Txt variant="quiet" tone="secondary">
-              Preview Wave tap
-            </Txt>
-            <Txt>
-              {remotePushUnavailable
-                ? "Local notification (Expo Go)"
-                : "Local notification (test routing)"}
-            </Txt>
-          </View>
-          <Button
-            kind="quiet"
-            label={testPushBusy ? "…" : "Try"}
-            busy={testPushBusy}
-            onPress={() => {
-              if (!inAppOn) {
-                Alert.alert("Notifications are Off", "Turn them on in Account first.");
-                return;
-              }
-              const sample = waves[0];
-              if (!sample) {
-                Alert.alert(
-                  "No Wave yet",
-                  "Open or form a Wave first, then try again so the tap has somewhere to go.",
-                );
-                return;
-              }
-              setTestPushBusy(true);
-              void scheduleLocalWaveNotification({
-                waveId: sample.id,
-                delaySeconds: 3,
-                allowed: inAppOn,
-              })
-                .then((id) => {
-                  if (!id) {
-                    Alert.alert(
-                      "Couldn't schedule",
-                      "Allow notifications for SameWave, then try again.",
-                    );
-                    return;
-                  }
+        {__DEV__ || samplesAvailable ? (
+          <View style={styles.row}>
+            <View style={styles.fill}>
+              <Txt variant="quiet" tone="secondary">
+                Preview Wave tap
+              </Txt>
+              <Txt>
+                {remotePushUnavailable
+                  ? "Local notification (Expo Go)"
+                  : "Local notification (test routing)"}
+              </Txt>
+            </View>
+            <Button
+              kind="quiet"
+              label={testPushBusy ? "…" : "Try"}
+              busy={testPushBusy}
+              onPress={() => {
+                if (!inAppOn) {
+                  Alert.alert("Notifications are Off", "Turn them on in Account first.");
+                  return;
+                }
+                const sample = waves[0];
+                if (!sample) {
                   Alert.alert(
-                    "Notification in ~3s",
-                    "Background the app (or stay here), then tap the notification to open the Wave reveal.",
+                    "No Wave yet",
+                    "Open or form a Wave first, then try again so the tap has somewhere to go.",
                   );
+                  return;
+                }
+                setTestPushBusy(true);
+                void scheduleLocalWaveNotification({
+                  waveId: sample.id,
+                  delaySeconds: 3,
+                  allowed: inAppOn,
                 })
-                .finally(() => setTestPushBusy(false));
-            }}
-          />
-        </View>
+                  .then((id) => {
+                    if (!id) {
+                      Alert.alert(
+                        "Couldn't schedule",
+                        "Allow notifications for SameWave, then try again.",
+                      );
+                      return;
+                    }
+                    Alert.alert(
+                      "Notification in ~3s",
+                      "Background the app (or stay here), then tap the notification to open the Wave reveal.",
+                    );
+                  })
+                  .finally(() => setTestPushBusy(false));
+              }}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.legal}>
           <Button
