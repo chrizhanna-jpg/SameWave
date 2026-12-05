@@ -46,6 +46,8 @@ test("TabBar and waves screen wire demo inbox merges", () => {
   assert.match(bar, /countDemoUnopenedWaves/);
   assert.match(waves, /mergeDemoInboxOffers/);
   assert.match(waves, /mergeDemoInboxWaves/);
+  assert.match(waves, /bundledInboxThumb/);
+  assert.match(waves, /demoBundledThumbForPhotoId/);
   assert.match(app, /resolveDemoOffer/);
   assert.match(app, /demoInboxDefaultSeenWaveIds/);
 });
