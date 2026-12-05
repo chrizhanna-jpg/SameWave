@@ -95,6 +95,7 @@ test("localUriForPhotoId never returns ripples[0] for a different id", () => {
 test("Wave screen and Match use ownership-checked mine URI helpers", () => {
   const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(waveScreen, /resolveWaveMineDisplayUri/);
+  assert.match(waveScreen, /demoWaveBundledThumb/);
   assert.match(waveScreen, /WavePhotoTraceOverlay/);
   assert.doesNotMatch(waveScreen, /mineRipple\?\.localUri\s*\|\|\s*wave\.mine\.uri/);
 

@@ -103,9 +103,12 @@ test("Wave kinship celebration lives inside splash wordmark with scaled haptic",
   assert.doesNotMatch(match, /WaveKinshipCelebration|WaveKinshipDetails/);
   const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   assert.doesNotMatch(waves, /WaveKinshipCelebration/);
-  // Sample Make-a-wave taps open Match — never short-circuit to Wave splash.
+  // Sample / demo Make-a-wave taps open Match — never short-circuit to Wave splash.
   assert.match(waves, /Preview sample Ripples must open Match/);
-  assert.match(waves, /if \(!isPreviewOfferId\(offer\.id\)\)/);
+  assert.match(
+    waves,
+    /if \(!isPreviewOfferId\(offer\.id\)(?:\s*&&\s*!isDemoOfferId\(offer\.id\))?\)/,
+  );
 });
 
 test("no country names on Wave splash photos; Discover sheet keeps capture labels", () => {

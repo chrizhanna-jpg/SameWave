@@ -15,7 +15,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
+import { PhotoLocationRationaleHost } from "@/components/PhotoLocationRationaleHost";
 import { PushDeniedNudgeModal } from "@/components/PushDeniedNudgeModal";
+import { RippleRemovedNoticeBanner } from "@/components/RippleRemovedNoticeBanner";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { Waiting } from "@/components/Waiting";
 import { bootFeatures } from "@/core/features";
@@ -179,6 +181,7 @@ function Routes() {
         <>
           <OpenWaveFromPush />
           <PushDeniedNudgeHost />
+          <PhotoLocationRationaleHost />
         </>
       ) : null}
     </>
@@ -259,6 +262,7 @@ export default function RootLayout() {
                   <Routes />
                   {/* Non-blocking; can show before sign-in. Above Stack. */}
                   <UpdateBanner />
+                  <RippleRemovedNoticeBanner />
                 </View>
               </AppStateProvider>
             </SessionProvider>

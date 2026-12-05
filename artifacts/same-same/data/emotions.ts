@@ -14,6 +14,7 @@
  *   • Weird — odd / strange / a bit off (near Surprised · Wonder)
  *   • Curious — wanting to look closer or understand more
  *   • Beautiful — moved by something lovely you noticed
+ *   • Celebrating — festive joy at an occasion or milestone
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -64,22 +65,38 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "joy",
     label: "Happy",
     description: "A simple, bright good mood",
-    related: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe"],
+    related: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe", "celebrating"],
     aliases: ["glad", "cheerful", "smiling", "contented", "upbeat", "good mood"],
   },
   {
     id: "fun",
     label: "Fun",
     description: "Playful, light, and enjoying it",
-    related: ["joy", "overjoyed", "passion", "hope", "wonder", "weird"],
+    related: ["joy", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating"],
     aliases: ["playful", "amusing", "entertaining", "lighthearted", "enjoying", "a laugh"],
   },
   {
     id: "overjoyed",
     label: "Overjoyed",
     description: "Bursting with delight",
-    related: ["joy", "fun", "passion", "wonder", "hope", "awe"],
+    related: ["joy", "fun", "passion", "wonder", "hope", "awe", "celebrating"],
     aliases: ["ecstatic", "thrilled", "elated", "delighted", "buzzing"],
+  },
+  {
+    id: "celebrating",
+    label: "Celebrating",
+    description: "Festive joy at an occasion or milestone",
+    related: ["joy", "overjoyed", "fun", "pride", "gratitude", "hope"],
+    aliases: [
+      "celebration",
+      "party mood",
+      "festive",
+      "rejoicing",
+      "toasting",
+      "merry",
+      "jubilant",
+      "cheers",
+    ],
   },
   {
     id: "love",

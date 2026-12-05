@@ -38,6 +38,7 @@ export const ALLOWED_EMOTIONS = new Set([
   "weird",
   "curious",
   "beautiful",
+  "celebrating",
 ]);
 
 export function normalizeEmotion(raw: unknown): string | null {

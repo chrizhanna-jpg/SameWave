@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { buildWavesCaught } from "../core/waveCaught";
+import { mergeDemoInboxWaves, resetDemoInboxForTests } from "../core/demoInbox";
 import type { Offer, Wave } from "../core/types";
 import { isoOrNull, waveFromCard } from "../backend/http";
 import {
@@ -203,6 +204,41 @@ test("Waves strips use sort helpers and PairRow is not inverted", () => {
   assert.match(app, /Never stamp catch time as wall-clock now/);
   assert.match(app, /formedAt: wave\.formedAt \?\? null/);
   assert.match(app, /formedAt: new Date\(\)\.toISOString\(\)/);
+});
+
+test("Waves tab strip: newest formedAt left after server mutualAt sync (demo inbox)", () => {
+  if (process.env.EXPO_PUBLIC_DEMO_INBOX !== "1") return;
+  resetDemoInboxForTests();
+
+  const catchNow = "2026-12-05T22:00:00.000Z";
+  const older = wave("echo-older", "2026-11-01T00:00:00.000Z", null);
+  older.mine.photoId = "live-a";
+  older.theirs.photoId = "live-b";
+  const justCaught = wave("echo-new", catchNow, null);
+  justCaught.mine.photoId = "live-c";
+  justCaught.theirs.photoId = "live-d";
+  const afterSync = mergeWaves(
+    [older, justCaught],
+    [
+      { ...justCaught, formedAt: "2026-11-20T12:00:00.000Z" },
+      older,
+    ],
+    Date.parse(catchNow),
+  );
+  const strip = sortWaves(mergeDemoInboxWaves(afterSync));
+  assert.deepEqual(
+    strip.map((w) => w.id),
+    ["echo-new", "echo-older"],
+  );
+  assert.deepEqual(
+    buildWavesCaught({ waves: strip }).map((i) => i.id),
+    ["echo-new", "echo-older"],
+  );
+  for (let i = 1; i < strip.length; i++) {
+    const prev = Date.parse(strip[i - 1]!.formedAt ?? "");
+    const cur = Date.parse(strip[i]!.formedAt ?? "");
+    assert.ok(prev >= cur, "Waves caught strip must descend by formedAt left→right");
+  }
 });
 
 test("just-caught Wave with old photo dates still sorts leftmost", () => {

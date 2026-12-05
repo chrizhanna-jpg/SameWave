@@ -11,6 +11,7 @@ import * as Location from "expo-location";
 import { Platform } from "react-native";
 
 import { normalizeCountryCode } from "@/data/countries";
+import { ensurePhotoLocationRationaleIfNeeded } from "@/device/photoLocationEducation";
 import {
   CAPTURE_FIX_TIMEOUT_MS,
   FRESH_FIX_MAX_AGE_MS,
@@ -88,8 +89,17 @@ function remember(fix: TimedFix | null): TimedFix | null {
   return fix;
 }
 
-async function ensureForegroundPermission(): Promise<boolean> {
+async function ensureForegroundPermission(options?: {
+  /** When false (Map tab), skip rationale and never prompt — use country fallback. */
+  educate?: boolean;
+}): Promise<boolean> {
+  const educate = options?.educate !== false;
   let permission = await Location.getForegroundPermissionsAsync();
+  if (permission.granted) return true;
+
+  const mayProceed = await ensurePhotoLocationRationaleIfNeeded(permission, educate);
+  if (!mayProceed) return false;
+
   if (!permission.granted && permission.canAskAgain) {
     permission = await Location.requestForegroundPermissionsAsync();
   }
@@ -224,10 +234,11 @@ export function stopLocationWarmup(): void {
  */
 export async function coordsHere(options?: {
   timeoutMs?: number;
+  educate?: boolean;
 }): Promise<DeviceCoords | null> {
   if (Platform.OS === "web") return null;
   try {
-    if (!(await ensureForegroundPermission())) return null;
+    if (!(await ensureForegroundPermission({ educate: options?.educate }))) return null;
     const timeoutMs = options?.timeoutMs ?? CAPTURE_FIX_TIMEOUT_MS;
     // Join an in-flight warm-up instead of starting a competing cold request.
     if (warm.inflight) {

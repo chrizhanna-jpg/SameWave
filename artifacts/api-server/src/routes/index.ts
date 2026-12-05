@@ -7,6 +7,7 @@ import usersRouter from "./users";
 import catalogRouter from "./catalog";
 import adminRouter from "./admin";
 import telemetryRouter from "./telemetry";
+import noticesRouter from "./notices";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(usersRouter);
 router.use(catalogRouter);
 router.use(adminRouter);
 router.use(telemetryRouter);
+router.use(noticesRouter);
 
 export default router;

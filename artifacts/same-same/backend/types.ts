@@ -8,7 +8,7 @@
  */
 import type { CaptureCountrySource } from "../core/captureCountry";
 import type { PastMoment } from "../core/pastMoments";
-import type { Candidate, Offer, Wave } from "../core/types";
+import type { Candidate, Offer, SentRipple, Wave } from "../core/types";
 
 export type { PastMoment };
 
@@ -134,6 +134,8 @@ export interface Backend {
 
   sendRipple(upload: RippleUpload): Promise<SentRipple>;
   deletePhoto(photoId: string): Promise<void>;
+  /** Owner soft-delete: stop matching, hide Past moments, drop pending offers. */
+  removeUpload(photoId: string): Promise<void>;
   /** Play-required full account wipe (photos, echoes, push tokens, Clerk). */
   deleteAccount(): Promise<void>;
   reportPhoto(photoId: string, reason: string): Promise<void>;
@@ -147,6 +149,8 @@ export interface Backend {
 
   /** Offers from other people waiting on one of the user's photos. */
   listOffers(): Promise<Offer[]>;
+  /** Pending Ripples this user sent (`GET /echoes/outbox`). */
+  listSentRipples(): Promise<SentRipple[]>;
   /** Wave tab: Wave back — POST /echoes/:id/respond { verdict: "same" }. */
   acceptOffer(offerId: string): Promise<void>;
   /** Wave tab: Dismiss — POST /echoes/:id/respond { verdict: "different" }. */

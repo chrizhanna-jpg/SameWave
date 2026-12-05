@@ -4,7 +4,17 @@ import { test } from "node:test";
 import { mergeRipples, photoHistory, ripplesFromLegacyState } from "../core/history";
 import type { Ripple, Wave } from "../core/types";
 import { clipFileFor, clipTitleFor, vibeFor } from "../core/vibes";
-import { findWaveByPhotos, sortWaves, unseenWaves } from "../core/waves";
+import {
+  appendWaveSeenTokens,
+  dedupeWavesByPhotoPair,
+  findWaveByPhotos,
+  mergeWaves,
+  seenWavePairToken,
+  sortWaves,
+  unseenWaves,
+  upsertWave,
+  wavePhotoPairKey,
+} from "../core/waves";
 import { PICKER_VIBE_IDS, VIBES } from "../data/vibes";
 
 const wave = (id: string, formedAt: string | null, mine = `${id}-m`, theirs = `${id}-t`): Wave => ({
@@ -54,6 +64,25 @@ test("sortWaves breaks equal timestamps with a stable id order", () => {
     wave("m", "2026-10-09T00:00:00Z"),
   ]);
   assert.deepEqual(sorted.map((w) => w.id), ["a", "m", "z"]);
+});
+
+test("seen photo-pair token still hides Wave after echo id remap", () => {
+  const pair = { mine: "p-m", theirs: "p-t" };
+  const local = wave("optimistic-offer-id", "2026-12-05T12:00:00Z", pair.mine, pair.theirs);
+  const server = wave("server-echo-id", "2026-12-05T12:01:00Z", pair.mine, pair.theirs);
+  const seen = appendWaveSeenTokens([], local);
+  assert.ok(seen.includes(seenWavePairToken(wavePhotoPairKey(local))));
+  assert.equal(unseenWaves([server], seen, null).length, 0);
+});
+
+test("dedupeWavesByPhotoPair counts one unseen row per photo pair", () => {
+  const pair = { mine: "p-m", theirs: "p-t" };
+  const waves = [
+    wave("optimistic-offer-id", "2026-12-05T12:00:00Z", pair.mine, pair.theirs),
+    wave("server-echo-id", "2026-12-05T12:00:01Z", pair.mine, pair.theirs),
+  ];
+  assert.equal(unseenWaves(waves, [], null).length, 2);
+  assert.equal(unseenWaves(dedupeWavesByPhotoPair(waves), [], null).length, 1);
 });
 
 test("a notification's two photo ids find the Wave in either order", () => {

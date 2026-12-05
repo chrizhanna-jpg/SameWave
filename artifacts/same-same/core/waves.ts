@@ -29,7 +29,10 @@ export function compareNewestFirst(
   if (ta == null) return 1;
   if (tb == null) return -1;
   if (tb !== ta) return tb - ta;
-  // Deterministic when caught in the same millisecond.
+  // Same catch ms: live/server rows beat client demo fixtures (Expo preview inbox).
+  const aDemo = a.id.startsWith("demo_wave_");
+  const bDemo = b.id.startsWith("demo_wave_");
+  if (aDemo !== bDemo) return aDemo ? 1 : -1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
@@ -120,6 +123,67 @@ export function wavePhotoPairKey(wave: Pick<Wave, "mine" | "theirs">): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
+/** Persisted in `seenWaveIds` beside echo ids so cleared pairs stay seen after id remap. */
+export const SEEN_WAVE_PAIR_PREFIX = "pair:";
+
+export function seenWavePairToken(pairKey: string): string {
+  return `${SEEN_WAVE_PAIR_PREFIX}${pairKey}`;
+}
+
+export function isSeenWavePairToken(entry: string): boolean {
+  return entry.startsWith(SEEN_WAVE_PAIR_PREFIX);
+}
+
+export function waveSeenByList(
+  wave: Pick<Wave, "id" | "mine" | "theirs">,
+  seen: ReadonlySet<string>,
+): boolean {
+  if (wave.id && seen.has(wave.id)) return true;
+  return seen.has(seenWavePairToken(wavePhotoPairKey(wave)));
+}
+
+/** Idempotent append of wave id + photo-pair token for unseen / clear-all. */
+export function appendWaveSeenTokens(
+  seenIds: readonly string[],
+  wave: Pick<Wave, "id" | "mine" | "theirs">,
+): string[] {
+  const next = [...seenIds];
+  const add = (token: string) => {
+    if (token && !next.includes(token)) next.push(token);
+  };
+  add(wave.id);
+  add(seenWavePairToken(wavePhotoPairKey(wave)));
+  return next;
+}
+
+/** Mark every currently unopened Wave seen (clear-all UX + tests). */
+export function markUnopenedWavesSeen(
+  waves: readonly Wave[],
+  seenIds: readonly string[],
+  baselineAt: string | null,
+): string[] {
+  let next = [...seenIds];
+  for (const wave of unseenWaves(waves, seenIds, baselineAt)) {
+    next = appendWaveSeenTokens(next, wave);
+  }
+  return next;
+}
+
+/** After mergeWaves id remap, carry seen state onto the server echo id. */
+export function remapSeenWaveId(
+  seenIds: readonly string[],
+  fromId: string,
+  toId: string,
+): string[] {
+  if (!fromId || !toId || fromId === toId || !seenIds.includes(fromId)) {
+    return [...seenIds];
+  }
+  if (seenIds.includes(toId)) {
+    return seenIds.filter((id) => id !== fromId);
+  }
+  return seenIds.map((id) => (id === fromId ? toId : id));
+}
+
 /** Prefer on-device file URIs over data/https so ceremony never flashes a stale network bitmap. */
 export function preferWaveUri(a: string | null | undefined, b: string | null | undefined): string | null {
   const score = (u: string | null | undefined) => {
@@ -154,6 +218,20 @@ function mergeWaveSide(local: WaveSide | undefined, remote: WaveSide): WaveSide 
  * Insert or refresh one Wave without dropping the rest of the local list.
  * Same photo-pair replaces the prior row (server id wins).
  */
+/**
+ * Collapse duplicate rows for the same two photos (optimistic offer id + server
+ * echo id after Ripple → Wave). Oldest-first upsert so the newest row wins id.
+ */
+export function dedupeWavesByPhotoPair(waves: readonly Wave[]): Wave[] {
+  if (waves.length <= 1) return [...waves];
+  const oldestFirst = [...sortNewestFirst(waves, waveCreatedAt)].reverse();
+  let acc: Wave[] = [];
+  for (const wave of oldestFirst) {
+    acc = upsertWave(acc, wave);
+  }
+  return acc;
+}
+
 export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
   const pair = wavePhotoPairKey(wave);
   let prior: Wave | undefined;
@@ -172,6 +250,8 @@ export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
         formedAt: preferServerCatchTime(wave.formedAt, prior.formedAt),
         mine: mergeWaveSide(prior.mine, wave.mine),
         theirs: mergeWaveSide(prior.theirs, wave.theirs),
+        startedByMe:
+          wave.startedByMe !== undefined ? wave.startedByMe : prior.startedByMe,
       }
     : wave;
   return sortWaves([...rest, next]);
@@ -246,6 +326,8 @@ export function mergeWaves(
       formedAt: preferServerCatchTime(wave.formedAt, prior?.formedAt),
       mine: mergeWaveSide(prior?.mine, wave.mine),
       theirs: mergeWaveSide(prior?.theirs, wave.theirs),
+      startedByMe:
+        wave.startedByMe !== undefined ? wave.startedByMe : prior?.startedByMe,
     });
     pairToId.set(pair, wave.id);
   }
@@ -336,7 +418,7 @@ export function unseenWaves(
   const baseline = time(baselineAt);
   return waves
     .filter((wave) => {
-      if (seen.has(wave.id)) return false;
+      if (waveSeenByList(wave, seen)) return false;
       if (baseline === null) return true;
       const formed = time(wave.formedAt);
       return formed !== null && formed >= baseline;
@@ -390,6 +472,15 @@ export function unrevealedWaves(
       return formed !== null && formed >= baseline;
     })
     .sort((a, b) => (time(a.formedAt) ?? 0) - (time(b.formedAt) ?? 0));
+}
+
+/**
+ * True when the Wave screen was opened from a list (Waves / map / Account) so
+ * the caught-Wave "new" badge should clear. Match-after-accept and other
+ * arrivals play the ceremony but keep the badge until a list open.
+ */
+export function waveOpenClearsNewBadge(fromTab: string | undefined): boolean {
+  return fromTab === "waves" || fromTab === "map" || fromTab === "account";
 }
 
 /** Idempotent append for a revealed Wave id. */

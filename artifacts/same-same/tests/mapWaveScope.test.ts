@@ -58,7 +58,7 @@ test("Map can zoom out to full-world fit while preserving existing gesture model
 
 test("Map opens on user location (or home), not a wave pin cluster", () => {
   assert.match(worldMap, /fitUserLocationView/);
-  assert.match(worldMap, /coordsHere/);
+  assert.match(worldMap, /coordsHere\(\{\s*educate:\s*false\s*\}\)/);
   assert.match(worldMap, /countryFromLocale/);
   assert.match(worldMap, /void fitUserLocationView\(\)/);
   assert.match(worldMap, /Never frames wave pin clusters/);

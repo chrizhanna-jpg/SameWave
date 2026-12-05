@@ -2812,8 +2812,36 @@ router.post("/photos/:id/reactivate", async (req, res) => {
   }
 });
 
+// ---- POST /api/photos/:id/remove-upload -----------------------------------
+// Owner soft-delete: hide from Past moments, drop pending offers, stop matching.
+// Mutual Waves keep the row so pairs still load.
+router.post("/photos/:id/remove-upload", async (req, res) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const photoId = String(req.params.id ?? "").trim();
+    if (!photoId || photoId.length > 64) {
+      res.status(400).json({ error: "invalid photo id" });
+      return;
+    }
+    const { removeOwnerUpload } = await import("../lib/removeOwnerUpload");
+    const result = await removeOwnerUpload(user.id, photoId);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.status === 403 ? "forbidden" : "not found" });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    req.log.error({ err }, "photo remove-upload failed");
+    res.status(500).json({ error: "remove-upload failed" });
+  }
+});
+
 // ---- DELETE /api/photos/:id -----------------------------------------------
-// Owner-only. Cascading FKs remove votes, reports, echoes, and seen rows.
+// Owner-only hard delete. Cascading FKs remove votes, reports, echoes, and seen rows.
 router.delete("/photos/:id", async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);

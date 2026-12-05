@@ -348,6 +348,11 @@ type EchoCard = {
   mutualAt: string | Date | null;
   /** True when this user sent the first Ripple on the pair. */
   youSentFirst?: boolean;
+  /**
+   * Mutual Waves only: true when this user's same-vote came first, false when
+   * the other person's did, null when either vote is missing.
+   */
+  startedByMe?: boolean | null;
   mine: {
     id: string;
     uri: string;
@@ -474,6 +479,24 @@ function photoSideFromRow(
   };
 }
 
+/** Read-only: who offered the first same-vote on this pair (no schema change). */
+export function startedByMeFromVoteRows(
+  row: Record<string, unknown>,
+  meId: string,
+  firstRippleUserId?: string | null,
+): boolean | null {
+  const myAt = isoOrNull(row.mySameVoteAt);
+  const theirAt = isoOrNull(row.theirSameVoteAt);
+  if (!myAt || !theirAt) return null;
+  const tMine = Date.parse(myAt);
+  const tTheirs = Date.parse(theirAt);
+  if (!Number.isFinite(tMine) || !Number.isFinite(tTheirs)) return null;
+  if (tMine < tTheirs) return true;
+  if (tTheirs < tMine) return false;
+  if (firstRippleUserId) return firstRippleUserId === meId;
+  return null;
+}
+
 function buildEchoCard(
   row: Record<string, unknown>,
   meId: string,
@@ -486,13 +509,17 @@ function buildEchoCard(
   const stateRaw = String(row.state);
   const firstRippleUserId =
     typeof row.firstRippleUserId === "string" ? row.firstRippleUserId : null;
+  const mutual = stateRaw === "mutual";
   return {
     id: String(row.id),
-    state: stateRaw === "mutual" ? "mutual" : "pending",
+    state: mutual ? "mutual" : "pending",
     theme: String(row.theme ?? ""),
     createdAt: row.createdAt as string | Date,
     mutualAt: (row.mutualAt as string | Date | null) ?? null,
     youSentFirst: firstRippleUserId ? firstRippleUserId === meId : undefined,
+    startedByMe: mutual
+      ? startedByMeFromVoteRows(row, meId, firstRippleUserId)
+      : undefined,
     mine,
     theirs,
   };
@@ -557,6 +584,62 @@ router.get("/echoes/inbox", async (req, res) => {
   }
 });
 
+// ---- GET /api/echoes/outbox -----------------------------------------------
+// Pending Ripples this user sent — waiting on the other person to Wave back.
+router.get("/echoes/outbox", async (req, res) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const rows = await db.execute(sql`
+      SELECT
+        e.id,
+        e.state,
+        e.theme,
+        e.created_at AS "createdAt",
+        e.mutual_at AS "mutualAt",
+        e.photo_low_id AS "photoLowId",
+        e.photo_high_id AS "photoHighId",
+        e.user_low_id AS "userLowId",
+        e.user_high_id AS "userHighId",
+        ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
+        pl.country_code AS "lowCountry",
+        pl.capture_country_code AS "lowCaptureCountry",
+        pl.capture_country_source AS "lowCaptureCountrySource",
+        pl.captured_at AS "lowCapturedAt",
+        pl.created_at AS "lowCreatedAt",
+        pl.theme AS "lowTheme",
+        pl.emotion AS "lowEmotion",
+        ${photoObjectKeySql("pl", "low")},
+        ${displayOrOriginalSql("ph", "highBytes", "highMime")},
+        ${photoObjectKeySql("ph", "high")},
+        ph.country_code AS "highCountry",
+        ph.capture_country_code AS "highCaptureCountry",
+        ph.capture_country_source AS "highCaptureCountrySource",
+        ph.captured_at AS "highCapturedAt",
+        ph.created_at AS "highCreatedAt",
+        ph.theme AS "highTheme",
+        ph.emotion AS "highEmotion"
+      FROM echoes e
+      JOIN photos pl ON pl.id = e.photo_low_id
+      JOIN photos ph ON ph.id = e.photo_high_id
+      WHERE e.state = 'pending'
+        AND (e.user_low_id = ${user.id} OR e.user_high_id = ${user.id})
+        AND e.pending_from_user_id = ${user.id}
+      ORDER BY e.created_at DESC
+    `);
+    const echoes = (rows.rows as Array<Record<string, unknown>>).map((r) =>
+      buildEchoCard(r, user.id),
+    );
+    res.json({ echoes });
+  } catch (err) {
+    req.log.error({ err }, "echoes outbox failed");
+    res.status(500).json({ error: "outbox failed" });
+  }
+});
+
 // ---- GET /api/echoes/mine -------------------------------------------------
 // Mutual echoes I'm involved in (either side).
 router.get("/echoes/mine", async (req, res) => {
@@ -604,7 +687,32 @@ router.get("/echoes/mine", async (req, res) => {
             AND v.photo_id IN (e.photo_low_id, e.photo_high_id)
           ORDER BY v.created_at ASC
           LIMIT 1
-        ) AS "firstRippleUserId"
+        ) AS "firstRippleUserId",
+        (
+          SELECT v.created_at
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.voter_user_id = ${user.id}
+            AND v.photo_id = CASE
+              WHEN e.user_low_id = ${user.id} THEN e.photo_high_id
+              ELSE e.photo_low_id
+            END
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "mySameVoteAt",
+        (
+          SELECT v.created_at
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.voter_user_id <> ${user.id}
+            AND v.voter_user_id IN (e.user_low_id, e.user_high_id)
+            AND v.photo_id = CASE
+              WHEN e.user_low_id = ${user.id} THEN e.photo_low_id
+              ELSE e.photo_high_id
+            END
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "theirSameVoteAt"
       FROM echoes e
       JOIN photos pl ON pl.id = e.photo_low_id
       JOIN photos ph ON ph.id = e.photo_high_id

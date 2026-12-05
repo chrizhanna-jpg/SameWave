@@ -21,7 +21,7 @@ test("TOPIC_CATALOG stays in sync with app data/topics.ts", () => {
   const start = topicsSrc.indexOf("export const TOPICS");
   assert.ok(start >= 0, "TOPICS export missing");
   const appIds = [
-    ...topicsSrc.slice(start).matchAll(/\bid:\s*"([a-z0-9]+)"/g),
+    ...topicsSrc.slice(start).matchAll(/\bid:\s*"([a-z0-9_]+)"/g),
   ].map((m) => m[1]!);
   const catalogIds = TOPIC_CATALOG.map((t) => t.id);
   assert.equal(
@@ -45,8 +45,9 @@ test("isKnownTopicId and topicCatalogLabel cover catalog", () => {
 test("public daily-topic route and admin CRUD are wired", () => {
   const app = readFileSync(path.join(here, "../app.ts"), "utf8");
   assert.match(app, /\/api\/config\/daily-topic/);
-  assert.match(app, /getDailyTopicOverride/);
+  assert.match(app, /resolveDailyTopicPublic/);
   assert.match(app, /overrideTopicId/);
+  assert.match(app, /automatedTopicId/);
 
   const admin = readFileSync(path.join(here, "../routes/admin.ts"), "utf8");
   assert.match(admin, /\/admin\/daily-topic/);
@@ -59,6 +60,8 @@ test("public daily-topic route and admin CRUD are wired", () => {
   assert.match(page, /Daily topic override/);
   assert.match(page, /Clear override/);
   assert.match(page, /\/api\/admin\/daily-topic/);
+  assert.match(page, /dailyTopicToday/);
+  assert.match(page, /todaySummary/);
 
   const index = readFileSync(path.join(here, "../index.ts"), "utf8");
   assert.match(index, /ensureDailyTopicSchema/);

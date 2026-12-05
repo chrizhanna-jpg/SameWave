@@ -7,6 +7,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { apiOrigin } from "@/config/env";
 import {
+  applyAutomatedDailyTopic,
   applyDailyTopicOverride,
   peekDailyTopicOverrideId,
 } from "./dailyTopic";
@@ -18,33 +19,55 @@ const FETCH_MS = 2500;
 
 export type DailyTopicOverrideBody = {
   overrideTopicId: string | null;
+  automatedTopicId?: string | null;
 };
 
-function parseBody(raw: unknown): string | null {
-  if (!raw || typeof raw !== "object") return null;
-  const id = (raw as { overrideTopicId?: unknown }).overrideTopicId;
-  if (id == null) return null;
-  if (typeof id !== "string") return null;
-  const trimmed = id.trim();
+function parseOverrideId(raw: unknown): string | null {
+  if (raw == null) return null;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
   if (!trimmed) return null;
   return topicFor(trimmed) ? trimmed : null;
 }
 
-export async function readCachedDailyTopicOverride(): Promise<string | null> {
+function parseBody(raw: unknown): DailyTopicOverrideBody {
+  if (!raw || typeof raw !== "object") {
+    return { overrideTopicId: null, automatedTopicId: null };
+  }
+  const overrideTopicId = parseOverrideId(
+    (raw as { overrideTopicId?: unknown }).overrideTopicId,
+  );
+  const automatedTopicId = parseOverrideId(
+    (raw as { automatedTopicId?: unknown }).automatedTopicId,
+  );
+  return { overrideTopicId, automatedTopicId };
+}
+
+function applyParsed(body: DailyTopicOverrideBody): void {
+  applyDailyTopicOverride(body.overrideTopicId);
+  applyAutomatedDailyTopic(
+    body.overrideTopicId ? null : body.automatedTopicId ?? null,
+  );
+}
+
+export async function readCachedDailyTopicOverride(): Promise<DailyTopicOverrideBody> {
   try {
     const raw = await AsyncStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
+    if (!raw) return { overrideTopicId: null, automatedTopicId: null };
     return parseBody(JSON.parse(raw) as unknown);
   } catch {
-    return null;
+    return { overrideTopicId: null, automatedTopicId: null };
   }
 }
 
-async function writeCache(overrideTopicId: string | null): Promise<void> {
+async function writeCache(body: DailyTopicOverrideBody): Promise<void> {
   try {
     await AsyncStorage.setItem(
       CACHE_KEY,
-      JSON.stringify({ overrideTopicId } satisfies DailyTopicOverrideBody),
+      JSON.stringify({
+        overrideTopicId: body.overrideTopicId,
+        automatedTopicId: body.automatedTopicId ?? null,
+      } satisfies DailyTopicOverrideBody),
     );
   } catch {
     // Memory apply still works.
@@ -66,18 +89,17 @@ export async function fetchDailyTopicOverride(): Promise<string | null> {
     });
     if (!response.ok) {
       const cached = await readCachedDailyTopicOverride();
-      applyDailyTopicOverride(cached);
-      return cached;
+      applyParsed(cached);
+      return cached.overrideTopicId;
     }
-    const body = (await response.json()) as unknown;
-    const next = parseBody(body);
-    await writeCache(next);
-    applyDailyTopicOverride(next);
-    return next;
+    const body = parseBody((await response.json()) as unknown);
+    await writeCache(body);
+    applyParsed(body);
+    return body.overrideTopicId;
   } catch {
     const cached = await readCachedDailyTopicOverride();
-    applyDailyTopicOverride(cached);
-    return cached;
+    applyParsed(cached);
+    return cached.overrideTopicId;
   } finally {
     clearTimeout(timer);
   }
@@ -91,4 +113,5 @@ export function peekFetchedDailyTopicOverride(): string | null {
 /** Test helper — clear in-memory override only (storage untouched). */
 export function resetDailyTopicOverrideClientForTests(): void {
   applyDailyTopicOverride(null);
+  applyAutomatedDailyTopic(null);
 }

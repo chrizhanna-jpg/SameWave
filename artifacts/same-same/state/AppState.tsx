@@ -34,6 +34,16 @@ import {
   withReachPass,
 } from "@/core/reach";
 import {
+  demoInboxBuildEnabled,
+  demoInboxDefaultSeenWaveIds,
+  demoWaveAfterAccept,
+  isDemoOfferId,
+  isDemoPhotoId,
+  mergeDemoInboxWaves,
+  removeDemoUpload,
+  resolveDemoOffer,
+} from "@/core/demoInbox";
+import {
   isPreviewOfferId,
   previewWaveAfterAccept,
   resolvePreviewOffer,
@@ -46,7 +56,7 @@ import {
   stripPreviewOnlyWaves,
 } from "@/core/stripSampleWaves";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
-import type { Candidate, Offer, Ripple, Wave } from "@/core/types";
+import type { Candidate, Offer, Ripple, SentRipple, Wave } from "@/core/types";
 import {
   pinMineUriForRemember,
   resolveWaveMineDisplayUri,
@@ -55,7 +65,11 @@ import {
 } from "@/core/waveMineUri";
 import { traceWaveList, traceWavePhoto } from "@/core/waveLoopTrace";
 import {
+  appendWaveSeenTokens,
+  dedupeWavesByPhotoPair,
+  markUnopenedWavesSeen,
   mergeWaves,
+  remapSeenWaveId,
   sortOffers,
   sortWaves,
   unseenWaves,
@@ -137,6 +151,8 @@ interface Profile {
   pushAsked: boolean;
   /** Photos from the previous app have been carried over. */
   migrated: boolean;
+  /** One-time: existing caught Waves treated as opened when unopened tracking shipped. */
+  caughtWavesOpenedMigrated?: boolean;
 }
 
 interface Hidden {
@@ -156,6 +172,9 @@ interface Data {
   /** Pending inbox offers waiting for the user's Wave-back / Dismiss. */
   offers: Offer[];
   offersKnown: boolean;
+  /** Outgoing Ripples this user sent — waiting on the other person. */
+  sentRipples: SentRipple[];
+  sentRipplesKnown: boolean;
   seenWaveIds: string[];
   /** Wave ids that already played the rings+swoosh reveal (persisted). */
   revealedWaveIds: string[];
@@ -182,6 +201,9 @@ export interface AppStateValue {
    */
   offers: Offer[];
   offersKnown: boolean;
+  /** Same-votes the user sent that are still waiting on a response. */
+  sentRipples: SentRipple[];
+  sentRipplesKnown: boolean;
   /** Wave tab: accept (verdict same) or dismiss (verdict different). */
   respondToOffer(offerId: string, verdict: "same" | "different"): Promise<void>;
   /**
@@ -196,6 +218,8 @@ export interface AppStateValue {
   rememberWave(wave: Wave): void;
   /** Waves that have arrived and not been opened, oldest first. */
   newWaves: Wave[];
+  /** Persisted opened Wave ids (live + demo client fixtures). */
+  seenWaveIds: string[];
   /**
    * Mutual Waves that still need the full-screen reveal (rings + swoosh),
    * oldest first. Used when opening a Wave with reveal=1 (e.g. from Waves list).
@@ -253,7 +277,11 @@ export interface AppStateValue {
   /** Match screen closed / mutual Wave: count one look so background reach waits. */
   finishMatchLook(myPhotoId: string, theirIds: readonly string[]): void;
   markWaveSeen(waveId: string): void;
+  /** Waves tab: dismiss every unopened caught Wave badge (persisted by photo pair). */
+  markAllUnopenedWavesSeen(): void;
   deletePhoto(photoId: string): Promise<void>;
+  /** Soft-remove an upload (Past moments). Waves already caught are kept. */
+  removeUpload(photoId: string): Promise<void>;
   /** Full account wipe on the server, then local clear. Caller signs out after. */
   deleteAccount(): Promise<void>;
   reportWave(wave: Wave, reason: string): Promise<void>;
@@ -329,6 +357,8 @@ function emptyData(): Data {
     wavesKnown: false,
     offers: [],
     offersKnown: false,
+    sentRipples: [],
+    sentRipplesKnown: false,
     seenWaveIds: [],
     revealedWaveIds: [],
     hidden: { photoIds: [], waveIds: [] },
@@ -531,6 +561,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           rememberedWaveAtRef.current.set(toId, prior);
           rememberedWaveAtRef.current.delete(fromId);
         }
+        const priorSeen = dataRef.current.seenWaveIds;
+        const nextSeen = remapSeenWaveId(priorSeen, fromId, toId);
+        if (
+          nextSeen.length !== priorSeen.length ||
+          nextSeen.some((id, i) => id !== priorSeen[i])
+        ) {
+          dataRef.current = { ...dataRef.current, seenWaveIds: nextSeen };
+          save("seen");
+        }
         // Pair key stays; stamp already covers the pair.
         persistRememberedWaves();
         traceWaveList("idRemap", {
@@ -566,7 +605,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       });
       return { ...wave, mine: { ...wave.mine, uri } };
     });
-  }, [persistRememberedWaves]);
+  }, [persistRememberedWaves, save]);
 
   /** Looks once for a match for the latest Ripple, if it is time to. */
   const reach = useCallback(
@@ -648,13 +687,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       // Inbox stays pending until the user Waves back or Dismisses on the Wave tab.
       // Do not auto-accept here (offersToAccept / acceptOffer loop removed).
-      const [offers, waves] = await Promise.all([backend.listOffers(), backend.listWaves()]);
+      const [offers, waves, sentRipples] = await Promise.all([
+        backend.listOffers(),
+        backend.listWaves(),
+        backend.listSentRipples(),
+      ]);
       if (!stillCurrent()) return;
       commit((current) => ({
         ...current,
         // Newest received Ripple first — same helper as Waves tab strips.
         offers: sortOffers(offers),
         offersKnown: true,
+        sentRipples,
+        sentRipplesKnown: true,
       }));
 
       const store = async (list: Wave[]) => {
@@ -801,10 +846,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         rememberedWaveAtRef.current = pruned.rememberedAt;
         rememberedPairKeysRef.current = pruned.pairKeys;
         const bootWaves = pruned.waves;
-        const bootSeen = stripPreviewOnlyIds(
+        let bootSeen = stripPreviewOnlyIds(
           Array.isArray(seenWaveIds) ? seenWaveIds : [],
           samplesOn,
         );
+        let seedExistingWavesAsOpened = false;
+        if (!profile.caughtWavesOpenedMigrated) {
+          for (const wave of bootWaves) {
+            if (wave.id) bootSeen = appendWaveSeenTokens(bootSeen, wave);
+          }
+          profile = { ...profile, caughtWavesOpenedMigrated: true };
+          seedExistingWavesAsOpened = true;
+        }
+        if (demoInboxBuildEnabled()) {
+          for (const id of demoInboxDefaultSeenWaveIds()) {
+            const wave = mergeDemoInboxWaves(bootWaves).find((w) => w.id === id);
+            bootSeen = wave ? appendWaveSeenTokens(bootSeen, wave) : [...bootSeen, id];
+          }
+        }
+        const bootMergedForSeen = dedupeWavesByPhotoPair(
+          demoInboxBuildEnabled() ? mergeDemoInboxWaves(bootWaves) : bootWaves,
+        );
+        for (const wave of bootMergedForSeen) {
+          if (bootSeen.includes(wave.id)) {
+            bootSeen = appendWaveSeenTokens(bootSeen, wave);
+          }
+        }
         const bootRevealed = stripPreviewOnlyIds(
           [
             ...new Set([
@@ -843,6 +910,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           wavesKnown: Array.isArray(savedWaves),
         }));
         save("profile");
+        if (seedExistingWavesAsOpened) save("seen");
         save("ripples");
         save("revealed");
 
@@ -1002,9 +1070,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return sortWaves(next, rememberedWaveAtRef.current);
   }, [data.waves, data.hidden, data.ripples]);
 
+  const wavesForUnopened = useMemo(() => {
+    const merged = demoInboxBuildEnabled()
+      ? mergeDemoInboxWaves(visibleWaves)
+      : visibleWaves;
+    return sortWaves(dedupeWavesByPhotoPair(merged));
+  }, [visibleWaves]);
+
   const newWaves = useMemo(
-    () => unseenWaves(visibleWaves, data.seenWaveIds, data.profile.baselineAt),
-    [visibleWaves, data.seenWaveIds, data.profile.baselineAt],
+    () => unseenWaves(wavesForUnopened, data.seenWaveIds, data.profile.baselineAt),
+    [wavesForUnopened, data.seenWaveIds, data.profile.baselineAt],
   );
 
   const pendingReveal = useMemo(
@@ -1265,21 +1340,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const respondToOffer = useCallback(
     async (offerId: string, verdict: "same" | "different") => {
-      // Preview inbox fixture — no server write; local Wave after match-back.
-      if (isPreviewOfferId(offerId)) {
-        resolvePreviewOffer(
-          offerId,
-          verdict === "same" ? "accepted" : "dismissed",
-        );
-        const formed =
-          verdict === "same" ? previewWaveAfterAccept(offerId) : null;
-        if (formed) stampRememberedWave(formed);
+      const applyLocalInboxVerdict = (formed: Wave | null) => {
         commit((current) => {
           const without = current.offers.filter((o) => o.id !== offerId);
           if (!formed) {
             return { ...current, offers: without, offersKnown: true };
           }
-          // Catch time must be now — fixture dates must not bury a just-made Wave.
           const enriched: Wave = {
             ...formed,
             formedAt: new Date().toISOString(),
@@ -1293,6 +1359,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           };
         });
         if (formed) save("waves");
+      };
+
+      if (isDemoOfferId(offerId)) {
+        resolveDemoOffer(offerId, verdict === "same" ? "accepted" : "dismissed");
+        const formed = verdict === "same" ? demoWaveAfterAccept(offerId) : null;
+        if (formed) stampRememberedWave(formed);
+        applyLocalInboxVerdict(formed);
+        return;
+      }
+
+      // Preview inbox fixture — no server write; local Wave after match-back.
+      if (isPreviewOfferId(offerId)) {
+        resolvePreviewOffer(
+          offerId,
+          verdict === "same" ? "accepted" : "dismissed",
+        );
+        const formed =
+          verdict === "same" ? previewWaveAfterAccept(offerId) : null;
+        if (formed) stampRememberedWave(formed);
+        applyLocalInboxVerdict(formed);
         return;
       }
 
@@ -1405,15 +1491,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       save("waves");
 
       try {
-        const [offers, waves] = await Promise.all([
+        const [offers, waves, sentRipples] = await Promise.all([
           backend.listOffers(),
           backend.listWaves(),
+          backend.listSentRipples(),
         ]);
         const cached = await withCachedPhotos(waves);
         commit((current) => ({
           ...current,
           offers: sortOffers(offers),
           offersKnown: true,
+          sentRipples,
+          sentRipplesKnown: true,
           // Force-drop again after merge so grace/protect cannot bring it back.
           waves: mergeIncomingWaves(
             current.waves.filter((w) => w.id !== waveId),
@@ -1429,26 +1518,50 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [backend, commit, mergeIncomingWaves, persistRememberedWaves, save],
   );
 
+  const waveForSeenMark = useCallback((waveId: string) => {
+    const local = dataRef.current.waves.find((w) => w.id === waveId);
+    if (local) return local;
+    if (!demoInboxBuildEnabled()) return null;
+    return mergeDemoInboxWaves(dataRef.current.waves).find((w) => w.id === waveId) ?? null;
+  }, []);
+
   const markWaveSeen = useCallback(
     (waveId: string) => {
       if (!waveId) return;
-      const existing = dataRef.current.waves.find((w) => w.id === waveId);
+      const existing = waveForSeenMark(waveId);
       if (existing) stampRememberedWave(existing);
       else {
         rememberedWaveAtRef.current.set(waveId, Date.now());
         persistRememberedWaves();
       }
-      if (dataRef.current.seenWaveIds.includes(waveId)) return;
-      commit((current) => ({ ...current, seenWaveIds: [...current.seenWaveIds, waveId] }));
+      const seen = dataRef.current.seenWaveIds;
+      const next = existing ? appendWaveSeenTokens(seen, existing) : [...seen, waveId];
+      if (next.length === seen.length && next.every((id, i) => id === seen[i])) return;
+      commit((current) => ({ ...current, seenWaveIds: next }));
       save("seen");
     },
-    [commit, persistRememberedWaves, save, stampRememberedWave],
+    [commit, persistRememberedWaves, save, stampRememberedWave, waveForSeenMark],
   );
+
+  const markAllUnopenedWavesSeen = useCallback(() => {
+    const merged = demoInboxBuildEnabled()
+      ? dedupeWavesByPhotoPair(mergeDemoInboxWaves(dataRef.current.waves))
+      : dedupeWavesByPhotoPair(dataRef.current.waves);
+    const next = markUnopenedWavesSeen(
+      merged,
+      dataRef.current.seenWaveIds,
+      dataRef.current.profile.baselineAt,
+    );
+    const prior = dataRef.current.seenWaveIds;
+    if (next.length === prior.length && next.every((id, i) => id === prior[i])) return;
+    commit((current) => ({ ...current, seenWaveIds: next }));
+    save("seen");
+  }, [commit, save]);
 
   const markWaveRevealed = useCallback(
     (waveId: string) => {
       if (!waveId) return;
-      const existing = dataRef.current.waves.find((w) => w.id === waveId);
+      const existing = waveForSeenMark(waveId);
       if (existing) stampRememberedWave(existing);
       else {
         rememberedWaveAtRef.current.set(waveId, Date.now());
@@ -1458,15 +1571,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       commit((current) => ({
         ...current,
         revealedWaveIds: withRevealedWaveId(current.revealedWaveIds, waveId),
-        // Opening the reveal also counts as seen for the map badge.
-        seenWaveIds: current.seenWaveIds.includes(waveId)
-          ? current.seenWaveIds
-          : [...current.seenWaveIds, waveId],
       }));
       save("revealed");
-      save("seen");
     },
-    [commit, persistRememberedWaves, save, stampRememberedWave],
+    [commit, persistRememberedWaves, save, stampRememberedWave, waveForSeenMark],
   );
 
   const shouldRevealWaveId = useCallback(
@@ -1579,6 +1687,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [backend, commit, save],
   );
 
+  const removeUpload = useCallback(
+    async (photoId: string) => {
+      if (demoInboxBuildEnabled() && isDemoPhotoId(photoId)) {
+        removeDemoUpload(photoId);
+      } else {
+        try {
+          await backend.removeUpload(photoId);
+        } catch (error) {
+          if (errorKind(error) !== "not-found") throw error;
+        }
+      }
+      const ripple = dataRef.current.ripples.find((r) => r.photoId === photoId);
+      commit((current) => ({
+        ...current,
+        ripples: current.ripples.filter((r) => r.photoId !== photoId),
+        offers: current.offers.filter((o) => o.myPhotoId !== photoId),
+        hidden: {
+          ...current.hidden,
+          photoIds: [...new Set([...current.hidden.photoIds, photoId])],
+        },
+      }));
+      save("ripples");
+      save("hidden");
+      await removeRipplePhoto(ripple?.localUri ?? null);
+    },
+    [backend, commit, save],
+  );
+
   const deleteAccount = useCallback(async () => {
     await backend.deleteAccount();
     const localUris = dataRef.current.ripples.map((r) => r.localUri);
@@ -1587,8 +1723,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ripples: [],
       waves: [],
       offers: [],
+      sentRipples: [],
       wavesKnown: true,
       offersKnown: true,
+      sentRipplesKnown: true,
       seenWaveIds: [],
       revealedWaveIds: [],
       hidden: { photoIds: [], waveIds: [] },
@@ -1729,10 +1867,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       wavesKnown: data.wavesKnown,
       offers: data.offers,
       offersKnown: data.offersKnown,
+      sentRipples: data.sentRipples,
+      sentRipplesKnown: data.sentRipplesKnown,
       respondToOffer,
       undoWave,
       rememberWave,
       newWaves,
+      seenWaveIds: data.seenWaveIds,
       unrevealedWaves: pendingReveal,
       markWaveRevealed,
       shouldRevealWave: shouldRevealWaveId,
@@ -1757,8 +1898,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       recordMatchSeen,
       finishMatchLook,
       markWaveSeen,
+      markAllUnopenedWavesSeen,
       ensureRippleForMatch,
       deletePhoto,
+      removeUpload,
       deleteAccount,
       reportWave,
       shouldAskForPushes: data.ready && !data.profile.pushAsked && sentThisSession,
@@ -1786,12 +1929,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       data.wavesKnown,
       data.offers,
       data.offersKnown,
+      data.sentRipples,
+      data.sentRipplesKnown,
       data.sync,
       respondToOffer,
       undoWave,
       rememberWave,
       visibleWaves,
       newWaves,
+      data.seenWaveIds,
       pendingReveal,
       markWaveRevealed,
       shouldRevealWaveId,
@@ -1807,8 +1953,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       recordMatchSeen,
       finishMatchLook,
       markWaveSeen,
+      markAllUnopenedWavesSeen,
       ensureRippleForMatch,
       deletePhoto,
+      removeUpload,
       deleteAccount,
       reportWave,
       askForPushes,

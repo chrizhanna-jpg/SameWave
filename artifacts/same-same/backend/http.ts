@@ -112,7 +112,16 @@ export function waveFromCard(raw: unknown): Wave | null {
   const mine = waveSide(card.mine);
   const theirs = waveSide(card.theirs);
   if (!id || !mine || !theirs) return null;
-  return { id, formedAt: isoOrNull(card.mutualAt) ?? isoOrNull(card.createdAt), mine, theirs };
+  const mutual = card.state === "mutual" || card.mutualAt != null;
+  const startedByMe =
+    card.startedByMe === true ? true : card.startedByMe === false ? false : null;
+  return {
+    id,
+    formedAt: isoOrNull(card.mutualAt) ?? isoOrNull(card.createdAt),
+    mine,
+    theirs,
+    startedByMe: mutual ? startedByMe : undefined,
+  };
 }
 
 /** Map one `/echoes/inbox` card (server wire name) into an Offer. */
@@ -159,9 +168,25 @@ function offerResultFromVote(body: Json): OfferResult {
   return body.echo === "pending" ? "waiting" : "skipped";
 }
 
-/** Wire array `echoes` on `/echoes/inbox` and `/echoes/mine`. */
+/** Wire array `echoes` on `/echoes/inbox`, `/echoes/outbox`, and `/echoes/mine`. */
 function cardsFromEchoesPayload(body: Json): unknown[] {
   return Array.isArray(body.echoes) ? body.echoes : [];
+}
+
+/** Map one `/echoes/outbox` card into a sent Ripple row. */
+export function sentRippleFromCard(raw: unknown): import("@/core/types").SentRipple | null {
+  const offer = offerFromCard(raw);
+  if (!offer) return null;
+  return {
+    id: offer.id,
+    myPhotoId: offer.myPhotoId,
+    theirPhotoId: offer.theirPhotoId,
+    sentAt: offer.createdAt,
+    myUri: offer.myUri,
+    theirUri: offer.theirUri,
+    theirEmotion: offer.theirEmotion,
+    theirTopic: offer.theirTopic,
+  };
 }
 
 export function candidateFromRow(raw: unknown): Candidate | null {
@@ -337,6 +362,13 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       await call("DELETE", `/photos/${id(photoId)}`, { repeatable: true });
     },
 
+    async removeUpload(photoId) {
+      await call("POST", `/photos/${id(photoId)}/remove-upload`, {
+        body: {},
+        repeatable: true,
+      });
+    },
+
     async deleteAccount() {
       await call("DELETE", "/users/me", { timeoutMs: 45_000, repeatable: false });
     },
@@ -384,6 +416,13 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       return cardsFromEchoesPayload(body)
         .map(offerFromCard)
         .filter((o): o is Offer => o !== null);
+    },
+
+    async listSentRipples() {
+      const body = await call("GET", "/echoes/outbox", { repeatable: true });
+      return cardsFromEchoesPayload(body)
+        .map(sentRippleFromCard)
+        .filter((r): r is NonNullable<ReturnType<typeof sentRippleFromCard>> => r !== null);
     },
 
     async acceptOffer(offerId) {

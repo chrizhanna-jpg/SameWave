@@ -41,6 +41,11 @@ export interface Wave {
   formedAt: string | null;
   mine: WaveSide;
   theirs: WaveSide;
+  /**
+   * From `/echoes/mine`: true when your same-vote came first; false when theirs
+   * did; null when either vote is missing (Account lists as “Waves you made”).
+   */
+  startedByMe?: boolean | null;
 }
 
 /** A photo the user has sent. Kept on the device as the account's history. */
@@ -92,6 +97,18 @@ export interface Candidate {
    * aimed at the voter's Ripple photo (`voterPhotoId` on findCandidates).
    */
   wavedAtYou?: boolean;
+}
+
+/** A same-vote the user sent — waiting on the other person to respond. */
+export interface SentRipple {
+  id: string;
+  myPhotoId: string;
+  theirPhotoId: string;
+  sentAt: string | null;
+  myUri?: string | null;
+  theirUri?: string | null;
+  theirEmotion?: string | null;
+  theirTopic?: string | null;
 }
 
 /** Someone else's Ripple reached one of the user's photos. */

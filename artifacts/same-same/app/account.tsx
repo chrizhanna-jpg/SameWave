@@ -1,18 +1,24 @@
 import * as ExpoLinking from "expo-linking";
-import { useFocusEffect } from "expo-router";
-import { Alert, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
-import React, { useCallback, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import {
+  Alert,
+  AppState,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
 
+import { accountListStyles as listStyles } from "@/components/account/styles";
 import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
 import { Header } from "@/components/Header";
 import { MusicCreditsExpand } from "@/components/MusicCreditsExpand";
-import { Photo } from "@/components/Photo";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
-import { errorKind } from "@/backend/types";
-import { apiOrigin, appVersionLabel, LEGAL_LINKS } from "@/config/env";
+import { appVersionLabel, LEGAL_LINKS, apiOrigin } from "@/config/env";
 import { flagFor, nameFor } from "@/data/countries";
 import { sceneFor } from "@/data/scenes";
 import {
@@ -24,22 +30,33 @@ import {
   type PushPermission,
 } from "@/device/push";
 import {
+  photoLocationAccountAllowed,
+  photoLocationAccountRowVisible,
+  photoLocationAccountValueLabel,
+  PHOTO_LOCATION_ACCOUNT_LABEL,
+  PHOTO_LOCATION_FIX_LABEL,
+  type PhotoLocationPermissionSnapshot,
+} from "@/core/photoLocationPermission";
+import {
   readNotificationsEnabled,
   writeNotificationsEnabled,
 } from "@/device/notificationPrefs";
-import {
-  PAST_MOMENTS_EMPTY,
-  type PastMoment,
-} from "@/core/pastMoments";
+import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
+import {
+  ACCOUNT_WAVES_CREATED_MENU_SUBTITLE,
+  ACCOUNT_WAVES_OTHERS_SENT_TITLE,
+  ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE,
+  ACCOUNT_WAVES_YOU_CREATED_TITLE,
+} from "@/core/accountLists";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
-import { colors, radius, space } from "@/theme";
+import { colors, space } from "@/theme";
 
 /** Chris-approved confirm copy (29 Nov) before DELETE /api/users/me. */
 export const DELETE_ACCOUNT_CONFIRM_TITLE = "Delete your SameWave account?";
 export const DELETE_ACCOUNT_CONFIRM_BODY =
-  "This permanently deletes your photos, Waves, and sign-in. This can’t be undone.";
+  "This permanently deletes your photos, Waves, and sign-in. This can't be undone.";
 export const DELETE_ACCOUNT_CONFIRM_CANCEL = "Cancel";
 export const DELETE_ACCOUNT_CONFIRM_CONFIRM = "Delete forever";
 
@@ -54,30 +71,40 @@ function LocationDiagAccountRow() {
   return Row ? <Row /> : null;
 }
 
-/** Quiet place for country, past moments, notifications, legal, and sign out. */
+/** Quiet place for country, library links, notifications, legal, and sign out. */
 export default function AccountScreen() {
   const router = useRouter();
   const session = useSession();
   const {
     countryCode,
-    history,
-    waves,
-    deletePhoto,
     deleteAccount,
     askForPushes,
     shouldAskForPushes,
     backend,
-    ensureRippleForMatch,
+    waves,
   } = useAppState();
   const [permission, setPermission] = useState<PushPermission | null>(null);
   const [inAppOn, setInAppOn] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [testPushBusy, setTestPushBusy] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [pastMoments, setPastMoments] = useState<PastMoment[] | null>(null);
-  const [pastMomentsError, setPastMomentsError] = useState(false);
+  const [photoLocation, setPhotoLocation] =
+    useState<PhotoLocationPermissionSnapshot | null>(null);
   const samplesAvailable = testPhotosBuildEnabled();
+  const photoLocationPlatform =
+    Platform.OS === "android"
+      ? "android"
+      : Platform.OS === "ios"
+        ? "ios"
+        : "web";
+
+  const refreshPhotoLocationState = useCallback(async () => {
+    if (!photoLocationAccountRowVisible(photoLocationPlatform)) {
+      setPhotoLocation(null);
+      return;
+    }
+    setPhotoLocation(await readPhotoLocationPermissionSnapshot());
+  }, [photoLocationPlatform]);
 
   const refreshNotificationState = useCallback(async () => {
     const [perm, enabled] = await Promise.all([
@@ -88,85 +115,20 @@ export default function AccountScreen() {
     setInAppOn(enabled);
   }, []);
 
-  const refreshPastMoments = useCallback(async () => {
-    try {
-      const rows = await backend.listPastMoments();
-      setPastMoments(rows);
-      setPastMomentsError(false);
-    } catch {
-      // Older API or offline — fall back to device history below.
-      setPastMoments(null);
-      setPastMomentsError(true);
-    }
-  }, [backend]);
-
   useFocusEffect(
     useCallback(() => {
       void refreshNotificationState();
-      void refreshPastMoments();
-    }, [refreshNotificationState, refreshPastMoments]),
+      void refreshPhotoLocationState();
+    }, [refreshNotificationState, refreshPhotoLocationState]),
   );
 
-  const onDelete = (photoId: string) => {
-    Alert.alert("Delete this Ripple?", "It leaves your history on this phone and the server.", [
-      { text: "Keep", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          setBusyId(photoId);
-          void deletePhoto(photoId)
-            .then(() => {
-              setPastMoments((prev) =>
-                prev ? prev.filter((m) => m.id !== photoId) : prev,
-              );
-            })
-            .catch(() => {
-              Alert.alert(
-                "Couldn't delete",
-                "Try again in a moment. If the photo already looks blank, it may already be gone on the server.",
-              );
-            })
-            .finally(() => setBusyId(null));
-        },
-      },
-    ]);
-  };
-
-  const onMatchAgain = (moment: PastMoment) => {
-    if (busyId) return;
-    setBusyId(moment.id);
-    void (async () => {
-      try {
-        // Extend expiry / re-activate before image load + Match (echo-kept safe).
-        const reactivated = await backend.reactivatePhoto(moment.id);
-        ensureRippleForMatch({
-          photoId: reactivated.id,
-          sentAt: moment.createdAt,
-          theme: reactivated.theme || moment.theme,
-          tags: reactivated.tags.length ? reactivated.tags : moment.tags,
-          subjects: reactivated.subjects.length
-            ? reactivated.subjects
-            : moment.subjects,
-          emotion: moment.emotion,
-          musicGenre: reactivated.musicGenre ?? moment.musicGenre,
-        });
-        router.push({
-          pathname: "/match",
-          params: { photoId: reactivated.id },
-        });
-      } catch (error) {
-        Alert.alert(
-          "Couldn't open Match",
-          errorKind(error) === "unreachable"
-            ? "Can't reach SameWave right now. Try again in a moment."
-            : "Try again in a moment.",
-        );
-      } finally {
-        setBusyId(null);
-      }
-    })();
-  };
+  useEffect(() => {
+    if (!photoLocationAccountRowVisible(photoLocationPlatform)) return undefined;
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") void refreshPhotoLocationState();
+    });
+    return () => sub.remove();
+  }, [photoLocationPlatform, refreshPhotoLocationState]);
 
   const onDeleteAccount = () => {
     if (deleteBusy) return;
@@ -236,206 +198,71 @@ export default function AccountScreen() {
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
         <Txt variant="title">Account</Txt>
 
-        <Txt variant="heading" style={styles.sectionFirst}>
-          Past moments
-        </Txt>
-        {(() => {
-          // Server list when available; device history fallback if /photos/mine fails.
-          const fromServer = pastMoments !== null;
-          const rows: Array<{
-            photoId: string;
-            uri: string | null;
-            waveId: string | null;
-            moment: PastMoment | null;
-          }> = fromServer
-            ? pastMoments.map((m) => {
-                const local = history.find((h) => h.photoId === m.id);
-                const wave =
-                  (m.waveId
-                    ? waves.find((w) => w.id === m.waveId)
-                    : null) ??
-                  waves.find(
-                    (w) =>
-                      w.mine.photoId === m.id || w.theirs.photoId === m.id,
-                  );
-                return {
-                  photoId: m.id,
-                  uri: local?.uri ?? wave?.mine.uri ?? null,
-                  waveId: wave?.id ?? m.waveId,
-                  moment: m,
-                };
-              })
-            : history.map((photo) => {
-                const paired = waves.find(
-                  (w) =>
-                    w.mine.photoId === photo.photoId ||
-                    w.theirs.photoId === photo.photoId,
-                );
-                return {
-                  photoId: photo.photoId,
-                  uri: photo.uri,
-                  waveId: paired?.id ?? null,
-                  moment: null,
-                };
-              });
-
-          if (pastMoments === null && !pastMomentsError && rows.length === 0) {
-            return (
-              <Txt tone="secondary" style={styles.empty}>
-                …
-              </Txt>
-            );
-          }
-          if (rows.length === 0) {
-            return (
-              <Txt tone="secondary" style={styles.empty}>
-                {PAST_MOMENTS_EMPTY}
-              </Txt>
-            );
-          }
-          return (
-            <>
-              <View style={styles.pairList}>
-                {rows.map((row) => {
-                  const paired = row.waveId
-                    ? waves.find((w) => w.id === row.waveId)
-                    : waves.find(
-                        (w) =>
-                          w.mine.photoId === row.photoId ||
-                          w.theirs.photoId === row.photoId,
-                      );
-                  const canMatchAgain = !paired && !row.waveId;
-                  return (
-                    <Pressable
-                      key={row.photoId}
-                      onPress={() => {
-                        if (paired || row.waveId) {
-                          router.push({
-                            pathname: "/wave/[id]",
-                            params: { id: paired?.id ?? row.waveId! },
-                          });
-                          return;
-                        }
-                        if (row.moment) {
-                          onMatchAgain(row.moment);
-                          return;
-                        }
-                        // Device-fallback unpaired: reactivate then Match.
-                        onMatchAgain({
-                          id: row.photoId,
-                          createdAt: new Date().toISOString(),
-                          theme: null,
-                          tags: [],
-                          subjects: [],
-                          emotion: null,
-                          musicGenre: null,
-                          expiresAt: null,
-                          expired: false,
-                          echoAttached: false,
-                          waveId: null,
-                        });
-                      }}
-                      onLongPress={() => onDelete(row.photoId)}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        paired || row.waveId
-                          ? "Past moment with a Wave. Tap to open the pair. Long press to delete."
-                          : "Past moment. Tap to Match again. Long press to delete."
-                      }
-                      style={styles.pairRow}
-                    >
-                      <View style={styles.pairThumbsWrap}>
-                        <View style={styles.pairThumbs}>
-                          {paired ? (
-                            <>
-                              <Photo
-                                uri={paired.mine.uri}
-                                ownPhotoId={paired.mine.photoId}
-                                onUnavailable={() => {
-                                  /* Unavailable label is enough; long-press still deletes. */
-                                }}
-                                style={styles.pairThumb}
-                              />
-                              <Photo
-                                uri={paired.theirs.uri}
-                                onUnavailable={() => {
-                                  /* Unavailable label is enough; long-press still deletes. */
-                                }}
-                                style={styles.pairThumb}
-                              />
-                            </>
-                          ) : (
-                            <Photo
-                              uri={row.uri}
-                              ownPhotoId={row.photoId}
-                              onUnavailable={() => {
-                                /* Unavailable label is enough; long-press still deletes. */
-                              }}
-                              style={styles.pairThumb}
-                            />
-                          )}
-                        </View>
-                        {busyId === row.photoId ? (
-                          <View style={styles.pairBusy}>
-                            <Txt variant="quiet" tone="primary">
-                              …
-                            </Txt>
-                          </View>
-                        ) : null}
-                      </View>
-                      {paired || row.waveId ? (
-                        <Txt tone="secondary" style={styles.pairOpen}>
-                          Open
-                        </Txt>
-                      ) : canMatchAgain ? (
-                        <Txt tone="secondary" style={styles.pairOpen}>
-                          Match again
-                        </Txt>
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Txt variant="quiet" tone="secondary" style={styles.hint}>
-                Tap Match again to rematch, or Open for a Wave. Long press to
-                delete.
-              </Txt>
-            </>
-          );
-        })()}
-
-        <Txt variant="heading" style={styles.section}>
-          Your Waves
-        </Txt>
-        {waves.length === 0 ? (
-          <Txt tone="secondary" style={styles.empty}>
-            When a Ripple finds a match, the pair lives here.
-          </Txt>
-        ) : (
-          <View style={styles.pairList}>
-            {waves.map((wave) => (
-              <Pressable
-                key={wave.id}
-                onPress={() => router.push({ pathname: "/wave/[id]", params: { id: wave.id } })}
-                accessibilityRole="button"
-                accessibilityLabel="Open Wave pair"
-                style={styles.pairRow}
-              >
-                <View style={styles.pairThumbs}>
-                  <Photo
-                    uri={wave.mine.uri}
-                    ownPhotoId={wave.mine.photoId}
-                    style={styles.pairThumb}
-                  />
-                  <Photo uri={wave.theirs.uri} style={styles.pairThumb} />
-                </View>
-                <Txt tone="secondary" style={styles.pairOpen}>
-                  Open
-                </Txt>
-              </Pressable>
-            ))}
+        <Pressable
+          onPress={() => router.push("/account-past-moments")}
+          accessibilityRole="button"
+          style={listStyles.menuRow}
+        >
+          <View style={listStyles.menuFill}>
+            <Txt>Past moments</Txt>
+            <Txt variant="quiet" tone="secondary">
+              Your uploads
+            </Txt>
           </View>
-        )}
+          <Txt tone="secondary">Open</Txt>
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.push("/account-your-ripples")}
+          accessibilityRole="button"
+          style={listStyles.menuRow}
+        >
+          <View style={listStyles.menuFill}>
+            <Txt>Ripples you sent</Txt>
+            <Txt variant="quiet" tone="secondary">
+              Waiting for their Wave
+            </Txt>
+          </View>
+          <Txt tone="secondary">Open</Txt>
+        </Pressable>
+
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: "/account-your-waves",
+              params: { filter: "created" },
+            })
+          }
+          accessibilityRole="button"
+          style={listStyles.menuRow}
+        >
+          <View style={listStyles.menuFill}>
+            <Txt>{ACCOUNT_WAVES_YOU_CREATED_TITLE}</Txt>
+            <Txt variant="quiet" tone="secondary">
+              {ACCOUNT_WAVES_CREATED_MENU_SUBTITLE}
+            </Txt>
+          </View>
+          <Txt tone="secondary">Open</Txt>
+        </Pressable>
+
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: "/account-your-waves",
+              params: { filter: "received" },
+            })
+          }
+          accessibilityRole="button"
+          style={listStyles.menuRow}
+        >
+          <View style={listStyles.menuFill}>
+            <Txt>{ACCOUNT_WAVES_OTHERS_SENT_TITLE}</Txt>
+            <Txt variant="quiet" tone="secondary">
+              {ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE}
+            </Txt>
+          </View>
+          <Txt tone="secondary">Open</Txt>
+        </Pressable>
       </Frost>
 
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
@@ -456,14 +283,6 @@ export default function AccountScreen() {
           <Txt tone="secondary">Change</Txt>
         </Pressable>
 
-        <Pressable
-          onPress={() => router.push("/how-it-works")}
-          accessibilityRole="button"
-          style={styles.row}
-        >
-          <Txt>How it works</Txt>
-        </Pressable>
-
         <View style={styles.row}>
           <View style={styles.fill}>
             <Txt variant="quiet" tone="secondary">
@@ -479,9 +298,26 @@ export default function AccountScreen() {
           />
         </View>
 
+        {photoLocation && photoLocationAccountRowVisible(photoLocation.platform) ? (
+          <View style={styles.row}>
+            <View style={styles.fill}>
+              <Txt variant="quiet" tone="secondary">
+                {PHOTO_LOCATION_ACCOUNT_LABEL}
+              </Txt>
+              <Txt>{photoLocationAccountValueLabel(photoLocation)}</Txt>
+            </View>
+            {photoLocationAccountAllowed(photoLocation) ? null : (
+              <Button
+                kind="quiet"
+                label={PHOTO_LOCATION_FIX_LABEL}
+                onPress={() => void Linking.openSettings().catch(() => undefined)}
+              />
+            )}
+          </View>
+        ) : null}
+
         {__DEV__ || samplesAvailable ? <LocationDiagAccountRow /> : null}
 
-        {/* Expo Go cannot receive remote push — local schedule tests tap → reveal. */}
         <View style={styles.row}>
           <View style={styles.fill}>
             <Txt variant="quiet" tone="secondary">
@@ -591,34 +427,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
   },
-  sectionFirst: { marginTop: space.lg },
-  section: { marginTop: space.xl },
-  empty: { marginTop: space.md },
-  pairList: { marginTop: space.md, gap: space.sm },
-  pairRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    paddingVertical: space.sm,
-  },
-  pairThumbsWrap: { position: "relative" },
-  pairThumbs: { flexDirection: "row", gap: space.xs },
-  pairThumb: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.sm,
-    overflow: "hidden",
-    backgroundColor: colors.surface,
-  },
-  pairOpen: { marginLeft: "auto" },
-  pairBusy: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: radius.sm,
-    backgroundColor: colors.scrim,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  hint: { marginTop: space.sm },
   legal: {
     marginTop: space.xl,
     flexDirection: "row",

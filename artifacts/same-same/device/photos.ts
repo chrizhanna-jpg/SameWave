@@ -20,6 +20,7 @@ import {
   type PhotoCoords,
 } from "@/core/photoGps";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
+import { ensureAndroidGalleryGpsAccess } from "@/device/androidGalleryAccess";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 
 export { coordsFromExif, sanitizeGpsCoords, takenAtFromExif } from "@/core/photoGps";
@@ -210,20 +211,16 @@ export async function readFileBase64(uri: string): Promise<string> {
 type Exif = Record<string, unknown>;
 
 /**
- * Android 10–15: ACCESS_MEDIA_LOCATION is required to read original GPS.
- * Request it (without READ_MEDIA_*) before the picker so the Photo Picker
- * can return unredacted location metadata when possible.
+ * Android library GPS after the system photo picker (API 29+ redacts picker EXIF).
+ * 1. MediaLibrary.getAssetInfoAsync (setRequireOriginal + ACCESS_MEDIA_LOCATION)
+ * 2. Picker EXIF from the chosen asset
+ * 3. Second pick with legacy: true (ACTION_GET_CONTENT)
  */
-async function requestMediaLocationAccess(): Promise<void> {
-  if (Platform.OS !== "android") return;
-  try {
-    // Empty granular list → only ACCESS_MEDIA_LOCATION (when in the manifest),
-    // matching our blocked READ_MEDIA_IMAGES / READ_MEDIA_VIDEO photo-picker path.
-    await MediaLibrary.requestPermissionsAsync(false, []);
-  } catch {
-    // Best-effort; picker still runs and we try EXIF / MediaLibrary fallback.
-  }
-}
+export const ANDROID_LIBRARY_GPS_RESOLVE_ORDER = [
+  "mediaLibraryAssetInfo",
+  "pickerExif",
+  "legacyImagePicker",
+] as const;
 
 /**
  * MediaLibrary.getAssetInfoAsync uses MediaStore.setRequireOriginal on Android,
@@ -243,34 +240,68 @@ async function coordsFromMediaLibraryAsset(
   }
 }
 
-/** Opens the system photo picker. Returns null when the user backs out. */
-export async function chooseFromLibrary(): Promise<ChosenPhoto | null> {
-  await requestMediaLocationAccess();
-  const { width: sw, height: sh } = waveLayoutMetrics();
-  const slot = wavePhotoSlot(sw, sh);
-  const result = await ImagePicker.launchImageLibraryAsync({
+async function resolveLibraryGps(
+  assetId: string | null | undefined,
+  pickerExif: Exif | null,
+): Promise<PhotoCoords | null> {
+  const fromMedia = await coordsFromMediaLibraryAsset(assetId);
+  if (fromMedia) return fromMedia;
+  return coordsFromExif(pickerExif);
+}
+
+function libraryPickerOptions(
+  aspectRatio: number,
+  legacy: boolean,
+): ImagePicker.ImagePickerOptions {
+  return {
     mediaTypes: ["images"],
     allowsMultipleSelection: false,
     quality: 1,
     exif: true,
-    // Best-effort in-picker crop; we still crop with ImageManipulator below.
-    aspect: [Math.round(slot.aspectRatio * 1000), 1000],
+    aspect: [Math.round(aspectRatio * 1000), 1000],
     allowsEditing: Platform.OS === "ios",
-  });
-  if (result.canceled) return null;
-  const asset = result.assets[0];
-  if (!asset?.uri) return null;
-  const exif = (asset.exif ?? null) as Exif | null;
-  // Real moments only — reject clear AI Software / DigitalSourceType tags.
-  // Missing Make/Model alone is never enough (see shouldRejectAiPhoto).
+    legacy: Platform.OS === "android" && legacy ? true : undefined,
+  };
+}
+
+function rejectAiLibraryExif(exif: Exif | null): void {
   if (shouldRejectAiPhoto({ exif })) {
     throw new AiPhotoRejectedError();
   }
-  let coords = coordsFromExif(exif);
-  // Picker EXIF is often redacted (zeroed GPS IFD) without setRequireOriginal.
-  if (!coords) {
-    coords = await coordsFromMediaLibraryAsset(asset.assetId);
+}
+
+/** Opens the system photo picker. Returns null when the user backs out. */
+export async function chooseFromLibrary(): Promise<ChosenPhoto | null> {
+  await ensureAndroidGalleryGpsAccess();
+  const { width: sw, height: sh } = waveLayoutMetrics();
+  const slot = wavePhotoSlot(sw, sh);
+
+  const result = await ImagePicker.launchImageLibraryAsync(libraryPickerOptions(slot.aspectRatio, false));
+  if (result.canceled) return null;
+  let asset = result.assets[0];
+  if (!asset?.uri) return null;
+
+  let exif = (asset.exif ?? null) as Exif | null;
+  rejectAiLibraryExif(exif);
+
+  let coords = await resolveLibraryGps(asset.assetId, exif);
+
+  // System Photo Picker redacts GPS; legacy GET_CONTENT sometimes still exposes EXIF + assetId.
+  if (!coords && Platform.OS === "android") {
+    const legacyResult = await ImagePicker.launchImageLibraryAsync(
+      libraryPickerOptions(slot.aspectRatio, true),
+    );
+    if (!legacyResult.canceled) {
+      const legacyAsset = legacyResult.assets[0];
+      if (legacyAsset?.uri) {
+        asset = legacyAsset;
+        exif = (legacyAsset.exif ?? null) as Exif | null;
+        rejectAiLibraryExif(exif);
+        coords = await resolveLibraryGps(legacyAsset.assetId, exif);
+      }
+    }
   }
+
   const uri = await cropToWaveSlot(asset.uri, slot.aspectRatio).catch(() => asset.uri);
   return {
     uri,

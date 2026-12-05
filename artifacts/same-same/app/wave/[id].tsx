@@ -30,6 +30,12 @@ import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap } from "@/core/bonuses";
+import {
+  demoInboxBuildEnabled,
+  demoWaveBundledThumb,
+  demoWaveById,
+  isDemoWaveId,
+} from "@/core/demoInbox";
 import { buildDiscoverShareCopy, type DiscoverShareCopy } from "@/core/discoverShare";
 import {
   INVITE_FRIEND_POST_CEREMONY_DELAY_MS,
@@ -56,6 +62,7 @@ import {
   waveKinship,
 } from "@/core/waveKinship";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
+import { waveOpenClearsNewBadge } from "@/core/waves";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { waveSplashCountryPair } from "@/core/waveSplashCountry";
@@ -150,6 +157,10 @@ export default function WaveScreen() {
   const wave = useMemo(() => {
     const live = waves.find((w) => w.id === id) ?? null;
     if (live) return live;
+    if (typeof id === "string" && demoInboxBuildEnabled()) {
+      const demo = demoWaveById(id);
+      if (demo) return demo;
+    }
     // Dev/preview sample fixtures — only resolve when the build flag is on.
     if (typeof id === "string" && isSampleWave(id)) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -392,6 +403,15 @@ export default function WaveScreen() {
     return resolveWaveMineDisplayUri(wave, ripples);
   }, [wave, ripples]);
 
+  const topMineBundled = useMemo(
+    () => (wave ? demoWaveBundledThumb(wave, "mine") : null),
+    [wave],
+  );
+  const bottomTheirsBundled = useMemo(
+    () => (wave ? demoWaveBundledThumb(wave, "theirs") : null),
+    [wave],
+  );
+
   useEffect(() => {
     if (!wave) return;
     traceWavePhoto("waveScreen.topMineUri", {
@@ -505,11 +525,13 @@ export default function WaveScreen() {
     if (!wave || seen.current) return;
     seen.current = true;
     if (isSampleWave(wave.id)) return;
-    markWaveSeen(wave.id);
+    if (waveOpenClearsNewBadge(fromTab)) {
+      markWaveSeen(wave.id);
+    }
     // Browsing from the map without a reveal still counts as revealed so
     // foreground auto-reveal / a later push-tap will not surprise-replay.
     if (reveal !== "1") markWaveRevealed(wave.id);
-  }, [wave, markWaveSeen, markWaveRevealed, reveal]);
+  }, [wave, fromTab, markWaveSeen, markWaveRevealed, reveal]);
 
   // Load one-time invite gate + configurable invite URL (server default = Play Store).
   useEffect(() => {
@@ -579,6 +601,13 @@ export default function WaveScreen() {
     let cancelled = false;
     if (isSampleWave(wave.id)) {
       setDetail(sampleWaveDetail(wave));
+      return;
+    }
+    if (isDemoWaveId(wave.id)) {
+      setDetail({
+        mine: { vibe: null, recordingUri: null, emotion: null, topic: null },
+        theirs: { vibe: null, recordingUri: null, emotion: null, topic: null },
+      });
       return;
     }
     backend
@@ -865,9 +894,11 @@ export default function WaveScreen() {
             blurRadius={blur}
             top={{
               // Ownership-checked display URI — never a file owned by another Ripple.
-              // recyclingKey is photo-stable (no uri) so file→https cannot remount.
-              uri: topMineUri,
-              ownPhotoId: wave.mine.photoId,
+              // Demo inbox uses bundled JPEGs (null uris) — same as Waves tab / Match.
+              uri: topMineBundled ? null : topMineUri,
+              localSource: topMineBundled,
+              ownPhotoId:
+                topMineBundled || topMineUri ? undefined : wave.mine.photoId,
               recyclingKey: `wave-mine:${wave.id}:${wave.mine.photoId}`,
               blurIn: true,
               blurPreview: true,
@@ -875,8 +906,12 @@ export default function WaveScreen() {
               accessibilityLabel: "Your photo",
             }}
             bottom={{
-              uri: wave.theirs.uri,
-              ownPhotoId: wave.theirs.photoId,
+              uri: bottomTheirsBundled ? null : wave.theirs.uri,
+              localSource: bottomTheirsBundled,
+              ownPhotoId:
+                bottomTheirsBundled || wave.theirs.uri
+                  ? undefined
+                  : wave.theirs.photoId,
               recyclingKey: `wave-theirs:${wave.id}:${wave.theirs.photoId}`,
               blurIn: true,
               blurPreview: true,

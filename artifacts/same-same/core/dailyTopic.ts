@@ -69,6 +69,7 @@ export function utcDayIndex(at: Date | number = Date.now()): number {
  * Fetch/cache lives in dailyTopicOverrideClient.ts.
  */
 let overrideTopicId: string | null | undefined;
+let automatedTopicId: string | null | undefined;
 
 /** Apply a cached/fetched override id (null clears; unknown ids ignored). */
 export function applyDailyTopicOverride(id: string | null | undefined): void {
@@ -77,6 +78,15 @@ export function applyDailyTopicOverride(id: string | null | undefined): void {
     return;
   }
   overrideTopicId = topicFor(id) ? id : null;
+}
+
+/** Upload-driven topic from GET /api/config/daily-topic when automation is on. */
+export function applyAutomatedDailyTopic(id: string | null | undefined): void {
+  if (id == null || id === "") {
+    automatedTopicId = null;
+    return;
+  }
+  automatedTopicId = topicFor(id) ? id : null;
 }
 
 /** Current override id after validation (`null` when none / unknown). */
@@ -89,6 +99,7 @@ export function resetDailyTopicOverrideForTests(
   id: string | null | undefined = undefined,
 ): void {
   overrideTopicId = id === undefined ? undefined : id && topicFor(id) ? id : null;
+  automatedTopicId = undefined;
 }
 
 /**
@@ -113,6 +124,10 @@ export function dailyTopicFor(at: Date | number = Date.now()): Topic {
   if (overrideTopicId) {
     const overridden = topicFor(overrideTopicId);
     if (overridden) return overridden;
+  }
+  if (automatedTopicId) {
+    const automated = topicFor(automatedTopicId);
+    if (automated) return automated;
   }
   return utcDailyTopicFor(at);
 }
