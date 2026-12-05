@@ -123,7 +123,7 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /waveJoin\.(stroke|shadow)/);
   assert.match(card, /#187346|BRAND_GREEN/);
   assert.match(card, /#0E62D0|BRAND_BLUE/);
-  assert.match(card, /LEFT_INSET = GRID \* 6/);
+  assert.match(card, /TEXT_BLOCK_LEFT = GRID \* 6/);
   assert.match(card, /TEXT_BLOCK_LEFT/);
   assert.match(card, /TEXT_BLOCK_WIDTH/);
   assert.match(card, /shareCardClosenessFontSize/);
@@ -168,7 +168,7 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
 });
 
 test("shareCardClosenessFontSize fits the longest kinship line in the text block", () => {
-  const width = 377;
+  const width = 393;
   const size = shareCardClosenessFontSize(SHARE_CARD_CLOSENESS_LONGEST, width);
   assert.ok(size >= 22 && size <= 30);
   assert.ok(SHARE_CARD_CLOSENESS_LONGEST.length * size * 0.54 < width + 8);

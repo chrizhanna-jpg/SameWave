@@ -13,12 +13,10 @@ const icon = path.join(repoRoot, "assets/images/icon.png");
 const glyph = path.join(repoRoot, "assets/images/samewave-glyph.png");
 
 const GRID = 8;
-const LEFT_INSET = GRID * 6;
 const TEXT_W = 457;
-const CONTENT_W = TEXT_W - LEFT_INSET - GRID * 2;
-const TEXT_BLOCK_LEFT = GRID * 2;
-const TEXT_LEFT = LEFT_INSET + TEXT_BLOCK_LEFT;
-const TEXT_BLOCK_W = CONTENT_W - TEXT_BLOCK_LEFT;
+const TEXT_BLOCK_LEFT = GRID * 6;
+const RIGHT_INSET = GRID * 2;
+const TEXT_BLOCK_W = TEXT_W - TEXT_BLOCK_LEFT - RIGHT_INSET;
 const BASE = 112;
 const SCALE = 3.6;
 const LOGO_PX = Math.round(BASE * SCALE);
@@ -46,10 +44,10 @@ const html = `<!DOCTYPE html>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: #888; }
 .card { width: 1080px; height: 1350px; display: flex; font-family: Inter, system-ui, sans-serif; }
-.left { width: ${TEXT_W}px; background: #E7F3FB; position: relative; padding: 40px ${GRID * 2}px 40px ${LEFT_INSET}px; overflow: hidden; }
+.left { width: ${TEXT_W}px; background: #E7F3FB; position: relative; padding: 40px ${RIGHT_INSET}px 40px 0; overflow: hidden; }
 .logo-wrap { position: absolute; left: 0; width: ${TEXT_W}px; top: 40px; display: flex; justify-content: center; }
 .logo-wrap img { width: ${LOGO_PX}px; height: ${LOGO_PX}px; object-fit: contain; }
-.cap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; }
+.cap, .hero, .strap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; }
 .cap-a { top: 500px; }
 .cap-b { top: 960px; }
 .place { font-size: 13px; letter-spacing: 1.2px; color: rgba(42,51,64,.62); text-transform: uppercase; margin-bottom: 8px; }
@@ -57,8 +55,8 @@ body { background: #888; }
 .stack { display: inline-block; max-width: 100%; margin-bottom: 8px; }
 .feel { font-size: 17px; font-weight: 700; color: #187346; display: block; }
 .motif { display: block; width: ${TEXT_BLOCK_W}px; height: 56px; margin-top: 8px; }
-.hero { position: absolute; left: ${TEXT_BLOCK_LEFT}px; top: 657px; width: ${TEXT_BLOCK_W}px; font-size: ${heroSize}px; font-weight: 700; line-height: ${heroLh}px; color: #0E62D0; white-space: nowrap; overflow: hidden; }
-.strap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.hero { top: 657px; font-size: ${heroSize}px; font-weight: 700; line-height: ${heroLh}px; color: #0E62D0; white-space: nowrap; overflow: hidden; }
+.strap { bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
 .strap span { font-size: 30px; font-weight: 700; color: #2A3340; }
 .strap .ripple { width: 48px; height: 48px; }
 .strap .wave { width: 54px; height: auto; }

@@ -28,9 +28,9 @@ import { colors, font, waveJoin } from "@/theme";
 
 /** 8pt spatial rhythm for the Sky text panel. */
 const GRID = 8;
-const LEFT_INSET = GRID * 6;
-/** Shared left edge for captions, closeness, and strapline (inside `LEFT_INSET` padding). */
-const TEXT_BLOCK_LEFT = GRID * 2;
+/** Shared left edge for captions, closeness, strapline, and wave motifs (~48px from column edge). */
+const TEXT_BLOCK_LEFT = GRID * 6;
+const RIGHT_INSET = GRID * 2;
 
 /** Footer strapline scale — readable on social previews (base marks: 32 / 36, text 20). */
 export const SHARE_CARD_STRAPLINE_SCALE = 1.5;
@@ -90,8 +90,7 @@ type Props = {
   theirsUri: string | null;
 };
 
-const CONTENT_W = TEXT_W - LEFT_INSET - GRID * 2;
-const TEXT_BLOCK_WIDTH = CONTENT_W - TEXT_BLOCK_LEFT;
+const TEXT_BLOCK_WIDTH = TEXT_W - TEXT_BLOCK_LEFT - RIGHT_INSET;
 
 /**
  * Off-screen Sky share card (1080×1350 PNG target): left pale sky panel with
@@ -346,13 +345,11 @@ const styles = StyleSheet.create({
     height: DISCOVER_SHARE_CARD_H,
     backgroundColor: SKY_WASH,
     paddingTop: GRID * 5,
-    paddingLeft: LEFT_INSET,
-    paddingRight: GRID * 2,
+    paddingRight: RIGHT_INSET,
     overflow: "hidden",
   },
   logoRow: {
     width: TEXT_W,
-    marginLeft: -LEFT_INSET,
     alignItems: "center",
     marginBottom:
       GRID * 4 + SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1),
