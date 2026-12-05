@@ -120,6 +120,67 @@ export function wavePhotoPairKey(wave: Pick<Wave, "mine" | "theirs">): string {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
 }
 
+/** Persisted in `seenWaveIds` beside echo ids so cleared pairs stay seen after id remap. */
+export const SEEN_WAVE_PAIR_PREFIX = "pair:";
+
+export function seenWavePairToken(pairKey: string): string {
+  return `${SEEN_WAVE_PAIR_PREFIX}${pairKey}`;
+}
+
+export function isSeenWavePairToken(entry: string): boolean {
+  return entry.startsWith(SEEN_WAVE_PAIR_PREFIX);
+}
+
+export function waveSeenByList(
+  wave: Pick<Wave, "id" | "mine" | "theirs">,
+  seen: ReadonlySet<string>,
+): boolean {
+  if (wave.id && seen.has(wave.id)) return true;
+  return seen.has(seenWavePairToken(wavePhotoPairKey(wave)));
+}
+
+/** Idempotent append of wave id + photo-pair token for unseen / clear-all. */
+export function appendWaveSeenTokens(
+  seenIds: readonly string[],
+  wave: Pick<Wave, "id" | "mine" | "theirs">,
+): string[] {
+  const next = [...seenIds];
+  const add = (token: string) => {
+    if (token && !next.includes(token)) next.push(token);
+  };
+  add(wave.id);
+  add(seenWavePairToken(wavePhotoPairKey(wave)));
+  return next;
+}
+
+/** Mark every currently unopened Wave seen (clear-all UX + tests). */
+export function markUnopenedWavesSeen(
+  waves: readonly Wave[],
+  seenIds: readonly string[],
+  baselineAt: string | null,
+): string[] {
+  let next = [...seenIds];
+  for (const wave of unseenWaves(waves, seenIds, baselineAt)) {
+    next = appendWaveSeenTokens(next, wave);
+  }
+  return next;
+}
+
+/** After mergeWaves id remap, carry seen state onto the server echo id. */
+export function remapSeenWaveId(
+  seenIds: readonly string[],
+  fromId: string,
+  toId: string,
+): string[] {
+  if (!fromId || !toId || fromId === toId || !seenIds.includes(fromId)) {
+    return [...seenIds];
+  }
+  if (seenIds.includes(toId)) {
+    return seenIds.filter((id) => id !== fromId);
+  }
+  return seenIds.map((id) => (id === fromId ? toId : id));
+}
+
 /** Prefer on-device file URIs over data/https so ceremony never flashes a stale network bitmap. */
 export function preferWaveUri(a: string | null | undefined, b: string | null | undefined): string | null {
   const score = (u: string | null | undefined) => {
@@ -354,7 +415,7 @@ export function unseenWaves(
   const baseline = time(baselineAt);
   return waves
     .filter((wave) => {
-      if (seen.has(wave.id)) return false;
+      if (waveSeenByList(wave, seen)) return false;
       if (baseline === null) return true;
       const formed = time(wave.formedAt);
       return formed !== null && formed >= baseline;

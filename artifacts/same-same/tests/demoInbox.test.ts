@@ -4,7 +4,13 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { mergeWaves, upsertWave, unseenWaves } from "../core/waves";
+import {
+  dedupeWavesByPhotoPair,
+  markUnopenedWavesSeen,
+  mergeWaves,
+  upsertWave,
+  unseenWaves,
+} from "../core/waves";
 
 import {
   countDemoPendingOffers,
@@ -81,6 +87,46 @@ test("accepting a demo Ripple adds one unopened Wave, not a double count", () =>
     unseenWaves([upserted], seen, null).length + countDemoUnopenedWaves(seen);
   assert.equal(unified, 3);
   assert.equal(doubleCounted, 4);
+});
+
+test("clear-all by photo pair: zero new count, one accept after sync remap → 1", () => {
+  resetDemoInboxForTests();
+  if (!demoOn) return;
+  let seen = [...demoInboxDefaultSeenWaveIds()];
+  let live: import("../core/types").Wave[] = [];
+  for (const offerId of [
+    "demo-inbox-offer-1",
+    "demo-inbox-offer-2",
+    "demo-inbox-offer-3",
+  ]) {
+    resolveDemoOffer(offerId, "accepted");
+    const formed = demoWaveAfterAccept(offerId);
+    assert.ok(formed);
+    live = upsertWave(live, formed);
+    live = mergeWaves(live, [{ ...formed, id: `echo-${offerId}` }]);
+  }
+  assert.equal(unopenedCaughtWaveCount(live, seen, null), 5);
+
+  const merged = dedupeWavesByPhotoPair(mergeDemoInboxWaves(live));
+  seen = markUnopenedWavesSeen(merged, seen, null);
+  assert.equal(unopenedCaughtWaveCount(live, seen, null), 0);
+
+  const remappedLive = live.map((w, i) => ({ ...w, id: `server-remap-${i}` }));
+  assert.equal(unopenedCaughtWaveCount(remappedLive, seen, null), 0);
+
+  const newMutual: import("../core/types").Wave = {
+    id: "echo-fresh-after-clear",
+    formedAt: "2026-12-05T20:00:00.000Z",
+    mine: { photoId: "live-photo-a", uri: null, countryCode: "GB", takenAt: null },
+    theirs: {
+      photoId: "live-photo-b",
+      uri: null,
+      countryCode: "FR",
+      takenAt: null,
+    },
+  };
+  live = upsertWave(remappedLive, newMutual);
+  assert.equal(unopenedCaughtWaveCount(live, seen, null), 1);
 });
 
 test("ripple-to-wave path: 2 unseen demo caught → 3 after one inbox accept", () => {
