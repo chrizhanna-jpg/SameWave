@@ -125,7 +125,7 @@ Render (`/api/__clerk` → `frontend-api.clerk.dev`). See
 ### Expo Updates (OTA)
 
 - **Purpose:** Over-the-air JS updates (`https://u.expo.dev/...`).
-- **This repo:** Updates channel configured but **auto-check disabled** — store releases are the main delivery path.
+- **This repo:** `app.json` points at `u.expo.dev` with **`checkAutomatically: NEVER`**. Store APKs/AABs use EAS build **`channel: production`**; Expo Go previews are published to EAS Update **`branch: preview`** / **`channel: preview`** (`artifacts/same-same/scripts/eas-preview-update.sh`) with `EXPO_PUBLIC_DEMO_INBOX=1`. Installed production builds do not poll for updates unless we add explicit `expo-updates` check logic.
 
 ---
 
