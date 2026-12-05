@@ -16,12 +16,29 @@ const GRID = 8;
 const LEFT_INSET = GRID * 6;
 const TEXT_W = 457;
 const CONTENT_W = TEXT_W - LEFT_INSET - GRID * 2;
-const CAPTION_EXTRA = GRID * 2;
-const CAPTION_LEFT = LEFT_INSET + CAPTION_EXTRA;
-const CAPTION_W = CONTENT_W - CAPTION_EXTRA;
+const TEXT_BLOCK_LEFT = GRID * 2;
+const TEXT_LEFT = LEFT_INSET + TEXT_BLOCK_LEFT;
+const TEXT_BLOCK_W = CONTENT_W - TEXT_BLOCK_LEFT;
 const BASE = 112;
 const SCALE = 3.6;
 const LOGO_PX = Math.round(BASE * SCALE);
+
+const CLOSENESS_LONGEST = "Same quarter. Same continent.";
+const HERO_MAX = 30;
+const HERO_MIN = 22;
+const heroSize = Math.max(
+  HERO_MIN,
+  Math.min(HERO_MAX, Math.floor(TEXT_BLOCK_W / (CLOSENESS_LONGEST.length * 0.54))),
+);
+const heroLh = Math.round(heroSize * 1.2);
+
+const rippleSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <ellipse cx="24" cy="30" rx="18" ry="5.5" fill="none" stroke="#0E62D0" stroke-width="2.2" opacity="0.95"/>
+  <ellipse cx="24" cy="28" rx="14" ry="4.2" fill="none" stroke="#0E62D0" stroke-width="1.8" opacity="0.72"/>
+  <ellipse cx="24" cy="26" rx="10" ry="3" fill="none" stroke="#0E62D0" stroke-width="1.5" opacity="0.5"/>
+  <ellipse cx="24" cy="24" rx="6" ry="1.8" fill="none" stroke="#0E62D0" stroke-width="1.2" opacity="0.35"/>
+</svg>`;
+const rippleData = `data:image/svg+xml,${encodeURIComponent(rippleSvg)}`;
 
 const html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
@@ -29,21 +46,22 @@ const html = `<!DOCTYPE html>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: #888; }
 .card { width: 1080px; height: 1350px; display: flex; font-family: Inter, system-ui, sans-serif; }
-.left { width: ${TEXT_W}px; background: #E7F3FB; position: relative; padding: 40px ${GRID * 2}px 40px ${LEFT_INSET}px; }
+.left { width: ${TEXT_W}px; background: #E7F3FB; position: relative; padding: 40px ${GRID * 2}px 40px ${LEFT_INSET}px; overflow: hidden; }
 .logo-wrap { position: absolute; left: 0; width: ${TEXT_W}px; top: 40px; display: flex; justify-content: center; }
 .logo-wrap img { width: ${LOGO_PX}px; height: ${LOGO_PX}px; object-fit: contain; }
-.cap { position: absolute; left: ${CAPTION_LEFT}px; width: ${CAPTION_W}px; }
+.cap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; }
 .cap-a { top: 500px; }
 .cap-b { top: 960px; }
 .place { font-size: 13px; letter-spacing: 1.2px; color: rgba(42,51,64,.62); text-transform: uppercase; margin-bottom: 8px; }
 .topic { font-size: 28px; font-weight: 700; line-height: 34px; color: #2A3340; margin-bottom: 8px; }
 .stack { display: inline-block; max-width: 100%; margin-bottom: 8px; }
 .feel { font-size: 17px; font-weight: 700; color: #187346; display: block; }
-.motif { display: block; width: ${CONTENT_W}px; height: 56px; margin-top: 8px; }
-.hero { position: absolute; left: ${LEFT_INSET}px; top: 657px; width: ${CONTENT_W}px; font-size: 30px; font-weight: 700; line-height: 36px; color: #0E62D0; white-space: nowrap; }
-.strap { position: absolute; left: ${LEFT_INSET}px; bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.motif { display: block; width: ${TEXT_BLOCK_W}px; height: 56px; margin-top: 8px; }
+.hero { position: absolute; left: ${TEXT_BLOCK_LEFT}px; top: 657px; width: ${TEXT_BLOCK_W}px; font-size: ${heroSize}px; font-weight: 700; line-height: ${heroLh}px; color: #0E62D0; white-space: nowrap; overflow: hidden; }
+.strap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
 .strap span { font-size: 30px; font-weight: 700; color: #2A3340; }
-.strap img { width: 48px; }
+.strap .ripple { width: 48px; height: 48px; }
+.strap .wave { width: 54px; height: auto; }
 .photos { width: 623px; background: linear-gradient(180deg,#5a7a9a 0 49%,#6a8a5a 49% 100%); position: relative; }
 .photos::after { content:''; position:absolute; left:0; right:0; top:48%; height:20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='623' height='20'%3E%3Cpath d='M0 10 Q120 2 240 10 T480 10 T623 10' fill='none' stroke='%23fff' stroke-width='5'/%3E%3C/svg%3E") center no-repeat; }
 </style></head><body>
@@ -55,26 +73,25 @@ body { background: #888; }
         <div class="place">Paris, France</div>
         <div class="topic">Coffee &amp; tea</div>
         <span class="feel">feeling Calm</span>
-        <svg class="motif" viewBox="0 0 ${CONTENT_W} 56"><path d="M0 28 C${Math.round(CONTENT_W * 0.25)} 8,${Math.round(CONTENT_W * 0.5)} 48,${CONTENT_W} 28" fill="none" stroke="rgba(14,98,208,0.07)" stroke-width="5" stroke-linecap="round"/></svg>
+        <svg class="motif" viewBox="0 0 ${TEXT_BLOCK_W} 56"><path d="M0 28 C${Math.round(TEXT_BLOCK_W * 0.25)} 8,${Math.round(TEXT_BLOCK_W * 0.5)} 48,${TEXT_BLOCK_W} 28" fill="none" stroke="rgba(14,98,208,0.07)" stroke-width="5" stroke-linecap="round"/></svg>
       </div>
     </div>
-    <div class="hero">Same quarter. Same continent.</div>
+    <div class="hero">${CLOSENESS_LONGEST}</div>
     <div class="cap cap-b">
       <div class="stack">
         <div class="place">Tokyo, Japan</div>
         <div class="topic">Family</div>
         <span class="feel">feeling Hope</span>
-        <svg class="motif" viewBox="0 0 ${CONTENT_W} 56"><path d="M0 28 C${Math.round(CONTENT_W * 0.25)} 8,${Math.round(CONTENT_W * 0.5)} 48,${CONTENT_W} 28" fill="none" stroke="rgba(14,98,208,0.07)" stroke-width="5" stroke-linecap="round"/></svg>
+        <svg class="motif" viewBox="0 0 ${TEXT_BLOCK_W} 56"><path d="M0 28 C${Math.round(TEXT_BLOCK_W * 0.25)} 8,${Math.round(TEXT_BLOCK_W * 0.5)} 48,${TEXT_BLOCK_W} 28" fill="none" stroke="rgba(14,98,208,0.07)" stroke-width="5" stroke-linecap="round"/></svg>
       </div>
     </div>
     <div class="strap">
-      <span>Send a ripple</span><img src="file://${glyph}" alt=""/>
-      <span>catch a wave</span><img src="file://${glyph}" alt=""/>
+      <span>Send a ripple</span><img class="ripple" src="${rippleData}" alt=""/>
+      <span>catch a wave</span><img class="wave" src="file://${glyph}" alt=""/>
     </div>
   </div>
   <div class="photos"></div>
 </div>
-<p style="position:fixed;bottom:8px;left:8px;font:12px monospace;color:#fff">logo scale ${SCALE.toFixed(2)}× (~${LOGO_PX}px)</p>
 </body></html>`;
 
 const htmlPath = path.join(outDir, "discover-share-card-v92.html");
@@ -84,4 +101,4 @@ execSync(
   `google-chrome-stable --headless=new --disable-gpu --hide-scrollbars --window-size=1080,1350 --screenshot="${pngPath}" "file://${htmlPath}"`,
   { stdio: "inherit" },
 );
-console.log(JSON.stringify({ scale: SCALE, logoPx: LOGO_PX, pngPath, htmlPath }));
+console.log(JSON.stringify({ scale: SCALE, logoPx: LOGO_PX, heroSize, pngPath, htmlPath }));

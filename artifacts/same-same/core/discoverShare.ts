@@ -21,6 +21,24 @@ export const DISCOVER_SHARE_FEELING_COLOR = "#187346";
 /** Closeness mid-line colour on the Sky card. */
 export const DISCOVER_SHARE_CLOSENESS_COLOR = "#0E62D0";
 
+/** Longest kinship hero on the share card — must fit one line in the text block. */
+export const SHARE_CARD_CLOSENESS_LONGEST = "Same quarter. Same continent.";
+const SHARE_CARD_CLOSENESS_TYPE_MAX = 30;
+const SHARE_CARD_CLOSENESS_TYPE_MIN = 22;
+
+/** Fit closeness copy in one line within `maxWidth` (bold Inter heuristic). */
+export function shareCardClosenessFontSize(text: string, maxWidth: number): number {
+  const probe =
+    text.trim().length >= SHARE_CARD_CLOSENESS_LONGEST.length
+      ? text.trim()
+      : SHARE_CARD_CLOSENESS_LONGEST;
+  const estimated = maxWidth / (probe.length * 0.54);
+  return Math.max(
+    SHARE_CARD_CLOSENESS_TYPE_MIN,
+    Math.min(SHARE_CARD_CLOSENESS_TYPE_MAX, Math.floor(estimated)),
+  );
+}
+
 export type DiscoverShareSideCopy = {
   /** CITY, COUNTRY in small caps — country only when city is unknown. */
   place: string | null;

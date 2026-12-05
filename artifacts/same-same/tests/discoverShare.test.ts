@@ -14,6 +14,8 @@ import {
   discoverShareMessage,
   discoverSharePlaceLabel,
   isShareCancelError,
+  SHARE_CARD_CLOSENESS_LONGEST,
+  shareCardClosenessFontSize,
 } from "../core/discoverShare";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -122,7 +124,10 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /#187346|BRAND_GREEN/);
   assert.match(card, /#0E62D0|BRAND_BLUE/);
   assert.match(card, /LEFT_INSET = GRID \* 6/);
-  assert.match(card, /CAPTION_EXTRA_INDENT/);
+  assert.match(card, /TEXT_BLOCK_LEFT/);
+  assert.match(card, /TEXT_BLOCK_WIDTH/);
+  assert.match(card, /shareCardClosenessFontSize/);
+  assert.match(card, /from "@\/core\/discoverShare"/);
   assert.match(card, /logoRow/);
   assert.match(card, /ShareCardWaveMotifUnderline/);
   assert.match(card, /SHARE_CARD_WAVE_MOTIF_BAND\s*=\s*56/);
@@ -160,6 +165,13 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.doesNotMatch(card, /Same feeling/i);
   assert.doesNotMatch(card, /connectorDot|styles\.connector\b|closenessSeamTick/);
   assert.match(card, /no rules, ticks, or connectors on the left at the seam/i);
+});
+
+test("shareCardClosenessFontSize fits the longest kinship line in the text block", () => {
+  const width = 377;
+  const size = shareCardClosenessFontSize(SHARE_CARD_CLOSENESS_LONGEST, width);
+  assert.ok(size >= 22 && size <= 30);
+  assert.ok(SHARE_CARD_CLOSENESS_LONGEST.length * size * 0.54 < width + 8);
 });
 
 test("discover share captures PNG 1080×1350 with text fallback", () => {

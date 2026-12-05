@@ -11,7 +11,11 @@ import {
   DISCOVER_SHARE_CARD_H,
   DISCOVER_SHARE_CARD_W,
   DISCOVER_SHARE_PHOTO_W,
+  SHARE_CARD_CLOSENESS_LONGEST,
+  shareCardClosenessFontSize,
 } from "@/core/discoverShare";
+
+export { SHARE_CARD_CLOSENESS_LONGEST, shareCardClosenessFontSize };
 import {
   joinBandHeight,
   logoWaveCurve,
@@ -25,8 +29,8 @@ import { colors, font, waveJoin } from "@/theme";
 /** 8pt spatial rhythm for the Sky text panel. */
 const GRID = 8;
 const LEFT_INSET = GRID * 6;
-/** Caption stacks sit one grid step further in than logo/closeness/strapline. */
-const CAPTION_EXTRA_INDENT = GRID * 2;
+/** Shared left edge for captions, closeness, and strapline (inside `LEFT_INSET` padding). */
+const TEXT_BLOCK_LEFT = GRID * 2;
 
 /** Footer strapline scale — readable on social previews (base marks: 32 / 36, text 20). */
 export const SHARE_CARD_STRAPLINE_SCALE = 1.5;
@@ -49,11 +53,9 @@ export const SHARE_CARD_BRAND_MARK_SIZE = Math.round(
 );
 const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE;
 
-/** Longest kinship line on the card — single-line hero must fit `CONTENT_W`. */
-export const SHARE_CARD_CLOSENESS_LONGEST = "Same quarter. Same continent.";
 const TYPE_HERO = 30;
 const TYPE_HERO_LH = 36;
-const TYPE_HERO_MIN = 26;
+const TYPE_HERO_MIN = 22;
 
 const TYPE_TOPIC = 28;
 const TYPE_TOPIC_LH = 34;
@@ -89,7 +91,7 @@ type Props = {
 };
 
 const CONTENT_W = TEXT_W - LEFT_INSET - GRID * 2;
-const CAPTION_CONTENT_W = CONTENT_W - CAPTION_EXTRA_INDENT;
+const TEXT_BLOCK_WIDTH = CONTENT_W - TEXT_BLOCK_LEFT;
 
 /**
  * Off-screen Sky share card (1080×1350 PNG target): left pale sky panel with
@@ -116,10 +118,16 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     [photoW, photoH, band],
   );
 
+  const closenessFontSize = useMemo(
+    () => shareCardClosenessFontSize(copy.closeness, TEXT_BLOCK_WIDTH),
+    [copy.closeness],
+  );
+  const closenessLineHeight = Math.round(closenessFontSize * 1.2);
+
   /** Closeness copy only — no rules, ticks, or connectors on the left at the seam. */
   const PHOTO_SEAM_Y = mid;
-  const closenessTop = PHOTO_SEAM_Y - TYPE_HERO_LH / 2;
-  const closenessBottom = PHOTO_SEAM_Y + TYPE_HERO_LH / 2;
+  const closenessTop = PHOTO_SEAM_Y - closenessLineHeight / 2;
+  const closenessBottom = PHOTO_SEAM_Y + closenessLineHeight / 2;
   const seamGap = GRID * 3;
 
   const topPhotoCenterY = topBox / 2;
@@ -135,7 +143,6 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     bottomPhotoCenterY,
     closenessBottom + seamGap + CAPTION_BLOCK_H / 2,
   );
-
   return (
     <View ref={ref} style={styles.card} collapsable={false}>
       <View style={styles.textPanel}>
@@ -150,7 +157,14 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
         <CaptionPhotoStack side={copy.mine} anchorY={mineAnchorY} />
 
         <Text
-          style={[styles.closeness, { top: closenessTop }]}
+          style={[
+            styles.closeness,
+            {
+              top: closenessTop,
+              fontSize: closenessFontSize,
+              lineHeight: closenessLineHeight,
+            },
+          ]}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={TYPE_HERO_MIN / TYPE_HERO}
@@ -244,10 +258,10 @@ function shareCardWaveMotifPath(width: number): string {
 
 /** Same motif that previously ran across the Sky panel — one copy per caption stack. */
 function ShareCardWaveMotifUnderline() {
-  const d = useMemo(() => shareCardWaveMotifPath(CONTENT_W), []);
+  const d = useMemo(() => shareCardWaveMotifPath(TEXT_BLOCK_WIDTH), []);
   return (
     <Svg
-      width={CONTENT_W}
+      width={TEXT_BLOCK_WIDTH}
       height={SHARE_CARD_WAVE_MOTIF_BAND}
       pointerEvents="none"
       style={styles.captionWaveMotif}
@@ -334,7 +348,7 @@ const styles = StyleSheet.create({
     paddingTop: GRID * 5,
     paddingLeft: LEFT_INSET,
     paddingRight: GRID * 2,
-    overflow: "visible",
+    overflow: "hidden",
   },
   logoRow: {
     width: TEXT_W,
@@ -358,8 +372,8 @@ const styles = StyleSheet.create({
   },
   caption: {
     position: "absolute",
-    left: CAPTION_EXTRA_INDENT,
-    width: CAPTION_CONTENT_W,
+    left: TEXT_BLOCK_LEFT,
+    width: TEXT_BLOCK_WIDTH,
   },
   captionStack: {
     alignSelf: "flex-start",
@@ -392,8 +406,8 @@ const styles = StyleSheet.create({
   },
   closeness: {
     position: "absolute",
-    left: 0,
-    width: CONTENT_W,
+    left: TEXT_BLOCK_LEFT,
+    width: TEXT_BLOCK_WIDTH,
     fontFamily: font.bold,
     fontSize: TYPE_HERO,
     lineHeight: TYPE_HERO_LH,
@@ -402,8 +416,8 @@ const styles = StyleSheet.create({
   },
   strapline: {
     position: "absolute",
-    left: 0,
-    width: CONTENT_W,
+    left: TEXT_BLOCK_LEFT,
+    width: TEXT_BLOCK_WIDTH,
     bottom: GRID * 5,
     flexDirection: "row",
     flexWrap: "wrap",
