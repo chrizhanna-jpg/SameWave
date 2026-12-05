@@ -144,6 +144,7 @@ const PAGE = `<!doctype html>
           <span id="usageMeta" class="status">Loading…</span>
         </div>
         <p class="sub">Free-tier caps for Neon, Render, Cloudflare R2, and optional EAS. Read-only; refreshes about every 10 minutes server-side. <span class="mono">GET /api/admin/usage-limits</span></p>
+        <p id="usageSetupHint" class="sub hidden" style="margin-top:0"></p>
         <div id="usageServices" class="usage-wrap"></div>
       </section>
 
@@ -997,6 +998,16 @@ const PAGE = `<!doctype html>
 
     function renderUsageLimits(payload) {
       if (!payload || !usageServicesEl) return;
+      const setupHintEl = document.getElementById("usageSetupHint");
+      if (setupHintEl) {
+        if (payload.setupHint) {
+          setupHintEl.textContent = payload.setupHint;
+          setupHintEl.classList.remove("hidden");
+        } else {
+          setupHintEl.textContent = "";
+          setupHintEl.classList.add("hidden");
+        }
+      }
       const services = payload.services || [];
       const metaBits = ["Updated " + when(payload.fetchedAt || new Date().toISOString())];
       if (payload.fromCache) metaBits.push("cached");

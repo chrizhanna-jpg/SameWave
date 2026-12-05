@@ -11,6 +11,16 @@ import { loadUsagePlanLimits } from "./usagePlanLimits";
 
 export const USAGE_CACHE_MS = 10 * 60 * 1000;
 
+export const USAGE_PROVIDER_SETUP_HINT =
+  "To fill in the database and server figures, create a read-only API key in Neon's account settings and an API key in Render's account settings, then paste them into the server's environment on Render as NEON_API_KEY and RENDER_API_KEY. No need to share them with anyone.";
+
+export function usageProviderSetupHint(): string | null {
+  const neon = process.env.NEON_API_KEY?.trim();
+  const render = process.env.RENDER_API_KEY?.trim();
+  if (neon && render) return null;
+  return USAGE_PROVIDER_SETUP_HINT;
+}
+
 export type UsageServicePanel = {
   id: string;
   name: string;
@@ -29,6 +39,7 @@ export type UsageLimitsPayload = {
   fetchedAt: string;
   cacheExpiresAt: string;
   fromCache: boolean;
+  setupHint?: string;
 };
 
 let cache: { expiresAt: number; payload: UsageLimitsPayload } | null = null;
@@ -57,13 +68,18 @@ export async function buildUsageLimitsPayload(options?: {
     cache &&
     cache.expiresAt > now
   ) {
-    return { ...cache.payload, fromCache: true };
+    const setupHint = usageProviderSetupHint() ?? undefined;
+    return {
+      ...cache.payload,
+      fromCache: true,
+      setupHint,
+    };
   }
 
   const [neon, render, r2, eas] = await Promise.all([
     fetchNeonUsage(fetchImpl),
     fetchRenderUsage(fetchImpl),
-    fetchCloudflareR2Usage(fetchImpl),
+    fetchCloudflareR2Usage(),
     fetchEasUsage(fetchImpl),
   ]);
 
@@ -176,11 +192,13 @@ export async function buildUsageLimitsPayload(options?: {
 
   const fetchedAt = new Date().toISOString();
   const cacheExpiresAt = new Date(now + USAGE_CACHE_MS).toISOString();
+  const setupHint = usageProviderSetupHint() ?? undefined;
   const payload: UsageLimitsPayload = {
     services,
     fetchedAt,
     cacheExpiresAt,
     fromCache: false,
+    ...(setupHint ? { setupHint } : {}),
   };
   cache = { expiresAt: now + USAGE_CACHE_MS, payload };
   return payload;
@@ -277,20 +295,13 @@ export function sampleUsageLimitsPayload(): UsageLimitsPayload {
           cfg.cloudflareR2.metrics.storage.limitBytes,
           "bytes",
         ),
-        mk(
-          "classA",
-          cfg.cloudflareR2.metrics.classA.label,
-          45_000,
-          cfg.cloudflareR2.metrics.classA.limitCount,
-          "count",
-        ),
-        mk(
-          "classB",
-          cfg.cloudflareR2.metrics.classB.label,
-          890_000,
-          cfg.cloudflareR2.metrics.classB.limitCount,
-          "count",
-        ),
+        buildUsageMetric({
+          id: "objectCount",
+          label: cfg.cloudflareR2.metrics.objectCount.label,
+          used: 12_400,
+          limit: null,
+          unit: "count",
+        }),
       ],
       note: `Sample data only. Bucket: ${cfg.cloudflareR2.defaultBucket}.`,
     },

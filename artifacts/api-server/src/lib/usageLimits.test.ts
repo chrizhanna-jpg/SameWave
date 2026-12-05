@@ -20,12 +20,17 @@ import {
   peakConsumptionMetric,
   sumConsumptionMetric,
 } from "./usageProviders/neonUsage";
-import { parseR2GraphqlResponse } from "./usageProviders/cloudflareR2Usage";
+import {
+  aggregateR2ListPages,
+  fetchCloudflareR2Usage,
+} from "./usageProviders/cloudflareR2Usage";
 import { countBuildsThisMonth as easCount } from "./usageProviders/easUsage";
 import {
   buildUsageLimitsPayload,
   clearUsageSnapshotCache,
   sampleUsageLimitsPayload,
+  USAGE_PROVIDER_SETUP_HINT,
+  usageProviderSetupHint,
 } from "./usageSnapshot";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -47,7 +52,7 @@ test("usagePercent and warn threshold at 80%", () => {
 });
 
 test("formatBytes handles plan-sized caps", () => {
-  assert.match(formatBytes(536_870_912), /512 MB|0\.5 GB/);
+  assert.match(formatBytes(536_870_912), /512 MB|0.5 GB/);
 });
 
 test("neon consumption parsers sum and peak", () => {
@@ -97,33 +102,52 @@ test("render metrics parser totals bandwidth and instance hours", () => {
   assert.equal(instanceHoursFromMetrics([], 3600), 0);
 });
 
-test("cloudflare R2 graphql parser maps storage and class A/B", () => {
-  const parsed = parseR2GraphqlResponse({
-    data: {
-      viewer: {
-        accounts: [
-          {
-            r2StorageAdaptiveGroups: [
-              { max: { payloadSize: 1000, metadataSize: 50 } },
-            ],
-            r2OperationsAdaptiveGroups: [
-              {
-                dimensions: { actionClass: "CLASS_A" },
-                sum: { requests: 10 },
-              },
-              {
-                dimensions: { actionClass: "CLASS_B" },
-                sum: { requests: 100 },
-              },
-            ],
-          },
-        ],
-      },
+test("R2 list pages aggregate object count and bytes", () => {
+  const stats = aggregateR2ListPages([
+    {
+      Contents: [{ Size: 100 }, { Size: 50 }],
+      IsTruncated: true,
+      NextContinuationToken: "t1",
     },
+    {
+      Contents: [{ Size: 200 }],
+      IsTruncated: false,
+    },
+  ]);
+  assert.equal(stats.objectCount, 3);
+  assert.equal(stats.totalBytes, 350);
+});
+
+test("fetchCloudflareR2Usage lists bucket via injected listBucket", async () => {
+  const saved = {
+    R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
+    R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    R2_BUCKET: process.env.R2_BUCKET,
+  };
+  process.env.R2_ACCOUNT_ID = "acct";
+  process.env.R2_ACCESS_KEY_ID = "key";
+  process.env.R2_SECRET_ACCESS_KEY = "secret";
+  process.env.R2_BUCKET = "photos-test";
+
+  const result = await fetchCloudflareR2Usage({
+    listBucket: async () => ({ objectCount: 2, totalBytes: 5000 }),
   });
-  assert.equal(parsed.storageBytes, 1050);
-  assert.equal(parsed.classA, 10);
-  assert.equal(parsed.classB, 100);
+  assert.equal(result.status, "ok");
+  if (result.status === "disconnected") {
+    assert.fail("expected connected R2 usage");
+  }
+  assert.equal(result.bucket, "photos-test");
+  const storage = result.metrics.find((m) => m.id === "storage");
+  assert.equal(storage?.used, 5000);
+  const objects = result.metrics.find((m) => m.id === "objectCount");
+  assert.equal(objects?.used, 2);
+  assert.equal(objects?.limit, null);
+
+  for (const [key, val] of Object.entries(saved)) {
+    if (val === undefined) delete process.env[key];
+    else process.env[key] = val;
+  }
 });
 
 test("EAS build counter respects month window", () => {
@@ -141,14 +165,18 @@ test("missing provider tokens yield disconnected services", async () => {
   const saved = {
     NEON_API_KEY: process.env.NEON_API_KEY,
     RENDER_API_KEY: process.env.RENDER_API_KEY,
-    CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
-    CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
+    R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID,
+    R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID,
+    R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY,
+    R2_BUCKET: process.env.R2_BUCKET,
     EXPO_TOKEN: process.env.EXPO_TOKEN,
   };
   delete process.env.NEON_API_KEY;
   delete process.env.RENDER_API_KEY;
-  delete process.env.CLOUDFLARE_API_TOKEN;
-  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.R2_ACCOUNT_ID;
+  delete process.env.R2_ACCESS_KEY_ID;
+  delete process.env.R2_SECRET_ACCESS_KEY;
+  delete process.env.R2_BUCKET;
   delete process.env.EXPO_TOKEN;
   clearUsageSnapshotCache();
 
@@ -165,12 +193,27 @@ test("missing provider tokens yield disconnected services", async () => {
   assert.equal(neon?.status, "disconnected");
   assert.equal(render?.status, "disconnected");
   assert.equal(r2?.status, "disconnected");
+  assert.equal(payload.setupHint, USAGE_PROVIDER_SETUP_HINT);
 
   for (const [key, val] of Object.entries(saved)) {
     if (val === undefined) delete process.env[key];
     else process.env[key] = val;
   }
   clearUsageSnapshotCache();
+});
+
+test("usageProviderSetupHint hidden when both API keys set", () => {
+  const saved = {
+    NEON_API_KEY: process.env.NEON_API_KEY,
+    RENDER_API_KEY: process.env.RENDER_API_KEY,
+  };
+  process.env.NEON_API_KEY = "neon-test";
+  process.env.RENDER_API_KEY = "render-test";
+  assert.equal(usageProviderSetupHint(), null);
+  for (const [key, val] of Object.entries(saved)) {
+    if (val === undefined) delete process.env[key];
+    else process.env[key] = val;
+  }
 });
 
 test("sample usage payload is labelled and includes warn state", () => {
@@ -204,4 +247,6 @@ test("admin route and moderation UI wire usage-limits", () => {
   assert.match(page, /Usage &amp; limits/);
   assert.match(page, /usage-limits/);
   assert.match(page, /usage-bar/);
+  assert.match(page, /usageSetupHint/);
+  assert.match(page, /setupHint/);
 });

@@ -62,7 +62,7 @@ export type UsageMetricView = {
   id: string;
   label: string;
   used: number | null;
-  limit: number;
+  limit: number | null;
   unit: UsageMetricUnit;
   percent: number | null;
   warn: boolean;
@@ -74,11 +74,13 @@ export function buildUsageMetric(args: {
   id: string;
   label: string;
   used: number | null;
-  limit: number;
+  limit: number | null;
   unit: UsageMetricUnit;
 }): UsageMetricView {
   const percent =
-    args.used !== null ? usagePercent(args.used, args.limit) : null;
+    args.used !== null && args.limit !== null
+      ? usagePercent(args.used, args.limit)
+      : null;
   const unit = args.unit;
   return {
     id: args.id,
@@ -90,6 +92,7 @@ export function buildUsageMetric(args: {
     warn: usageWarn(percent),
     usedLabel:
       args.used !== null ? formatMetricValue(args.used, unit) : "—",
-    limitLabel: formatMetricValue(args.limit, unit),
+    limitLabel:
+      args.limit !== null ? formatMetricValue(args.limit, unit) : "—",
   };
 }

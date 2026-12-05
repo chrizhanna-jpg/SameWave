@@ -43,13 +43,8 @@
         "label": "Storage",
         "limitBytes": 10737418240
       },
-      "classA": {
-        "label": "Class A operations",
-        "limitCount": 1000000
-      },
-      "classB": {
-        "label": "Class B operations",
-        "limitCount": 10000000
+      "objectCount": {
+        "label": "Objects"
       }
     }
   },

@@ -33,8 +33,7 @@ export type UsagePlanLimitsConfig = {
     defaultBucket: string;
     metrics: {
       storage: { label: string; limitBytes: number };
-      classA: { label: string; limitCount: number };
-      classB: { label: string; limitCount: number };
+      objectCount: { label: string };
     };
   };
   eas: {

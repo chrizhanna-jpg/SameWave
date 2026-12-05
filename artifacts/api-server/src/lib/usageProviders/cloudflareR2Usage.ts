@@ -1,11 +1,11 @@
+import { ListObjectsV2Command, type S3Client } from "@aws-sdk/client-s3";
+import { getR2S3Client, readR2S3Credentials } from "../r2PhotoStore";
 import { loadUsagePlanLimits } from "../usagePlanLimits";
 import {
   buildUsageMetric,
   monthPeriodUtc,
   type UsageMetricView,
 } from "../usageLimitsMath";
-
-const CF_GRAPHQL = "https://api.cloudflare.com/client/v4/graphql";
 
 export type CloudflareR2UsageResult =
   | { status: "disconnected"; reason: string }
@@ -19,174 +19,100 @@ export type CloudflareR2UsageResult =
       note?: string;
     };
 
-function env(key: string): string {
-  return process.env[key]?.trim() ?? "";
-}
+export type R2ListPage = {
+  Contents?: Array<{ Size?: number }>;
+  IsTruncated?: boolean;
+  NextContinuationToken?: string;
+};
 
-function cfHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-  };
-}
-
-const R2_QUERY = `
-query R2BucketUsage($accountTag: string!, $bucketName: string!, $start: DateTime!, $end: DateTime!) {
-  viewer {
-    accounts(filter: { accountTag: $accountTag }) {
-      r2StorageAdaptiveGroups(
-        filter: { bucketName: $bucketName, datetime_geq: $start, datetime_leq: $end }
-        limit: 1
-        orderBy: [datetime_DESC]
-      ) {
-        max {
-          payloadSize
-          metadataSize
-        }
-      }
-      r2OperationsAdaptiveGroups(
-        filter: { bucketName: $bucketName, datetime_geq: $start, datetime_leq: $end }
-        limit: 10000
-      ) {
-        dimensions {
-          actionClass
-        }
-        sum {
-          requests
-        }
-      }
+export function aggregateR2ListPages(
+  pages: R2ListPage[],
+): { objectCount: number; totalBytes: number } {
+  let objectCount = 0;
+  let totalBytes = 0;
+  for (const page of pages) {
+    for (const obj of page.Contents ?? []) {
+      objectCount += 1;
+      const size = obj.Size ?? 0;
+      if (Number.isFinite(size) && size > 0) totalBytes += size;
     }
   }
-}
-`;
-
-export function parseR2GraphqlResponse(body: unknown): {
-  storageBytes: number;
-  classA: number;
-  classB: number;
-} {
-  const root = body as {
-    data?: {
-      viewer?: {
-        accounts?: Array<{
-          r2StorageAdaptiveGroups?: Array<{
-            max?: { payloadSize?: number; metadataSize?: number };
-          }>;
-          r2OperationsAdaptiveGroups?: Array<{
-            dimensions?: { actionClass?: string };
-            sum?: { requests?: number };
-          }>;
-        }>;
-      };
-    };
-    errors?: unknown[];
-  };
-
-  const account = root.data?.viewer?.accounts?.[0];
-  const storageGroup = account?.r2StorageAdaptiveGroups?.[0]?.max;
-  const payload = storageGroup?.payloadSize ?? 0;
-  const meta = storageGroup?.metadataSize ?? 0;
-  const storageBytes =
-    (typeof payload === "number" ? payload : 0) +
-    (typeof meta === "number" ? meta : 0);
-
-  let classA = 0;
-  let classB = 0;
-  for (const row of account?.r2OperationsAdaptiveGroups ?? []) {
-    const cls = (row.dimensions?.actionClass ?? "").toUpperCase();
-    const requests = row.sum?.requests ?? 0;
-    if (!Number.isFinite(requests)) continue;
-    if (cls === "CLASS_A" || cls === "A") classA += requests;
-    else if (cls === "CLASS_B" || cls === "B") classB += requests;
-  }
-
-  return { storageBytes, classA, classB };
+  return { objectCount, totalBytes };
 }
 
-export async function fetchCloudflareR2Usage(
-  fetchImpl: typeof fetch = fetch,
-): Promise<CloudflareR2UsageResult> {
-  const token = env("CLOUDFLARE_API_TOKEN");
-  const accountId = env("CLOUDFLARE_ACCOUNT_ID");
-  if (!token || !accountId) {
-    const missing = [
-      !token ? "CLOUDFLARE_API_TOKEN" : null,
-      !accountId ? "CLOUDFLARE_ACCOUNT_ID" : null,
-    ]
-      .filter(Boolean)
-      .join(", ");
+async function listR2BucketStats(
+  client: S3Client,
+  bucket: string,
+): Promise<{ objectCount: number; totalBytes: number }> {
+  const pages: R2ListPage[] = [];
+  let continuationToken: string | undefined;
+  do {
+    const out = await client.send(
+      new ListObjectsV2Command({
+        Bucket: bucket,
+        ContinuationToken: continuationToken,
+      }),
+    );
+    pages.push(out);
+    continuationToken = out.IsTruncated ? out.NextContinuationToken : undefined;
+  } while (continuationToken);
+  return aggregateR2ListPages(pages);
+}
+
+const R2_CREDENTIAL_VARS = [
+  "R2_ACCOUNT_ID",
+  "R2_ACCESS_KEY_ID",
+  "R2_SECRET_ACCESS_KEY",
+  "R2_BUCKET",
+] as const;
+
+function missingR2CredentialReason(): string {
+  const missing = R2_CREDENTIAL_VARS.filter(
+    (name) => !(process.env[name]?.trim() ?? ""),
+  );
+  return `${missing.join(", ")} not set`;
+}
+
+export async function fetchCloudflareR2Usage(options?: {
+  listBucket?: () => Promise<{ objectCount: number; totalBytes: number }>;
+}): Promise<CloudflareR2UsageResult> {
+  const creds = readR2S3Credentials();
+  if (!creds) {
     return {
       status: "disconnected",
-      reason: `${missing} not set`,
+      reason: missingR2CredentialReason(),
     };
   }
 
   const cfg = loadUsagePlanLimits().cloudflareR2;
-  const bucket =
-    env("CLOUDFLARE_R2_BUCKET") || env("R2_BUCKET") || cfg.defaultBucket;
-  const { periodStart, periodEnd, resetAt, resetLabel } = monthPeriodUtc();
+  const bucket = creds.bucket;
+  const { resetAt, resetLabel } = monthPeriodUtc();
 
-  try {
-    const res = await fetchImpl(CF_GRAPHQL, {
-      method: "POST",
-      headers: cfHeaders(token),
-      body: JSON.stringify({
-        query: R2_QUERY,
-        variables: {
-          accountTag: accountId,
-          bucketName: bucket,
-          start: periodStart.toISOString(),
-          end: periodEnd.toISOString(),
-        },
-      }),
+  const listBucket =
+    options?.listBucket ??
+    (async () => {
+      const client = getR2S3Client();
+      if (!client) {
+        throw new Error("R2 S3 client unavailable");
+      }
+      return listR2BucketStats(client, bucket);
     });
 
-    if (!res.ok) {
-      return {
-        status: "error",
-        plan: cfg.planLabel,
-        resetAt: resetAt.toISOString(),
-        resetLabel,
-        bucket,
-        metrics: [],
-        note: `Cloudflare GraphQL HTTP ${res.status}`,
-      };
-    }
-
-    const json = await res.json();
-    if ((json as { errors?: unknown[] }).errors?.length) {
-      return {
-        status: "error",
-        plan: cfg.planLabel,
-        resetAt: resetAt.toISOString(),
-        resetLabel,
-        bucket,
-        metrics: [],
-        note: "Cloudflare GraphQL returned errors (check token Analytics permission).",
-      };
-    }
-
-    const parsed = parseR2GraphqlResponse(json);
+  try {
+    const { objectCount, totalBytes } = await listBucket();
     const metrics = [
       buildUsageMetric({
         id: "storage",
         label: cfg.metrics.storage.label,
-        used: parsed.storageBytes,
+        used: totalBytes,
         limit: cfg.metrics.storage.limitBytes,
         unit: "bytes",
       }),
       buildUsageMetric({
-        id: "classA",
-        label: cfg.metrics.classA.label,
-        used: parsed.classA,
-        limit: cfg.metrics.classA.limitCount,
-        unit: "count",
-      }),
-      buildUsageMetric({
-        id: "classB",
-        label: cfg.metrics.classB.label,
-        used: parsed.classB,
-        limit: cfg.metrics.classB.limitCount,
+        id: "objectCount",
+        label: cfg.metrics.objectCount.label,
+        used: objectCount,
+        limit: null,
         unit: "count",
       }),
     ];
@@ -199,6 +125,7 @@ export async function fetchCloudflareR2Usage(
       resetLabel,
       bucket,
       metrics,
+      note: "Totals from S3 ListObjectsV2 (read-only).",
     };
   } catch (err) {
     return {
@@ -208,7 +135,7 @@ export async function fetchCloudflareR2Usage(
       resetLabel,
       bucket,
       metrics: [],
-      note: err instanceof Error ? err.message : "Cloudflare fetch failed",
+      note: err instanceof Error ? err.message : "R2 list failed",
     };
   }
 }
