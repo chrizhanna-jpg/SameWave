@@ -20,7 +20,7 @@ test("Curious exists as a Feeling with Chris capitalisation", () => {
   assert.ok(curious!.aliases.includes("inquisitive"));
   assert.ok(EMOTIONS.some((e) => e.id === "curious" && e.label === "Curious"));
   const aweIdx = EMOTIONS.findIndex((e) => e.id === "awe");
-  assert.equal(EMOTIONS[aweIdx + 1]?.id, "curious");
+  assert.equal(EMOTIONS[aweIdx + 2]?.id, "curious");
 });
 
 test("type-ahead surfaces Curious", () => {

@@ -145,6 +145,16 @@ export const VIBES: readonly Vibe[] = [
     ],
   },
   {
+    id: "beautiful",
+    label: "Beautiful",
+    clips: [
+      "Healing.mp3",
+      "Pamgaea.mp3",
+      "Dreamer.mp3",
+      "Constance.mp3",
+    ],
+  },
+  {
     id: "fascinated",
     label: "Fascinated",
     clips: [

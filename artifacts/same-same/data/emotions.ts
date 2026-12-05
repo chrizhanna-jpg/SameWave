@@ -13,6 +13,7 @@
  *   • Intense — high-arousal, charged (distinct from Passionate)
  *   • Weird — odd / strange / a bit off (near Surprised · Wonder)
  *   • Curious — wanting to look closer or understand more
+ *   • Beautiful — moved by something lovely you noticed
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -50,6 +51,7 @@ export interface Emotion {
  *   Intense → intense (song → passion), Hopeful → hope, Grateful → gratitude,
  *   Strength → pride, Surprised → wonder, Wonder → awe,
  *   Curious → curious (song → fascinated),
+ *   Beautiful → beautiful (song → beautiful),
  *   Weird → weird (song → wonder),
  *   Relaxing → relaxing (song → relaxed), Rest → rest (song → content),
  *   Loss → grief, Hurt → heartbroken,
@@ -146,8 +148,23 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "awe",
     label: "Wonder",
     description: "Struck by beauty or mystery",
-    related: ["joy", "overjoyed", "hope", "calm", "wonder", "weird"],
+    related: ["joy", "overjoyed", "hope", "calm", "wonder", "weird", "beautiful"],
     aliases: ["awe", "amazed", "marvel", "magical", "breathtaking", "sublime"],
+  },
+  {
+    id: "beautiful",
+    label: "Beautiful",
+    description: "Moved by something lovely you noticed",
+    related: ["awe", "love", "gratitude", "joy", "hope"],
+    aliases: [
+      "lovely",
+      "gorgeous",
+      "stunning",
+      "pretty",
+      "radiant",
+      "breathtaking",
+      "attractive",
+    ],
   },
   {
     id: "curious",

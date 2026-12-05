@@ -13,6 +13,7 @@ export const ALLOWED_MUSIC_GENRES = new Set([
   "pride",
   "hope",
   "wonder",
+  "beautiful",
   "fascinated",
   "calm",
   "content",
