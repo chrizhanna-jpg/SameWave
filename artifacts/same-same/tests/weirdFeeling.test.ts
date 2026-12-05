@@ -19,14 +19,14 @@ test("Weird exists as a Feeling with Chris capitalisation", () => {
   assert.ok(weird);
   assert.equal(weird!.label, "Weird");
   assert.equal(weird!.description, "Odd, strange or just a bit off");
-  assert.deepEqual([...weird!.related].sort(), ["awe", "fun", "wonder"]);
+  assert.deepEqual([...weird!.related].sort(), ["awe", "curious", "fun", "wonder"]);
   assert.ok(weird!.aliases.includes("odd"));
   assert.ok(weird!.aliases.includes("funny peculiar"));
   assert.ok(EMOTIONS.some((e) => e.id === "weird" && e.label === "Weird"));
   assert.ok(EMOTIONS.length >= 23 && EMOTIONS.length <= 30);
-  // Sits after Surprised · Wonder.
+  // Sits after Surprised · Wonder · Curious.
   const aweIdx = EMOTIONS.findIndex((e) => e.id === "awe");
-  assert.equal(EMOTIONS[aweIdx + 1]?.id, "weird");
+  assert.equal(EMOTIONS[aweIdx + 2]?.id, "weird");
 });
 
 test("type-ahead surfaces Weird", () => {
