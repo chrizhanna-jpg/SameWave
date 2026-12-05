@@ -247,6 +247,10 @@ export const TOPIC_CATALOG: readonly TopicCatalogEntry[] = [
     "label": "Celebration"
   },
   {
+    "id": "christmas_holidays",
+    "label": "Christmas & holidays"
+  },
+  {
     "id": "festival",
     "label": "Festival"
   },
