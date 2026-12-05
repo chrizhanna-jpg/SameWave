@@ -37,8 +37,8 @@ import { setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, layout, space } from "@/theme";
 
-/** Home brand glyph — 30% above the prior 120; wordmark text removed. */
-export const HOME_BRAND_MARK_SIZE = Math.round(120 * 1.3);
+/** Home brand glyph — 30% above the prior 156pt; wordmark text removed. */
+export const HOME_BRAND_MARK_SIZE = Math.round(156 * 1.3);
 
 /**
  * Home tab: brand, topic, send actions, Account. Default launch tab.
@@ -339,17 +339,18 @@ const styles = StyleSheet.create({
   },
   brandCard: {
     width: "100%",
+    overflow: "visible",
   },
   brand: {
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
-    paddingVertical: space.xl,
+    paddingVertical: space.lg,
     paddingHorizontal: space.lg,
     gap: space.md,
-    // Logo-only (no wordmark): room for 156pt glyph + two lines on SE / S25
-    // without forcing empty height that pushes the action card.
-    minHeight: 200,
+    overflow: "visible",
+    // Logo-only (no wordmark): room for ~203pt glyph + taglines on small phones.
+    minHeight: 248,
   },
   tagline: { maxWidth: 300 },
   /** Same size/colour as the tagline above; Inter_700Bold. */
