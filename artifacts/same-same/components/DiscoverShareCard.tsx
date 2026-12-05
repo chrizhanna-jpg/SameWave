@@ -110,6 +110,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     [photoW, photoH, band],
   );
 
+  /** Closeness copy only — no rules, ticks, or connectors on the left at the seam. */
   const PHOTO_SEAM_Y = mid;
   const closenessTop = PHOTO_SEAM_Y - TYPE_HERO_LH / 2;
   const closenessBottom = PHOTO_SEAM_Y + TYPE_HERO_LH / 2;
