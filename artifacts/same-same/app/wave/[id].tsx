@@ -420,10 +420,14 @@ export default function WaveScreen() {
             top={{
               uri: wave.mine.uri,
               ownPhotoId: wave.mine.photoId,
+              // Preview fills the gap under ceremony blur; sharpen stays on motion.waveSharpen.
+              blurPreview: true,
               accessibilityLabel: "Your photo",
             }}
             bottom={{
               uri: wave.theirs.uri,
+              ownPhotoId: wave.theirs.photoId,
+              blurPreview: true,
               accessibilityLabel: "Their photo",
             }}
           />

@@ -597,6 +597,8 @@ export default function MatchScreen() {
           top={{
             uri: myUri,
             ownPhotoId: myUri ? undefined : myPhotoId || undefined,
+            // Local/bundled myUri paints immediately — never block Match top on network.
+            blurPreview: true,
             quiet: true,
             accessibilityLabel: "Your photo",
           }}
@@ -606,6 +608,8 @@ export default function MatchScreen() {
                 ? {
                     uri: candidate.uri,
                     blurIn: true,
+                    // Samples have no deck-preview — Photo falls back to today's hold.
+                    blurPreview: true,
                     quiet: true,
                     accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
                   }
@@ -614,6 +618,7 @@ export default function MatchScreen() {
                     uri: null,
                     ownPhotoId: candidate.id,
                     blurIn: true,
+                    blurPreview: true,
                     quiet: true,
                     accessibilityLabel: "Their photo",
                   }

@@ -192,6 +192,7 @@ export default function WavesScreen() {
                 theirUri={theirUri}
                 theirPhotoId={offer.theirPhotoId}
                 theirBundled={!theirUri ? theirSource : null}
+                blurPreview
                 onOpen={() => openOffer(offer)}
               />
             );
@@ -276,11 +277,14 @@ function PairThumb({
   photoId,
   bundled,
   label,
+  blurPreview = false,
 }: {
   uri: string | null | undefined;
   photoId: string;
   bundled: ImageSource | null;
   label: string;
+  /** Opt-in — Ripples received only; Waves section stays today's behaviour. */
+  blurPreview?: boolean;
 }) {
   if (bundled) {
     return (
@@ -296,6 +300,7 @@ function PairThumb({
     <Photo
       uri={uri ?? null}
       ownPhotoId={uri ? undefined : photoId}
+      blurPreview={blurPreview}
       quiet
       style={styles.momentThumb}
       accessibilityLabel={label}
@@ -320,6 +325,7 @@ function PairMomentCard({
   theirPhotoId,
   theirBundled,
   onOpen,
+  blurPreview = false,
 }: {
   frame: string;
   emotion: string | null | undefined;
@@ -333,6 +339,8 @@ function PairMomentCard({
   theirPhotoId: string;
   theirBundled: ImageSource | null;
   onOpen: () => void;
+  /** Opt-in — Ripples received only. */
+  blurPreview?: boolean;
 }) {
   const feeling = emotionFor(emotion)?.label ?? null;
   const topicLabel = topicFor(topic)?.label ?? topic;
@@ -358,12 +366,14 @@ function PairMomentCard({
               photoId={minePhotoId}
               bundled={mineBundled}
               label="Your photo"
+              blurPreview={blurPreview}
             />
             <PairThumb
               uri={theirUri}
               photoId={theirPhotoId}
               bundled={theirBundled}
               label="Their photo"
+              blurPreview={blurPreview}
             />
           </View>
           <View style={styles.momentMeta}>

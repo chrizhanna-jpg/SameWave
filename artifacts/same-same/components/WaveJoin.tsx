@@ -34,6 +34,11 @@ interface PhotoSide {
   accessibilityLabel?: string;
   /** Soft→sharp load (Wave reveal / Match candidate). */
   blurIn?: boolean;
+  /**
+   * Opt-in deck-preview underlayer + overlap hold (Match / Wave / Ripples).
+   * Off by default so Map, Account, and share cards stay unchanged.
+   */
+  blurPreview?: boolean;
   /** Static soft focus for this side only (overrides blurIn once set). */
   blurRadius?: number;
   /** Suppress "Unavailable" — Match uses quiet dark placeholders. */
@@ -92,12 +97,17 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
     );
   }
 
-  // SVG clip can't animate blurIn / static blur — MaskedView + Photo does.
+  // SVG clip can't animate blurIn / static blur / preview — MaskedView + Photo does.
   const bottomNeedsPhoto = Boolean(
-    blurRadius || bottom.blurRadius || bottom.blurIn || bottom.ownPhotoId || !bottom.uri,
+    blurRadius ||
+      bottom.blurRadius ||
+      bottom.blurIn ||
+      bottom.blurPreview ||
+      bottom.ownPhotoId ||
+      !bottom.uri,
   );
   const topNeedsPhoto = Boolean(
-    blurRadius || top.blurRadius || top.blurIn || top.ownPhotoId || !top.uri,
+    blurRadius || top.blurRadius || top.blurIn || top.blurPreview || top.ownPhotoId || !top.uri,
   );
 
   return (
@@ -127,6 +137,7 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
               ownPhotoId={bottom.ownPhotoId}
               blurRadius={bottom.blurRadius ?? blurRadius}
               blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
+              blurPreview={bottom.blurPreview}
               quiet={bottom.quiet}
               style={styles.photo}
               accessibilityLabel={bottom.accessibilityLabel}
@@ -152,6 +163,7 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
               ownPhotoId={top.ownPhotoId}
               blurRadius={top.blurRadius ?? blurRadius}
               blurIn={top.blurRadius != null ? false : top.blurIn}
+              blurPreview={top.blurPreview}
               quiet={top.quiet}
               style={styles.photo}
               accessibilityLabel={top.accessibilityLabel}
