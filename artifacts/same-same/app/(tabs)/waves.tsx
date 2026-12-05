@@ -11,8 +11,10 @@ import { Txt } from "@/components/Txt";
 import {
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
+  isPreviewSinglePhotoOffer,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
+import { stripPreviewOnlyWaves } from "@/core/stripSampleWaves";
 import {
   peekSamplePhotosToggle,
   readSamplePhotosToggle,
@@ -39,7 +41,16 @@ const PAIR_THUMB = 72;
  */
 export default function WavesScreen() {
   const router = useRouter();
-  const { offers, offersKnown, waves, wavesKnown, sync, syncNow } = useAppState();
+  const {
+    offers,
+    offersKnown,
+    waves,
+    wavesKnown,
+    sync,
+    syncNow,
+    purgePreviewOnlyWaves,
+    shouldRevealWave,
+  } = useAppState();
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
@@ -56,8 +67,10 @@ export default function WavesScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Drop sticky test_wave_* rows when Sample data / TEST_PHOTOS is off.
+      purgePreviewOnlyWaves();
       void syncNow({ force: true });
-    }, [syncNow]),
+    }, [syncNow, purgePreviewOnlyWaves]),
   );
 
   /** Pending only — drop any offer that already has a mutual Wave. */
@@ -69,17 +82,24 @@ export default function WavesScreen() {
 
   /**
    * Mutual Waves. Live / locally matched-back list plus optional sample Waves
-   * when Account → Sample data is on (preview builds only).
+   * when Account → Sample data is on (preview builds only). Strip leftovers
+   * when the toggle is off so map/Waves never keep preview-only ids.
    */
   const mutualWaves = useMemo(() => {
-    return withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData });
+    const merged = withOptionalSampleWaves(waves, {
+      useSamplePhotos: useSampleData,
+    });
+    return stripPreviewOnlyWaves(merged, useSampleData);
   }, [waves, useSampleData]);
 
   const loadingRipples = !offersKnown && sync === "syncing";
   const loadingWaves = !wavesKnown && sync === "syncing";
 
   const openWave = (wave: Wave) => {
-    router.push({ pathname: "/wave/[id]", params: { id: wave.id } });
+    // First open of a sample (or live) Wave plays splash + music when still unrevealed.
+    const params: { id: string; reveal?: string } = { id: wave.id };
+    if (shouldRevealWave(wave.id)) params.reveal = "1";
+    router.push({ pathname: "/wave/[id]", params });
   };
 
   /**
@@ -178,6 +198,21 @@ export default function WavesScreen() {
               (theirSource && typeof theirSource === "object" && "uri" in theirSource
                 ? (theirSource.uri as string)
                 : null);
+            if (isPreviewSinglePhotoOffer(offer.id)) {
+              return (
+                <SinglePhotoMomentCard
+                  key={offer.id}
+                  emotion={offer.theirEmotion}
+                  topic={offer.theirTopic}
+                  place={waveListPlace({ countryCode: offer.theirCountryCode })}
+                  when={waveListWhen(offer.createdAt)}
+                  theirUri={theirUri}
+                  theirPhotoId={offer.theirPhotoId}
+                  theirBundled={!theirUri ? theirSource : null}
+                  onOpen={() => openOffer(offer)}
+                />
+              );
+            }
             return (
               <PairMomentCard
                 key={offer.id}
@@ -268,6 +303,64 @@ export default function WavesScreen() {
         )}
       </View>
     </Screen>
+  );
+}
+
+/** Preview-only single-photo Ripple tile — opens the same Match / Wave pair. */
+function SinglePhotoMomentCard({
+  emotion,
+  topic,
+  place,
+  when,
+  theirUri,
+  theirPhotoId,
+  theirBundled,
+  onOpen,
+}: {
+  emotion: string | null | undefined;
+  topic: string | null | undefined;
+  place: string | null;
+  when: string | null;
+  theirUri: string | null | undefined;
+  theirPhotoId: string;
+  theirBundled: ImageSource | null;
+  onOpen: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onOpen}
+      accessibilityRole="button"
+      accessibilityLabel="Make a wave, single photo"
+      accessibilityHint="Opens Match to Offer a Wave or Pass"
+      style={styles.hit}
+    >
+      <Frost
+        kind="card"
+        intensity={72}
+        style={styles.card}
+        contentStyle={[styles.momentPad, styles.readableFill]}
+      >
+        <View style={styles.momentRow}>
+          <View style={styles.pairThumbs} accessibilityLabel="Their photo">
+            <PairThumb
+              uri={theirUri}
+              photoId={theirPhotoId}
+              bundled={theirBundled}
+              label="Their photo"
+            />
+          </View>
+          <View style={styles.momentMeta}>
+            <Txt variant="quiet" tone="primary" numberOfLines={1}>
+              Single photo Ripple
+            </Txt>
+            <PhotoMetaChip emotion={emotion} topic={topic} />
+            <Txt variant="quiet" tone="secondary" numberOfLines={1}>
+              {[place, when].filter(Boolean).join(" · ")}
+            </Txt>
+          </View>
+        </View>
+      </Frost>
+    </Pressable>
   );
 }
 

@@ -8,8 +8,12 @@ import {
 } from "../assets/test-photos/fixtures";
 import { testPhotosBuildEnabled } from "../core/testPhotos";
 
-test("fixture table covers eight sample photos with time and place", () => {
-  assert.equal(TEST_PHOTO_META.length, 8);
+test("fixture table covers fourteen sample photos with time and place", () => {
+  assert.equal(TEST_PHOTO_META.length, 14);
+  const countries = new Set(TEST_PHOTO_META.map((m) => m.countryCode));
+  for (const code of ["GB", "IE", "AU", "IN"]) {
+    assert.ok(countries.has(code), code);
+  }
   for (const meta of TEST_PHOTO_META) {
     assert.ok(meta.id.startsWith("test_sample_"));
     assert.ok(Date.parse(meta.takenAt));

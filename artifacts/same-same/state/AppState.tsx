@@ -38,6 +38,11 @@ import {
   previewWaveAfterAccept,
   resolvePreviewOffer,
 } from "@/core/sampleOffers";
+import {
+  stripPreviewOnlyIds,
+  stripPreviewOnlyWaves,
+} from "@/core/stripSampleWaves";
+import { peekSamplePhotosToggle, testPhotosBuildEnabled } from "@/core/testPhotos";
 import type { Candidate, Offer, Ripple, Wave } from "@/core/types";
 import { sortWaves, unseenWaves, unrevealedWaves, withRevealedWaveId } from "@/core/waves";
 import { normalizeCountryCode } from "@/data/countries";
@@ -156,6 +161,11 @@ export interface AppStateValue {
   markWaveRevealed(waveId: string): void;
   /** True when this Wave should still play the reveal ceremony. */
   shouldRevealWave(waveId: string): boolean;
+  /**
+   * Drop preview-only Waves (test_wave_* / test_sample_* photos) from local
+   * state when Sample data is off. Never touches production API rows.
+   */
+  purgePreviewOnlyWaves(): void;
   /** The latest Ripple, while it is still waiting for a Wave. */
   travelling: Ripple | null;
   history: HistoryPhoto[];
@@ -913,6 +923,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const purgePreviewOnlyWaves = useCallback(() => {
+    const samplesOn =
+      testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false;
+    if (samplesOn) return;
+    const before = dataRef.current.waves;
+    const pruned = stripPreviewOnlyWaves(before, false);
+    if (pruned.length === before.length) return;
+    commit((current) => ({
+      ...current,
+      waves: pruned,
+      seenWaveIds: stripPreviewOnlyIds(current.seenWaveIds, false),
+      revealedWaveIds: stripPreviewOnlyIds(current.revealedWaveIds, false),
+      hidden: {
+        ...current.hidden,
+        waveIds: stripPreviewOnlyIds(current.hidden.waveIds, false),
+      },
+    }));
+    save("waves");
+    save("revealed");
+  }, [commit, save]);
+
   const deletePhoto = useCallback(
     async (photoId: string) => {
       let serverGone = false;
@@ -989,6 +1020,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       unrevealedWaves: pendingReveal,
       markWaveRevealed,
       shouldRevealWave: shouldRevealWaveId,
+      purgePreviewOnlyWaves,
       travelling,
       ripples: data.ripples,
       history,
@@ -1030,6 +1062,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       pendingReveal,
       markWaveRevealed,
       shouldRevealWaveId,
+      purgePreviewOnlyWaves,
       travelling,
       history,
       backend,

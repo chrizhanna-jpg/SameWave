@@ -45,7 +45,12 @@ test("sample offers seed multi pending Ripples only when gated on", () => {
     assert.deepEqual(seeded, []);
     return;
   }
-  assert.equal(seeded.length, 3);
+  assert.equal(seeded.length, PREVIEW_OFFER_SPECS.length);
+  assert.ok(PREVIEW_OFFER_SPECS.some((s) => s.singlePhoto));
+  const countries = new Set(PREVIEW_OFFER_SPECS.map((s) => s.theirCountryCode));
+  for (const code of ["GB", "IE", "IN"]) {
+    assert.ok(countries.has(code), code);
+  }
   for (const offer of seeded) {
     assert.ok(isPreviewOfferId(offer.id));
     assert.ok(offer.myPhotoId.startsWith("test_sample_"));
@@ -178,6 +183,9 @@ test("Account Sample data row is preview-only and never in release stub", () => 
   );
   assert.match(toggle, /Sample data/);
   assert.match(toggle, /Ripples, Waves, and Match/);
+  assert.match(toggle, /GB \/ IE \/ AU \/ IN/);
+  assert.match(toggle, /build 58/);
+  assert.match(toggle, /PR #72/);
   assert.doesNotMatch(toggle, /Sample photos \(preview\)/);
 
   const account = readFileSync(path.join(root, "app/account.tsx"), "utf8");

@@ -19,6 +19,12 @@ const MODULES: Record<string, number | string | { uri?: string }> = {
   "06-starry-mountain.jpg": require("./06-starry-mountain.jpg"),
   "07-beach.jpg": require("./07-beach.jpg"),
   "08-ocean-wave.jpg": require("./08-ocean-wave.jpg"),
+  "09-street-food.jpg": require("./09-street-food.jpg"),
+  "10-city-bike.jpg": require("./10-city-bike.jpg"),
+  "11-dog-park.jpg": require("./11-dog-park.jpg"),
+  "12-night-neon.jpg": require("./12-night-neon.jpg"),
+  "13-rain-street.jpg": require("./13-rain-street.jpg"),
+  "14-market-stall.jpg": require("./14-market-stall.jpg"),
 };
 
 /**
