@@ -123,7 +123,6 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /#0E62D0|BRAND_BLUE/);
   assert.match(card, /LEFT_INSET = GRID \* 6/);
   assert.match(card, /CAPTION_EXTRA_INDENT/);
-  assert.match(card, /SHARE_CARD_BRAND_MARK_SCALE_TARGET/);
   assert.match(card, /logoRow/);
   assert.match(card, /FeelingWaveUnderline/);
   assert.match(card, /CaptionPhotoStack/);
@@ -139,8 +138,8 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /font\.bold|Inter/);
   assert.match(card, /preserveAspectRatio="xMidYMid slice"/);
   assert.match(card, /BrandMark/);
-  assert.match(card, /SHARE_CARD_BRAND_MARK_SCALE[\s\S]*1\.3/);
-  assert.match(card, /SHARE_CARD_BRAND_MARK_SCALE_PRIOR\s*=\s*1\.5 \* 1\.2/);
+  assert.match(card, /SHARE_CARD_BRAND_MARK_SCALE = SHARE_CARD_BRAND_MARK_SCALE_PRIOR \* 2/);
+  assert.match(card, /logoRow/);
   assert.doesNotMatch(card, /<BrandMark[\s\S]*?withName/);
   assert.match(card, /No separate wordmark|without `withName`/);
   assert.match(card, /SHARE_CARD_BRAND_MARK_BASE_SIZE\s*=\s*112/);

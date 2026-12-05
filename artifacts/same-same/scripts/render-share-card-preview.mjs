@@ -20,7 +20,7 @@ const CAPTION_EXTRA = GRID * 2;
 const CAPTION_LEFT = LEFT_INSET + CAPTION_EXTRA;
 const CAPTION_W = CONTENT_W - CAPTION_EXTRA;
 const BASE = 112;
-const SCALE = Math.min(3.6 * 1.3, TEXT_W / BASE, 4.31);
+const SCALE = 3.6;
 const LOGO_PX = Math.round(BASE * SCALE);
 
 const html = `<!DOCTYPE html>

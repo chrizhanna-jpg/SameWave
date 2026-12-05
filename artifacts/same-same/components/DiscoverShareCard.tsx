@@ -40,17 +40,10 @@ const STRAPLINE_LINE_HEIGHT = Math.round(26 * SHARE_CARD_STRAPLINE_SCALE);
  * No separate wordmark — `BrandMark` without `withName`.
  */
 const SHARE_CARD_BRAND_MARK_BASE_SIZE = 112;
-const SHARE_CARD_BRAND_MARK_SCALE_PRIOR = 1.5 * 1.2 * 2;
-/** Target 1.3× prior 3.6×; clamp to column width + seam clearance. */
-const SHARE_CARD_BRAND_MARK_SCALE_TARGET = SHARE_CARD_BRAND_MARK_SCALE_PRIOR * 1.3;
+const SHARE_CARD_BRAND_MARK_SCALE_PRIOR = 1.5 * 1.2;
+/** Fixed 3.6× lockup — centred in the left column, not width-clamped larger. */
+export const SHARE_CARD_BRAND_MARK_SCALE = SHARE_CARD_BRAND_MARK_SCALE_PRIOR * 2;
 const TEXT_W = DISCOVER_SHARE_CARD_W - DISCOVER_SHARE_PHOTO_W;
-const SHARE_CARD_BRAND_MARK_SCALE_MAX =
-  TEXT_W / SHARE_CARD_BRAND_MARK_BASE_SIZE;
-export const SHARE_CARD_BRAND_MARK_SCALE = Math.min(
-  SHARE_CARD_BRAND_MARK_SCALE_TARGET,
-  SHARE_CARD_BRAND_MARK_SCALE_MAX,
-  4.31,
-);
 export const SHARE_CARD_BRAND_MARK_SIZE = Math.round(
   SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
 );
