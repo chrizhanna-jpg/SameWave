@@ -500,7 +500,11 @@ export default function MatchScreen() {
       }
       setBusy(false);
       if (waveId) {
-        router.replace({ pathname: "/wave/[id]", params: { id: waveId } });
+        // reveal=1 plays the full splash + music once (preview samples included).
+        router.replace({
+          pathname: "/wave/[id]",
+          params: { id: waveId, reveal: "1" },
+        });
       } else {
         router.replace("/(tabs)/waves");
       }

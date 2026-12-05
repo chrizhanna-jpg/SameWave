@@ -26,8 +26,12 @@ export function SamplePhotosToggleRow({
         </Txt>
         <Txt>
           {on
-            ? "On — Ripples, Waves, and Match use local fixtures"
+            ? "On — Ripples, Waves, and Match use local fixtures (GB / IE / AU / IN GPS)"
             : "Off"}
+        </Txt>
+        <Txt variant="quiet" tone="secondary">
+          Real library picks on Android still lose GPS in Expo Go until build 58
+          (PR #72). Samples keep lat/lng for map + kinship tests.
         </Txt>
       </View>
       <Button

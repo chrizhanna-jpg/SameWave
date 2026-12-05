@@ -29,9 +29,14 @@ type PreviewOfferSpec = {
   theirTopic: string;
   theirCountryCode: string;
   createdAt: string;
+  /** Ripples-received tile shows one photo; full Match/Wave is still the pair. */
+  singlePhoto?: boolean;
 };
 
-/** A few pending sample Ripples — bundled JPEGs only, never POSTed. */
+/**
+ * Sample Ripples for Expo preview (bundled JPEGs only — never POSTed).
+ * Covers GB / IE / AU / IN capture countries and one single-photo tile.
+ */
 export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}1`,
@@ -47,26 +52,27 @@ export const PREVIEW_OFFER_SPECS: readonly PreviewOfferSpec[] = [
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}2`,
-    waveId: "test_wave_same_hour",
+    waveId: "test_wave_same_day_ie",
     mineIdx: 0,
-    theirsIdx: 2,
+    theirsIdx: 12,
     minePhotoId: "test_sample_01",
-    theirPhotoId: "test_sample_03",
-    theirEmotion: "hope",
-    theirTopic: "nature",
-    theirCountryCode: "FR",
+    theirPhotoId: "test_sample_13",
+    theirEmotion: "calm",
+    theirTopic: "weather",
+    theirCountryCode: "IE",
     createdAt: "2026-11-19T11:05:00.000Z",
+    singlePhoto: true,
   },
   {
     id: `${PREVIEW_OFFER_ID_PREFIX}3`,
-    waveId: "test_wave_same_day",
-    mineIdx: 0,
-    theirsIdx: 3,
-    minePhotoId: "test_sample_01",
-    theirPhotoId: "test_sample_04",
-    theirEmotion: "gratitude",
-    theirTopic: "countryside",
-    theirCountryCode: "DE",
+    waveId: "test_wave_au_in",
+    mineIdx: 7,
+    theirsIdx: 11,
+    minePhotoId: "test_sample_08",
+    theirPhotoId: "test_sample_12",
+    theirEmotion: "wonder",
+    theirTopic: "city",
+    theirCountryCode: "IN",
     createdAt: "2026-11-18T18:20:00.000Z",
   },
 ];
@@ -78,7 +84,6 @@ export function peekPreviewOfferResolution(
   offerId?: string,
 ): PreviewOfferResolution | null {
   if (offerId) return previewOfferVerdicts.get(offerId) ?? null;
-  // Legacy: any verdict (tests that used a single global).
   const first = previewOfferVerdicts.values().next();
   return first.done ? null : first.value;
 }
@@ -100,6 +105,15 @@ export function resetPreviewOfferResolution(): void {
 
 export function isPreviewOfferId(id: string): boolean {
   return id.startsWith(PREVIEW_OFFER_ID_PREFIX);
+}
+
+export function previewOfferIsSinglePhoto(offerId: string): boolean {
+  return specFor(offerId)?.singlePhoto === true;
+}
+
+/** @deprecated alias — Waves list uses this name. */
+export function isPreviewSinglePhotoOffer(offerId: string): boolean {
+  return previewOfferIsSinglePhoto(offerId);
 }
 
 export function previewWaveIdForOffer(offerId: string): string | null {
@@ -125,7 +139,52 @@ export function previewWaveAfterAccept(offerId?: string): Wave | null {
     const catalog = require("../assets/test-photos/catalog") as {
       getSampleWaves: () => Wave[];
     };
-    return catalog.getSampleWaves().find((w) => w.id === spec.waveId) ?? null;
+    const fromMap = catalog.getSampleWaves().find((w) => w.id === spec.waveId);
+    if (fromMap) return fromMap;
+  } catch {
+    /* fall through to synthetic */
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const fixtures = require("../assets/test-photos/fixtures") as {
+      TEST_PHOTO_META: readonly {
+        id: string;
+        countryCode: string;
+        takenAt: string;
+        theme: string;
+        emotion: string;
+        lat: number;
+        lng: number;
+      }[];
+    };
+    const mine = fixtures.TEST_PHOTO_META[spec.mineIdx]!;
+    const theirs = fixtures.TEST_PHOTO_META[spec.theirsIdx]!;
+    return {
+      id: spec.waveId,
+      formedAt: spec.createdAt,
+      mine: {
+        photoId: mine.id,
+        uri: null,
+        countryCode: mine.countryCode,
+        countrySource: "gps",
+        takenAt: mine.takenAt,
+        lat: mine.lat,
+        lng: mine.lng,
+        theme: mine.theme,
+        emotion: mine.emotion,
+      },
+      theirs: {
+        photoId: theirs.id,
+        uri: null,
+        countryCode: theirs.countryCode,
+        countrySource: "gps",
+        takenAt: theirs.takenAt,
+        lat: theirs.lat,
+        lng: theirs.lng,
+        theme: theirs.theme,
+        emotion: theirs.emotion,
+      },
+    };
   } catch {
     return {
       id: spec.waveId,
@@ -134,7 +193,7 @@ export function previewWaveAfterAccept(offerId?: string): Wave | null {
         photoId: spec.minePhotoId,
         uri: null,
         countryCode: "GB",
-        countrySource: "photo",
+        countrySource: "gps",
         takenAt: spec.createdAt,
         theme: "mountains",
         emotion: "calm",
@@ -143,7 +202,7 @@ export function previewWaveAfterAccept(offerId?: string): Wave | null {
         photoId: spec.theirPhotoId,
         uri: null,
         countryCode: spec.theirCountryCode,
-        countrySource: "photo",
+        countrySource: "gps",
         takenAt: spec.createdAt,
         theme: spec.theirTopic,
         emotion: spec.theirEmotion,
@@ -185,6 +244,56 @@ const THUMB_SOURCES: ReadonlyArray<{ load: () => ImageSource; fallback: string }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     load: () => require("../assets/test-photos/04-sunlit-hills.jpg") as ImageSource,
     fallback: "test-photos://04-sunlit-hills.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/05-foggy-hills.jpg") as ImageSource,
+    fallback: "test-photos://05-foggy-hills.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/06-starry-mountain.jpg") as ImageSource,
+    fallback: "test-photos://06-starry-mountain.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/07-beach.jpg") as ImageSource,
+    fallback: "test-photos://07-beach.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/08-ocean-wave.jpg") as ImageSource,
+    fallback: "test-photos://08-ocean-wave.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/09-street-food.jpg") as ImageSource,
+    fallback: "test-photos://09-street-food.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/10-city-bike.jpg") as ImageSource,
+    fallback: "test-photos://10-city-bike.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/11-dog-park.jpg") as ImageSource,
+    fallback: "test-photos://11-dog-park.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/12-night-neon.jpg") as ImageSource,
+    fallback: "test-photos://12-night-neon.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/13-rain-street.jpg") as ImageSource,
+    fallback: "test-photos://13-rain-street.jpg",
+  },
+  {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    load: () => require("../assets/test-photos/14-market-stall.jpg") as ImageSource,
+    fallback: "test-photos://14-market-stall.jpg",
   },
 ];
 
@@ -239,7 +348,6 @@ function offerFromSpec(spec: PreviewOfferSpec): Offer {
 function sampleDataWanted(explicit?: boolean): boolean {
   if (!testPhotosBuildEnabled()) return false;
   if (typeof explicit === "boolean") return explicit;
-  // Default ON once the toggle has been read (preview convenience).
   return peekSamplePhotosToggle() !== false;
 }
 

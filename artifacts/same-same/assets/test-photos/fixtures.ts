@@ -24,8 +24,9 @@ export type TestPhotoMeta = {
 };
 
 /**
- * Eight samples with varied times/places so pairing can hit every bonus case
- * plus a no-match pair.
+ * Fourteen samples — varied topics/feelings for Match, plus GPS countries
+ * GB / IE / AU / IN for preview map + Ripples. First eight keep the bonus
+ * ladder; extras diversify the deck. Never uploaded to R2 / Neon.
  *
  * Anchor: 2026-06-15T12:00:00+01:00 in London.
  */
@@ -110,13 +111,79 @@ export const TEST_PHOTO_META: readonly TestPhotoMeta[] = [
   {
     id: "test_sample_08",
     file: "08-ocean-wave.jpg",
-    takenAt: "2026-09-01T08:00:00+09:00", // far in time + JP — no match vs US
-    countryCode: "JP",
-    continent: "asia",
-    lat: 35.6762,
-    lng: 139.6503,
+    takenAt: "2026-09-01T08:00:00+10:00", // far in time — Sydney
+    countryCode: "AU",
+    continent: "oceania",
+    lat: -33.8688,
+    lng: 151.2093,
     theme: "beach",
     emotion: "calm",
+  },
+  {
+    id: "test_sample_09",
+    file: "09-street-food.jpg",
+    takenAt: "2026-06-15T13:10:00+01:00",
+    countryCode: "NL",
+    continent: "europe",
+    lat: 52.3676,
+    lng: 4.9041,
+    theme: "cooking",
+    emotion: "joy",
+  },
+  {
+    id: "test_sample_10",
+    file: "10-city-bike.jpg",
+    takenAt: "2026-06-15T13:12:00+01:00",
+    countryCode: "NL",
+    continent: "europe",
+    lat: 52.37,
+    lng: 4.89,
+    theme: "city",
+    emotion: "hope",
+  },
+  {
+    id: "test_sample_11",
+    file: "11-dog-park.jpg",
+    takenAt: "2026-06-16T09:00:00-07:00",
+    countryCode: "US",
+    continent: "americas",
+    lat: 37.7749,
+    lng: -122.4194,
+    theme: "pets",
+    emotion: "joy",
+  },
+  {
+    id: "test_sample_12",
+    file: "12-night-neon.jpg",
+    takenAt: "2026-06-16T21:30:00+05:30",
+    countryCode: "IN",
+    continent: "asia",
+    lat: 28.6139,
+    lng: 77.209,
+    theme: "city",
+    emotion: "wonder",
+  },
+  {
+    id: "test_sample_13",
+    file: "13-rain-street.jpg",
+    takenAt: "2026-06-18T16:00:00+00:00",
+    countryCode: "IE",
+    continent: "europe",
+    lat: 53.3498,
+    lng: -6.2603,
+    theme: "weather",
+    emotion: "calm",
+  },
+  {
+    id: "test_sample_14",
+    file: "14-market-stall.jpg",
+    takenAt: "2026-06-18T16:20:00+01:00",
+    countryCode: "GB",
+    continent: "europe",
+    lat: 51.52,
+    lng: -0.08,
+    theme: "dinner",
+    emotion: "gratitude",
   },
 ];
 
@@ -226,7 +293,8 @@ export function sampleWavesForMap(): Wave[] {
         photoId: mine.id,
         uri: null, // filled by catalog when loading for UI
         countryCode: mine.countryCode,
-        countrySource: "photo",
+        // Preview fixtures pretend GPS capture (library picks still lose GPS in Expo until build 58).
+        countrySource: "gps",
         takenAt: mine.takenAt,
         lat: mine.lat,
         lng: mine.lng,
@@ -237,7 +305,7 @@ export function sampleWavesForMap(): Wave[] {
         photoId: theirs.id,
         uri: null,
         countryCode: theirs.countryCode,
-        countrySource: "photo",
+        countrySource: "gps",
         takenAt: theirs.takenAt,
         lat: theirs.lat,
         lng: theirs.lng,

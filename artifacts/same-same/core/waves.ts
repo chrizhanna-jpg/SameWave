@@ -53,6 +53,13 @@ export function findWaveByPhotos(
   );
 }
 
+/** Stable unordered key for a Wave's two photo ids (preview strip / protect). */
+export function wavePhotoPairKey(wave: Pick<Wave, "mine" | "theirs">): string {
+  const a = wave.mine.photoId;
+  const b = wave.theirs.photoId;
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
 /**
  * True when this Wave has not yet played the full-screen reveal (rings + swoosh).
  * Persisted `revealedIds` must stay in sync across push-tap and auto-reveal so
