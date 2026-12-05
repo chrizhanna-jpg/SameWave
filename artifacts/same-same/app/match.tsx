@@ -39,6 +39,13 @@ import { rankMatchCandidates } from "@/core/matchDeck";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
 import { fetchMatchingConfig } from "@/core/matchingConfigClient";
 import {
+  demoInboxBuildEnabled,
+  demoWaveIdForOffer,
+  findOfferIncludingDemo,
+  isDemoOfferId,
+  mergeDemoInboxOffers,
+} from "@/core/demoInbox";
+import {
   asBundledImageSource,
   bundledSamplePhotoSource,
   findOfferIncludingPreview,
@@ -156,7 +163,11 @@ export default function MatchScreen() {
   const preferRippleOverHome =
     postSendRippleOffered || postSendWaiting || sentThisSession || travelling !== null;
   const liveInboxOffer = useMemo(
-    () => (offerId ? findOfferIncludingPreview(offers, offerId) : null),
+    () =>
+      offerId
+        ? (findOfferIncludingPreview(offers, offerId) ??
+          findOfferIncludingDemo(offers, offerId))
+        : null,
     [offerId, offers],
   );
   // Accept removes the offer from `offers` before Wave navigation finishes.
@@ -639,13 +650,15 @@ export default function MatchScreen() {
         return;
       }
       setBusy(false);
-      const remaining = withOptionalSampleOffers(offers, {
-        useSampleData: useSamples === true,
-      }).filter((offer) => {
+      const remaining = (
+        demoInboxBuildEnabled()
+          ? mergeDemoInboxOffers(offers)
+          : withOptionalSampleOffers(offers, { useSampleData: useSamples === true })
+      ).filter((offer) => {
         if (offer.id === offerId) return false;
         // Keep preview fixtures visible even when a prior Wave used the same
         // sample photo ids (persisted waves must not empty the preview inbox).
-        if (isPreviewOfferId(offer.id)) return true;
+        if (isPreviewOfferId(offer.id) || isDemoOfferId(offer.id)) return true;
         return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
       });
       const next = remaining[0];
@@ -711,7 +724,9 @@ export default function MatchScreen() {
       finishMatchLook(myPhotoId, seenRef.current);
       const previewWaveId = isPreviewOfferId(offerId)
         ? previewWaveIdForOffer(offerId)
-        : null;
+        : isDemoOfferId(offerId)
+          ? demoWaveIdForOffer(offerId)
+          : null;
       // Optimistic accept uses offerId as Wave id; prefer that over waiting on
       // sync so Match never sits on the empty deck after Offer a Wave.
       let formed = findWaveByPhotos(waves, myPhotoId, theirPhotoId);

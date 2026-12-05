@@ -28,6 +28,7 @@ import { RippleMark } from "@/components/RippleMark";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
 import {
+  asBundledImageSource,
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
   isPreviewOfferId,
@@ -35,6 +36,13 @@ import {
   stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
+import {
+  demoBundledThumbForPhotoId,
+  demoInboxBuildEnabled,
+  isDemoOfferId,
+  mergeDemoInboxOffers,
+  mergeDemoInboxWaves,
+} from "@/core/demoInbox";
 import { stripPreviewOnlyWaves } from "@/core/stripSampleWaves";
 import {
   peekSamplePhotosToggle,
@@ -53,6 +61,8 @@ import {
 } from "@/core/waveCaught";
 import { traceWaveList } from "@/core/waveLoopTrace";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
+import { refreshRippleRemovedNotice } from "@/core/rippleRemovedNotice";
+import { wavesCaughtHeadingMeta } from "@/core/wavesCaughtHeading";
 import { findWaveByPhotos, sortOffers, sortWaves } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
@@ -136,8 +146,8 @@ const SECTION_HEADING_TONE: HeadingTone = {
  * "received" — on one line without crowding the ? (letterSpacing + 2px slack).
  * Before layout, use minSize so we never flash a 23pt clip of "received".
  */
-const SECTION_HEADING_FIT_SAMPLE =
-  "Making Waves (99 ripples received)";
+const SECTION_HEADING_FIT_SAMPLE = "Making Waves (99 ripples received)";
+const WAVES_CAUGHT_FIT_SAMPLE = "Waves (99 new)";
 const SECTION_HEADING_MAX_SIZE = 23;
 const SECTION_HEADING_MIN_SIZE = 12;
 /** Inter_700Bold average advance for mixed case. */
@@ -173,6 +183,17 @@ function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
   return [mine, theirs];
 }
 
+/** Bundled require() thumbs — demo / preview fixtures never fetch demo_photo_* from API. */
+function bundledInboxThumb(
+  offerSource: ImageSource | null | undefined,
+  photoId: string,
+): ImageSource | null {
+  return (
+    asBundledImageSource(offerSource ?? null) ??
+    demoBundledThumbForPhotoId(photoId)
+  );
+}
+
 export default function WavesScreen() {
   const router = useRouter();
   const {
@@ -185,7 +206,6 @@ export default function WavesScreen() {
     purgePreviewOnlyWaves,
     newWaves,
     considerPushPrompt,
-    markWaveSeen,
   } = useAppState();
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
@@ -213,6 +233,7 @@ export default function WavesScreen() {
         detail: `wavesKnown=${wavesKnown} sync=${sync} caughtBeforeSync=${waves.length}`,
       });
       void syncNow({ force: true });
+      void refreshRippleRemovedNotice();
       // Intentionally omit waves / sync from deps — identity churn re-fired sync.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only sync
     }, [syncNow, purgePreviewOnlyWaves]),
@@ -231,26 +252,17 @@ export default function WavesScreen() {
     }, [offers, waves, newWaves, considerPushPrompt]),
   );
 
-  // Tab dot clears once Waves caught tiles are on screen (seenWaveIds persists).
-  useFocusEffect(
-    useCallback(() => {
-      if (newWaves.length === 0) return;
-      const ids = newWaves.map((w) => w.id);
-      const timer = setTimeout(() => {
-        for (const id of ids) markWaveSeen(id);
-      }, 350);
-      return () => clearTimeout(timer);
-    }, [newWaves, markWaveSeen]),
-  );
-
   const pendingOffers = useMemo(() => {
+    const mergedOffers = demoInboxBuildEnabled()
+      ? mergeDemoInboxOffers(offers)
+      : withOptionalSampleOffers(offers, { useSampleData });
     // Newest-first after sample merge + filter (leftmost = most recently created).
     // Preview fixtures stay listed even when a persisted Wave reused the same
     // sample photo ids (refill recycles images; findWaveByPhotos would empty
     // Make a wave after earlier accepts).
     return sortOffers(
-      withOptionalSampleOffers(offers, { useSampleData }).filter((offer) => {
-        if (isPreviewOfferId(offer.id)) return true;
+      mergedOffers.filter((offer) => {
+        if (isPreviewOfferId(offer.id) || isDemoOfferId(offer.id)) return true;
         return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
       }),
     );
@@ -265,14 +277,14 @@ export default function WavesScreen() {
   // Re-sort here so a remember-"now" stamp cannot leave AppState order wrong.
   // Belt-and-suspenders: also strip preview-only rows here so the count and
   // carousel never show samples while AppState finishes purging.
+  const clientFixturesOn = testPhotosBuildEnabled() || demoInboxBuildEnabled();
+
   const mutualWaves = useMemo(() => {
-    return sortWaves(
-      stripPreviewOnlyWaves(
-        withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
-        testPhotosBuildEnabled(),
-      ),
+    const merged = mergeDemoInboxWaves(
+      withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
     );
-  }, [waves, useSampleData]);
+    return sortWaves(stripPreviewOnlyWaves(merged, clientFixturesOn));
+  }, [waves, useSampleData, clientFixturesOn]);
 
   const caughtItems = useMemo(() => {
     return buildWavesCaught({ waves: mutualWaves });
@@ -340,7 +352,7 @@ export default function WavesScreen() {
     // Preview sample Ripples must open Match (Offer a Wave / Pass) — never the
     // Wave splash. Persisted Waves reuse fixture photo ids, so findWaveByPhotos
     // would wrongly skip straight to kinship celebration on Make a wave taps.
-    if (!isPreviewOfferId(offer.id)) {
+    if (!isPreviewOfferId(offer.id) && !isDemoOfferId(offer.id)) {
       const mutual = findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
       if (mutual) {
         openWave(mutual);
@@ -381,13 +393,20 @@ export default function WavesScreen() {
   };
 
   const makeWaveCount = ripplesReceived.length;
-  const wavesCaughtCount = caughtItems.length;
+  const unopenedWavesCount = newWaves.length;
+  const unopenedWaveIds = useMemo(
+    () => new Set(newWaves.map((wave) => wave.id)),
+    [newWaves],
+  );
   const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
   const makeWaveTitle = `Making Waves (${makeWaveCount} ${rippleWord} received)`;
-  const wavesCaughtTitle = `Waves (${wavesCaughtCount})`;
+  const wavesCaughtMeta = wavesCaughtHeadingMeta(unopenedWavesCount);
+  const wavesCaughtTitle = `Waves ${wavesCaughtMeta}`;
   /** Longer live title wins so both headings share one fitted size. */
-  const headingFitSample =
-    makeWaveTitle.length >= wavesCaughtTitle.length ? makeWaveTitle : wavesCaughtTitle;
+  const headingFitSample = [makeWaveTitle, wavesCaughtTitle, WAVES_CAUGHT_FIT_SAMPLE].reduce(
+    (longest, candidate) => (candidate.length > longest.length ? candidate : longest),
+    makeWaveTitle,
+  );
 
   const helpTitle =
     sectionHelp === "make"
@@ -452,16 +471,10 @@ export default function WavesScreen() {
                   ? (theirSource.uri as string)
                   : null);
               // Bundled sample thumbs only when there is no network uri (preview fixtures).
-              const myBundled =
-                !myUri && mySource && !(typeof mySource === "object" && mySource && "uri" in mySource)
-                  ? mySource
-                  : null;
-              const theirBundled =
-                !theirUri &&
-                theirSource &&
-                !(typeof theirSource === "object" && theirSource && "uri" in theirSource)
-                  ? theirSource
-                  : null;
+              const myBundled = !myUri ? bundledInboxThumb(mySource, offer.myPhotoId) : null;
+              const theirBundled = !theirUri
+                ? bundledInboxThumb(theirSource, offer.theirPhotoId)
+                : null;
               const mine: Thumb = {
                 uri: myUri,
                 photoId: offer.myPhotoId,
@@ -506,7 +519,7 @@ export default function WavesScreen() {
       <View style={styles.half} accessibilityLabel={wavesCaughtTitle}>
         <SectionHeading
           titleMain="Waves"
-          titleMeta={`(${wavesCaughtCount})`}
+          titleMeta={wavesCaughtMeta}
           fitSample={headingFitSample}
           tone={SECTION_HEADING_TONE}
           mark="wave"
@@ -559,16 +572,23 @@ export default function WavesScreen() {
               const mine: Thumb = {
                 uri: item.myUri,
                 photoId: item.myPhotoId,
-                bundled: !item.myUri ? mySource : null,
+                bundled: !item.myUri
+                  ? bundledInboxThumb(mySource, item.myPhotoId)
+                  : null,
                 at: item.at,
               };
               const theirs: Thumb = {
                 uri: item.theirUri,
                 photoId: item.theirPhotoId,
-                bundled: !item.theirUri ? theirSource : null,
+                bundled: !item.theirUri
+                  ? bundledInboxThumb(theirSource, item.theirPhotoId)
+                  : null,
                 at: item.at,
               };
               const [top, bottom] = orderPair(mine, theirs);
+              const showNewBadge =
+                item.kind === "mutual" &&
+                Boolean(item.waveId && unopenedWaveIds.has(item.waveId));
               return (
                 <PairStackTile
                   key={item.id}
@@ -576,6 +596,7 @@ export default function WavesScreen() {
                   bottom={bottom}
                   onOpen={() => openCaught(item)}
                   kindLabel={waveCaughtLabel(item.kind)}
+                  showWaveNewBadge={showNewBadge}
                 />
               );
             })}
@@ -871,6 +892,8 @@ function PairThumb({
 }
 
 /** Stacked photo pair box — size follows PairRow measurement. */
+const WAVE_NEW_BADGE_W = 22;
+
 function PairStackTile({
   top,
   bottom,
@@ -878,6 +901,7 @@ function PairStackTile({
   kindLabel,
   tileKey,
   holdTopUntilLoad = false,
+  showWaveNewBadge = false,
 }: {
   top: Thumb;
   bottom: Thumb;
@@ -885,6 +909,7 @@ function PairStackTile({
   kindLabel?: string;
   tileKey?: string;
   holdTopUntilLoad?: boolean;
+  showWaveNewBadge?: boolean;
 }) {
   const size = React.useContext(PairTileSizeContext);
   const id = tileKey ?? `${top.photoId}|${bottom.photoId}`;
@@ -896,7 +921,13 @@ function PairStackTile({
       accessibilityHint="Opens the full-screen Wave layout"
       style={styles.tileHit}
     >
-      <View style={[styles.tile, { width: size }]} accessibilityLabel="Matched photo pair">
+      <View style={[styles.tileOuter, { width: size }]}>
+        {showWaveNewBadge ? (
+          <View style={styles.waveNewBadge} accessibilityElementsHidden>
+            <WaveMark width={WAVE_NEW_BADGE_W} />
+          </View>
+        ) : null}
+        <View style={[styles.tile, { width: size }]} accessibilityLabel="Matched photo pair">
         <PairThumb
           uri={top.uri}
           photoId={top.photoId}
@@ -916,6 +947,7 @@ function PairStackTile({
           slotKey={`${id}:bottom:${bottom.photoId}`}
           priority="high"
         />
+        </View>
       </View>
     </Pressable>
   );
@@ -1056,6 +1088,29 @@ const styles = StyleSheet.create({
     }),
   },
   /** Separate wave/ripple box: rounded border; thumbs fill cover. Width set inline. */
+  tileOuter: {
+    position: "relative",
+    flexShrink: 0,
+  },
+  waveNewBadge: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    zIndex: 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    padding: 2,
+    ...Platform.select({
+      ios: {
+        shadowColor: colors.ink,
+        shadowOpacity: 0.12,
+        shadowRadius: 3,
+        shadowOffset: { width: 0, height: 1 },
+      },
+      android: { elevation: 2 },
+      default: {},
+    }),
+  },
   tile: {
     borderRadius: radius.md,
     overflow: "hidden",

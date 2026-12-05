@@ -20,6 +20,7 @@ import {
   type PhotoCoords,
 } from "@/core/photoGps";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
+import { ensureAndroidGalleryGpsAccess } from "@/device/androidGalleryAccess";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 
 export { coordsFromExif, sanitizeGpsCoords, takenAtFromExif } from "@/core/photoGps";
@@ -210,22 +211,6 @@ export async function readFileBase64(uri: string): Promise<string> {
 type Exif = Record<string, unknown>;
 
 /**
- * Android 10–15: ACCESS_MEDIA_LOCATION is required to read original GPS.
- * Request it (without READ_MEDIA_*) before the picker so the Photo Picker
- * can return unredacted location metadata when possible.
- */
-async function requestMediaLocationAccess(): Promise<void> {
-  if (Platform.OS !== "android") return;
-  try {
-    // Empty granular list → only ACCESS_MEDIA_LOCATION (when in the manifest),
-    // matching our blocked READ_MEDIA_IMAGES / READ_MEDIA_VIDEO photo-picker path.
-    await MediaLibrary.requestPermissionsAsync(false, []);
-  } catch {
-    // Best-effort; picker still runs and we try EXIF / MediaLibrary fallback.
-  }
-}
-
-/**
  * MediaLibrary.getAssetInfoAsync uses MediaStore.setRequireOriginal on Android,
  * which is the path that actually returns unredacted GPS after ACCESS_MEDIA_LOCATION.
  */
@@ -245,7 +230,7 @@ async function coordsFromMediaLibraryAsset(
 
 /** Opens the system photo picker. Returns null when the user backs out. */
 export async function chooseFromLibrary(): Promise<ChosenPhoto | null> {
-  await requestMediaLocationAccess();
+  await ensureAndroidGalleryGpsAccess();
   const { width: sw, height: sh } = waveLayoutMetrics();
   const slot = wavePhotoSlot(sw, sh);
   const result = await ImagePicker.launchImageLibraryAsync({

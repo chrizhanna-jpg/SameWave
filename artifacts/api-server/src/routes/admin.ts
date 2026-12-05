@@ -18,9 +18,9 @@ import {
 } from "../lib/matchPresentation";
 import {
   clearDailyTopicOverride,
-  getDailyTopicOverrideAdmin,
   setDailyTopicOverride,
 } from "../lib/dailyTopicOverride";
+import { resolveDailyTopicAdmin } from "../lib/dailyTopicResolve";
 import {
   clearAndroidLatestOverride,
   getAndroidLatestOverrideAdmin,
@@ -394,7 +394,7 @@ router.get("/admin/match-presentation", async (req, res) => {
 router.get("/admin/daily-topic", async (req, res) => {
   if (await rejectIfNotModerator(req, res)) return;
   try {
-    const body = await getDailyTopicOverrideAdmin();
+    const body = await resolveDailyTopicAdmin();
     res.set("Cache-Control", "private, no-store");
     res.json(body);
   } catch (err) {
@@ -422,8 +422,9 @@ router.put("/admin/daily-topic", async (req, res) => {
     detail: result.overrideTopicId ?? "",
     label: result.label ?? undefined,
   });
+  const body = await resolveDailyTopicAdmin();
   res.set("Cache-Control", "private, no-store");
-  res.json(result);
+  res.json(body);
 });
 
 // ---- DELETE /api/admin/daily-topic ----------------------------------------
@@ -440,8 +441,9 @@ router.delete("/admin/daily-topic", async (req, res) => {
     action: "daily-topic-clear",
     detail: "cleared",
   });
+  const body = await resolveDailyTopicAdmin();
   res.set("Cache-Control", "private, no-store");
-  res.json(result);
+  res.json(body);
 });
 
 // ---- GET /api/admin/android-latest ----------------------------------------

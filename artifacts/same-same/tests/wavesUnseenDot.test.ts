@@ -62,18 +62,27 @@ test("TabBar uses one combined blue badge — no separate new-caught dot", () =>
   assert.match(bar, /wavesTabBadgeCount/);
   assert.match(bar, /wavesTabBadgeLabel/);
   assert.match(bar, /withOptionalSampleOffers/);
+  assert.match(bar, /pendingRipplesCount/);
   assert.match(bar, /newWaves\.length/);
   assert.match(bar, /colors\.brandBlue/);
   assert.doesNotMatch(bar, /newCaughtDot|showNewCaughtDot/);
   assert.match(bar, /99\+/);
 });
 
-test("Waves tab marks new caught Waves seen when tiles are shown", () => {
+test("Waves caught heading shows unopened count, not total", () => {
   const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
-  assert.match(waves, /newWaves/);
-  assert.match(waves, /markWaveSeen/);
-  assert.match(waves, /useFocusEffect/);
-  assert.match(waves, /for \(const id of ids\) markWaveSeen\(id\)/);
+  assert.match(waves, /wavesCaughtHeadingMeta/);
+  assert.match(waves, /unopenedWavesCount/);
+  assert.doesNotMatch(waves, /Waves \(\$\{caughtItems/);
+  assert.match(waves, /showWaveNewBadge/);
+  assert.match(waves, /WaveMark/);
+});
+
+test("Opening a Wave marks it seen on the detail screen, not on tab focus", () => {
+  const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
+  const detail = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  assert.doesNotMatch(waves, /markWaveSeen/);
+  assert.match(detail, /markWaveSeen\(wave\.id\)/);
 });
 
 test("seenWaveIds persist across restarts via AppState storage", () => {
@@ -81,7 +90,9 @@ test("seenWaveIds persist across restarts via AppState storage", () => {
   assert.match(app, /seenWaveIds/);
   assert.match(app, /accountKey\(accountId, "seen"\)/);
   assert.match(app, /save\("seen"\)/);
-  assert.match(app, /unseenWaves\(visibleWaves, data\.seenWaveIds/);
+  assert.match(app, /mergeDemoInboxWaves\(visibleWaves\)/);
+  assert.match(app, /unseenWaves\(wavesForUnopened, data\.seenWaveIds/);
+  assert.match(app, /caughtWavesOpenedMigrated/);
 });
 
 test("launch no longer auto-opens a Wave; push tap goes to Waves tab", () => {

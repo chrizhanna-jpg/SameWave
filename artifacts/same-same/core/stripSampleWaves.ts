@@ -19,12 +19,14 @@ const PREVIEW_ONLY_WAVE_PREFIXES = [
   SAMPLE_WAVE_ID_PREFIX,
   "preview-demo-",
   "preview-global-",
+  "demo_wave_",
 ] as const;
 
 const PREVIEW_ONLY_PHOTO_PREFIXES = [
   SAMPLE_PHOTO_ID_PREFIX,
   "preview-demo-",
   "preview-global-",
+  "demo_photo_",
 ] as const;
 
 type WaveLike = {

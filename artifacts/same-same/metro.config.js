@@ -29,15 +29,19 @@ config.resolver.blockList = priorBlockList
  * Hard gate for sample Match / Waves-map fixtures.
  * Metro still resolves `require()` inside `if (EXPO_PUBLIC_TEST_PHOTOS === "1")`
  * branches, so without this the JPEGs + metadata leak into production exports.
- * When the flag is off, every test-photos module resolves to an empty stub.
+ * When the flags are off, every test-photos module resolves to an empty stub.
+ * EXPO_PUBLIC_DEMO_INBOX=1 keeps bundled JPEGs for client-only inbox tiles only.
  *
  * LocationDiagPanel is an exception in local __DEV__ (NODE_ENV !== production)
  * so the hidden diagnostic works without sample JPEGs. Production exports still
  * stub it along with the rest of test-photos.
  */
 const testPhotosOn = process.env.EXPO_PUBLIC_TEST_PHOTOS === "1";
+const demoInboxOn = process.env.EXPO_PUBLIC_DEMO_INBOX === "1";
+/** Demo inbox thumbnails use the same bundled JPEGs; catalog/fixtures stay stubbed. */
+const allowTestPhotoAssets = testPhotosOn || demoInboxOn;
 const stubLocationDiag = !testPhotosOn && process.env.NODE_ENV === "production";
-if (!testPhotosOn) {
+if (!allowTestPhotoAssets) {
   const stub = path.resolve(projectRoot, "assets/test-photos/stub.disabled.js");
   const defaultResolveRequest = config.resolver.resolveRequest;
   config.resolver.resolveRequest = (context, moduleName, platform) => {

@@ -170,6 +170,7 @@ const TERMS_HTML = layout(
   <ul>
     <li>You must own the rights to every photo you upload, or have permission from the people in it.</li>
     <li>You give Echo a worldwide, non-exclusive, royalty-free licence to host your photo and show it to other Echo users for the purpose of matching. This licence ends when you delete the photo or it expires under our retention policy.</li>
+    <li><strong>Removing a moment:</strong> if you remove an upload from Past moments, it stops being matched and any Ripples linked to it, including ones from other people, are cleared. Waves you've already made aren't affected and can't be removed this way. Use Undo wave for those.</li>
     <li>You agree not to upload: photos of other people without their consent, sexually explicit material, content depicting minors in any sexual context, hate speech, harassment, violence, illegal content, copyrighted material you do not own, scams, spam, advertising, QR codes, or contact information.</li>
   </ul>
 
@@ -181,7 +182,7 @@ const TERMS_HTML = layout(
 
   <h2>Sharing Wave discoveries</h2>
   <p>When you share a Wave discovery from SameWave, the shared content may include both photos from that Wave, including the photo taken by the other person, together with the discovery text. By choosing to share, you agree to this and accept responsibility for where you share it.</p>
-  <p>By taking part in a Wave, you agree that the other person in that Wave may share the discovery, including your photo, in this way. Shared content does not include your name, account details or exact location. If you don't want a photo you contributed to be shareable, you can delete it from your moments.</p>
+  <p>By taking part in a Wave, you agree that the other person in that Wave may share the discovery, including your photo, in this way. Shared content does not include your name, account details or exact location. Once a Wave is made, it stays until one of you uses Undo wave. Removing a moment clears its Ripples but doesn't remove a Wave. To stop a Wave and its discovery being shared, use Undo wave.</p>
 
   <h2>No guarantees</h2>
   <p>Echo is provided "as is". We make no guarantee that matches will appear, that photos will be retained, or that the service will be available without interruption.</p>

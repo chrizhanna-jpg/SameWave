@@ -77,25 +77,27 @@ test("LIBRARY_GPS_REQUIRED_MESSAGE explains media location and Camera Save locat
   assert.match(LIBRARY_GPS_REQUIRED_MESSAGE, /Android/i);
 });
 
-test("library pick requests media location and falls back to MediaLibrary original GPS", () => {
+test("library pick requests media access without downgrading and falls back to original GPS", () => {
   const photos = readFileSync(path.join(here, "../device/photos.ts"), "utf8");
+  const access = readFileSync(path.join(here, "../device/androidGalleryAccess.ts"), "utf8");
   assert.match(photos, /expo-media-library\/legacy/);
-  assert.match(photos, /requestPermissionsAsync\(false,\s*\[\]\)/);
+  assert.match(photos, /ensureAndroidGalleryGpsAccess/);
   assert.match(photos, /getAssetInfoAsync/);
-  assert.match(photos, /requestMediaLocationAccess|ACCESS_MEDIA_LOCATION|media location/i);
+  assert.match(access, /getPermissionsAsync/);
+  assert.match(access, /accessPrivileges/);
+  assert.match(access, /READ_MEDIA|photo/);
+  assert.match(access, /requestPermissionsAsync\(false,\s*\[\]\)/);
   assert.match(photos, /sanitizeGpsCoords/);
   assert.match(photos, /coordsFromMediaLibraryAsset|asset\.assetId/);
 });
 
-test("app.json declares ACCESS_MEDIA_LOCATION via permissions and media-library plugin", () => {
+test("app.json declares ACCESS_MEDIA_LOCATION and READ_MEDIA via media-library plugin", () => {
   const appJson = readFileSync(path.join(here, "../app.json"), "utf8");
   assert.match(appJson, /android\.permission\.ACCESS_MEDIA_LOCATION/);
   assert.match(appJson, /expo-media-library/);
   assert.match(appJson, /isAccessMediaLocationEnabled":\s*true/);
-  assert.match(appJson, /"granularPermissions":\s*\[\]/);
-  // Photo-picker privacy path stays: no broad READ_MEDIA_* grant.
-  assert.match(appJson, /READ_MEDIA_IMAGES/);
-  assert.match(appJson, /blockedPermissions/);
+  assert.match(appJson, /"granularPermissions":\s*\[\s*"photo"\s*\]/);
+  assert.doesNotMatch(appJson, /blockedPermissions/);
 });
 
 test("library UI surfaces LIBRARY_GPS_REQUIRED_MESSAGE, not bare no-GPS", () => {

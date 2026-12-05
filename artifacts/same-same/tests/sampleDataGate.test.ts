@@ -180,7 +180,10 @@ test("local match-back never calls the network path for preview offer ids", () =
 
 test("Waves tab keeps preview sample offers despite Waves sharing fixture photo ids", () => {
   const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
-  assert.match(waves, /isPreviewOfferId\(offer\.id\)\)\s*return true/);
+  assert.match(
+    waves,
+    /isPreviewOfferId\(offer\.id\)(?:\s*\|\|\s*isDemoOfferId\(offer\.id\))?\)\s*return true/,
+  );
   assert.match(waves, /findWaveByPhotos would empty/);
 });
 
