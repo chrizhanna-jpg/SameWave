@@ -305,6 +305,15 @@ test("preview forces sample photos on and Account has no Sample photos toggle", 
   assert.doesNotMatch(account, /SamplePhotosToggleRow|SamplePhotosAccountRow/);
   assert.doesNotMatch(account, /Sample photos \(preview only\)/);
 
+  const previewWaveIdx = account.indexOf("Preview Wave tap");
+  assert.ok(previewWaveIdx > 0, "Account keeps Preview Wave tap for dev/preview");
+  const previewWaveGate = account.slice(Math.max(0, previewWaveIdx - 220), previewWaveIdx);
+  assert.match(
+    previewWaveGate,
+    /__DEV__\s*\|\|\s*samplesAvailable/,
+    "Preview Wave tap must be gated like other preview-only Account rows",
+  );
+
   const stub = readFileSync(
     path.join(root, "assets/test-photos/stub.disabled.js"),
     "utf8",
