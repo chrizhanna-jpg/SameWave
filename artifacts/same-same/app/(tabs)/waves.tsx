@@ -17,12 +17,15 @@ import {
 } from "react-native";
 
 import { Button } from "@/components/Button";
+import { DiscoverShareCard } from "@/components/DiscoverShareCard";
 import { Frost } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { Photo } from "@/components/Photo";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
+import { buildWaveShareCopy, isShareableWaveId } from "@/core/waveShare";
+import { shareDiscoverCard } from "@/device/discoverShare";
 import {
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
@@ -146,6 +149,9 @@ export default function WavesScreen() {
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
   const [sectionHelp, setSectionHelp] = useState<"make" | "caught" | null>(null);
+  const [shareWave, setShareWave] = useState<Wave | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const shareCardRef = useRef<View>(null);
 
   useEffect(() => {
     if (!testPhotosBuildEnabled()) {
@@ -328,6 +334,51 @@ export default function WavesScreen() {
     }
   };
 
+  const shareCopy = useMemo(
+    () => (shareWave ? buildWaveShareCopy(shareWave) : null),
+    [shareWave],
+  );
+
+  const onShareCaught = useCallback(
+    (item: WaveCaughtItem) => {
+      if (shareBusy || item.kind !== "mutual" || !item.waveId) return;
+      if (!isShareableWaveId(item.waveId)) return;
+      const wave = mutualWaves.find((w) => w.id === item.waveId) ?? null;
+      if (!wave) return;
+      setShareWave(wave);
+    },
+    [mutualWaves, shareBusy],
+  );
+
+  // Mount Sky card off-screen, then capture + open the OS share sheet.
+  useEffect(() => {
+    if (!shareWave || !shareCopy) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        if (cancelled) return;
+        setShareBusy(true);
+        try {
+          await shareDiscoverCard({
+            cardRef: shareCardRef,
+            copy: shareCopy,
+            mineUri: shareWave.mine.uri,
+            theirsUri: shareWave.theirs.uri,
+          });
+        } finally {
+          if (!cancelled) {
+            setShareBusy(false);
+            setShareWave(null);
+          }
+        }
+      })();
+    }, 280);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [shareWave, shareCopy]);
+
   const makeWaveCount = ripplesReceived.length;
   const wavesCaughtCount = caughtItems.length;
   const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
@@ -508,6 +559,11 @@ export default function WavesScreen() {
                   top={top}
                   bottom={bottom}
                   onOpen={() => openCaught(item)}
+                  onShare={
+                    item.kind === "mutual" && isShareableWaveId(item.waveId)
+                      ? () => onShareCaught(item)
+                      : undefined
+                  }
                   kindLabel={waveCaughtLabel(item.kind)}
                 />
               );
@@ -515,6 +571,17 @@ export default function WavesScreen() {
           </PairRow>
         )}
       </View>
+
+      {shareCopy && shareWave ? (
+        <View style={styles.shareCapture} pointerEvents="none">
+          <DiscoverShareCard
+            ref={shareCardRef}
+            copy={shareCopy}
+            mineUri={shareWave.mine.uri}
+            theirsUri={shareWave.theirs.uri}
+          />
+        </View>
+      ) : null}
 
       <Modal
         visible={sectionHelp !== null}
@@ -823,6 +890,7 @@ function PairStackTile({
   top,
   bottom,
   onOpen,
+  onShare,
   kindLabel,
   tileKey,
   holdTopUntilLoad = false,
@@ -830,6 +898,8 @@ function PairStackTile({
   top: Thumb;
   bottom: Thumb;
   onOpen: () => void;
+  /** Long-press Share for real mutual Waves (Sky Discover card). */
+  onShare?: () => void;
   kindLabel?: string;
   tileKey?: string;
   holdTopUntilLoad?: boolean;
@@ -839,9 +909,15 @@ function PairStackTile({
   return (
     <Pressable
       onPress={onOpen}
+      onLongPress={onShare}
+      delayLongPress={380}
       accessibilityRole="button"
       accessibilityLabel={kindLabel ? `${kindLabel} pair` : "Open their moment"}
-      accessibilityHint="Opens the full-screen Wave layout"
+      accessibilityHint={
+        onShare
+          ? "Opens the full-screen Wave layout. Long press shares this Wave"
+          : "Opens the full-screen Wave layout"
+      }
       style={styles.tileHit}
     >
       <View style={[styles.tile, { width: size }]} accessibilityLabel="Matched photo pair">
@@ -871,6 +947,15 @@ function PairStackTile({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: "flex-start" },
+  /** Off-screen Sky share card capture target (1080×1350). */
+  shareCapture: {
+    position: "absolute",
+    left: -4000,
+    top: 0,
+    width: 1080,
+    height: 1350,
+    opacity: 0,
+  },
   half: {
     flex: 1,
     minHeight: 0,

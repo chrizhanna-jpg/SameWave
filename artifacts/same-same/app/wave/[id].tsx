@@ -30,7 +30,8 @@ import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap } from "@/core/bonuses";
-import { buildDiscoverShareCopy, type DiscoverShareCopy } from "@/core/discoverShare";
+import type { DiscoverShareCopy } from "@/core/discoverShare";
+import { buildWaveShareCopy, isShareableWaveId } from "@/core/waveShare";
 import { shouldShowInviteFriendPrompt } from "@/core/inviteFriend";
 import { fetchInviteUrl } from "@/core/inviteUrlClient";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
@@ -410,32 +411,39 @@ export default function WaveScreen() {
   }, [wave]);
 
   const discoverShareCopy = useMemo<DiscoverShareCopy | null>(() => {
-    if (!kinship || !wave) return null;
-    return buildDiscoverShareCopy({
-      kinship,
+    if (!wave || !isShareableWaveId(wave.id)) return null;
+    return buildWaveShareCopy(wave, {
       mine: {
-        countryCode: wave.mine.captureCountryCode ?? wave.mine.countryCode,
         countryLabel: sheetCountries.mine,
         topic:
           mineRipple?.topic ??
           mineRipple?.theme ??
           detail?.mine.topic ??
           sampleMeta?.mine?.theme ??
+          wave.mine.theme ??
           null,
         emotion:
           mineRipple?.emotion ??
           detail?.mine.emotion ??
           sampleMeta?.mine?.emotion ??
+          wave.mine.emotion ??
           null,
       },
       theirs: {
-        countryCode: wave.theirs.captureCountryCode ?? wave.theirs.countryCode,
         countryLabel: sheetCountries.theirs,
-        topic: detail?.theirs.topic ?? sampleMeta?.theirs?.theme ?? null,
-        emotion: detail?.theirs.emotion ?? sampleMeta?.theirs?.emotion ?? null,
+        topic:
+          detail?.theirs.topic ??
+          sampleMeta?.theirs?.theme ??
+          wave.theirs.theme ??
+          null,
+        emotion:
+          detail?.theirs.emotion ??
+          sampleMeta?.theirs?.emotion ??
+          wave.theirs.emotion ??
+          null,
       },
     });
-  }, [kinship, wave, sheetCountries, mineRipple, detail, sampleMeta]);
+  }, [wave, sheetCountries, mineRipple, detail, sampleMeta]);
 
   const onShareDiscover = useCallback(async () => {
     if (!discoverShareCopy || shareBusy) return;
@@ -918,8 +926,8 @@ export default function WaveScreen() {
                     hitSlop={layout.hitSlop}
                     disabled={shareBusy}
                     accessibilityRole="button"
-                    accessibilityLabel="Share discovery"
-                    accessibilityHint="Opens the system share sheet with Wave photos and discovery text"
+                    accessibilityLabel="Share"
+                    accessibilityHint="Opens the system share sheet with this Wave's photos and closeness text"
                   >
                     <SoftIconDisc size={CLOSE_SIZE}>
                       <Icon name="share" color={colors.slate} />
@@ -1045,11 +1053,11 @@ export default function WaveScreen() {
               {discoverShareCopy ? (
                 <Button
                   kind="soft"
-                  label={shareBusy ? "Sharing…" : "Share discovery"}
+                  label={shareBusy ? "Sharing…" : "Share"}
                   onPress={() => void onShareDiscover()}
                   busy={shareBusy}
                   style={styles.shareDiscover}
-                  accessibilityHint="Opens the system share sheet with Wave photos and discovery text"
+                  accessibilityHint="Opens the system share sheet with this Wave's photos and closeness text"
                 />
               ) : null}
               <Button

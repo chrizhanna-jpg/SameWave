@@ -99,13 +99,14 @@ test("isShareCancelError recognises cancel/dismiss", () => {
 
 test("Wave Discover hosts share control and off-screen Sky share card", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(wave, /Share discovery/);
+  assert.match(wave, /accessibilityLabel="Share"/);
   assert.match(wave, /onShareDiscover/);
   assert.match(wave, /DiscoverShareCard/);
   assert.match(wave, /shareDiscoverCard/);
-  assert.match(wave, /buildDiscoverShareCopy/);
-  assert.match(wave, /accessibilityLabel="Share discovery"/);
+  assert.match(wave, /buildWaveShareCopy/);
+  assert.match(wave, /isShareableWaveId/);
   assert.match(wave, /name="share"/);
+  assert.match(wave, /label=\{shareBusy \? "Sharing…" : "Share"\}/);
 });
 
 test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => {
