@@ -442,7 +442,7 @@ export function WorldMap({
    */
   const fitUserLocationView = useCallback(async () => {
     if (!map || !box) return null;
-    const coords = await coordsHere();
+    const coords = await coordsHere({ educate: false });
     if (coords) {
       const point = map.projectLonLat([coords.longitude, coords.latitude]);
       if (point) return centerOnPoint(point);

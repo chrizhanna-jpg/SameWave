@@ -1,7 +1,15 @@
 import * as ExpoLinking from "expo-linking";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Alert, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
-import React, { useCallback, useState } from "react";
+import {
+  Alert,
+  AppState,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
 
 import { accountListStyles as listStyles } from "@/components/account/styles";
 import { Button } from "@/components/Button";
@@ -22,9 +30,18 @@ import {
   type PushPermission,
 } from "@/device/push";
 import {
+  photoLocationAccountAllowed,
+  photoLocationAccountRowVisible,
+  photoLocationAccountValueLabel,
+  PHOTO_LOCATION_ACCOUNT_LABEL,
+  PHOTO_LOCATION_FIX_LABEL,
+  type PhotoLocationPermissionSnapshot,
+} from "@/core/photoLocationPermission";
+import {
   readNotificationsEnabled,
   writeNotificationsEnabled,
 } from "@/device/notificationPrefs";
+import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
 import {
   ACCOUNT_WAVES_CREATED_MENU_SUBTITLE,
@@ -71,7 +88,23 @@ export default function AccountScreen() {
   const [testPushBusy, setTestPushBusy] = useState(false);
   const [notifBusy, setNotifBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [photoLocation, setPhotoLocation] =
+    useState<PhotoLocationPermissionSnapshot | null>(null);
   const samplesAvailable = testPhotosBuildEnabled();
+  const photoLocationPlatform =
+    Platform.OS === "android"
+      ? "android"
+      : Platform.OS === "ios"
+        ? "ios"
+        : "web";
+
+  const refreshPhotoLocationState = useCallback(async () => {
+    if (!photoLocationAccountRowVisible(photoLocationPlatform)) {
+      setPhotoLocation(null);
+      return;
+    }
+    setPhotoLocation(await readPhotoLocationPermissionSnapshot());
+  }, [photoLocationPlatform]);
 
   const refreshNotificationState = useCallback(async () => {
     const [perm, enabled] = await Promise.all([
@@ -85,8 +118,17 @@ export default function AccountScreen() {
   useFocusEffect(
     useCallback(() => {
       void refreshNotificationState();
-    }, [refreshNotificationState]),
+      void refreshPhotoLocationState();
+    }, [refreshNotificationState, refreshPhotoLocationState]),
   );
+
+  useEffect(() => {
+    if (!photoLocationAccountRowVisible(photoLocationPlatform)) return undefined;
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") void refreshPhotoLocationState();
+    });
+    return () => sub.remove();
+  }, [photoLocationPlatform, refreshPhotoLocationState]);
 
   const onDeleteAccount = () => {
     if (deleteBusy) return;
@@ -255,6 +297,24 @@ export default function AccountScreen() {
             onPress={() => void setNotifications(!inAppOn)}
           />
         </View>
+
+        {photoLocation && photoLocationAccountRowVisible(photoLocation.platform) ? (
+          <View style={styles.row}>
+            <View style={styles.fill}>
+              <Txt variant="quiet" tone="secondary">
+                {PHOTO_LOCATION_ACCOUNT_LABEL}
+              </Txt>
+              <Txt>{photoLocationAccountValueLabel(photoLocation)}</Txt>
+            </View>
+            {photoLocationAccountAllowed(photoLocation) ? null : (
+              <Button
+                kind="quiet"
+                label={PHOTO_LOCATION_FIX_LABEL}
+                onPress={() => void Linking.openSettings().catch(() => undefined)}
+              />
+            )}
+          </View>
+        ) : null}
 
         {__DEV__ || samplesAvailable ? <LocationDiagAccountRow /> : null}
 

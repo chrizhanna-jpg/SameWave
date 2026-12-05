@@ -15,6 +15,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
+import { PhotoLocationRationaleHost } from "@/components/PhotoLocationRationaleHost";
 import { PushDeniedNudgeModal } from "@/components/PushDeniedNudgeModal";
 import { RippleRemovedNoticeBanner } from "@/components/RippleRemovedNoticeBanner";
 import { UpdateBanner } from "@/components/UpdateBanner";
@@ -180,6 +181,7 @@ function Routes() {
         <>
           <OpenWaveFromPush />
           <PushDeniedNudgeHost />
+          <PhotoLocationRationaleHost />
         </>
       ) : null}
     </>
