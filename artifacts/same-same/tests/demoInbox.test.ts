@@ -4,14 +4,19 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { unseenWaves } from "../core/waves";
+
 import {
   countDemoPendingOffers,
   countDemoUnopenedWaves,
   demoInboxBuildEnabled,
   demoInboxDefaultSeenWaveIds,
+  demoWaveAfterAccept,
   mergeDemoInboxOffers,
   mergeDemoInboxWaves,
+  resolveDemoOffer,
   resetDemoInboxForTests,
+  unopenedCaughtWaveCount,
   peekDemoRippleRemovedNotice,
   removeDemoUpload,
   resetDemoRippleRemovedNoticeForTests,
@@ -47,13 +52,34 @@ test("TabBar and waves screen wire demo inbox merges", () => {
   const app = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
   assert.match(bar, /demoInboxBuildEnabled/);
   assert.match(bar, /countDemoPendingOffers/);
-  assert.match(bar, /countDemoUnopenedWaves/);
+  assert.doesNotMatch(bar, /countDemoUnopenedWaves/);
   assert.match(waves, /mergeDemoInboxOffers/);
   assert.match(waves, /mergeDemoInboxWaves/);
   assert.match(waves, /bundledInboxThumb/);
   assert.match(waves, /demoBundledThumbForPhotoId/);
+  assert.match(waves, /unopenedWavesCount = newWaves\.length/);
+  const waveScreen = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
+  assert.match(waveScreen, /demoWaveBundledThumb/);
+  assert.match(waveScreen, /localSource:\s*topMineBundled/);
+  assert.match(waveScreen, /localSource:\s*bottomTheirsBundled/);
   assert.match(app, /resolveDemoOffer/);
+  assert.match(app, /mergeDemoInboxWaves\(visibleWaves\)/);
   assert.match(app, /demoInboxDefaultSeenWaveIds/);
+});
+
+test("accepting a demo Ripple adds one unopened Wave, not a double count", () => {
+  resetDemoInboxForTests();
+  if (!demoOn) return;
+  const seen = demoInboxDefaultSeenWaveIds();
+  assert.equal(countDemoUnopenedWaves(seen), 2);
+  resolveDemoOffer("demo-inbox-offer-1", "accepted");
+  const upserted = demoWaveAfterAccept("demo-inbox-offer-1");
+  assert.ok(upserted);
+  const unified = unopenedCaughtWaveCount([upserted], seen, null);
+  const doubleCounted =
+    unseenWaves([upserted], seen, null).length + countDemoUnopenedWaves(seen);
+  assert.equal(unified, 3);
+  assert.equal(doubleCounted, 4);
 });
 
 test("production eas profile does not set EXPO_PUBLIC_DEMO_INBOX", () => {

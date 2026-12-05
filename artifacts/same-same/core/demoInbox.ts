@@ -311,10 +311,23 @@ export function countDemoPendingOffers(): number {
   return DEMO_OFFER_SPECS.filter((s) => !verdicts.has(s.id)).length;
 }
 
+/** Demo-only fixtures with no server waves — prefer AppState `newWaves` after merge. */
 export function countDemoUnopenedWaves(seenWaveIds: readonly string[]): number {
   if (!demoInboxBuildEnabled()) return 0;
-  const demoWaves = mergeDemoInboxWaves([]);
-  return unseenWaves(demoWaves, seenWaveIds, null).length;
+  return unseenWaves(mergeDemoInboxWaves([]), seenWaveIds, null).length;
+}
+
+/**
+ * Unopened caught Waves for badge / heading — one pass over merged demo + live list
+ * so an accepted demo Wave in `data.waves` is never counted twice.
+ */
+export function unopenedCaughtWaveCount(
+  waves: readonly Wave[],
+  seenWaveIds: readonly string[],
+  baselineAt: string | null,
+): number {
+  const merged = demoInboxBuildEnabled() ? mergeDemoInboxWaves(waves) : waves;
+  return unseenWaves(merged, seenWaveIds, baselineAt).length;
 }
 
 export function demoInboxDefaultSeenWaveIds(): string[] {
@@ -343,6 +356,18 @@ export function demoWaveThumbTheirs(wave: Wave): ImageSource | null {
   if (caught) return bundledThumbAt(caught.thumbTheirs);
   const fromOffer = DEMO_OFFER_SPECS.find((s) => s.waveId === wave.id);
   return fromOffer ? bundledThumbAt(fromOffer.thumbTheirs) : null;
+}
+
+/** Ceremony + share fallbacks when demo Waves keep null https uris (Waves tab uses the same bundle). */
+export function demoWaveBundledThumb(
+  wave: Pick<Wave, "id" | "mine" | "theirs">,
+  side: "mine" | "theirs",
+): ImageSource | null {
+  if (!demoInboxBuildEnabled()) return null;
+  const full = wave as Wave;
+  const photoId = side === "mine" ? wave.mine.photoId : wave.theirs.photoId;
+  const fromSpec = side === "mine" ? demoWaveThumbMine(full) : demoWaveThumbTheirs(full);
+  return fromSpec ?? demoBundledThumbForPhotoId(photoId);
 }
 
 export function findOfferIncludingDemo(

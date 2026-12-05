@@ -56,8 +56,9 @@ test("Photo blurIn reveals only after soft load — transition 0, quiet placehol
 
 test("Wave pair uses own-photo fallback + blurIn for both sides", () => {
   const waveSrc = readFileSync(join(root, "app/wave/[id].tsx"), "utf8");
-  assert.match(waveSrc, /top=\{\{[\s\S]*ownPhotoId:\s*wave\.mine\.photoId/);
-  assert.match(waveSrc, /bottom=\{\{[\s\S]*ownPhotoId:\s*wave\.theirs\.photoId/);
+  assert.match(waveSrc, /demoWaveBundledThumb/);
+  assert.match(waveSrc, /top=\{\{[\s\S]*ownPhotoId:[\s\S]*wave\.mine\.photoId/);
+  assert.match(waveSrc, /bottom=\{\{[\s\S]*ownPhotoId:[\s\S]*wave\.theirs\.photoId/);
   assert.match(waveSrc, /top=\{\{[\s\S]*blurIn:\s*true/);
   assert.match(waveSrc, /bottom=\{\{[\s\S]*blurIn:\s*true/);
   assert.match(waveSrc, /quiet:\s*true/);

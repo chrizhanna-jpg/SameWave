@@ -39,6 +39,7 @@ import {
   demoWaveAfterAccept,
   isDemoOfferId,
   isDemoPhotoId,
+  mergeDemoInboxWaves,
   removeDemoUpload,
   resolveDemoOffer,
 } from "@/core/demoInbox";
@@ -1029,9 +1030,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return sortWaves(next, rememberedWaveAtRef.current);
   }, [data.waves, data.hidden, data.ripples]);
 
+  const wavesForUnopened = useMemo(
+    () =>
+      demoInboxBuildEnabled() ? mergeDemoInboxWaves(visibleWaves) : visibleWaves,
+    [visibleWaves],
+  );
+
   const newWaves = useMemo(
-    () => unseenWaves(visibleWaves, data.seenWaveIds, data.profile.baselineAt),
-    [visibleWaves, data.seenWaveIds, data.profile.baselineAt],
+    () => unseenWaves(wavesForUnopened, data.seenWaveIds, data.profile.baselineAt),
+    [wavesForUnopened, data.seenWaveIds, data.profile.baselineAt],
   );
 
   const pendingReveal = useMemo(

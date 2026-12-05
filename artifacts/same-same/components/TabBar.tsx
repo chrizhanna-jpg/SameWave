@@ -12,7 +12,6 @@ import { Frost } from "@/components/Frost";
 import { Txt } from "@/components/Txt";
 import {
   countDemoPendingOffers,
-  countDemoUnopenedWaves,
   demoInboxBuildEnabled,
   mergeDemoInboxOffers,
 } from "@/core/demoInbox";
@@ -52,7 +51,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const reportHeight = useReportTabBarHeight();
   const { width } = useWindowDimensions();
-  const { offers, newWaves, waves, seenWaveIds } = useAppState();
+  const { offers, newWaves, waves } = useAppState();
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
@@ -73,10 +72,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
   const pendingRipples = demoInboxBuildEnabled()
     ? countDemoPendingOffers() + pendingRipplesCount(offers, waves)
     : pendingRipplesCount(inboxOffers, waves);
-  const badgeCount = wavesTabBadgeCount(
-    pendingRipples,
-    newWaves.length + countDemoUnopenedWaves(seenWaveIds),
-  );
+  const badgeCount = wavesTabBadgeCount(pendingRipples, newWaves.length);
   const badgeLabel = wavesTabBadgeLabel(badgeCount);
 
   const onBarLayout = (event: LayoutChangeEvent) => {

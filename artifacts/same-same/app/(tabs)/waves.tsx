@@ -37,7 +37,6 @@ import {
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
 import {
-  countDemoUnopenedWaves,
   demoBundledThumbForPhotoId,
   demoInboxBuildEnabled,
   isDemoOfferId,
@@ -206,7 +205,6 @@ export default function WavesScreen() {
     syncNow,
     purgePreviewOnlyWaves,
     newWaves,
-    seenWaveIds,
     considerPushPrompt,
   } = useAppState();
   const tabClearance = useTabBarClearance(space.md);
@@ -395,17 +393,11 @@ export default function WavesScreen() {
   };
 
   const makeWaveCount = ripplesReceived.length;
-  const unopenedWavesCount =
-    newWaves.length + countDemoUnopenedWaves(seenWaveIds);
-  const unopenedWaveIds = useMemo(() => {
-    const ids = new Set(newWaves.map((wave) => wave.id));
-    if (demoInboxBuildEnabled()) {
-      for (const wave of mergeDemoInboxWaves([])) {
-        if (!seenWaveIds.includes(wave.id)) ids.add(wave.id);
-      }
-    }
-    return ids;
-  }, [newWaves, seenWaveIds]);
+  const unopenedWavesCount = newWaves.length;
+  const unopenedWaveIds = useMemo(
+    () => new Set(newWaves.map((wave) => wave.id)),
+    [newWaves],
+  );
   const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
   const makeWaveTitle = `Making Waves (${makeWaveCount} ${rippleWord} received)`;
   const wavesCaughtMeta = wavesCaughtHeadingMeta(unopenedWavesCount);
