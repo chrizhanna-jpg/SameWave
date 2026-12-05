@@ -91,6 +91,27 @@ test("library pick requests media access without downgrading and falls back to o
   assert.match(photos, /coordsFromMediaLibraryAsset|asset\.assetId/);
 });
 
+test("Android library GPS resolves MediaLibrary before picker EXIF then legacy picker", () => {
+  const photos = readFileSync(path.join(here, "../device/photos.ts"), "utf8");
+  assert.match(photos, /ANDROID_LIBRARY_GPS_RESOLVE_ORDER/);
+  assert.match(photos, /"mediaLibraryAssetInfo"/);
+  assert.match(photos, /"pickerExif"/);
+  assert.match(photos, /"legacyImagePicker"/);
+  const resolveFn = photos.indexOf("async function resolveLibraryGps");
+  const mediaCall = photos.indexOf("coordsFromMediaLibraryAsset", resolveFn);
+  const exifCall = photos.indexOf("coordsFromExif(pickerExif)", resolveFn);
+  assert.ok(mediaCall > resolveFn && exifCall > mediaCall, "resolveLibraryGps calls MediaLibrary before picker EXIF");
+
+  const chooseFn = photos.indexOf("export async function chooseFromLibrary");
+  const legacyPick = photos.indexOf("libraryPickerOptions(slot.aspectRatio, true)", chooseFn);
+  const firstResolve = photos.indexOf("resolveLibraryGps", chooseFn);
+  assert.ok(
+    firstResolve > chooseFn && legacyPick > firstResolve,
+    "legacy picker runs only after first resolveLibraryGps",
+  );
+  assert.match(photos, /libraryPickerOptions\(slot\.aspectRatio, false\)/);
+});
+
 test("app.json declares ACCESS_MEDIA_LOCATION and READ_MEDIA via media-library plugin", () => {
   const appJson = readFileSync(path.join(here, "../app.json"), "utf8");
   assert.match(appJson, /android\.permission\.ACCESS_MEDIA_LOCATION/);
