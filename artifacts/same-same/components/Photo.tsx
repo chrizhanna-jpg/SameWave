@@ -1,9 +1,21 @@
 import { Image, type ImageSource as ExpoImageSource } from "expo-image";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, View, type ImageStyle, type StyleProp } from "react-native";
+import {
+  Animated,
+  Platform,
+  StyleSheet,
+  View,
+  type ImageStyle,
+  type StyleProp,
+} from "react-native";
 
 import { Txt } from "@/components/Txt";
 import { PHOTO_BLUR_IN_MS, PHOTO_BLUR_IN_RADIUS, blurInRadiusAt } from "@/core/photoBlurIn";
+import {
+  PHOTO_PREVIEW_CROSSFADE_MS,
+  deckPreviewUrlFromDisplay,
+  remainingHoldAfterLoadMs,
+} from "@/core/photoBlurPreview";
 import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
 import { useMotionPreference } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
@@ -36,6 +48,15 @@ interface Props {
   blurIn?: boolean;
   /** Override soft-hold duration before snap-sharp (defaults to PHOTO_BLUR_IN_MS). */
   blurInHoldMs?: number;
+  /**
+   * Opt-in. Off by default. When set, start the soft-hold clock as the source
+   * opens (parallel with the download) and, if a deck-preview URL can be
+   * derived, paint that blurred copy immediately, then crossfade to HD.
+   * Sharp at max(download, hold) — never the sum. No preview URL keeps
+   * today's black hold, with the same overlapping clock.
+   * Pass morph must leave this off (short MATCH_PASS_SHARPEN_MS).
+   */
+  blurPreview?: boolean;
   /**
    * Match / full-bleed: never show the "Unavailable" label. Loading and hard
    * failure both keep a quiet soft placeholder (no copy).
@@ -75,6 +96,7 @@ export function Photo({
   blurRadius,
   blurIn = false,
   blurInHoldMs = PHOTO_BLUR_IN_MS,
+  blurPreview = false,
   quiet = false,
   canvas = "light",
   holdUntilLoad = false,
@@ -113,7 +135,13 @@ export function Photo({
   const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : blurInHoldMs);
   /** Hold opacity at 0 until onLoad (blurIn and/or holdUntilLoad). */
   const [revealed, setRevealed] = useState(!(blurIn || holdUntilLoad));
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [previewDismissed, setPreviewDismissed] = useState(false);
   const sharpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** When this source opened — overlap clock for blurPreview only. */
+  const openedAtRef = useRef(Date.now());
+  const previewFade = useRef(new Animated.Value(0)).current;
+  const previewFading = useRef(false);
   const holdRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Prevents onLoad → blurRadius change → onLoad loops that flicker soft↔sharp. */
   const sharpenArmed = useRef(false);
@@ -129,6 +157,7 @@ export function Photo({
   const identityRef = useRef(sourceIdentity);
   if (identityRef.current !== sourceIdentity) {
     identityRef.current = sourceIdentity;
+    openedAtRef.current = Date.now();
     if (holding) {
       if (revealed) setRevealed(false);
       if (blurIn && blurElapsed !== -1) setBlurElapsed(-1);
@@ -139,6 +168,10 @@ export function Photo({
     setFailed(false);
     setAttempt(0);
     setUseRemoteFallback(false);
+    setPreviewFailed(false);
+    setPreviewDismissed(false);
+    previewFading.current = false;
+    previewFade.setValue(0);
     unavailableNotified.current = false;
     softReadyNotified.current = false;
     sharpenArmed.current = false;
@@ -178,6 +211,24 @@ export function Photo({
     }
     setBlurElapsed(holdMs);
   }, [blurIn, holdMs]);
+
+  // blurPreview: if the hold already elapsed while blurIn was off (Wave splash
+  // static blur), snap sharp when blurIn turns on instead of adding another 1.5s.
+  useEffect(() => {
+    if (!blurPreview || !blurIn) return;
+    const remain = remainingHoldAfterLoadMs({
+      elapsedSinceOpenMs: Date.now() - openedAtRef.current,
+      holdMs,
+    });
+    if (remain !== 0) return;
+    setRevealed(true);
+    setBlurElapsed(holdMs);
+    sharpenArmed.current = true;
+    if (!softReadyNotified.current) {
+      softReadyNotified.current = true;
+      onSoftReadyRef.current?.();
+    }
+  }, [blurPreview, blurIn, holdMs, sourceIdentity]);
 
   useEffect(() => {
     return () => {
@@ -236,6 +287,18 @@ export function Photo({
     }
     // Reveal only once the soft frame is ready — never show sharp first.
     setRevealed(true);
+    // Crossfade the HD frame over a deck-preview, including the safety timeout
+    // path where onLoad never arrives.
+    if (blurPreview && !previewFading.current && !previewFailed) {
+      previewFading.current = true;
+      Animated.timing(previewFade, {
+        toValue: 1,
+        duration: PHOTO_PREVIEW_CROSSFADE_MS,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) setPreviewDismissed(true);
+      });
+    }
     if (!blurIn) return;
     if (!softReadyNotified.current) {
       softReadyNotified.current = true;
@@ -245,11 +308,22 @@ export function Photo({
     if (sharpenArmed.current) return;
     sharpenArmed.current = true;
     if (sharpenTimer.current) clearTimeout(sharpenTimer.current);
+    // Overlap: the hold started when the source opened, not when bytes arrived.
+    const remain = blurPreview
+      ? remainingHoldAfterLoadMs({
+          elapsedSinceOpenMs: Date.now() - openedAtRef.current,
+          holdMs,
+        })
+      : holdMs;
+    if (remain === 0) {
+      setBlurElapsed(holdMs);
+      return;
+    }
     setBlurElapsed(0);
     sharpenTimer.current = setTimeout(() => {
       setBlurElapsed(holdMs);
       sharpenTimer.current = null;
-    }, holdMs);
+    }, remain);
   };
 
   // Safety: if onLoad never fires (cache / MaskedView), force-reveal after timeout.
@@ -286,6 +360,13 @@ export function Photo({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [holding, revealed, source, failed, sourceIdentity]);
 
+  const previewUrl = blurPreview
+    ? deckPreviewUrlFromDisplay(displayUri, ownPhotoId)
+    : null;
+  const showPreviewLayer = Boolean(
+    blurPreview && previewUrl && !previewFailed && !previewDismissed,
+  );
+
   const markFailed = () => {
     // Local / uri gone → try the server once when we have an id.
     if (displayUri && !useRemoteFallback && ownPhotoId) {
@@ -308,6 +389,10 @@ export function Photo({
   const waitingForRemote = Boolean(ownPhotoId) && !source && !failed;
   const showImage = Boolean(source) && !failed;
   const showLabel = failed && !quiet && !waitingForRemote;
+  const previewOpacity = previewFade.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0],
+  });
 
   return (
     <View
@@ -317,7 +402,37 @@ export function Photo({
         style as StyleProp<object>,
       ]}
     >
+      {showPreviewLayer && previewUrl ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { opacity: previewOpacity }]}
+        >
+          <Image
+            source={{ uri: previewUrl }}
+            style={[
+              StyleSheet.absoluteFill,
+              Platform.OS === "web"
+                ? ({ filter: `blur(${Math.min(PHOTO_BLUR_IN_RADIUS, 24)}px)` } as ImageStyle)
+                : null,
+            ]}
+            contentFit="cover"
+            blurRadius={Platform.OS === "web" ? 0 : PHOTO_BLUR_IN_RADIUS}
+            transition={0}
+            cachePolicy="memory-disk"
+            priority={priority}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            onError={() => setPreviewFailed(true)}
+          />
+        </Animated.View>
+      ) : null}
       {showImage ? (
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            showPreviewLayer ? { opacity: previewFade } : null,
+          ]}
+        >
         <Image
           // Remount on identity change (web has no recyclingKey clear).
           key={sourceIdentity}
@@ -325,7 +440,14 @@ export function Photo({
           style={[
             StyleSheet.absoluteFill,
             // Hold invisible until soft blur / holdUntilLoad onLoad.
-            { opacity: (blurIn || holdUntilLoad) && !revealed ? 0 : 1 },
+            // blurPreview crossfades this HD frame over the deck-preview.
+            {
+              opacity: showPreviewLayer
+                ? 1
+                : (blurIn || holdUntilLoad) && !revealed
+                  ? 0
+                  : 1,
+            },
             // expo-image blurRadius is a no-op on web; CSS filter keeps soft→sharp visible in previews.
             Platform.OS === "web" && effectiveBlur > 0
               ? ({ filter: `blur(${Math.min(effectiveBlur, 24)}px)` } as ImageStyle)
@@ -339,6 +461,7 @@ export function Photo({
                 Math.max(effectiveBlur, blurIn && !revealed ? PHOTO_BLUR_IN_RADIUS : 0)
           }
           // No fade on reveal or on soft→sharp — Chris wants snap, not soft↔sharp flicker.
+          // The preview→HD crossfade is the Animated opacity above, not this prop.
           transition={0}
           cachePolicy="memory-disk"
           priority={priority}
@@ -350,6 +473,7 @@ export function Photo({
           onLoadEnd={beginSharpen}
           onError={markFailed}
         />
+        </Animated.View>
       ) : showLabel ? (
         <View
           style={[styles.missing, { backgroundColor: canvasFill }]}
@@ -359,7 +483,7 @@ export function Photo({
             Unavailable
           </Txt>
         </View>
-      ) : (
+      ) : showPreviewLayer ? null : (
         // Loading / holdUntilLoad — sized fill matching canvas (never pale flash on Match).
         <View
           style={[styles.placeholder, { backgroundColor: placeholderFill }]}

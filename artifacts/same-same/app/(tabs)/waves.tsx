@@ -31,6 +31,7 @@ import {
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
   isPreviewOfferId,
+  isPreviewSinglePhotoOffer,
   stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
@@ -476,6 +477,16 @@ export default function WavesScreen() {
               const [top, bottom] = orderPair(mine, theirs);
               if (myUri) void Image.prefetch(myUri);
               if (theirUri) void Image.prefetch(theirUri);
+              if (isPreviewSinglePhotoOffer(offer.id)) {
+                return (
+                  <SinglePhotoTile
+                    key={offer.id}
+                    tileKey={offer.id}
+                    photo={theirs}
+                    onOpen={() => openOffer(offer)}
+                  />
+                );
+              }
               return (
                 <PairStackTile
                   key={offer.id}
@@ -903,6 +914,40 @@ function PairStackTile({
           label="Their photo"
           size={size}
           slotKey={`${id}:bottom:${bottom.photoId}`}
+          priority="high"
+        />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Preview-only Ripple: one photo in Making Waves. Opens the same full pair. */
+function SinglePhotoTile({
+  photo,
+  onOpen,
+  tileKey,
+}: {
+  photo: Thumb;
+  onOpen: () => void;
+  tileKey: string;
+}) {
+  const size = React.useContext(PairTileSizeContext);
+  return (
+    <Pressable
+      onPress={onOpen}
+      accessibilityRole="button"
+      accessibilityLabel="Make a wave, single photo"
+      accessibilityHint="Opens the full-screen Ripple"
+      style={styles.tileHit}
+    >
+      <View style={[styles.tile, { width: size }]}>
+        <PairThumb
+          uri={photo.uri}
+          photoId={photo.photoId}
+          bundled={photo.bundled}
+          label="Their photo"
+          size={size}
+          slotKey={`${tileKey}:single:${photo.photoId}`}
           priority="high"
         />
       </View>

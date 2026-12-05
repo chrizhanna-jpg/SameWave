@@ -951,17 +951,20 @@ export default function MatchScreen() {
           accessibilityLabel: "Their photo",
         };
     if (opts.holdBlur) {
-      return { ...base, blurRadius: MATCH_PASS_BLUR_RADIUS, blurIn: false };
+      // Pass hold: static blur of the current photo. No preview, no overlap clock.
+      return { ...base, blurRadius: MATCH_PASS_BLUR_RADIUS, blurIn: false, blurPreview: false };
     }
     if (opts.incoming) {
+      // Pass morph: short sharpen only. Do not start the 1.5s overlap clock.
       return {
         ...base,
         blurIn: true,
         blurInHoldMs: MATCH_PASS_SHARPEN_MS,
+        blurPreview: false,
         onSoftReady: onIncomingSoftReady,
       };
     }
-    return { ...base, blurIn: true };
+    return { ...base, blurIn: true, blurPreview: true };
   };
 
   // Pass hold: show blurred current until a *new* candidate is soft-ready, then morph.
@@ -1062,6 +1065,9 @@ export default function MatchScreen() {
             quiet: true,
             canvas: "dark",
             holdUntilLoad: Boolean(offerId),
+            // Ripples received: blurred deck-preview + overlap clock on your photo.
+            blurIn: Boolean(offerId),
+            blurPreview: Boolean(offerId),
             priority: "high",
             accessibilityLabel: "Your photo",
           }}

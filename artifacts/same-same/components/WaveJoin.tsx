@@ -42,6 +42,11 @@ interface PhotoSide {
   blurIn?: boolean;
   /** Override soft-hold before snap-sharp when blurIn is set. */
   blurInHoldMs?: number;
+  /**
+   * Opt-in deck-preview placeholder + overlapping soft hold.
+   * Off on the Pass outgoing layer.
+   */
+  blurPreview?: boolean;
   /** Static soft focus for this side only (overrides blurIn once set). */
   blurRadius?: number;
   /** Suppress "Unavailable" — Match uses quiet dark placeholders. */
@@ -142,6 +147,7 @@ export function WaveJoin({
     blurRadius ||
       bottom.blurRadius ||
       bottom.blurIn ||
+      bottom.blurPreview ||
       bottom.holdUntilLoad ||
       bottom.localSource != null ||
       bottom.ownPhotoId ||
@@ -151,6 +157,7 @@ export function WaveJoin({
     blurRadius ||
       top.blurRadius ||
       top.blurIn ||
+      top.blurPreview ||
       top.holdUntilLoad ||
       top.localSource != null ||
       top.ownPhotoId ||
@@ -229,6 +236,7 @@ export function WaveJoin({
             blurRadius={bottom.blurRadius ?? blurRadius}
             blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
             blurInHoldMs={bottom.blurInHoldMs}
+            blurPreview={bottom.blurPreview}
             holdUntilLoad={bottom.holdUntilLoad}
             priority={bottom.priority}
             quiet={bottom.quiet}
@@ -247,6 +255,7 @@ export function WaveJoin({
               blurRadius={bottom.blurRadius ?? blurRadius}
               blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
               blurInHoldMs={bottom.blurInHoldMs}
+              blurPreview={bottom.blurPreview}
               holdUntilLoad={bottom.holdUntilLoad}
               priority={bottom.priority}
               quiet={bottom.quiet}
@@ -277,6 +286,7 @@ export function WaveJoin({
             recyclingKey={sideRecyclingKey(top)}
             blurRadius={top.blurRadius ?? blurRadius}
             blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
+            blurPreview={top.blurPreview}
             holdUntilLoad={top.holdUntilLoad}
             priority={top.priority}
             quiet={top.quiet}
@@ -293,6 +303,7 @@ export function WaveJoin({
               recyclingKey={sideRecyclingKey(top)}
               blurRadius={top.blurRadius ?? blurRadius}
               blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
+              blurPreview={top.blurPreview}
               holdUntilLoad={top.holdUntilLoad}
               priority={top.priority}
               quiet={top.quiet}
