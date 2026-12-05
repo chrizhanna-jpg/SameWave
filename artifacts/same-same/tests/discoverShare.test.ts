@@ -167,7 +167,8 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /flexWrap:\s*"wrap"/);
   assert.match(card, /DISCOVER_SHARE_HOME_TAGLINE/);
   assert.match(card, /styles\.homeTagline/);
-  assert.match(card, /SHARE_CARD_HEADER_PAD_TOP = GRID \* 2/);
+  assert.match(card, /SHARE_CARD_HEADER_TOP_GAP = GRID \* 2/);
+  assert.match(card, /logoRow:[\s\S]*?paddingTop: SHARE_CARD_HEADER_TOP_GAP/);
   assert.match(card, /logoScaleSpacer/);
   assert.match(card, /SHARE_CARD_TAGLINE_TO_CAPTION_GAP = GRID \* 3/);
   assert.match(card, /SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP/);

@@ -56,12 +56,16 @@ const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE;
 /** Match Home tagline tone; scaled for 1080×1350 export. */
 const SHARE_CARD_HOME_TAGLINE_FONT = 17;
 const SHARE_CARD_HOME_TAGLINE_LH = GRID * 3;
-const SHARE_CARD_HEADER_PAD_TOP = GRID * 2;
+/** Fixed gap from the sky column top to the logo (matches left-column inset rhythm). */
+export const SHARE_CARD_HEADER_TOP_GAP = GRID * 2;
+const SHARE_CARD_LOGO_VISUAL_H = Math.round(
+  SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
+);
 const SHARE_CARD_LOGO_TO_TAGLINE_GAP = GRID;
-/** Room for 3.6× logo paint below its layout box, minus a small pull-up so tagline + top stack clear closeness. */
+/** Layout space for scaled logo overflow; trimmed so tagline + top caption keep closeness gaps. */
 const SHARE_CARD_LOGO_SCALE_SPACER = Math.max(
   0,
-  Math.round(SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1)) - (GRID + 3),
+  SHARE_CARD_LOGO_VISUAL_H - SHARE_CARD_BRAND_MARK_BASE_SIZE - GRID * 3,
 );
 const SHARE_CARD_TAGLINE_TO_CAPTION_GAP = GRID * 3;
 const SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP = GRID * 2;
@@ -145,7 +149,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
   const topPhotoCenterY = topBox / 2;
   const bottomPhotoCenterY = mid + bottomBox / 2;
   const taglineBottom =
-    SHARE_CARD_HEADER_PAD_TOP +
+    SHARE_CARD_HEADER_TOP_GAP +
     SHARE_CARD_BRAND_MARK_BASE_SIZE +
     SHARE_CARD_LOGO_SCALE_SPACER +
     SHARE_CARD_LOGO_TO_TAGLINE_GAP +
@@ -367,13 +371,13 @@ const styles = StyleSheet.create({
     width: TEXT_W,
     height: DISCOVER_SHARE_CARD_H,
     backgroundColor: SKY_WASH,
-    paddingTop: SHARE_CARD_HEADER_PAD_TOP,
     paddingRight: RIGHT_INSET,
     overflow: "hidden",
   },
   logoRow: {
     width: TEXT_W,
     alignItems: "center",
+    paddingTop: SHARE_CARD_HEADER_TOP_GAP,
     marginBottom: GRID * 2,
     overflow: "visible",
   },
