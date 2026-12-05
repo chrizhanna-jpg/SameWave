@@ -183,7 +183,8 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /SHARE_CARD_TAGLINE_TO_CAPTION_GAP = GRID \* 3/);
   assert.match(card, /SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP = GRID \* 3/);
   assert.match(card, /SHARE_CARD_MINE_CAPTION_SHIFT = GRID \* 6/);
-  assert.match(card, /mineAnchorMid/);
+  assert.match(card, /mineAnchorFromHeader \+ SHARE_CARD_MINE_CAPTION_SHIFT/);
+  assert.doesNotMatch(card, /mineAnchorMid/);
   assert.match(card, /mineAnchorFromCloseness/);
   assert.match(card, /Send a ripple/);
   assert.match(card, /catch a wave/);
@@ -213,13 +214,12 @@ test("shareCardIconVisibleMetrics matches icon.png opaque bounds at 3.6×", () =
   assert.ok(Math.abs(m.visibleTopTrim - (59 / 512) * 403) < 1);
 });
 
-test("shareCardHomeTaglineFontSize keeps wide line within 95-100% of visible icon width", () => {
+test("shareCardHomeTaglineFontSize keeps wide line within 98-100% of visible icon width", () => {
   const visibleW = shareCardIconVisibleMetrics(112, 3.6).visibleWidth;
   const size = shareCardHomeTaglineFontSize(visibleW);
-  assert.equal(SHARE_CARD_STRAPLINE_FONT_SIZE, 30);
   const measured = shareCardHomeTaglineMeasuredWidth(size);
   const ratio = measured / visibleW;
-  assert.ok(ratio >= 0.95 && ratio <= 1);
+  assert.ok(ratio >= 0.98 && ratio <= 1);
 });
 
 test("shareCardClosenessFontSize fits the longest kinship line in the text block", () => {

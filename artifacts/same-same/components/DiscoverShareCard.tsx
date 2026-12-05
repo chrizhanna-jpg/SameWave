@@ -163,21 +163,15 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
       SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP -
       CAPTION_BLOCK_H / 2;
 
-    let fontSize = shareCardHomeTaglineFontSize(iconVisible.visibleWidth);
-    let lineHeight = Math.max(GRID * 4, Math.round((fontSize * 1.28) / GRID) * GRID);
-    let blockHeight = lineHeight * 2;
-    const headerAnchorForBlock = (h: number) =>
-      visibleIconBottomY + SHARE_CARD_LOGO_TO_TAGLINE_GAP + h + SHARE_CARD_TAGLINE_TO_CAPTION_GAP +
-      CAPTION_BLOCK_H / 2;
-
-    while (fontSize > 17 && headerAnchorForBlock(blockHeight) > closenessCapY) {
-      fontSize -= 1;
-      lineHeight = Math.max(GRID * 4, Math.round((fontSize * 1.28) / GRID) * GRID);
-      blockHeight = lineHeight * 2;
-    }
+    const fontSize = shareCardHomeTaglineFontSize(iconVisible.visibleWidth);
+    const lineHeight = Math.max(
+      GRID * 4,
+      Math.round((fontSize * 1.28) / GRID) * GRID,
+    );
+    const blockHeight = lineHeight * 2;
 
     return { fontSize, lineHeight, blockHeight };
-  }, [closenessTop, iconVisible.visibleWidth, visibleIconBottomY]);
+  }, [iconVisible.visibleWidth]);
 
   const homeTaglineFontSize = homeTaglineMetrics.fontSize;
   const homeTaglineLineHeight = homeTaglineMetrics.lineHeight;
@@ -193,17 +187,11 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     taglineBottom + SHARE_CARD_TAGLINE_TO_CAPTION_GAP + CAPTION_BLOCK_H / 2;
   const mineAnchorFromCloseness =
     closenessTop - SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP - CAPTION_BLOCK_H / 2;
-  const mineAnchorMid =
-    (taglineBottom + SHARE_CARD_TAGLINE_TO_CAPTION_GAP + closenessTop -
-      SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP) /
-    2;
 
+  /** Shift down from the minimum header anchor; clamp so wave stays ≥24px above closeness. */
   const mineAnchorY = Math.min(
     mineAnchorFromCloseness,
-    Math.max(
-      mineAnchorFromHeader + SHARE_CARD_MINE_CAPTION_SHIFT,
-      mineAnchorMid,
-    ),
+    mineAnchorFromHeader + SHARE_CARD_MINE_CAPTION_SHIFT,
   );
   const theirsAnchorY = Math.max(
     bottomPhotoCenterY,

@@ -59,11 +59,11 @@ export function shareCardIconVisibleMetrics(
 /** Strapline body size on the share card (`SHARE_CARD_STRAPLINE_SCALE` = 1.5 in the component). */
 export const SHARE_CARD_STRAPLINE_FONT_SIZE = Math.round(20 * 1.5);
 
-const SHARE_CARD_HOME_TAGLINE_WIDTH_MIN = 0.95;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MIN = 0.98;
 const SHARE_CARD_HOME_TAGLINE_WIDTH_MAX = 1;
-/** Regular Inter at export scale — slightly wider than bold closeness heuristic. */
-const SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR = 0.56;
-const SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET = 0.975;
+/** Regular Inter at export scale (tuned for visible-icon width match). */
+const SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR = 0.545;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET = 0.99;
 const SHARE_CARD_HOME_TAGLINE_TYPE_MIN = 17;
 const SHARE_CARD_HOME_TAGLINE_TYPE_MAX = 34;
 
@@ -73,7 +73,7 @@ export function shareCardHomeTaglineMeasuredWidth(fontSize: number): number {
 }
 
 /**
- * Size the wide tagline line to ~95–100% of the visible icon width (opaque bbox).
+ * Size the wide tagline line to ~98–100% of the visible icon width (opaque bbox).
  */
 export function shareCardHomeTaglineFontSize(visibleIconWidth: number): number {
   const wide = DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE;

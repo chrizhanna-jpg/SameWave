@@ -31,13 +31,16 @@ const VISIBLE_BOTTOM_IN_LOCKUP = ICON_OPAQUE.bottom * UNIT;
 const HEADER_TOP_GAP = GRID * 2;
 const LOGO_TO_TAGLINE_GAP = GRID;
 const TAGLINE_WIDE = "having a similar moment.";
-const charFactor = 0.56;
+const charFactor = 0.545;
 const maxTagPx = Math.floor((1 * VISIBLE_W) / (TAGLINE_WIDE.length * charFactor));
-const minTagPx = Math.ceil((0.95 * VISIBLE_W) / (TAGLINE_WIDE.length * charFactor));
+const minTagPx = Math.ceil((0.98 * VISIBLE_W) / (TAGLINE_WIDE.length * charFactor));
 let TAGLINE_FONT = maxTagPx;
-for (let px = minTagPx; px <= maxTagPx; px++) {
+for (let px = maxTagPx; px >= minTagPx; px--) {
   const r = (TAGLINE_WIDE.length * px * charFactor) / VISIBLE_W;
-  if (r >= 0.95 && r <= 1) TAGLINE_FONT = px;
+  if (r >= 0.98 && r <= 1) {
+    TAGLINE_FONT = px;
+    break;
+  }
 }
 let TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
 let TAGLINE_BLOCK = TAGLINE_LH * 2;
@@ -49,23 +52,15 @@ const VISIBLE_BOTTOM_Y = HEADER_TOP_GAP - VISIBLE_TOP_TRIM + VISIBLE_BOTTOM_IN_L
 const LOGO_WRAP_TOP = HEADER_TOP_GAP - Math.round(VISIBLE_TOP_TRIM);
 const TAGLINE_TOP = VISIBLE_BOTTOM_Y + LOGO_TO_TAGLINE_GAP;
 const TAGLINE_LEFT = (TEXT_W - Math.round(VISIBLE_W)) / 2;
-const headerAnchor = () =>
-  VISIBLE_BOTTOM_Y + LOGO_TO_TAGLINE_GAP + TAGLINE_BLOCK + GRID * 3 + CAPTION_BLOCK_H / 2;
-while (TAGLINE_FONT > 17 && headerAnchor() > CLOSENESS_CAP) {
-  TAGLINE_FONT -= 1;
-  TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
-  TAGLINE_BLOCK = TAGLINE_LH * 2;
-}
 const TAGLINE_BOTTOM = TAGLINE_TOP + TAGLINE_BLOCK;
 const mineAnchorFromHeader = TAGLINE_BOTTOM + GRID * 3 + CAPTION_BLOCK_H / 2;
 const mineAnchorFromCloseness = CLOSENESS_TOP - GRID * 3 - CAPTION_BLOCK_H / 2;
-const mineAnchorMid =
-  (TAGLINE_BOTTOM + GRID * 3 + CLOSENESS_TOP - GRID * 3) / 2;
 const MINE_ANCHOR_Y = Math.min(
   mineAnchorFromCloseness,
-  Math.max(mineAnchorFromHeader + GRID * 6, mineAnchorMid),
+  mineAnchorFromHeader + GRID * 6,
 );
-const CAP_A_TOP = MINE_ANCHOR_Y - CAPTION_BLOCK_H / 2;
+const CAP_A_TOP = Math.round(MINE_ANCHOR_Y - CAPTION_BLOCK_H / 2);
+const CAP_A_TOP_MIN = Math.round(mineAnchorFromHeader - CAPTION_BLOCK_H / 2);
 
 const CLOSENESS_LONGEST = "Same quarter. Same continent.";
 const HERO_MAX = 30;
@@ -157,6 +152,12 @@ console.log(
     visibleIconWidth: Math.round(VISIBLE_W),
     taglinePx: TAGLINE_FONT,
     taglineLineWidth: Math.round(TAGLINE_WIDE.length * TAGLINE_FONT * charFactor),
+    taglineWidthRatio:
+      Math.round(((TAGLINE_WIDE.length * TAGLINE_FONT * charFactor) / VISIBLE_W) * 1000) / 1000,
+    mineAnchorY: Math.round(MINE_ANCHOR_Y),
+    capATop: CAP_A_TOP,
+    capATopMinHeader: CAP_A_TOP_MIN,
+    capATopShiftPx: CAP_A_TOP - CAP_A_TOP_MIN,
     heroSize,
     pngPath,
     htmlPath,
