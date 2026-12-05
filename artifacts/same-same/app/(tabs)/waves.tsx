@@ -21,6 +21,7 @@ import {
   withOptionalSampleWaves,
 } from "@/core/testPhotos";
 import type { Offer, Wave } from "@/core/types";
+import { photoThumbUriFromDisplay } from "@/core/photoThumbUri";
 import { findWaveByPhotos } from "@/core/waves";
 import { waveListPlace, waveListWhen } from "@/core/waveListMeta";
 import { emotionFor } from "@/data/emotions";
@@ -282,12 +283,20 @@ function PairThumb({
   bundled: ImageSource | null;
   label: string;
 }) {
+  const thumbUri = photoThumbUriFromDisplay(uri ?? null);
+  useEffect(() => {
+    // Prefetch thumb then full so Waves / Ripples cards sharpen faster.
+    if (thumbUri) void Image.prefetch(thumbUri);
+    if (uri) void Image.prefetch(uri);
+  }, [thumbUri, uri]);
+
   if (bundled) {
     return (
       <Image
         source={bundled}
         style={styles.momentThumb}
         contentFit="cover"
+        cachePolicy="memory-disk"
         accessibilityLabel={label}
       />
     );
@@ -295,6 +304,7 @@ function PairThumb({
   return (
     <Photo
       uri={uri ?? null}
+      thumbUri={thumbUri}
       ownPhotoId={uri ? undefined : photoId}
       quiet
       style={styles.momentThumb}
