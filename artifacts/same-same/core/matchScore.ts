@@ -59,7 +59,7 @@ export function emotionTopicScore(
 ): number {
   const w = weightsOrDefault(weights);
   const emotion = emotionAffinity(mine.emotion, theirs.emotion, w.relatedEmotionFactor);
-  const topic = topicAffinity(mine.topic, theirs.topic);
+  const topic = topicAffinity(mine.topic, theirs.topic, w.relatedEmotionFactor);
   return Math.round(emotion * w.emotion + topic * w.topic);
 }
 

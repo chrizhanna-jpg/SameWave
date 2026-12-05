@@ -227,9 +227,9 @@ test("type-ahead matches descriptions and aliases", () => {
 
 test("Topics are everyday moments with type-ahead aliases", () => {
   // Baseline on this branch was 68; lean broad additions keep matching dense.
-  assert.equal(TOPICS.length, 94);
+  assert.equal(TOPICS.length, 100);
   assert.ok(TOPICS.every((t) => t.description.length > 0 && t.id.length > 0));
-  assert.equal(filterTopics("dog")[0]?.id, "pets");
+  assert.equal(filterTopics("dog")[0]?.id, "dogs");
   assert.ok(filterTopics("bea").some((t) => t.id === "beach"));
   assert.ok(filterTopics("hol").some((t) => t.id === "holiday"));
   assert.ok(filterTopics("road").some((t) => t.id === "roadtrip"));
@@ -248,6 +248,8 @@ test("Topics are everyday moments with type-ahead aliases", () => {
   assert.ok(filterTopics("books").some((t) => t.id === "books"));
   assert.equal(topicFor("books")?.label, "Books");
   assert.equal(topicAffinity("pets", "pets"), 1);
+  assert.equal(topicAffinity("dogs", "pets"), 0.45);
+  assert.equal(topicAffinity("birds", "nature"), 0.45);
   assert.equal(topicAffinity("pets", "dinner"), 0);
 });
 
@@ -281,6 +283,7 @@ test("Something else free-text never matches and is not an official Topic", () =
   assert.equal(topicAffinity("pets", suggestion), 0);
   // Official same-id still matches.
   assert.equal(topicAffinity("pets", "pets"), 1);
+  assert.equal(topicAffinity("pets", "dogs"), 0.45);
 });
 
 test("promoted Topics join the official list and then match", () => {

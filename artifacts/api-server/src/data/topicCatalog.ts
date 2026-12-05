@@ -27,6 +27,30 @@ export const TOPIC_CATALOG: readonly TopicCatalogEntry[] = [
     "label": "Pets"
   },
   {
+    "id": "birds",
+    "label": "Birds"
+  },
+  {
+    "id": "dogs",
+    "label": "Dogs"
+  },
+  {
+    "id": "cats",
+    "label": "Cats"
+  },
+  {
+    "id": "rabbits",
+    "label": "Rabbits"
+  },
+  {
+    "id": "fish",
+    "label": "Fish"
+  },
+  {
+    "id": "horses",
+    "label": "Horses"
+  },
+  {
     "id": "breakfast",
     "label": "Breakfast"
   },
