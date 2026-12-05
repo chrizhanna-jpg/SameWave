@@ -170,6 +170,7 @@ const TERMS_HTML = layout(
   <ul>
     <li>You must own the rights to every photo you upload, or have permission from the people in it.</li>
     <li>You give Echo a worldwide, non-exclusive, royalty-free licence to host your photo and show it to other Echo users for the purpose of matching. This licence ends when you delete the photo or it expires under our retention policy.</li>
+    <li><strong>Removing a moment:</strong> if you remove an upload from Past moments, it stops being matched and any Ripples linked to it, including ones from other people, are cleared. Waves you've already made aren't affected and can't be removed this way. Use Undo wave for those.</li>
     <li>You agree not to upload: photos of other people without their consent, sexually explicit material, content depicting minors in any sexual context, hate speech, harassment, violence, illegal content, copyrighted material you do not own, scams, spam, advertising, QR codes, or contact information.</li>
   </ul>
 

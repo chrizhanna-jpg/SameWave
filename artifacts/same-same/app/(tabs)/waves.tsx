@@ -62,6 +62,7 @@ import {
 } from "@/core/waveCaught";
 import { traceWaveList } from "@/core/waveLoopTrace";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
+import { refreshRippleRemovedNotice } from "@/core/rippleRemovedNotice";
 import { wavesCaughtHeadingMeta } from "@/core/wavesCaughtHeading";
 import { findWaveByPhotos, sortOffers, sortWaves } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
@@ -234,6 +235,7 @@ export default function WavesScreen() {
         detail: `wavesKnown=${wavesKnown} sync=${sync} caughtBeforeSync=${waves.length}`,
       });
       void syncNow({ force: true });
+      void refreshRippleRemovedNotice();
       // Intentionally omit waves / sync from deps — identity churn re-fired sync.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only sync
     }, [syncNow, purgePreviewOnlyWaves]),

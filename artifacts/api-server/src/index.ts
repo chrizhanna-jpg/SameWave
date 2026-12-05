@@ -8,6 +8,7 @@ import { ensureDeckPreviewSchema } from "./lib/ensureDeckPreviewSchema";
 import { ensureMatchingSchema } from "./lib/ensureMatchingSchema";
 import { ensureDailyTopicSchema } from "./lib/ensureDailyTopicSchema";
 import { ensureDailyTopicAutomationCache } from "./lib/ensureDailyTopicAutomationCache";
+import { ensureRippleRemovedNoticesSchema } from "./lib/rippleRemovedNotices";
 import { ensureAndroidLatestSchema } from "./lib/ensureAndroidLatestSchema";
 import { ensurePresetCatalogSchema } from "./lib/ensurePresetCatalogSchema";
 import { refreshPresetCatalogActiveIds } from "./lib/presetCatalog";
@@ -36,6 +37,7 @@ void (async () => {
     await ensureMatchingSchema();
     await ensureDailyTopicSchema();
     await ensureDailyTopicAutomationCache();
+    await ensureRippleRemovedNoticesSchema();
     await ensureAndroidLatestSchema();
     await ensurePresetCatalogSchema();
     await refreshPresetCatalogActiveIds();

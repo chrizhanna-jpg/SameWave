@@ -113,6 +113,8 @@ const DEMO_CAUGHT_SPECS: readonly DemoWaveSpec[] = [
 
 const verdicts = new Map<string, "accepted" | "dismissed">();
 const removedUploadIds = new Set<string>();
+let demoRippleRemovedNoticePending = false;
+const demoRippleRemovedNoticeListeners = new Set<() => void>();
 
 export function isDemoPhotoId(photoId: string): boolean {
   return String(photoId ?? "").startsWith(DEMO_PHOTO_PREFIX);
@@ -126,6 +128,27 @@ export function removeDemoUpload(photoId: string): void {
       verdicts.set(spec.id, "dismissed");
     }
   }
+  demoRippleRemovedNoticePending = true;
+  demoRippleRemovedNoticeListeners.forEach((listen) => listen());
+}
+
+export function peekDemoRippleRemovedNotice(): boolean {
+  return demoInboxBuildEnabled() && demoRippleRemovedNoticePending;
+}
+
+export function clearDemoRippleRemovedNotice(): void {
+  demoRippleRemovedNoticePending = false;
+}
+
+export function subscribeDemoRippleRemovedNotice(listener: () => void): () => void {
+  demoRippleRemovedNoticeListeners.add(listener);
+  return () => demoRippleRemovedNoticeListeners.delete(listener);
+}
+
+/** Test helper */
+export function resetDemoRippleRemovedNoticeForTests(): void {
+  demoRippleRemovedNoticePending = false;
+  demoRippleRemovedNoticeListeners.clear();
 }
 
 export function isDemoUploadRemoved(photoId: string): boolean {

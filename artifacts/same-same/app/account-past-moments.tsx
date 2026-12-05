@@ -15,6 +15,7 @@ import { errorKind } from "@/backend/types";
 import { sceneFor } from "@/data/scenes";
 import { PAST_MOMENTS_EMPTY, type PastMoment } from "@/core/pastMoments";
 import {
+  PAST_MOMENTS_REMOVE_HINT,
   REMOVE_UPLOAD_CONFIRM_BODY,
   REMOVE_UPLOAD_CONFIRM_CANCEL,
   REMOVE_UPLOAD_CONFIRM_CONFIRM,
@@ -134,6 +135,9 @@ export default function AccountPastMomentsScreen() {
   return (
     <Screen scroll scene={sceneFor.account}>
       <Header />
+      <Txt tone="secondary" style={styles.hint}>
+        {PAST_MOMENTS_REMOVE_HINT}
+      </Txt>
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
         <Txt variant="title">Past moments</Txt>
         <Txt tone="secondary" style={styles.hint}>

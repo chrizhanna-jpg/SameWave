@@ -12,7 +12,9 @@ import {
   mergeDemoInboxOffers,
   mergeDemoInboxWaves,
   resetDemoInboxForTests,
+  peekDemoRippleRemovedNotice,
   removeDemoUpload,
+  resetDemoRippleRemovedNoticeForTests,
   isDemoUploadRemoved,
 } from "../core/demoInbox";
 
@@ -69,6 +71,9 @@ test("demo remove upload hides demo photo locally", () => {
   removeDemoUpload("demo_photo_01");
   assert.equal(isDemoUploadRemoved("demo_photo_01"), true);
   assert.equal(countDemoPendingOffers(), 2);
+  assert.equal(peekDemoRippleRemovedNotice(), true);
+  resetDemoRippleRemovedNoticeForTests();
+  assert.equal(peekDemoRippleRemovedNotice(), false);
 });
 
 test("metro allows demo inbox JPEG requires without full TEST_PHOTOS", () => {

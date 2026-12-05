@@ -2,10 +2,15 @@
  * Owner soft-delete: stop matching, hide from Past moments, clear pending offers.
  * Mutual Waves keep the photo row so existing pairs still load.
  */
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, ne, or } from "drizzle-orm";
 import { db, echoesTable, photosTable, votesTable } from "@workspace/db";
 
 import { invalidateCachedDisplayBytes } from "./photoImageResize";
+import {
+  noticeRecipientsForPendingEchoes,
+  protectedInboundVotersForMutualWaves,
+} from "./removeOwnerUploadHelpers";
+import { queueRippleRemovedNotices } from "./rippleRemovedNotices";
 import { revokeEchoForUnvote } from "../routes/echoes";
 
 export const OWNER_REMOVED_PHOTO_STATUS = "owner_removed";
@@ -29,9 +34,33 @@ export async function removeOwnerUpload(
     if (!row) return { kind: "missing" as const };
     if (row.userId !== userId) return { kind: "forbidden" as const };
     if (row.status === OWNER_REMOVED_PHOTO_STATUS) {
-      return { kind: "done" as const };
+      return { kind: "done" as const, noticeUserIds: [] as string[] };
     }
     if (row.status !== "active") return { kind: "missing" as const };
+
+    const noticeUserIds = new Set<string>();
+
+    const mutualEchoes = await tx
+      .select({
+        photoLowId: echoesTable.photoLowId,
+        photoHighId: echoesTable.photoHighId,
+        userLowId: echoesTable.userLowId,
+        userHighId: echoesTable.userHighId,
+      })
+      .from(echoesTable)
+      .where(
+        and(
+          eq(echoesTable.state, "mutual"),
+          or(
+            eq(echoesTable.photoLowId, photoId),
+            eq(echoesTable.photoHighId, photoId),
+          ),
+        ),
+      );
+    const protectedInbound = protectedInboundVotersForMutualWaves(
+      mutualEchoes,
+      photoId,
+    );
 
     const votesUsingPhoto = await tx
       .select({ photoId: votesTable.photoId })
@@ -58,6 +87,25 @@ export async function removeOwnerUpload(
         );
     }
 
+    const pendingEchoes = await tx
+      .select({
+        userLowId: echoesTable.userLowId,
+        userHighId: echoesTable.userHighId,
+      })
+      .from(echoesTable)
+      .where(
+        and(
+          eq(echoesTable.state, "pending"),
+          or(
+            eq(echoesTable.photoLowId, photoId),
+            eq(echoesTable.photoHighId, photoId),
+          ),
+        ),
+      );
+    for (const id of noticeRecipientsForPendingEchoes(pendingEchoes, userId)) {
+      noticeUserIds.add(id);
+    }
+
     await tx
       .delete(echoesTable)
       .where(
@@ -70,15 +118,45 @@ export async function removeOwnerUpload(
         ),
       );
 
+    const inboundVotes = await tx
+      .select({ voterUserId: votesTable.voterUserId })
+      .from(votesTable)
+      .where(
+        and(
+          eq(votesTable.photoId, photoId),
+          eq(votesTable.verdict, "same"),
+          ne(votesTable.voterUserId, userId),
+        ),
+      );
+    for (const vote of inboundVotes) {
+      if (protectedInbound.has(vote.voterUserId)) continue;
+      noticeUserIds.add(vote.voterUserId);
+      await revokeEchoForUnvote(tx, {
+        unvoterUserId: vote.voterUserId,
+        unvotedPhotoId: photoId,
+      });
+      await tx
+        .delete(votesTable)
+        .where(
+          and(
+            eq(votesTable.voterUserId, vote.voterUserId),
+            eq(votesTable.photoId, photoId),
+          ),
+        );
+    }
+
     await tx
       .update(photosTable)
       .set({ status: OWNER_REMOVED_PHOTO_STATUS })
       .where(eq(photosTable.id, photoId));
-    return { kind: "done" as const };
+    return { kind: "done" as const, noticeUserIds: [...noticeUserIds] };
   });
 
   if (result.kind === "missing") return { ok: false, status: 404 };
   if (result.kind === "forbidden") return { ok: false, status: 403 };
+  if ("noticeUserIds" in result && result.noticeUserIds.length > 0) {
+    await queueRippleRemovedNotices(result.noticeUserIds);
+  }
   invalidateCachedDisplayBytes(photoId);
   return { ok: true };
 }

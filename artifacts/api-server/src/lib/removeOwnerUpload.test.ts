@@ -23,3 +23,9 @@ test("AppState removeUpload is separate from deletePhoto and undoWave", () => {
   const undoBlock = appState.slice(appState.indexOf("const undoWave"), appState.indexOf("const deletePhoto"));
   assert.doesNotMatch(undoBlock, /removeUpload/);
 });
+
+test("removeOwnerUpload clears inbound same votes but protects mutual Waves", () => {
+  assert.match(removeLib, /inboundVotes/);
+  assert.match(removeLib, /protectedInbound/);
+  assert.match(removeLib, /eq\(echoesTable\.state, "mutual"\)/);
+});
