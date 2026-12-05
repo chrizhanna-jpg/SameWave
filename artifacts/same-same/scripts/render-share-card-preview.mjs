@@ -34,9 +34,9 @@ body { background: #888; }
 .cap-b { top: 960px; }
 .place { font-size: 13px; letter-spacing: 1.2px; color: rgba(42,51,64,.62); text-transform: uppercase; margin-bottom: 8px; }
 .topic { font-size: 28px; font-weight: 700; line-height: 34px; color: #2A3340; margin-bottom: 8px; }
-.feel-wrap { display: inline-block; margin-bottom: 8px; }
-.feel { font-size: 17px; font-weight: 700; color: #187346; }
-.feel-under { display: block; width: 100%; height: 12px; margin-top: 6px; opacity: .45; }
+.stack { display: inline-block; max-width: 100%; margin-bottom: 8px; }
+.feel { font-size: 17px; font-weight: 700; color: #187346; margin-top: 16px; margin-bottom: 8px; display: block; }
+.stack-under { display: block; width: 100%; height: 12px; opacity: .45; }
 .hero { position: absolute; left: ${LEFT_INSET}px; top: 657px; width: ${CONTENT_W}px; font-size: 30px; font-weight: 700; line-height: 36px; color: #0E62D0; white-space: nowrap; }
 .strap { position: absolute; left: ${LEFT_INSET}px; bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
 .strap span { font-size: 30px; font-weight: 700; color: #2A3340; }
@@ -48,15 +48,21 @@ body { background: #888; }
   <div class="left">
     <div class="logo-wrap"><img src="file://${icon}" alt=""/></div>
     <div class="cap cap-a">
-      <div class="place">Paris, France</div>
-      <div class="topic">Coffee &amp; tea</div>
-      <div class="feel-wrap"><span class="feel">feeling Calm</span><svg class="feel-under" viewBox="0 0 180 12"><path d="M0 8 Q45 3 90 8 T180 8" fill="none" stroke="rgba(14,98,208,.2)" stroke-width="3"/></svg></div>
+      <div class="stack">
+        <div class="place">Paris, France</div>
+        <div class="topic">Coffee &amp; tea</div>
+        <span class="feel">feeling Calm</span>
+        <svg class="stack-under" viewBox="0 0 220 12"><path d="M0 8 Q55 3 110 8 T220 8" fill="none" stroke="rgba(14,98,208,.2)" stroke-width="3"/></svg>
+      </div>
     </div>
     <div class="hero">Same quarter. Same continent.</div>
     <div class="cap cap-b">
-      <div class="place">Tokyo, Japan</div>
-      <div class="topic">Family</div>
-      <div class="feel-wrap"><span class="feel">feeling Hope</span><svg class="feel-under" viewBox="0 0 160 12"><path d="M0 8 Q40 3 80 8 T160 8" fill="none" stroke="rgba(14,98,208,.2)" stroke-width="3"/></svg></div>
+      <div class="stack">
+        <div class="place">Tokyo, Japan</div>
+        <div class="topic">Family</div>
+        <span class="feel">feeling Hope</span>
+        <svg class="stack-under" viewBox="0 0 200 12"><path d="M0 8 Q50 3 100 8 T200 8" fill="none" stroke="rgba(14,98,208,.2)" stroke-width="3"/></svg>
+      </div>
     </div>
     <div class="strap">
       <span>Send a ripple</span><img src="file://${glyph}" alt=""/>

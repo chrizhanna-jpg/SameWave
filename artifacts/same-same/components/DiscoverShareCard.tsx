@@ -75,11 +75,12 @@ const SKY_WASH = "#E7F3FB";
 const SKY_MOTIF = "rgba(14, 98, 208, 0.07)";
 
 const FEELING_UNDERLINE_H = 14;
+/** Location → topic → feeling title + wave base; centred on each photo half. */
 const CAPTION_BLOCK_H =
   TYPE_META_LH +
   GRID +
   TYPE_TOPIC_LH +
-  GRID +
+  GRID * 2 +
   TYPE_CAPTION_LH +
   GRID +
   FEELING_UNDERLINE_H;
@@ -148,7 +149,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
           </View>
         </View>
 
-        <CaptionBlock side={copy.mine} anchorY={mineAnchorY} />
+        <CaptionPhotoStack side={copy.mine} anchorY={mineAnchorY} />
 
         <Text
           style={[styles.closeness, { top: closenessTop }]}
@@ -159,7 +160,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
           {copy.closeness}
         </Text>
 
-        <CaptionBlock side={copy.theirs} anchorY={theirsAnchorY} />
+        <CaptionPhotoStack side={copy.theirs} anchorY={theirsAnchorY} />
 
         <View style={styles.strapline} pointerEvents="none">
           <View style={styles.straplinePhrase}>
@@ -253,35 +254,34 @@ function FeelingWaveUnderline({ width }: { width: number }) {
   );
 }
 
-/** Feeling as a small heading — faint wave underline matches label width only. */
-function FeelingTitle({ feeling }: { feeling: string }) {
-  const label = `feeling ${feeling}`;
-  const [underlineW, setUnderlineW] = useState(0);
-
-  return (
-    <View style={styles.feelingTitleBlock}>
-      <Text
-        style={styles.feeling}
-        onLayout={(event) => {
-          const next = Math.round(event.nativeEvent.layout.width);
-          if (next > 0 && next !== underlineW) setUnderlineW(next);
-        }}
-      >
-        {label}
-      </Text>
-      {underlineW > 0 ? <FeelingWaveUnderline width={underlineW} /> : null}
-    </View>
-  );
-}
-
-function CaptionBlock({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY: number }) {
+/**
+ * One photo's left caption: location, topic, feeling (top → bottom), wave base underline.
+ */
+function CaptionPhotoStack({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY: number }) {
   const top = anchorY - CAPTION_BLOCK_H / 2;
+  const [stackWidth, setStackWidth] = useState(0);
+  const hasStack = Boolean(side.place || side.topic || side.feeling);
 
   return (
     <View style={[styles.caption, { top }]} pointerEvents="none">
-      {side.place ? <Text style={styles.place}>{side.place}</Text> : null}
-      {side.topic ? <Text style={styles.topic}>{side.topic}</Text> : null}
-      {side.feeling ? <FeelingTitle feeling={side.feeling} /> : null}
+      {hasStack ? (
+        <View
+          style={styles.captionStack}
+          onLayout={(event) => {
+            const next = Math.round(event.nativeEvent.layout.width);
+            if (next > 0 && next !== stackWidth) setStackWidth(next);
+          }}
+        >
+          {side.place ? <Text style={styles.location}>{side.place}</Text> : null}
+          {side.topic ? <Text style={styles.topic}>{side.topic}</Text> : null}
+          {side.feeling ? (
+            <Text style={styles.feeling}>{`feeling ${side.feeling}`}</Text>
+          ) : null}
+          {side.feeling && stackWidth > 0 ? (
+            <FeelingWaveUnderline width={stackWidth} />
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -361,11 +361,11 @@ const styles = StyleSheet.create({
     left: 0,
     width: CONTENT_W,
   },
-  feelingTitleBlock: {
+  captionStack: {
     alignSelf: "flex-start",
     maxWidth: "100%",
   },
-  place: {
+  location: {
     fontFamily: font.medium,
     fontSize: TYPE_META,
     lineHeight: TYPE_META_LH,
@@ -379,13 +379,14 @@ const styles = StyleSheet.create({
     fontSize: TYPE_TOPIC,
     lineHeight: TYPE_TOPIC_LH,
     color: INK,
-    marginBottom: GRID,
+    marginBottom: GRID * 2,
   },
   feeling: {
     fontFamily: font.bold,
     fontSize: TYPE_CAPTION,
     lineHeight: TYPE_CAPTION_LH,
     color: BRAND_GREEN,
+    marginBottom: GRID,
   },
   closeness: {
     position: "absolute",
