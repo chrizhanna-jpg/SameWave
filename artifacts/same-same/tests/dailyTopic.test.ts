@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   HOUSE_GARDEN_DAILY_IDS,
+  applyAutomatedDailyTopic,
   applyDailyTopicOverride,
   dailyTopicFor,
   dailyTopicPool,
@@ -64,10 +65,22 @@ test("the same UTC calendar day always yields the same Daily topic", () => {
   assert.equal(isTodaysDailyTopic("nope", morning), false);
 });
 
+test("upload automation topic beats UTC when override is empty", () => {
+  resetDailyTopicOverrideForTests();
+  const at = Date.parse("2026-11-21T12:00:00Z");
+  const utc = utcDailyTopicFor(at);
+  applyAutomatedDailyTopic("garden");
+  assert.equal(dailyTopicFor(at).id, "garden");
+  assert.notEqual(dailyTopicFor(at).id, utc.id);
+  applyAutomatedDailyTopic(null);
+  assert.equal(dailyTopicFor(at).id, utc.id);
+});
+
 test("moderator override beats UTC rotation; unknown/null fall back", () => {
   resetDailyTopicOverrideForTests();
   const at = Date.parse("2026-11-21T12:00:00Z");
   const utc = utcDailyTopicFor(at);
+  applyAutomatedDailyTopic("coffee");
   applyDailyTopicOverride("garden");
   assert.equal(dailyTopicFor(at).id, "garden");
   assert.equal(dailyTopicFor(at).label, "Garden");
@@ -90,6 +103,8 @@ test("Home / Match / Compose fetch daily-topic override with short timeout", () 
   assert.match(client, /\/api\/config\/daily-topic/);
   assert.match(client, /FETCH_MS\s*=\s*2500/);
   assert.match(client, /applyDailyTopicOverride/);
+  assert.match(client, /applyAutomatedDailyTopic/);
+  assert.match(client, /automatedTopicId/);
 
   const home = readFileSync(path.join(root, "app/(tabs)/home.tsx"), "utf8");
   assert.match(home, /fetchDailyTopicOverride/);

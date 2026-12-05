@@ -197,6 +197,7 @@ const PAGE = `<!doctype html>
           <select id="dailyTopicSelect" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;background:#fff;color:var(--ink);margin-bottom:12px;">
             <option value="">— UTC rotation (no override) —</option>
           </select>
+          <div class="hint" id="dailyTopicToday" style="font-family:ui-sans-serif,system-ui,sans-serif;font-size:13px;color:var(--ink);margin-bottom:8px;font-weight:600;">Loading…</div>
           <div class="hint" id="dailyTopicHint" style="font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;color:var(--muted);margin-bottom:10px;">Loading…</div>
           <div class="row">
             <button id="dailyTopicSave" type="button">Save override</button>
@@ -417,16 +418,24 @@ const PAGE = `<!doctype html>
     function fillDailyTopic(body) {
       const select = document.getElementById("dailyTopicSelect");
       const hint = document.getElementById("dailyTopicHint");
+      const today = document.getElementById("dailyTopicToday");
       const topics = body.topics || [];
       const current = body.overrideTopicId || "";
       const prev = select.value;
-      select.innerHTML = '<option value="">— UTC rotation (no override) —</option>' +
+      select.innerHTML = '<option value="">— No manual override —</option>' +
         topics.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.label) + " (" + esc(t.id) + ")</option>").join("");
       select.value = current || prev || "";
+      if (today) {
+        today.textContent = body.todaySummary || "Today: —";
+      }
       if (current) {
-        hint.textContent = "Active override: " + (body.label || current) + (body.updatedAt ? (" · set " + when(body.updatedAt)) : "");
+        hint.textContent = "Manual override active: " + (body.label || current) + (body.updatedAt ? (" · set " + when(body.updatedAt)) : "") + ". Automation waits until you clear.";
+      } else if (body.effectiveSource === "auto") {
+        hint.textContent = "No manual override — today's topic and feeling come from uploads (automation on).";
+      } else if (body.automationEnabled) {
+        hint.textContent = "No manual override — not enough upload data yet; clients use UTC rotation.";
       } else {
-        hint.textContent = "No override — everyone sees the UTC Daily topic rotation.";
+        hint.textContent = "Automation off — clients use UTC Daily rotation when override is empty.";
       }
     }
 

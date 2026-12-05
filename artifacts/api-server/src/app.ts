@@ -22,7 +22,7 @@ import {
   getMatchingConfig,
   matchingConfigPublicBody,
 } from "./lib/matchingConfig";
-import { getDailyTopicOverride } from "./lib/dailyTopicOverride";
+import { resolveDailyTopicPublic } from "./lib/dailyTopicResolve";
 import { resolveAndroidLatestWithOverride } from "./lib/androidLatestOverride";
 import { getPresetCatalogPublic } from "./lib/presetCatalog";
 import { logger } from "./lib/logger";
@@ -129,13 +129,18 @@ app.get("/api/config/matching", async (_req, res) => {
 // Shape: { overrideTopicId: string | null }. Cache-Control 30s; server ~20s.
 app.get("/api/config/daily-topic", async (_req, res) => {
   try {
-    const body = await getDailyTopicOverride();
+    const body = await resolveDailyTopicPublic();
     res.set("Cache-Control", "public, max-age=30");
     res.json(body);
   } catch (err) {
-    logger.warn({ err }, "daily topic override resolve failed; serving null");
+    logger.warn({ err }, "daily topic resolve failed; serving null");
     res.set("Cache-Control", "public, max-age=30");
-    res.json({ overrideTopicId: null });
+    res.json({
+      overrideTopicId: null,
+      automatedTopicId: null,
+      automatedFeelingId: null,
+      automationEnabled: false,
+    });
   }
 });
 

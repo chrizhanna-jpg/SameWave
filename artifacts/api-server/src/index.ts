@@ -7,6 +7,7 @@ import { getAndroidLatestDebugInfo } from "./androidLatest";
 import { ensureDeckPreviewSchema } from "./lib/ensureDeckPreviewSchema";
 import { ensureMatchingSchema } from "./lib/ensureMatchingSchema";
 import { ensureDailyTopicSchema } from "./lib/ensureDailyTopicSchema";
+import { ensureDailyTopicAutomationCache } from "./lib/ensureDailyTopicAutomationCache";
 import { ensureAndroidLatestSchema } from "./lib/ensureAndroidLatestSchema";
 import { ensurePresetCatalogSchema } from "./lib/ensurePresetCatalogSchema";
 import { refreshPresetCatalogActiveIds } from "./lib/presetCatalog";
@@ -34,6 +35,7 @@ void (async () => {
     await ensureDeckPreviewSchema();
     await ensureMatchingSchema();
     await ensureDailyTopicSchema();
+    await ensureDailyTopicAutomationCache();
     await ensureAndroidLatestSchema();
     await ensurePresetCatalogSchema();
     await refreshPresetCatalogActiveIds();
