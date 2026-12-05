@@ -34,6 +34,13 @@ import {
   withReachPass,
 } from "@/core/reach";
 import {
+  demoInboxBuildEnabled,
+  demoInboxDefaultSeenWaveIds,
+  demoWaveAfterAccept,
+  isDemoOfferId,
+  resolveDemoOffer,
+} from "@/core/demoInbox";
+import {
   isPreviewOfferId,
   previewWaveAfterAccept,
   resolvePreviewOffer,
@@ -198,6 +205,8 @@ export interface AppStateValue {
   rememberWave(wave: Wave): void;
   /** Waves that have arrived and not been opened, oldest first. */
   newWaves: Wave[];
+  /** Persisted opened Wave ids (live + demo client fixtures). */
+  seenWaveIds: string[];
   /**
    * Mutual Waves that still need the full-screen reveal (rings + swoosh),
    * oldest first. Used when opening a Wave with reveal=1 (e.g. from Waves list).
@@ -815,6 +824,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           profile = { ...profile, caughtWavesOpenedMigrated: true };
           seedExistingWavesAsOpened = true;
         }
+        if (demoInboxBuildEnabled()) {
+          bootSeen = [...new Set([...bootSeen, ...demoInboxDefaultSeenWaveIds()])];
+        }
         const bootRevealed = stripPreviewOnlyIds(
           [
             ...new Set([
@@ -1276,21 +1288,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const respondToOffer = useCallback(
     async (offerId: string, verdict: "same" | "different") => {
-      // Preview inbox fixture — no server write; local Wave after match-back.
-      if (isPreviewOfferId(offerId)) {
-        resolvePreviewOffer(
-          offerId,
-          verdict === "same" ? "accepted" : "dismissed",
-        );
-        const formed =
-          verdict === "same" ? previewWaveAfterAccept(offerId) : null;
-        if (formed) stampRememberedWave(formed);
+      const applyLocalInboxVerdict = (formed: Wave | null) => {
         commit((current) => {
           const without = current.offers.filter((o) => o.id !== offerId);
           if (!formed) {
             return { ...current, offers: without, offersKnown: true };
           }
-          // Catch time must be now — fixture dates must not bury a just-made Wave.
           const enriched: Wave = {
             ...formed,
             formedAt: new Date().toISOString(),
@@ -1304,6 +1307,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           };
         });
         if (formed) save("waves");
+      };
+
+      if (isDemoOfferId(offerId)) {
+        resolveDemoOffer(offerId, verdict === "same" ? "accepted" : "dismissed");
+        const formed = verdict === "same" ? demoWaveAfterAccept(offerId) : null;
+        if (formed) stampRememberedWave(formed);
+        applyLocalInboxVerdict(formed);
+        return;
+      }
+
+      // Preview inbox fixture — no server write; local Wave after match-back.
+      if (isPreviewOfferId(offerId)) {
+        resolvePreviewOffer(
+          offerId,
+          verdict === "same" ? "accepted" : "dismissed",
+        );
+        const formed =
+          verdict === "same" ? previewWaveAfterAccept(offerId) : null;
+        if (formed) stampRememberedWave(formed);
+        applyLocalInboxVerdict(formed);
         return;
       }
 
@@ -1744,6 +1767,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       undoWave,
       rememberWave,
       newWaves,
+      seenWaveIds: data.seenWaveIds,
       unrevealedWaves: pendingReveal,
       markWaveRevealed,
       shouldRevealWave: shouldRevealWaveId,
@@ -1803,6 +1827,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       rememberWave,
       visibleWaves,
       newWaves,
+      data.seenWaveIds,
       pendingReveal,
       markWaveRevealed,
       shouldRevealWaveId,

@@ -35,6 +35,13 @@ import {
   stripUiShotOfferPad,
   withOptionalSampleOffers,
 } from "@/core/sampleOffers";
+import {
+  countDemoUnopenedWaves,
+  demoInboxBuildEnabled,
+  isDemoOfferId,
+  mergeDemoInboxOffers,
+  mergeDemoInboxWaves,
+} from "@/core/demoInbox";
 import { stripPreviewOnlyWaves } from "@/core/stripSampleWaves";
 import {
   peekSamplePhotosToggle,
@@ -185,6 +192,7 @@ export default function WavesScreen() {
     syncNow,
     purgePreviewOnlyWaves,
     newWaves,
+    seenWaveIds,
     considerPushPrompt,
   } = useAppState();
   const tabClearance = useTabBarClearance(space.md);
@@ -232,13 +240,16 @@ export default function WavesScreen() {
   );
 
   const pendingOffers = useMemo(() => {
+    const mergedOffers = demoInboxBuildEnabled()
+      ? mergeDemoInboxOffers(offers)
+      : withOptionalSampleOffers(offers, { useSampleData });
     // Newest-first after sample merge + filter (leftmost = most recently created).
     // Preview fixtures stay listed even when a persisted Wave reused the same
     // sample photo ids (refill recycles images; findWaveByPhotos would empty
     // Make a wave after earlier accepts).
     return sortOffers(
-      withOptionalSampleOffers(offers, { useSampleData }).filter((offer) => {
-        if (isPreviewOfferId(offer.id)) return true;
+      mergedOffers.filter((offer) => {
+        if (isPreviewOfferId(offer.id) || isDemoOfferId(offer.id)) return true;
         return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
       }),
     );
@@ -253,14 +264,14 @@ export default function WavesScreen() {
   // Re-sort here so a remember-"now" stamp cannot leave AppState order wrong.
   // Belt-and-suspenders: also strip preview-only rows here so the count and
   // carousel never show samples while AppState finishes purging.
+  const clientFixturesOn = testPhotosBuildEnabled() || demoInboxBuildEnabled();
+
   const mutualWaves = useMemo(() => {
-    return sortWaves(
-      stripPreviewOnlyWaves(
-        withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
-        testPhotosBuildEnabled(),
-      ),
+    const merged = mergeDemoInboxWaves(
+      withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
     );
-  }, [waves, useSampleData]);
+    return sortWaves(stripPreviewOnlyWaves(merged, clientFixturesOn));
+  }, [waves, useSampleData, clientFixturesOn]);
 
   const caughtItems = useMemo(() => {
     return buildWavesCaught({ waves: mutualWaves });
@@ -328,7 +339,7 @@ export default function WavesScreen() {
     // Preview sample Ripples must open Match (Offer a Wave / Pass) — never the
     // Wave splash. Persisted Waves reuse fixture photo ids, so findWaveByPhotos
     // would wrongly skip straight to kinship celebration on Make a wave taps.
-    if (!isPreviewOfferId(offer.id)) {
+    if (!isPreviewOfferId(offer.id) && !isDemoOfferId(offer.id)) {
       const mutual = findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
       if (mutual) {
         openWave(mutual);
@@ -369,11 +380,17 @@ export default function WavesScreen() {
   };
 
   const makeWaveCount = ripplesReceived.length;
-  const unopenedWavesCount = newWaves.length;
-  const unopenedWaveIds = useMemo(
-    () => new Set(newWaves.map((wave) => wave.id)),
-    [newWaves],
-  );
+  const unopenedWavesCount =
+    newWaves.length + countDemoUnopenedWaves(seenWaveIds);
+  const unopenedWaveIds = useMemo(() => {
+    const ids = new Set(newWaves.map((wave) => wave.id));
+    if (demoInboxBuildEnabled()) {
+      for (const wave of mergeDemoInboxWaves([])) {
+        if (!seenWaveIds.includes(wave.id)) ids.add(wave.id);
+      }
+    }
+    return ids;
+  }, [newWaves, seenWaveIds]);
   const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
   const makeWaveTitle = `Making Waves (${makeWaveCount} ${rippleWord} received)`;
   const wavesCaughtMeta = wavesCaughtHeadingMeta(unopenedWavesCount);

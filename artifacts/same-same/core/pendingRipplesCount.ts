@@ -1,3 +1,4 @@
+import { isDemoOfferId } from "@/core/demoInbox";
 import { isPreviewOfferId } from "@/core/sampleOffers";
 import type { Offer, Wave } from "@/core/types";
 import { findWaveByPhotos } from "@/core/waves";
@@ -8,7 +9,7 @@ export function pendingRipplesCount(
   waves: readonly Wave[],
 ): number {
   return offers.filter((offer) => {
-    if (isPreviewOfferId(offer.id)) return true;
+    if (isPreviewOfferId(offer.id) || isDemoOfferId(offer.id)) return true;
     return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
   }).length;
 }
