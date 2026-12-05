@@ -13,6 +13,10 @@ import {
   shouldShowPassFindingCopy,
 } from "../core/matchPassTransition";
 import { PHOTO_BLUR_IN_RADIUS } from "../core/photoBlurIn";
+import {
+  PHOTO_BLUR_PREVIEW_HOLD_MS,
+  PHOTO_PREVIEW_CROSSFADE_MS,
+} from "../core/photoBlurPreview";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -33,7 +37,7 @@ test("Match Pass blurs current, keeps outgoing under incoming, never empty black
   assert.match(match, /bottomOutgoing/);
   assert.match(match, /onIncomingSoftReady/);
   assert.match(match, /MATCH_PASS_BLUR_RADIUS/);
-  assert.match(match, /MATCH_PASS_SHARPEN_MS/);
+  assert.match(match, /blurPreview: true/);
   // Pass starts the hold before advance so the current photo stays painted.
   const onPass = match.slice(match.indexOf("const onPass = async"));
   const holdAt = onPass.indexOf("beginPassHold(current)");
@@ -73,13 +77,28 @@ test("Photo keeps sharp when Match Pass lengthens blurInHoldMs after soft-ready"
   assert.match(photo, /stuck blurred after the first Pass/);
 });
 
-test("MatchBlurShot after-pass settles short hold onto PHOTO_BLUR_IN_MS", () => {
+test("MatchBlurShot after-pass uses blurPreview (no opacity-0 gap)", () => {
   const shot = readFileSync(
     path.join(here, "../assets/test-photos/shots/MatchBlurShot.tsx"),
     "utf8",
   );
   assert.match(shot, /after-pass/);
-  assert.match(shot, /MATCH_PASS_SHARPEN_MS/);
-  assert.match(shot, /PHOTO_BLUR_IN_MS/);
-  assert.match(shot, /setPassHoldMs\(PHOTO_BLUR_IN_MS\)/);
+  assert.match(shot, /blurPreview: true/);
+});
+
+test("Match Pass incoming shows deck-preview immediately; preview hold is zero", () => {
+  assert.equal(PHOTO_BLUR_PREVIEW_HOLD_MS, 0);
+  assert.ok(PHOTO_PREVIEW_CROSSFADE_MS >= 200 && PHOTO_PREVIEW_CROSSFADE_MS <= 250);
+
+  const photo = readFileSync(path.join(here, "../components/Photo.tsx"), "utf8");
+  // HD may stay at opacity 0 until load, but deck-preview layer stays visible.
+  assert.match(photo, /showPreviewLayer[\s\S]*previewOpacity/);
+  assert.match(photo, /PHOTO_BLUR_PREVIEW_HOLD_MS/);
+
+  const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
+  const incomingAt = match.indexOf("if (opts.incoming)");
+  const steadyAt = match.indexOf("return { ...base, blurIn: true, blurPreview: true }");
+  assert.ok(incomingAt >= 0 && steadyAt > incomingAt);
+  assert.match(match.slice(incomingAt, steadyAt), /blurPreview: true/);
+  assert.match(match, /prefetchMatchCandidateImages/);
 });

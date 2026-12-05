@@ -25,13 +25,9 @@ test("blur-in radius matches the Wave ceremony soft start", () => {
   assert.equal(PHOTO_BLUR_IN_MS, 1500);
 });
 
-test("short Pass hold then longer settle hold stays sharp when elapsed is advanced", () => {
-  // Reproduces Match after Pass: soft-ready at MATCH_PASS_SHARPEN_MS (320), then
-  // props settle onto PHOTO_BLUR_IN_MS. Elapsed must be raised to the new hold.
-  const shortHold = 320;
-  assert.equal(blurInRadiusAt(shortHold, shortHold), 0);
-  assert.equal(blurInRadiusAt(shortHold, PHOTO_BLUR_IN_MS), PHOTO_BLUR_IN_RADIUS);
-  assert.equal(blurInRadiusAt(PHOTO_BLUR_IN_MS, PHOTO_BLUR_IN_MS), 0);
+test("blurPreview hold is zero; non-preview blur-in still uses PHOTO_BLUR_IN_MS", () => {
+  assert.equal(blurInRadiusAt(0, 0), 0);
+  assert.equal(blurInRadiusAt(-1, 0), PHOTO_BLUR_IN_RADIUS);
 });
 
 test("Photo advances blurElapsed when blurInHoldMs lengthens after arm", () => {
