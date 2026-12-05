@@ -25,6 +25,8 @@ import { colors, font, waveJoin } from "@/theme";
 /** 8pt spatial rhythm for the Sky text panel. */
 const GRID = 8;
 const LEFT_INSET = GRID * 6;
+/** Caption stacks sit one grid step further in than logo/closeness/strapline. */
+const CAPTION_EXTRA_INDENT = GRID * 2;
 
 /** Footer strapline scale — readable on social previews (base marks: 32 / 36, text 20). */
 export const SHARE_CARD_STRAPLINE_SCALE = 1.5;
@@ -80,7 +82,7 @@ const CAPTION_BLOCK_H =
   TYPE_META_LH +
   GRID +
   TYPE_TOPIC_LH +
-  GRID * 2 +
+  GRID +
   TYPE_CAPTION_LH +
   GRID +
   FEELING_UNDERLINE_H;
@@ -92,6 +94,7 @@ type Props = {
 };
 
 const CONTENT_W = TEXT_W - LEFT_INSET - GRID * 2;
+const CAPTION_CONTENT_W = CONTENT_W - CAPTION_EXTRA_INDENT;
 
 /**
  * Off-screen Sky share card (1080×1350 PNG target): left pale sky panel with
@@ -358,8 +361,8 @@ const styles = StyleSheet.create({
   },
   caption: {
     position: "absolute",
-    left: 0,
-    width: CONTENT_W,
+    left: CAPTION_EXTRA_INDENT,
+    width: CAPTION_CONTENT_W,
   },
   captionStack: {
     alignSelf: "flex-start",
@@ -379,14 +382,13 @@ const styles = StyleSheet.create({
     fontSize: TYPE_TOPIC,
     lineHeight: TYPE_TOPIC_LH,
     color: INK,
-    marginBottom: GRID * 2,
+    marginBottom: GRID,
   },
   feeling: {
     fontFamily: font.bold,
     fontSize: TYPE_CAPTION,
     lineHeight: TYPE_CAPTION_LH,
     color: BRAND_GREEN,
-    marginBottom: GRID,
   },
   closeness: {
     position: "absolute",
