@@ -241,14 +241,6 @@ export default function AccountScreen() {
           <Txt tone="secondary">Change</Txt>
         </Pressable>
 
-        <Pressable
-          onPress={() => router.push("/how-it-works")}
-          accessibilityRole="button"
-          style={styles.row}
-        >
-          <Txt>How it works</Txt>
-        </Pressable>
-
         <View style={styles.row}>
           <View style={styles.fill}>
             <Txt variant="quiet" tone="secondary">

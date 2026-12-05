@@ -191,6 +191,7 @@ test("Account menu routes to sub-screens", () => {
   assert.match(account, /ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE/);
   assert.doesNotMatch(account, /Your Waves/);
   assert.doesNotMatch(account, /pairList/);
+  assert.doesNotMatch(account, /how-it-works/);
   assert.equal(ACCOUNT_WAVES_CREATED_MENU_SUBTITLE.length > 0, true);
   assert.equal(ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE.length > 0, true);
   assert.match(sent, /buildAccountSentRipples/);
