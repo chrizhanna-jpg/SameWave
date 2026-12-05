@@ -211,15 +211,14 @@ export async function readFileBase64(uri: string): Promise<string> {
 type Exif = Record<string, unknown>;
 
 /**
- * Android library GPS after the system photo picker (API 29+ redacts picker EXIF).
+ * Android library GPS after a single legacy gallery pick (ACTION_GET_CONTENT).
+ * The system Photo Picker (API 33+) redacts location, so Android opens legacy on first pick.
  * 1. MediaLibrary.getAssetInfoAsync (setRequireOriginal + ACCESS_MEDIA_LOCATION)
  * 2. Picker EXIF from the chosen asset
- * 3. Second pick with legacy: true (ACTION_GET_CONTENT)
  */
 export const ANDROID_LIBRARY_GPS_RESOLVE_ORDER = [
   "mediaLibraryAssetInfo",
   "pickerExif",
-  "legacyImagePicker",
 ] as const;
 
 /**
@@ -276,31 +275,18 @@ export async function chooseFromLibrary(): Promise<ChosenPhoto | null> {
   const { width: sw, height: sh } = waveLayoutMetrics();
   const slot = wavePhotoSlot(sw, sh);
 
-  const result = await ImagePicker.launchImageLibraryAsync(libraryPickerOptions(slot.aspectRatio, false));
+  const useLegacyPicker = Platform.OS === "android";
+  const result = await ImagePicker.launchImageLibraryAsync(
+    libraryPickerOptions(slot.aspectRatio, useLegacyPicker),
+  );
   if (result.canceled) return null;
-  let asset = result.assets[0];
+  const asset = result.assets[0];
   if (!asset?.uri) return null;
 
-  let exif = (asset.exif ?? null) as Exif | null;
+  const exif = (asset.exif ?? null) as Exif | null;
   rejectAiLibraryExif(exif);
 
-  let coords = await resolveLibraryGps(asset.assetId, exif);
-
-  // System Photo Picker redacts GPS; legacy GET_CONTENT sometimes still exposes EXIF + assetId.
-  if (!coords && Platform.OS === "android") {
-    const legacyResult = await ImagePicker.launchImageLibraryAsync(
-      libraryPickerOptions(slot.aspectRatio, true),
-    );
-    if (!legacyResult.canceled) {
-      const legacyAsset = legacyResult.assets[0];
-      if (legacyAsset?.uri) {
-        asset = legacyAsset;
-        exif = (legacyAsset.exif ?? null) as Exif | null;
-        rejectAiLibraryExif(exif);
-        coords = await resolveLibraryGps(legacyAsset.assetId, exif);
-      }
-    }
-  }
+  const coords = await resolveLibraryGps(asset.assetId, exif);
 
   const uri = await cropToWaveSlot(asset.uri, slot.aspectRatio).catch(() => asset.uri);
   return {

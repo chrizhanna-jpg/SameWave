@@ -91,25 +91,28 @@ test("library pick requests media access without downgrading and falls back to o
   assert.match(photos, /coordsFromMediaLibraryAsset|asset\.assetId/);
 });
 
-test("Android library GPS resolves MediaLibrary before picker EXIF then legacy picker", () => {
+test("Android library GPS resolves MediaLibrary before picker EXIF on a single legacy pick", () => {
   const photos = readFileSync(path.join(here, "../device/photos.ts"), "utf8");
   assert.match(photos, /ANDROID_LIBRARY_GPS_RESOLVE_ORDER/);
   assert.match(photos, /"mediaLibraryAssetInfo"/);
   assert.match(photos, /"pickerExif"/);
-  assert.match(photos, /"legacyImagePicker"/);
+  assert.doesNotMatch(photos, /"legacyImagePicker"/);
   const resolveFn = photos.indexOf("async function resolveLibraryGps");
   const mediaCall = photos.indexOf("coordsFromMediaLibraryAsset", resolveFn);
   const exifCall = photos.indexOf("coordsFromExif(pickerExif)", resolveFn);
   assert.ok(mediaCall > resolveFn && exifCall > mediaCall, "resolveLibraryGps calls MediaLibrary before picker EXIF");
 
   const chooseFn = photos.indexOf("export async function chooseFromLibrary");
-  const legacyPick = photos.indexOf("libraryPickerOptions(slot.aspectRatio, true)", chooseFn);
-  const firstResolve = photos.indexOf("resolveLibraryGps", chooseFn);
-  assert.ok(
-    firstResolve > chooseFn && legacyPick > firstResolve,
-    "legacy picker runs only after first resolveLibraryGps",
-  );
-  assert.match(photos, /libraryPickerOptions\(slot\.aspectRatio, false\)/);
+  const chooseBodyEnd = photos.indexOf("export async function", chooseFn + 1);
+  const chooseBody =
+    chooseBodyEnd > chooseFn ? photos.slice(chooseFn, chooseBodyEnd) : photos.slice(chooseFn);
+  const pickerLaunches = (chooseBody.match(/launchImageLibraryAsync/g) ?? []).length;
+  assert.equal(pickerLaunches, 1, "chooseFromLibrary opens the picker exactly once");
+
+  assert.match(chooseBody, /useLegacyPicker\s*=\s*Platform\.OS === "android"/);
+  assert.match(chooseBody, /libraryPickerOptions\(slot\.aspectRatio, useLegacyPicker\)/);
+  assert.doesNotMatch(chooseBody, /libraryPickerOptions\(slot\.aspectRatio, false\)/);
+  assert.doesNotMatch(chooseBody, /libraryPickerOptions\(slot\.aspectRatio, true\)/);
 });
 
 test("app.json declares ACCESS_MEDIA_LOCATION and READ_MEDIA via media-library plugin", () => {
