@@ -28,6 +28,7 @@ import { RippleMark } from "@/components/RippleMark";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
 import {
+  asBundledImageSource,
   inboxOfferMyThumbSource,
   inboxOfferTheirThumbSource,
   isPreviewOfferId,
@@ -37,6 +38,7 @@ import {
 } from "@/core/sampleOffers";
 import {
   countDemoUnopenedWaves,
+  demoBundledThumbForPhotoId,
   demoInboxBuildEnabled,
   isDemoOfferId,
   mergeDemoInboxOffers,
@@ -179,6 +181,17 @@ function fitHeadingSize(
 /** You on top: phone owner's photo first on every Waves pair tile. */
 function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
   return [mine, theirs];
+}
+
+/** Bundled require() thumbs — demo / preview fixtures never fetch demo_photo_* from API. */
+function bundledInboxThumb(
+  offerSource: ImageSource | null | undefined,
+  photoId: string,
+): ImageSource | null {
+  return (
+    asBundledImageSource(offerSource ?? null) ??
+    demoBundledThumbForPhotoId(photoId)
+  );
 }
 
 export default function WavesScreen() {
@@ -464,16 +477,10 @@ export default function WavesScreen() {
                   ? (theirSource.uri as string)
                   : null);
               // Bundled sample thumbs only when there is no network uri (preview fixtures).
-              const myBundled =
-                !myUri && mySource && !(typeof mySource === "object" && mySource && "uri" in mySource)
-                  ? mySource
-                  : null;
-              const theirBundled =
-                !theirUri &&
-                theirSource &&
-                !(typeof theirSource === "object" && theirSource && "uri" in theirSource)
-                  ? theirSource
-                  : null;
+              const myBundled = !myUri ? bundledInboxThumb(mySource, offer.myPhotoId) : null;
+              const theirBundled = !theirUri
+                ? bundledInboxThumb(theirSource, offer.theirPhotoId)
+                : null;
               const mine: Thumb = {
                 uri: myUri,
                 photoId: offer.myPhotoId,
@@ -571,13 +578,17 @@ export default function WavesScreen() {
               const mine: Thumb = {
                 uri: item.myUri,
                 photoId: item.myPhotoId,
-                bundled: !item.myUri ? mySource : null,
+                bundled: !item.myUri
+                  ? bundledInboxThumb(mySource, item.myPhotoId)
+                  : null,
                 at: item.at,
               };
               const theirs: Thumb = {
                 uri: item.theirUri,
                 photoId: item.theirPhotoId,
-                bundled: !item.theirUri ? theirSource : null,
+                bundled: !item.theirUri
+                  ? bundledInboxThumb(theirSource, item.theirPhotoId)
+                  : null,
                 at: item.at,
               };
               const [top, bottom] = orderPair(mine, theirs);

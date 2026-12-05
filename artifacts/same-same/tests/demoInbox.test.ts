@@ -54,3 +54,9 @@ test("production eas profile does not set EXPO_PUBLIC_DEMO_INBOX", () => {
   const eas = readFileSync(path.join(root, "eas.json"), "utf8");
   assert.doesNotMatch(eas, /EXPO_PUBLIC_DEMO_INBOX/);
 });
+
+test("metro allows demo inbox JPEG requires without full TEST_PHOTOS", () => {
+  const metro = readFileSync(path.join(root, "metro.config.js"), "utf8");
+  assert.match(metro, /EXPO_PUBLIC_DEMO_INBOX/);
+  assert.match(metro, /allowTestPhotoAssets/);
+});
