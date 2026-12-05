@@ -14,7 +14,7 @@ const ALLOWED_TAGS = [
   "dog", "cat", "animal", "wildlife", "bird", "pets",
   "people", "smile", "celebration", "family", "friends", "party", "kids",
   "birthday", "wedding", "concert",
-  "art", "photography", "music", "reading", "crafts", "fashion", "museum",
+  "art", "photography", "music", "reading", "books", "crafts", "fashion", "museum",
   "fitness", "yoga", "hiking", "cycling", "running", "sports", "dancing", "gaming",
   "travel", "home", "vintage", "cozy", "work", "study",
   "city", "transit", "desk", "laptop",

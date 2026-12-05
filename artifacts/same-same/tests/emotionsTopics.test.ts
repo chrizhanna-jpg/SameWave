@@ -95,6 +95,7 @@ const SERVER_EMOTIONS = new Set([
   "intense",
   "fear",
   "weird",
+  "curious",
 ]);
 
 test("every picker emotion is persisted as photos.emotion", () => {
@@ -162,6 +163,11 @@ test("every emotion maps to a library mood that exists in vibes", () => {
   assert.equal(EMOTION_TO_MUSIC.intense, "passion");
   assert.equal(defaultMusicForEmotion("weird"), "wonder");
   assert.equal(EMOTION_TO_MUSIC.weird, "wonder");
+  assert.equal(defaultMusicForEmotion("curious"), "fascinated");
+  assert.equal(EMOTION_TO_MUSIC.curious, "fascinated");
+  assert.equal(emotionFor("curious")?.label, "Curious");
+  assert.ok(filterEmotions("curious").some((e) => e.id === "curious"));
+  assert.equal(emotionAffinity("curious", "awe"), 0.45);
 });
 
 test("related emotions score partially, exact emotions score fully", () => {
@@ -234,6 +240,8 @@ test("Topics are everyday moments with type-ahead aliases", () => {
   assert.ok(filterTopics("nat").some((t) => t.id === "nature"));
   assert.ok(filterTopics("bakery").some((t) => t.id === "treat"));
   assert.ok(filterTopics("library").some((t) => t.id === "reading"));
+  assert.ok(filterTopics("Books").some((t) => t.id === "books"));
+  assert.equal(topicFor("books")?.label, "Books");
   assert.equal(topicAffinity("pets", "pets"), 1);
   assert.equal(topicAffinity("pets", "dinner"), 0);
 });

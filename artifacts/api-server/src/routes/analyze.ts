@@ -20,7 +20,7 @@ const ALLOWED_TAGS = [
   "people", "smile", "celebration", "family", "friends", "party", "kids",
   "birthday", "wedding", "concert",
   // Creative & hobbies
-  "art", "photography", "music", "reading", "crafts", "fashion", "museum",
+  "art", "photography", "music", "reading", "books", "crafts", "fashion", "museum",
   // Active hobbies
   "fitness", "yoga", "hiking", "cycling", "running", "sports", "dancing", "gaming",
   // Lifestyle & places

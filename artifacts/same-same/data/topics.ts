@@ -206,6 +206,7 @@ export const TOPICS: readonly Topic[] = [
   { id: "music", label: "Music", description: "What's playing — any way you hear it", aliases: ["headphones", "vinyl", "playlist", "singing", "song"] },
   { id: "listening", label: "Listening", description: "Podcast, audiobook, or the radio", aliases: ["podcast", "audiobook", "radio"] },
   { id: "reading", label: "Reading", description: "Words on a page or a screen", aliases: ["book", "books", "novel", "magazine", "kindle", "page", "library"] },
+  { id: "books", label: "Books", description: "A book in your hands or on the shelf", aliases: ["novel", "paperback", "hardback", "reading a book", "page turner"] },
   { id: "art", label: "Art", description: "Making or looking at art", aliases: ["gallery", "museum", "drawing", "painting", "sketch", "exhibition"] },
   { id: "made", label: "Something I made", description: "Your hands made this", aliases: ["craft", "diy", "project", "handmade", "creative", "built"] },
   { id: "hobbies", label: "Hobby", description: "What you've been into lately", aliases: ["pastime", "into lately", "side project", "craft night"] },

@@ -12,6 +12,7 @@
  *   • Stressful — under pressure / strained (distinct from Frustrated)
  *   • Intense — high-arousal, charged (distinct from Passionate)
  *   • Weird — odd / strange / a bit off (near Surprised · Wonder)
+ *   • Curious — wanting to look closer / find out (near Wonder)
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -38,7 +39,7 @@ export interface Emotion {
 
 /**
  * Happy · Fun† · Overjoyed · Love · Caring · Connected · Passionate · Intense† ·
- * Hopeful · Grateful† · Strength · Surprised · Wonder† · Weird† · Calm† ·
+ * Hopeful · Grateful† · Strength · Surprised · Wonder† · Weird† · Curious† · Calm† ·
  * Relaxing† · Rest† · Tired† · Sad · Lonely · Loss · Hurt · Shame · Scared ·
  * Anger · Frustrated · Stressful† · Disgust
  *
@@ -162,6 +163,13 @@ export const EMOTIONS: readonly Emotion[] = [
       "surreal",
       "funny peculiar",
     ],
+  },
+  {
+    id: "curious",
+    label: "Curious",
+    description: "Wanting to look closer and find out",
+    related: ["wonder", "awe", "hope", "calm"],
+    aliases: ["curiosity", "inquisitive", "intrigued", "interested", "wondering"],
   },
   {
     id: "calm",
