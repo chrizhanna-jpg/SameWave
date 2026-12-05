@@ -23,14 +23,47 @@ export const DISCOVER_SHARE_HOME_TAGLINE =
 /** Widest Home tagline line on the share card (sets scale to ~logo width). */
 export const DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE = "having a similar moment.";
 
+/** `assets/images/icon.png` opaque pixels (512×512 asset space). */
+export const DISCOVER_SHARE_ICON_OPAQUE_BOUNDS = {
+  assetSize: 512,
+  top: 59,
+  left: 71,
+  width: 370,
+  height: 371,
+} as const;
+
+export type ShareCardIconVisibleMetrics = {
+  visibleTopTrim: number;
+  visibleWidth: number;
+  visibleHeight: number;
+  /** Distance from lockup top to opaque bottom, in scaled lockup px. */
+  visibleBottomInLockup: number;
+};
+
+/** Opaque icon bounds for the centred BrandMark lockup at `layoutSize × lockupScale`. */
+export function shareCardIconVisibleMetrics(
+  layoutSize: number,
+  lockupScale: number,
+): ShareCardIconVisibleMetrics {
+  const { assetSize, top, width, height } = DISCOVER_SHARE_ICON_OPAQUE_BOUNDS;
+  const lockup = layoutSize * lockupScale;
+  const unit = lockup / assetSize;
+  return {
+    visibleTopTrim: top * unit,
+    visibleWidth: width * unit,
+    visibleHeight: height * unit,
+    visibleBottomInLockup: (top + height) * unit,
+  };
+}
+
 /** Strapline body size on the share card (`SHARE_CARD_STRAPLINE_SCALE` = 1.5 in the component). */
 export const SHARE_CARD_STRAPLINE_FONT_SIZE = Math.round(20 * 1.5);
 
-const SHARE_CARD_HOME_TAGLINE_WIDTH_MIN = 0.9;
-const SHARE_CARD_HOME_TAGLINE_WIDTH_MAX = 0.95;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MIN = 0.95;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_MAX = 1;
 /** Regular Inter at export scale — slightly wider than bold closeness heuristic. */
 const SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR = 0.56;
-const SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET = 0.925;
+const SHARE_CARD_HOME_TAGLINE_WIDTH_TARGET = 0.975;
 const SHARE_CARD_HOME_TAGLINE_TYPE_MIN = 17;
 const SHARE_CARD_HOME_TAGLINE_TYPE_MAX = 34;
 
@@ -40,21 +73,20 @@ export function shareCardHomeTaglineMeasuredWidth(fontSize: number): number {
 }
 
 /**
- * Prefer strapline font size (30px) when the wide line stays within ~90–95% of logo
- * width; otherwise the closest size in that band (never wider than 95%).
+ * Size the wide tagline line to ~95–100% of the visible icon width (opaque bbox).
  */
-export function shareCardHomeTaglineFontSize(logoVisualWidth: number): number {
+export function shareCardHomeTaglineFontSize(visibleIconWidth: number): number {
   const wide = DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE;
   const widthAt = (px: number) => wide.length * px * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR;
-  const ratioAt = (px: number) => widthAt(px) / logoVisualWidth;
+  const ratioAt = (px: number) => widthAt(px) / visibleIconWidth;
   const preferred = SHARE_CARD_STRAPLINE_FONT_SIZE;
 
   const maxPx = Math.floor(
-    (SHARE_CARD_HOME_TAGLINE_WIDTH_MAX * logoVisualWidth) /
+    (SHARE_CARD_HOME_TAGLINE_WIDTH_MAX * visibleIconWidth) /
       (wide.length * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR),
   );
   const minPx = Math.ceil(
-    (SHARE_CARD_HOME_TAGLINE_WIDTH_MIN * logoVisualWidth) /
+    (SHARE_CARD_HOME_TAGLINE_WIDTH_MIN * visibleIconWidth) /
       (wide.length * SHARE_CARD_HOME_TAGLINE_CHAR_FACTOR),
   );
 

@@ -19,42 +19,45 @@ const RIGHT_INSET = GRID * 2;
 const TEXT_BLOCK_W = TEXT_W - TEXT_BLOCK_LEFT - RIGHT_INSET;
 const BASE = 112;
 const SCALE = 3.6;
-const LOGO_PX = Math.round(BASE * SCALE);
+const LOCKUP_PX = Math.round(BASE * SCALE);
+const ICON_ASSET = 512;
+const ICON_OPAQUE = { top: 59, width: 370, height: 371, bottom: 430 };
+const UNIT = LOCKUP_PX / ICON_ASSET;
+const VISIBLE_TOP_TRIM = ICON_OPAQUE.top * UNIT;
+const VISIBLE_W = ICON_OPAQUE.width * UNIT;
+const VISIBLE_H = ICON_OPAQUE.height * UNIT;
+const VISIBLE_BOTTOM_IN_LOCKUP = ICON_OPAQUE.bottom * UNIT;
+
 const HEADER_TOP_GAP = GRID * 2;
-const LOGO_VISUAL_H = Math.round(BASE * SCALE);
 const LOGO_TO_TAGLINE_GAP = GRID;
 const TAGLINE_WIDE = "having a similar moment.";
-const STRAPLINE_FONT = 30;
 const charFactor = 0.56;
-const widthAt = (px) => TAGLINE_WIDE.length * px * charFactor;
-const maxTagPx = Math.floor((0.95 * LOGO_VISUAL_H) / (TAGLINE_WIDE.length * charFactor));
-const minTagPx = Math.ceil((0.9 * LOGO_VISUAL_H) / (TAGLINE_WIDE.length * charFactor));
-const TAGLINE_FONT =
-  STRAPLINE_FONT >= minTagPx &&
-  STRAPLINE_FONT <= maxTagPx &&
-  widthAt(STRAPLINE_FONT) / LOGO_VISUAL_H <= 0.95
-    ? STRAPLINE_FONT
-    : maxTagPx;
-const TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
-const TAGLINE_BLOCK = TAGLINE_LH * 2;
+const maxTagPx = Math.floor((1 * VISIBLE_W) / (TAGLINE_WIDE.length * charFactor));
+const minTagPx = Math.ceil((0.95 * VISIBLE_W) / (TAGLINE_WIDE.length * charFactor));
+let TAGLINE_FONT = maxTagPx;
+for (let px = minTagPx; px <= maxTagPx; px++) {
+  const r = (TAGLINE_WIDE.length * px * charFactor) / VISIBLE_W;
+  if (r >= 0.95 && r <= 1) TAGLINE_FONT = px;
+}
+let TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
+let TAGLINE_BLOCK = TAGLINE_LH * 2;
 const CAPTION_BLOCK_H = 18 + 8 + 34 + 8 + 24 + 8 + 56;
 const CLOSENESS_TOP = 675 - Math.round(25 * 1.2) / 2;
 const CLOSENESS_CAP = CLOSENESS_TOP - GRID * 2 - CAPTION_BLOCK_H / 2;
-let LOGO_SCALE_SPACER = Math.max(0, LOGO_VISUAL_H - BASE - GRID * 3);
-const headerAnchorFor = (spacer) =>
-  HEADER_TOP_GAP +
-  BASE +
-  spacer +
-  LOGO_TO_TAGLINE_GAP +
-  TAGLINE_BLOCK +
-  GRID * 3 +
-  CAPTION_BLOCK_H / 2;
-while (LOGO_SCALE_SPACER > 0 && headerAnchorFor(LOGO_SCALE_SPACER) > CLOSENESS_CAP) {
-  LOGO_SCALE_SPACER -= 1;
+
+const VISIBLE_BOTTOM_Y = HEADER_TOP_GAP - VISIBLE_TOP_TRIM + VISIBLE_BOTTOM_IN_LOCKUP;
+const LOGO_WRAP_TOP = HEADER_TOP_GAP - Math.round(VISIBLE_TOP_TRIM);
+const TAGLINE_TOP = VISIBLE_BOTTOM_Y + LOGO_TO_TAGLINE_GAP;
+const TAGLINE_LEFT = (TEXT_W - Math.round(VISIBLE_W)) / 2;
+let CAP_A_TOP = TAGLINE_TOP + TAGLINE_BLOCK + GRID * 3;
+const headerAnchor = () =>
+  VISIBLE_BOTTOM_Y + LOGO_TO_TAGLINE_GAP + TAGLINE_BLOCK + GRID * 3 + CAPTION_BLOCK_H / 2;
+while (TAGLINE_FONT > 17 && headerAnchor() > CLOSENESS_CAP) {
+  TAGLINE_FONT -= 1;
+  TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
+  TAGLINE_BLOCK = TAGLINE_LH * 2;
+  CAP_A_TOP = TAGLINE_TOP + TAGLINE_BLOCK + GRID * 3;
 }
-const TAGLINE_TOP = HEADER_TOP_GAP + BASE + LOGO_SCALE_SPACER + LOGO_TO_TAGLINE_GAP;
-const TAGLINE_LEFT = (TEXT_W - LOGO_PX) / 2;
-const CAP_A_TOP = TAGLINE_TOP + TAGLINE_BLOCK + GRID * 3;
 
 const CLOSENESS_LONGEST = "Same quarter. Same continent.";
 const HERO_MAX = 30;
@@ -83,9 +86,9 @@ const html = `<!DOCTYPE html>
 body { background: #888; }
 .card { width: 1080px; height: 1350px; display: flex; font-family: Inter, system-ui, sans-serif; }
 .left { width: ${TEXT_W}px; background: #E7F3FB; position: relative; padding: 40px ${RIGHT_INSET}px 40px 0; overflow: hidden; }
-.logo-wrap { position: absolute; left: 0; width: ${TEXT_W}px; top: ${HEADER_TOP_GAP}px; display: flex; justify-content: center; height: ${BASE + LOGO_SCALE_SPACER}px; align-items: flex-start; overflow: visible; }
-.logo-wrap img { width: ${LOGO_PX}px; height: ${LOGO_PX}px; object-fit: contain; }
-.home-tagline { position: absolute; left: ${TAGLINE_LEFT}px; width: ${LOGO_PX}px; top: ${TAGLINE_TOP}px; text-align: center; font-size: ${TAGLINE_FONT}px; line-height: ${TAGLINE_LH}px; font-weight: 400; color: #2A3340; margin: 0; overflow-wrap: break-word; }
+.logo-wrap { position: absolute; left: 0; width: ${TEXT_W}px; top: ${LOGO_WRAP_TOP}px; display: flex; justify-content: center; align-items: flex-start; overflow: visible; }
+.logo-wrap img { width: ${LOCKUP_PX}px; height: ${LOCKUP_PX}px; object-fit: contain; }
+.home-tagline { position: absolute; left: ${TAGLINE_LEFT}px; width: ${Math.round(VISIBLE_W)}px; top: ${TAGLINE_TOP}px; text-align: center; font-size: ${TAGLINE_FONT}px; line-height: ${TAGLINE_LH}px; font-weight: 400; color: #2A3340; margin: 0; overflow-wrap: break-word; }
 .cap, .hero, .strap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; }
 .cap-a { top: ${CAP_A_TOP}px; }
 .cap-b { top: 960px; }
@@ -139,4 +142,15 @@ execSync(
   `google-chrome-stable --headless=new --disable-gpu --hide-scrollbars --window-size=1080,1350 --screenshot="${pngPath}" "file://${htmlPath}"`,
   { stdio: "inherit" },
 );
-console.log(JSON.stringify({ scale: SCALE, logoPx: LOGO_PX, heroSize, pngPath, htmlPath }));
+console.log(
+  JSON.stringify({
+    scale: SCALE,
+    lockupPx: LOCKUP_PX,
+    visibleIconWidth: Math.round(VISIBLE_W),
+    taglinePx: TAGLINE_FONT,
+    taglineLineWidth: Math.round(TAGLINE_WIDE.length * TAGLINE_FONT * charFactor),
+    heroSize,
+    pngPath,
+    htmlPath,
+  }),
+);
