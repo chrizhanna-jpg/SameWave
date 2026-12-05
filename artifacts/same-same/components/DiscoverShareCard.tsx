@@ -14,6 +14,7 @@ import {
   DISCOVER_SHARE_PHOTO_W,
   SHARE_CARD_CLOSENESS_LONGEST,
   shareCardClosenessFontSize,
+  shareCardHomeTaglineFontSize,
 } from "@/core/discoverShare";
 
 export { SHARE_CARD_CLOSENESS_LONGEST, shareCardClosenessFontSize };
@@ -53,20 +54,13 @@ export const SHARE_CARD_BRAND_MARK_SIZE = Math.round(
   SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
 );
 const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE;
-/** Match Home tagline tone; scaled for 1080×1350 export. */
-const SHARE_CARD_HOME_TAGLINE_FONT = 17;
-const SHARE_CARD_HOME_TAGLINE_LH = GRID * 3;
 /** Fixed gap from the sky column top to the logo (matches left-column inset rhythm). */
 export const SHARE_CARD_HEADER_TOP_GAP = GRID * 2;
 const SHARE_CARD_LOGO_VISUAL_H = Math.round(
   SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
 );
+/** ~8px under the scaled logo artwork. */
 const SHARE_CARD_LOGO_TO_TAGLINE_GAP = GRID;
-/** Layout space for scaled logo overflow; trimmed so tagline + top caption keep closeness gaps. */
-const SHARE_CARD_LOGO_SCALE_SPACER = Math.max(
-  0,
-  SHARE_CARD_LOGO_VISUAL_H - SHARE_CARD_BRAND_MARK_BASE_SIZE - GRID * 3,
-);
 const SHARE_CARD_TAGLINE_TO_CAPTION_GAP = GRID * 3;
 const SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP = GRID * 2;
 
@@ -140,6 +134,16 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
   );
   const closenessLineHeight = Math.round(closenessFontSize * 1.2);
 
+  const homeTaglineFontSize = useMemo(
+    () => shareCardHomeTaglineFontSize(SHARE_CARD_LOGO_VISUAL_H),
+    [],
+  );
+  const homeTaglineLineHeight = Math.max(
+    GRID * 4,
+    Math.round((homeTaglineFontSize * 1.28) / GRID) * GRID,
+  );
+  const homeTaglineBlockHeight = homeTaglineLineHeight * 2;
+
   /** Closeness copy only — no rules, ticks, or connectors on the left at the seam. */
   const PHOTO_SEAM_Y = mid;
   const closenessTop = PHOTO_SEAM_Y - closenessLineHeight / 2;
@@ -148,12 +152,32 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
 
   const topPhotoCenterY = topBox / 2;
   const bottomPhotoCenterY = mid + bottomBox / 2;
+  const logoScaleSpacer = useMemo(() => {
+    const raw = SHARE_CARD_LOGO_VISUAL_H - SHARE_CARD_BRAND_MARK_BASE_SIZE;
+    let spacer = Math.max(0, raw - GRID * 3);
+    const closenessCap =
+      closenessTop -
+      SHARE_CARD_CAPTION_WAVE_TO_CLOSENESS_GAP -
+      CAPTION_BLOCK_H / 2;
+    const headerNeed = (blockBottom: number) =>
+      blockBottom + SHARE_CARD_TAGLINE_TO_CAPTION_GAP + CAPTION_BLOCK_H / 2 - closenessCap;
+    let taglineBottom =
+      SHARE_CARD_HEADER_TOP_GAP +
+      SHARE_CARD_BRAND_MARK_BASE_SIZE +
+      spacer +
+      SHARE_CARD_LOGO_TO_TAGLINE_GAP +
+      homeTaglineBlockHeight;
+    const overflow = headerNeed(taglineBottom);
+    if (overflow > 0) spacer = Math.max(0, spacer - overflow);
+    return spacer;
+  }, [closenessTop, homeTaglineBlockHeight]);
+
   const taglineBottom =
     SHARE_CARD_HEADER_TOP_GAP +
     SHARE_CARD_BRAND_MARK_BASE_SIZE +
-    SHARE_CARD_LOGO_SCALE_SPACER +
+    logoScaleSpacer +
     SHARE_CARD_LOGO_TO_TAGLINE_GAP +
-    SHARE_CARD_HOME_TAGLINE_LH * 2;
+    homeTaglineBlockHeight;
   const mineAnchorFromHeader =
     taglineBottom + SHARE_CARD_TAGLINE_TO_CAPTION_GAP + CAPTION_BLOCK_H / 2;
   const mineAnchorFromCloseness =
@@ -176,8 +200,15 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
               <BrandMark size={SHARE_CARD_BRAND_MARK_BASE_SIZE} style={styles.logo} />
             </View>
           </View>
-          <View style={styles.logoScaleSpacer} />
-          <Text style={styles.homeTagline}>{DISCOVER_SHARE_HOME_TAGLINE}</Text>
+          <View style={[styles.logoScaleSpacer, { height: logoScaleSpacer }]} />
+          <Text
+            style={[
+              styles.homeTagline,
+              { fontSize: homeTaglineFontSize, lineHeight: homeTaglineLineHeight },
+            ]}
+          >
+            {DISCOVER_SHARE_HOME_TAGLINE}
+          </Text>
         </View>
 
         <CaptionPhotoStack side={copy.mine} anchorY={mineAnchorY} />
@@ -387,7 +418,6 @@ const styles = StyleSheet.create({
   },
   logoScaleSpacer: {
     width: 1,
-    height: SHARE_CARD_LOGO_SCALE_SPACER,
   },
   logoScaleInner: {
     transform: [{ scale: SHARE_CARD_BRAND_MARK_SCALE }],
@@ -402,8 +432,6 @@ const styles = StyleSheet.create({
     width: TEXT_W,
     paddingHorizontal: TEXT_BLOCK_LEFT,
     fontFamily: font.regular,
-    fontSize: SHARE_CARD_HOME_TAGLINE_FONT,
-    lineHeight: SHARE_CARD_HOME_TAGLINE_LH,
     color: INK,
     textAlign: "center",
   },

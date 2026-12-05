@@ -23,11 +23,24 @@ const LOGO_PX = Math.round(BASE * SCALE);
 const HEADER_TOP_GAP = GRID * 2;
 const LOGO_VISUAL_H = Math.round(BASE * SCALE);
 const LOGO_TO_TAGLINE_GAP = GRID;
-const LOGO_SCALE_SPACER = Math.max(0, LOGO_VISUAL_H - BASE - GRID * 3);
-const TAGLINE_FONT = 17;
-const TAGLINE_LH = GRID * 3;
+const TAGLINE_WIDE = "having a similar moment.";
+const TAGLINE_FONT = Math.max(
+  17,
+  Math.min(34, Math.floor((LOGO_VISUAL_H * 0.95) / (TAGLINE_WIDE.length * 0.52))),
+);
+const TAGLINE_LH = Math.max(GRID * 4, Math.round((TAGLINE_FONT * 1.28) / GRID) * GRID);
+const TAGLINE_BLOCK = TAGLINE_LH * 2;
+const CAPTION_BLOCK_H = 18 + 8 + 34 + 8 + 24 + 8 + 56;
+const CLOSENESS_TOP = 675 - Math.round(25 * 1.2) / 2;
+const CLOSENESS_CAP = CLOSENESS_TOP - GRID * 2 - CAPTION_BLOCK_H / 2;
+let LOGO_SCALE_SPACER = Math.max(0, LOGO_VISUAL_H - BASE - GRID * 3);
+let taglineBottom =
+  HEADER_TOP_GAP + BASE + LOGO_SCALE_SPACER + LOGO_TO_TAGLINE_GAP + TAGLINE_BLOCK;
+const headerOverflow =
+  taglineBottom + GRID * 3 + CAPTION_BLOCK_H / 2 - CLOSENESS_CAP;
+if (headerOverflow > 0) LOGO_SCALE_SPACER = Math.max(0, LOGO_SCALE_SPACER - headerOverflow);
 const TAGLINE_TOP = HEADER_TOP_GAP + BASE + LOGO_SCALE_SPACER + LOGO_TO_TAGLINE_GAP;
-const CAP_A_TOP = TAGLINE_TOP + TAGLINE_LH * 2 + GRID * 3;
+const CAP_A_TOP = TAGLINE_TOP + TAGLINE_BLOCK + GRID * 3;
 
 const CLOSENESS_LONGEST = "Same quarter. Same continent.";
 const HERO_MAX = 30;
@@ -55,7 +68,7 @@ body { background: #888; }
 .left { width: ${TEXT_W}px; background: #E7F3FB; position: relative; padding: 40px ${RIGHT_INSET}px 40px 0; overflow: hidden; }
 .logo-wrap { position: absolute; left: 0; width: ${TEXT_W}px; top: ${HEADER_TOP_GAP}px; display: flex; justify-content: center; height: ${BASE + LOGO_SCALE_SPACER}px; align-items: flex-start; overflow: visible; }
 .logo-wrap img { width: ${LOGO_PX}px; height: ${LOGO_PX}px; object-fit: contain; }
-.home-tagline { position: absolute; left: 0; width: ${TEXT_W}px; top: ${TAGLINE_TOP}px; padding: 0 ${RIGHT_INSET}px 0 ${TEXT_BLOCK_LEFT}px; text-align: center; font-size: ${TAGLINE_FONT}px; line-height: ${TAGLINE_LH}px; font-weight: 400; color: #2A3340; }
+.home-tagline { position: absolute; left: 0; width: ${TEXT_W}px; top: ${TAGLINE_TOP}px; padding: 0 ${RIGHT_INSET}px 0 ${TEXT_BLOCK_LEFT}px; text-align: center; font-size: ${TAGLINE_FONT}px; line-height: ${TAGLINE_LH}px; font-weight: 400; color: #2A3340; margin: 0; }
 .cap, .hero, .strap { position: absolute; left: ${TEXT_BLOCK_LEFT}px; width: ${TEXT_BLOCK_W}px; }
 .cap-a { top: ${CAP_A_TOP}px; }
 .cap-b { top: 960px; }

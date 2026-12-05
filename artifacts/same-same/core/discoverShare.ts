@@ -20,6 +20,23 @@ export const DISCOVER_SHARE_TAGLINE = "Send a ripple, catch a wave.";
 export const DISCOVER_SHARE_HOME_TAGLINE =
   "Someone, somewhere is\nhaving a similar moment.";
 
+/** Widest Home tagline line on the share card (sets scale to ~logo width). */
+export const DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE = "having a similar moment.";
+
+const SHARE_CARD_HOME_TAGLINE_WIDTH_RATIO = 0.95;
+const SHARE_CARD_HOME_TAGLINE_TYPE_MIN = 17;
+const SHARE_CARD_HOME_TAGLINE_TYPE_MAX = 34;
+
+/** Size Home tagline so the wide line spans ~90–100% of the scaled logo width. */
+export function shareCardHomeTaglineFontSize(logoVisualWidth: number): number {
+  const target = logoVisualWidth * SHARE_CARD_HOME_TAGLINE_WIDTH_RATIO;
+  const estimated = target / (DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE.length * 0.52);
+  return Math.max(
+    SHARE_CARD_HOME_TAGLINE_TYPE_MIN,
+    Math.min(SHARE_CARD_HOME_TAGLINE_TYPE_MAX, Math.floor(estimated)),
+  );
+}
+
 /** Feeling line colour on the Sky card. */
 export const DISCOVER_SHARE_FEELING_COLOR = "#187346";
 /** Closeness mid-line colour on the Sky card. */

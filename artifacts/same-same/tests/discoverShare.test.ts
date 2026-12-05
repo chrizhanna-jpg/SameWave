@@ -14,9 +14,11 @@ import {
   discoverShareMessage,
   discoverSharePlaceLabel,
   DISCOVER_SHARE_HOME_TAGLINE,
+  DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE,
   isShareCancelError,
   SHARE_CARD_CLOSENESS_LONGEST,
   shareCardClosenessFontSize,
+  shareCardHomeTaglineFontSize,
 } from "../core/discoverShare";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -136,6 +138,7 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /TEXT_BLOCK_LEFT = GRID \* 6/);
   assert.match(card, /TEXT_BLOCK_LEFT/);
   assert.match(card, /TEXT_BLOCK_WIDTH/);
+  assert.match(card, /shareCardHomeTaglineFontSize/);
   assert.match(card, /shareCardClosenessFontSize/);
   assert.match(card, /from "@\/core\/discoverShare"/);
   assert.match(card, /logoRow/);
@@ -183,6 +186,15 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.doesNotMatch(card, /Same feeling/i);
   assert.doesNotMatch(card, /connectorDot|styles\.connector\b|closenessSeamTick/);
   assert.match(card, /no rules, ticks, or connectors on the left at the seam/i);
+});
+
+test("shareCardHomeTaglineFontSize spans ~95% of scaled logo width", () => {
+  const logoW = Math.round(112 * 3.6);
+  const size = shareCardHomeTaglineFontSize(logoW);
+  assert.ok(size >= 28 && size <= 34);
+  assert.ok(
+    DISCOVER_SHARE_HOME_TAGLINE_WIDE_LINE.length * size * 0.52 >= logoW * 0.88,
+  );
 });
 
 test("shareCardClosenessFontSize fits the longest kinship line in the text block", () => {
