@@ -13,6 +13,7 @@ import {
   discoverShareClosenessLine,
   discoverShareMessage,
   discoverSharePlaceLabel,
+  DISCOVER_SHARE_HOME_TAGLINE,
   isShareCancelError,
   SHARE_CARD_CLOSENESS_LONGEST,
   shareCardClosenessFontSize,
@@ -20,6 +21,15 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
+
+test("share card Home tagline matches Home screen wording", () => {
+  const home = readFileSync(path.join(root, "app/(tabs)/home.tsx"), "utf8");
+  assert.equal(
+    DISCOVER_SHARE_HOME_TAGLINE,
+    "Someone, somewhere is\nhaving a similar moment.",
+  );
+  assert.match(home, /Someone, somewhere is\{"\\n"\}having a similar moment\./);
+});
 
 test("Sky card constants are 1080×1350 with 623px photo column", () => {
   assert.equal(DISCOVER_SHARE_CARD_W, 1080);
@@ -155,6 +165,9 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /SHARE_CARD_STRAPLINE_SCALE\s*=\s*1\.5/);
   assert.match(card, /straplinePhrase/);
   assert.match(card, /flexWrap:\s*"wrap"/);
+  assert.match(card, /DISCOVER_SHARE_HOME_TAGLINE/);
+  assert.match(card, /styles\.homeTagline/);
+  assert.match(card, /SHARE_CARD_HEADER_PAD_TOP/);
   assert.match(card, /Send a ripple/);
   assert.match(card, /catch a wave/);
   assert.match(card, /RippleMark/);

@@ -16,6 +16,10 @@ export const DISCOVER_SHARE_PHOTO_W = 623;
 /** Plain-text footer on the share card and in the OS share sheet fallback. */
 export const DISCOVER_SHARE_TAGLINE = "Send a ripple, catch a wave.";
 
+/** Home brand card tagline (two lines) — mirrored on the Sky share card under the logo. */
+export const DISCOVER_SHARE_HOME_TAGLINE =
+  "Someone, somewhere is\nhaving a similar moment.";
+
 /** Feeling line colour on the Sky card. */
 export const DISCOVER_SHARE_FEELING_COLOR = "#187346";
 /** Closeness mid-line colour on the Sky card. */

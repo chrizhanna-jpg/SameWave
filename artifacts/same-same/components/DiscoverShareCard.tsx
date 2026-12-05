@@ -10,6 +10,7 @@ import type { DiscoverShareCopy, DiscoverShareSideCopy } from "@/core/discoverSh
 import {
   DISCOVER_SHARE_CARD_H,
   DISCOVER_SHARE_CARD_W,
+  DISCOVER_SHARE_HOME_TAGLINE,
   DISCOVER_SHARE_PHOTO_W,
   SHARE_CARD_CLOSENESS_LONGEST,
   shareCardClosenessFontSize,
@@ -52,6 +53,10 @@ export const SHARE_CARD_BRAND_MARK_SIZE = Math.round(
   SHARE_CARD_BRAND_MARK_BASE_SIZE * SHARE_CARD_BRAND_MARK_SCALE,
 );
 const SHARE_CARD_LOGO_APPROX_H = SHARE_CARD_BRAND_MARK_BASE_SIZE;
+/** Match Home tagline tone; scaled for 1080×1350 export. */
+const SHARE_CARD_HOME_TAGLINE_FONT = 17;
+const SHARE_CARD_HOME_TAGLINE_LH = GRID * 3;
+const SHARE_CARD_HEADER_PAD_TOP = GRID * 3;
 
 const TYPE_HERO = 30;
 const TYPE_HERO_LH = 36;
@@ -132,7 +137,11 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
   const topPhotoCenterY = topBox / 2;
   const bottomPhotoCenterY = mid + bottomBox / 2;
   const logoBlockBottom =
-    GRID * 5 + Math.round(SHARE_CARD_LOGO_APPROX_H * SHARE_CARD_BRAND_MARK_SCALE);
+    SHARE_CARD_HEADER_PAD_TOP +
+    Math.round(SHARE_CARD_LOGO_APPROX_H * SHARE_CARD_BRAND_MARK_SCALE) +
+    GRID * 2 +
+    SHARE_CARD_HOME_TAGLINE_LH * 2 +
+    GRID * 2;
 
   const mineAnchorY = Math.max(
     logoBlockBottom + CAPTION_BLOCK_H / 2 + GRID * 2,
@@ -151,6 +160,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
               <BrandMark size={SHARE_CARD_BRAND_MARK_BASE_SIZE} style={styles.logo} />
             </View>
           </View>
+          <Text style={styles.homeTagline}>{DISCOVER_SHARE_HOME_TAGLINE}</Text>
         </View>
 
         <CaptionPhotoStack side={copy.mine} anchorY={mineAnchorY} />
@@ -344,7 +354,7 @@ const styles = StyleSheet.create({
     width: TEXT_W,
     height: DISCOVER_SHARE_CARD_H,
     backgroundColor: SKY_WASH,
-    paddingTop: GRID * 5,
+    paddingTop: SHARE_CARD_HEADER_PAD_TOP,
     paddingRight: RIGHT_INSET,
     overflow: "hidden",
   },
@@ -352,7 +362,7 @@ const styles = StyleSheet.create({
     width: TEXT_W,
     alignItems: "center",
     marginBottom:
-      GRID * 4 + SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1),
+      GRID * 2 + SHARE_CARD_LOGO_APPROX_H * (SHARE_CARD_BRAND_MARK_SCALE - 1),
     overflow: "visible",
   },
   logoScaleOuter: {
@@ -366,6 +376,16 @@ const styles = StyleSheet.create({
   },
   logo: {
     alignSelf: "center",
+  },
+  homeTagline: {
+    marginTop: GRID * 2,
+    width: TEXT_W,
+    paddingHorizontal: TEXT_BLOCK_LEFT,
+    fontFamily: font.regular,
+    fontSize: SHARE_CARD_HOME_TAGLINE_FONT,
+    lineHeight: SHARE_CARD_HOME_TAGLINE_LH,
+    color: INK,
+    textAlign: "center",
   },
   caption: {
     position: "absolute",
