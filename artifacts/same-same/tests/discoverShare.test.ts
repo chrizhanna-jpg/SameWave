@@ -248,7 +248,8 @@ test("Terms include Sharing Wave discoveries section", () => {
   assert.match(legal, /Sharing Wave discoveries/);
   assert.match(legal, /photo taken by the other person/);
   assert.match(legal, /does not include your name, account details or exact location/);
-  assert.match(legal, /delete it from your moments/);
+  assert.match(legal, /Once a Wave is made, it stays until one of you uses Undo wave/);
+  assert.match(legal, /To stop a Wave and its discovery being shared, use Undo wave/);
   assert.match(legal, /Last updated: 3 December 2026/);
 });
 
