@@ -30,6 +30,7 @@ import { WaveSplashWordmark } from "@/components/WaveSplashWordmark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap } from "@/core/bonuses";
+import { demoInboxBuildEnabled, demoWaveById, isDemoWaveId } from "@/core/demoInbox";
 import { buildDiscoverShareCopy, type DiscoverShareCopy } from "@/core/discoverShare";
 import {
   INVITE_FRIEND_POST_CEREMONY_DELAY_MS,
@@ -150,6 +151,10 @@ export default function WaveScreen() {
   const wave = useMemo(() => {
     const live = waves.find((w) => w.id === id) ?? null;
     if (live) return live;
+    if (typeof id === "string" && demoInboxBuildEnabled()) {
+      const demo = demoWaveById(id);
+      if (demo) return demo;
+    }
     // Dev/preview sample fixtures — only resolve when the build flag is on.
     if (typeof id === "string" && isSampleWave(id)) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -579,6 +584,13 @@ export default function WaveScreen() {
     let cancelled = false;
     if (isSampleWave(wave.id)) {
       setDetail(sampleWaveDetail(wave));
+      return;
+    }
+    if (isDemoWaveId(wave.id)) {
+      setDetail({
+        mine: { vibe: null, recordingUri: null, emotion: null, topic: null },
+        theirs: { vibe: null, recordingUri: null, emotion: null, topic: null },
+      });
       return;
     }
     backend

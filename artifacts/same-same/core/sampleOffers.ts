@@ -6,6 +6,11 @@
  */
 import type { ImageSource } from "expo-image";
 
+import {
+  demoOfferThumbMine,
+  demoOfferThumbTheirs,
+  isDemoOfferId,
+} from "./demoInbox";
 import type { Offer, Wave } from "./types";
 import {
   peekSamplePhotosToggle,
@@ -600,6 +605,7 @@ export function findOfferIncludingPreview(
 /** Their photo source for an inbox thumb — live URI or preview JPEG. */
 export function inboxOfferTheirThumbSource(offer: Offer): ImageSource | null {
   if (offer.theirUri) return { uri: offer.theirUri };
+  if (isDemoOfferId(offer.id)) return demoOfferThumbTheirs(offer);
   if (!isPreviewOfferId(offer.id)) return null;
   const spec = specFor(offer.id);
   return bundledThumbAt(spec?.theirsIdx ?? 1);
@@ -608,6 +614,7 @@ export function inboxOfferTheirThumbSource(offer: Offer): ImageSource | null {
 /** Your photo source for an inbox thumb — live URI or preview JPEG. */
 export function inboxOfferMyThumbSource(offer: Offer): ImageSource | null {
   if (offer.myUri) return { uri: offer.myUri };
+  if (isDemoOfferId(offer.id)) return demoOfferThumbMine(offer);
   if (!isPreviewOfferId(offer.id)) return null;
   const spec = specFor(offer.id);
   return bundledThumbAt(spec?.mineIdx ?? 0);

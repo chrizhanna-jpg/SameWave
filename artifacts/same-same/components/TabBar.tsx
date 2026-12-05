@@ -10,6 +10,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Frost } from "@/components/Frost";
 import { Txt } from "@/components/Txt";
+import {
+  countDemoPendingOffers,
+  countDemoUnopenedWaves,
+  demoInboxBuildEnabled,
+  mergeDemoInboxOffers,
+} from "@/core/demoInbox";
+import { pendingRipplesCount } from "@/core/pendingRipplesCount";
 import { withOptionalSampleOffers } from "@/core/sampleOffers";
 import {
   peekSamplePhotosToggle,
@@ -45,7 +52,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const reportHeight = useReportTabBarHeight();
   const { width } = useWindowDimensions();
-  const { offers, newWaves } = useAppState();
+  const { offers, newWaves, waves, seenWaveIds } = useAppState();
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
@@ -60,9 +67,15 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
   }, []);
 
   // One badge: pending Ripples + unseen caught Waves. Hide at 0; cap at 99+.
+  const inboxOffers = demoInboxBuildEnabled()
+    ? mergeDemoInboxOffers(offers)
+    : withOptionalSampleOffers(offers, { useSampleData });
+  const pendingRipples = demoInboxBuildEnabled()
+    ? countDemoPendingOffers() + pendingRipplesCount(offers, waves)
+    : pendingRipplesCount(inboxOffers, waves);
   const badgeCount = wavesTabBadgeCount(
-    withOptionalSampleOffers(offers, { useSampleData }).length,
-    newWaves.length,
+    pendingRipples,
+    newWaves.length + countDemoUnopenedWaves(seenWaveIds),
   );
   const badgeLabel = wavesTabBadgeLabel(badgeCount);
 

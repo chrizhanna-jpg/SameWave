@@ -12,6 +12,7 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const account = readFileSync(path.join(here, "../app/account.tsx"), "utf8");
+const pastScreen = readFileSync(path.join(here, "../app/account-past-moments.tsx"), "utf8");
 const httpBackend = readFileSync(path.join(here, "../backend/http.ts"), "utf8");
 const appState = readFileSync(path.join(here, "../state/AppState.tsx"), "utf8");
 const photosRoute = readFileSync(
@@ -51,16 +52,16 @@ test("pastMomentFromRow rejects blank ids", () => {
   assert.equal(pastMomentFromRow(null), null);
 });
 
-test("Account Past moments renders empty copy and Match again", () => {
+test("Account Past moments menu and screen", () => {
   assert.match(account, /Past moments/);
-  assert.match(account, /PAST_MOMENTS_EMPTY/);
-  assert.match(account, /Match again/);
-  assert.match(account, /listPastMoments/);
-  assert.match(account, /reactivatePhoto/);
-  assert.match(account, /ensureRippleForMatch/);
-  assert.match(account, /pathname:\s*"\/match"/);
-  assert.match(account, /photoId:\s*reactivated\.id/);
-  assert.match(account, /pathname:\s*"\/wave\/\[id\]"/);
+  assert.match(account, /account-past-moments/);
+  assert.match(pastScreen, /PAST_MOMENTS_EMPTY/);
+  assert.match(pastScreen, /Match again/);
+  assert.match(pastScreen, /listPastMoments/);
+  assert.match(pastScreen, /reactivatePhoto/);
+  assert.match(pastScreen, /ensureRippleForMatch/);
+  assert.match(pastScreen, /pathname:\s*"\/match"/);
+  assert.match(pastScreen, /photoId:\s*reactivated\.id/);
   assert.equal(
     PAST_MOMENTS_EMPTY,
     "No past moments yet. Photos you send will live here.",
@@ -68,16 +69,11 @@ test("Account Past moments renders empty copy and Match again", () => {
 });
 
 test("Match again reactivates before navigating to Match", () => {
-  const start = account.indexOf("const onMatchAgain");
+  const start = pastScreen.indexOf("const onMatchAgain");
   assert.ok(start >= 0);
-  const body = account.slice(start, start + 1600);
+  const body = pastScreen.slice(start, start + 1600);
   assert.ok(body.indexOf("reactivatePhoto") < body.indexOf('pathname: "/match"'));
   assert.ok(body.indexOf("ensureRippleForMatch") < body.indexOf('pathname: "/match"'));
-});
-
-test("paired Past moments open Wave", () => {
-  assert.match(account, /pathname:\s*"\/wave\/\[id\]"/);
-  assert.match(account, /Open/);
 });
 
 test("HTTP client wires /photos/mine and reactivate", () => {

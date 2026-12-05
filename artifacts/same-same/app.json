@@ -44,10 +44,6 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.ACCESS_MEDIA_LOCATION"
-      ],
-      "blockedPermissions": [
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VIDEO"
       ]
     },
     "web": {
@@ -83,7 +79,7 @@
           "photosPermission": "SameWave needs access to your photo library so you can share a photo of today.",
           "savePhotosPermission": false,
           "isAccessMediaLocationEnabled": true,
-          "granularPermissions": []
+          "granularPermissions": ["photo"]
         }
       ],
       [
