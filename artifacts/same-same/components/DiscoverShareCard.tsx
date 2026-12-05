@@ -1,4 +1,4 @@
-import React, { forwardRef, useId, useMemo } from "react";
+import React, { forwardRef, useId, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg";
 
@@ -74,8 +74,15 @@ const INK_MUTED = "rgba(42, 51, 64, 0.62)";
 const SKY_WASH = "#E7F3FB";
 const SKY_MOTIF = "rgba(14, 98, 208, 0.07)";
 
+const FEELING_UNDERLINE_H = 14;
 const CAPTION_BLOCK_H =
-  TYPE_META_LH + GRID + TYPE_TOPIC_LH + GRID + TYPE_CAPTION_LH + GRID * 2 + 20;
+  TYPE_META_LH +
+  GRID +
+  TYPE_TOPIC_LH +
+  GRID +
+  TYPE_CAPTION_LH +
+  GRID +
+  FEELING_UNDERLINE_H;
 
 type Props = {
   copy: DiscoverShareCopy;
@@ -236,13 +243,34 @@ function captionMotifPath(width: number): string {
   return parts.join(" ");
 }
 
-function CaptionWaveMotif() {
-  const width = Math.round(CONTENT_W * 0.92);
-  const d = useMemo(() => captionMotifPath(width), [width]);
+function FeelingWaveUnderline({ width }: { width: number }) {
+  const w = Math.max(GRID * 4, Math.round(width));
+  const d = useMemo(() => captionMotifPath(w), [w]);
   return (
-    <Svg width={width} height={20} style={styles.captionMotif} pointerEvents="none">
-      <Path d={d} fill="none" stroke={SKY_MOTIF} strokeWidth={4} strokeLinecap="round" />
+    <Svg width={w} height={FEELING_UNDERLINE_H} pointerEvents="none">
+      <Path d={d} fill="none" stroke={SKY_MOTIF} strokeWidth={3} strokeLinecap="round" />
     </Svg>
+  );
+}
+
+/** Feeling as a small heading — faint wave underline matches label width only. */
+function FeelingTitle({ feeling }: { feeling: string }) {
+  const label = `feeling ${feeling}`;
+  const [underlineW, setUnderlineW] = useState(0);
+
+  return (
+    <View style={styles.feelingTitleBlock}>
+      <Text
+        style={styles.feeling}
+        onLayout={(event) => {
+          const next = Math.round(event.nativeEvent.layout.width);
+          if (next > 0 && next !== underlineW) setUnderlineW(next);
+        }}
+      >
+        {label}
+      </Text>
+      {underlineW > 0 ? <FeelingWaveUnderline width={underlineW} /> : null}
+    </View>
   );
 }
 
@@ -253,10 +281,7 @@ function CaptionBlock({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY:
     <View style={[styles.caption, { top }]} pointerEvents="none">
       {side.place ? <Text style={styles.place}>{side.place}</Text> : null}
       {side.topic ? <Text style={styles.topic}>{side.topic}</Text> : null}
-      {side.feeling ? (
-        <Text style={styles.feeling}>{`feeling ${side.feeling}`}</Text>
-      ) : null}
-      <CaptionWaveMotif />
+      {side.feeling ? <FeelingTitle feeling={side.feeling} /> : null}
     </View>
   );
 }
@@ -336,8 +361,9 @@ const styles = StyleSheet.create({
     left: 0,
     width: CONTENT_W,
   },
-  captionMotif: {
-    marginTop: GRID * 2,
+  feelingTitleBlock: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
   },
   place: {
     fontFamily: font.medium,
@@ -356,7 +382,7 @@ const styles = StyleSheet.create({
     marginBottom: GRID,
   },
   feeling: {
-    fontFamily: font.medium,
+    fontFamily: font.bold,
     fontSize: TYPE_CAPTION,
     lineHeight: TYPE_CAPTION_LH,
     color: BRAND_GREEN,
