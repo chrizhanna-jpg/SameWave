@@ -46,6 +46,8 @@ const SERVER_MUSIC_GENRES = new Set([
   "hope",
   "wonder",
   "fascinated",
+  "beautiful",
+  "weird",
   "calm",
   "content",
   "chilling",
@@ -95,6 +97,8 @@ const SERVER_EMOTIONS = new Set([
   "intense",
   "fear",
   "weird",
+  "curious",
+  "beautiful",
 ]);
 
 test("every picker emotion is persisted as photos.emotion", () => {
@@ -111,6 +115,8 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.ok(EMOTIONS.some((e) => e.label === "Surprised" && e.id === "wonder"));
   assert.ok(EMOTIONS.some((e) => e.label === "Wonder" && e.id === "awe"));
   assert.ok(EMOTIONS.some((e) => e.label === "Weird" && e.id === "weird"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Curious" && e.id === "curious"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Beautiful" && e.id === "beautiful"));
   assert.ok(EMOTIONS.some((e) => e.label === "Tired" && e.id === "tired"));
   assert.ok(EMOTIONS.some((e) => e.label === "Relaxing" && e.id === "relaxing"));
   assert.ok(EMOTIONS.some((e) => e.label === "Rest" && e.id === "rest"));
@@ -119,7 +125,9 @@ test("every picker emotion is persisted as photos.emotion", () => {
   // Surprised → Wonder → Weird; Calm → Relaxing → Rest → Tired.
   const wonderIdx = EMOTIONS.findIndex((e) => e.id === "wonder");
   assert.equal(EMOTIONS[wonderIdx + 1]?.id, "awe");
-  assert.equal(EMOTIONS[wonderIdx + 2]?.id, "weird");
+  assert.equal(EMOTIONS[wonderIdx + 2]?.id, "beautiful");
+  assert.equal(EMOTIONS[wonderIdx + 3]?.id, "curious");
+  assert.equal(EMOTIONS[wonderIdx + 4]?.id, "weird");
   const calmIdx = EMOTIONS.findIndex((e) => e.id === "calm");
   assert.equal(EMOTIONS[calmIdx + 1]?.id, "relaxing");
   assert.equal(EMOTIONS[calmIdx + 2]?.id, "rest");
@@ -160,8 +168,12 @@ test("every emotion maps to a library mood that exists in vibes", () => {
   assert.equal(EMOTION_TO_MUSIC.stressful, "stress");
   assert.equal(defaultMusicForEmotion("intense"), "passion");
   assert.equal(EMOTION_TO_MUSIC.intense, "passion");
-  assert.equal(defaultMusicForEmotion("weird"), "wonder");
-  assert.equal(EMOTION_TO_MUSIC.weird, "wonder");
+  assert.equal(defaultMusicForEmotion("weird"), "weird");
+  assert.equal(EMOTION_TO_MUSIC.weird, "weird");
+  assert.equal(defaultMusicForEmotion("curious"), "fascinated");
+  assert.equal(EMOTION_TO_MUSIC.curious, "fascinated");
+  assert.equal(defaultMusicForEmotion("beautiful"), "beautiful");
+  assert.equal(EMOTION_TO_MUSIC.beautiful, "beautiful");
 });
 
 test("related emotions score partially, exact emotions score fully", () => {
@@ -216,9 +228,9 @@ test("type-ahead matches descriptions and aliases", () => {
 
 test("Topics are everyday moments with type-ahead aliases", () => {
   // Baseline on this branch was 68; lean broad additions keep matching dense.
-  assert.equal(TOPICS.length, 93);
+  assert.equal(TOPICS.length, 100);
   assert.ok(TOPICS.every((t) => t.description.length > 0 && t.id.length > 0));
-  assert.equal(filterTopics("dog")[0]?.id, "pets");
+  assert.equal(filterTopics("dog")[0]?.id, "dogs");
   assert.ok(filterTopics("bea").some((t) => t.id === "beach"));
   assert.ok(filterTopics("hol").some((t) => t.id === "holiday"));
   assert.ok(filterTopics("road").some((t) => t.id === "roadtrip"));
@@ -234,7 +246,11 @@ test("Topics are everyday moments with type-ahead aliases", () => {
   assert.ok(filterTopics("nat").some((t) => t.id === "nature"));
   assert.ok(filterTopics("bakery").some((t) => t.id === "treat"));
   assert.ok(filterTopics("library").some((t) => t.id === "reading"));
+  assert.ok(filterTopics("books").some((t) => t.id === "books"));
+  assert.equal(topicFor("books")?.label, "Books");
   assert.equal(topicAffinity("pets", "pets"), 1);
+  assert.equal(topicAffinity("dogs", "pets"), 0.45);
+  assert.equal(topicAffinity("birds", "nature"), 0.45);
   assert.equal(topicAffinity("pets", "dinner"), 0);
 });
 
@@ -268,6 +284,7 @@ test("Something else free-text never matches and is not an official Topic", () =
   assert.equal(topicAffinity("pets", suggestion), 0);
   // Official same-id still matches.
   assert.equal(topicAffinity("pets", "pets"), 1);
+  assert.equal(topicAffinity("pets", "dogs"), 0.45);
 });
 
 test("promoted Topics join the official list and then match", () => {

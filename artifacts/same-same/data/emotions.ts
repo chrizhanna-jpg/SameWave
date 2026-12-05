@@ -12,6 +12,8 @@
  *   • Stressful — under pressure / strained (distinct from Frustrated)
  *   • Intense — high-arousal, charged (distinct from Passionate)
  *   • Weird — odd / strange / a bit off (near Surprised · Wonder)
+ *   • Curious — wanting to look closer or understand more
+ *   • Beautiful — moved by something lovely you noticed
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -48,7 +50,9 @@ export interface Emotion {
  *   Happy → joy, Connected → romance, Passionate → passion,
  *   Intense → intense (song → passion), Hopeful → hope, Grateful → gratitude,
  *   Strength → pride, Surprised → wonder, Wonder → awe,
- *   Weird → weird (song → wonder),
+ *   Curious → curious (song → fascinated),
+ *   Beautiful → beautiful (song → beautiful),
+ *   Weird → weird (song → weird),
  *   Relaxing → relaxing (song → relaxed), Rest → rest (song → content),
  *   Loss → grief, Hurt → heartbroken,
  *   Shame → longing (closest allowed self-conscious unease),
@@ -144,14 +148,45 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "awe",
     label: "Wonder",
     description: "Struck by beauty or mystery",
-    related: ["joy", "overjoyed", "hope", "calm", "wonder", "weird"],
+    related: ["joy", "overjoyed", "hope", "calm", "wonder", "weird", "beautiful"],
     aliases: ["awe", "amazed", "marvel", "magical", "breathtaking", "sublime"],
+  },
+  {
+    id: "beautiful",
+    label: "Beautiful",
+    description: "Moved by something lovely you noticed",
+    related: ["awe", "love", "gratitude", "joy", "hope"],
+    aliases: [
+      "lovely",
+      "gorgeous",
+      "stunning",
+      "pretty",
+      "radiant",
+      "breathtaking",
+      "attractive",
+    ],
+  },
+  {
+    id: "curious",
+    label: "Curious",
+    description: "Wanting to look closer or understand more",
+    related: ["awe", "wonder", "hope", "fun"],
+    aliases: [
+      "inquisitive",
+      "intrigued",
+      "interesting",
+      "wondering",
+      "eager to learn",
+      "questioning",
+      "nosy",
+      "exploring",
+    ],
   },
   {
     id: "weird",
     label: "Weird",
     description: "Odd, strange or just a bit off",
-    related: ["wonder", "fun", "awe"],
+    related: ["wonder", "fun", "awe", "curious"],
     aliases: [
       "odd",
       "strange",

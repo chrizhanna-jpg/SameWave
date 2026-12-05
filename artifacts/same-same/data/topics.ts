@@ -146,7 +146,13 @@ export const TOPICS: readonly Topic[] = [
   { id: "friends", label: "Friends", description: "Mates, hangouts, the people you choose", aliases: ["friend", "mate", "mates", "buddy", "crew", "gang", "hangout", "hang out"] },
   { id: "date", label: "Date", description: "A romantic outing or evening together", aliases: ["dating", "partner", "boyfriend", "girlfriend", "romantic", "dinner date"] },
   { id: "baby", label: "Baby", description: "Tiny humans and new-parent life", aliases: ["infant", "newborn", "toddler", "buggy", "pram", "nursery"] },
-  { id: "pets", label: "Pets", description: "The animals who live with you", aliases: ["dog", "cat", "puppy", "kitten", "pet", "animal", "dog walk", "zoo", "aquarium"] },
+  { id: "pets", label: "Pets", description: "The animals who live with you", aliases: ["pet", "animal", "hamster", "zoo"] },
+  { id: "birds", label: "Birds", description: "Feathered visitors — garden, sky, or wild", aliases: ["bird", "robin", "sparrow", "garden bird", "backyard birds", "seagull", "owl", "nest", "pigeon", "crow", "duck", "blackbird"] },
+  { id: "dogs", label: "Dogs", description: "Your dog or a canine moment", aliases: ["dog", "puppy", "pup", "puppies", "hound", "walkies", "dog walk", "canine", "terrier", "labrador"] },
+  { id: "cats", label: "Cats", description: "Your cat or a feline moment", aliases: ["cat", "kitten", "kittens", "feline", "tabby", "kitty", "moggy"] },
+  { id: "rabbits", label: "Rabbits", description: "Bunnies — pets, wild, or garden", aliases: ["rabbit", "bunny", "bunnies", "hare"] },
+  { id: "fish", label: "Fish", description: "Fish tank, pond, or catch of the day", aliases: ["goldfish", "aquarium", "tropical fish", "koi", "angling", "fishing"] },
+  { id: "horses", label: "Horses", description: "Horses, ponies, or riding", aliases: ["horse", "pony", "equine", "stable", "riding", "mare", "foal"] },
   { id: "breakfast", label: "Breakfast", description: "The first meal of the day", aliases: ["morning meal", "toast", "cereal", "eggs"] },
   { id: "brunch", label: "Brunch", description: "Late breakfast that stretches into lunch", aliases: ["late breakfast", "weekend brunch", "avocado"] },
   { id: "lunch", label: "Lunch", description: "The midday meal", aliases: ["midday", "sandwich", "salad", "soup", "noon meal"] },
@@ -205,7 +211,8 @@ export const TOPICS: readonly Topic[] = [
   { id: "playing", label: "Play", description: "Playground, toys, unstructured fun", aliases: ["playground", "toys", "fun", "kids play", "park play"] },
   { id: "music", label: "Music", description: "What's playing — any way you hear it", aliases: ["headphones", "vinyl", "playlist", "singing", "song"] },
   { id: "listening", label: "Listening", description: "Podcast, audiobook, or the radio", aliases: ["podcast", "audiobook", "radio"] },
-  { id: "reading", label: "Reading", description: "Words on a page or a screen", aliases: ["book", "books", "novel", "magazine", "kindle", "page", "library"] },
+  { id: "reading", label: "Reading", description: "Words on a page or a screen", aliases: ["book", "novel", "magazine", "kindle", "page", "library"] },
+  { id: "books", label: "Books", description: "What you're reading or the stack beside you", aliases: ["books", "novel", "reading a book", "paperback", "hardback", "spine", "chapter", "bookshop", "bookstore"] },
   { id: "art", label: "Art", description: "Making or looking at art", aliases: ["gallery", "museum", "drawing", "painting", "sketch", "exhibition"] },
   { id: "made", label: "Something I made", description: "Your hands made this", aliases: ["craft", "diy", "project", "handmade", "creative", "built"] },
   { id: "hobbies", label: "Hobby", description: "What you've been into lately", aliases: ["pastime", "into lately", "side project", "craft night"] },
@@ -310,13 +317,42 @@ export function filterTopics(query: string, limit = SUGGESTION_LIMIT): Topic[] {
 }
 
 /**
- * Same official Topic → 1, otherwise 0.
+ * Neighbouring Topics for partial match scoring (pets ↔ species, birds ↔ nature).
+ * Keep in sync with artifacts/api-server/src/lib/challengeTheme.ts THEME_ADJACENCY.
+ */
+export const TOPIC_ADJACENCY: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  pets: ["dogs", "cats", "rabbits", "fish", "horses", "birds"],
+  dogs: ["pets", "cats", "rabbits", "horses"],
+  cats: ["pets", "dogs", "rabbits", "fish"],
+  rabbits: ["pets", "cats", "dogs"],
+  fish: ["pets", "cats"],
+  horses: ["pets", "dogs", "nature"],
+  birds: ["nature", "pets", "plants"],
+  nature: ["birds", "plants", "pets", "beach", "mountains"],
+});
+
+/** Default partial score when two Topics are adjacent (mirrors related emotions). */
+export const DEFAULT_RELATED_TOPIC_FACTOR = 0.45;
+
+/**
+ * Exact official Topic → 1; adjacent Topics → partial; else 0.
  * Free-text suggestions never match (affinity 0) even if the wording matches.
  */
-export function topicAffinity(a: string | null | undefined, b: string | null | undefined): number {
+export function topicAffinity(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  relatedFactor: number = DEFAULT_RELATED_TOPIC_FACTOR,
+): number {
   if (!a || !b) return 0;
   if (isTopicSuggestion(a) || isTopicSuggestion(b)) return 0;
   if (!topicFor(a) || !topicFor(b)) return 0;
-  return a === b ? 1 : 0;
+  if (a === b) return 1;
+  const adjacentA = TOPIC_ADJACENCY[a];
+  const adjacentB = TOPIC_ADJACENCY[b];
+  if (adjacentA?.includes(b) || adjacentB?.includes(a)) {
+    const factor = Number.isFinite(relatedFactor) ? relatedFactor : DEFAULT_RELATED_TOPIC_FACTOR;
+    return Math.min(1, Math.max(0, factor));
+  }
+  return 0;
 }
 

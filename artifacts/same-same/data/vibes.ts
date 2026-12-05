@@ -145,6 +145,16 @@ export const VIBES: readonly Vibe[] = [
     ],
   },
   {
+    id: "beautiful",
+    label: "Beautiful",
+    clips: [
+      "Healing.mp3",
+      "Pamgaea.mp3",
+      "Dreamer.mp3",
+      "Constance.mp3",
+    ],
+  },
+  {
     id: "fascinated",
     label: "Fascinated",
     clips: [
@@ -152,6 +162,16 @@ export const VIBES: readonly Vibe[] = [
       "Sneaky%20Snitch.mp3",
       "Marty%20Gots%20a%20Plan.mp3",
       "Hep%20Cats.mp3",
+    ],
+  },
+  {
+    id: "weird",
+    label: "Weird",
+    clips: [
+      "Sneaky%20Snitch.mp3",
+      "Fluffing%20a%20Duck.mp3",
+      "Investigations.mp3",
+      "Monkeys%20Spinning%20Monkeys.mp3",
     ],
   },
   {
