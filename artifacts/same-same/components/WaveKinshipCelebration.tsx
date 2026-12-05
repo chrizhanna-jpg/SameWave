@@ -30,7 +30,13 @@ export function WaveKinshipCelebration({ active, reduced, kinship }: Props) {
   );
   const burst = kinshipShowsBurst(kinship);
   const particleCount =
-    kinship.time === "day" ? 6 : kinship.time === "week" ? 4 : burst ? 3 : 0;
+    kinship.time === "hour" || kinship.time === "day"
+      ? 6
+      : kinship.time === "week"
+        ? 4
+        : burst
+          ? 3
+          : 0;
 
   useEffect(() => {
     if (!active) {
@@ -149,7 +155,9 @@ export function WaveKinshipCelebration({ active, reduced, kinship }: Props) {
         ]}
       >
         <Txt
-          variant={kinship.time === "day" ? "heading" : "body"}
+          variant={
+            kinship.time === "hour" || kinship.time === "day" ? "heading" : "body"
+          }
           center
           tone="white"
           style={styles.headline}

@@ -27,6 +27,10 @@ test("Sky card constants are 1080×1350 with 623px photo column", () => {
 
 test("discoverShareClosenessLine uses time + place tiers, never feeling", () => {
   assert.equal(
+    discoverShareClosenessLine({ time: "hour", place: "planet" }),
+    "Same hour. Same planet.",
+  );
+  assert.equal(
     discoverShareClosenessLine({ time: "day", place: "planet" }),
     "Same day. Same planet.",
   );

@@ -41,8 +41,8 @@ type PreviewOfferSpec = {
 /**
  * Seven pairs = all 14 fixtures once. Kinship tiers (time-primary) via
  * Match / Ripples received → Offer a Wave:
- *  1) Same day, same planet! (FR/DE) — top mission beat
- *  2) Same day, same planet! + same-country nicety (GB)
+ *  1) Same day, same planet! (FR/DE) — local calendar day (hours apart)
+ *  2) Same hour, same planet! + same-country nicety (GB) — absolute UTC hour
  *  3) Same week, same country (US)
  *  4) Same month, same continent (IT / ES)
  *  5) Same year, same planet (JP / GB) — Sep vs Jun, not same quarter
