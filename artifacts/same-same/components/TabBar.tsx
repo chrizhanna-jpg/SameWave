@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Frost } from "@/components/Frost";
 import { Txt } from "@/components/Txt";
+import { pendingRipplesCount } from "@/core/pendingRipplesCount";
 import { withOptionalSampleOffers } from "@/core/sampleOffers";
 import {
   peekSamplePhotosToggle,
@@ -45,7 +46,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
   const reportHeight = useReportTabBarHeight();
   const { width } = useWindowDimensions();
-  const { offers, newWaves } = useAppState();
+  const { offers, newWaves, waves } = useAppState();
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
   );
@@ -61,7 +62,7 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
 
   // One badge: pending Ripples + unseen caught Waves. Hide at 0; cap at 99+.
   const badgeCount = wavesTabBadgeCount(
-    withOptionalSampleOffers(offers, { useSampleData }).length,
+    pendingRipplesCount(withOptionalSampleOffers(offers, { useSampleData }), waves),
     newWaves.length,
   );
   const badgeLabel = wavesTabBadgeLabel(badgeCount);

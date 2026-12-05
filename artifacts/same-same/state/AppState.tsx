@@ -137,6 +137,8 @@ interface Profile {
   pushAsked: boolean;
   /** Photos from the previous app have been carried over. */
   migrated: boolean;
+  /** One-time: existing caught Waves treated as opened when unopened tracking shipped. */
+  caughtWavesOpenedMigrated?: boolean;
 }
 
 interface Hidden {
@@ -801,10 +803,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         rememberedWaveAtRef.current = pruned.rememberedAt;
         rememberedPairKeysRef.current = pruned.pairKeys;
         const bootWaves = pruned.waves;
-        const bootSeen = stripPreviewOnlyIds(
+        let bootSeen = stripPreviewOnlyIds(
           Array.isArray(seenWaveIds) ? seenWaveIds : [],
           samplesOn,
         );
+        let seedExistingWavesAsOpened = false;
+        if (!profile.caughtWavesOpenedMigrated) {
+          bootSeen = [
+            ...new Set([...bootSeen, ...bootWaves.map((wave) => wave.id).filter(Boolean)]),
+          ];
+          profile = { ...profile, caughtWavesOpenedMigrated: true };
+          seedExistingWavesAsOpened = true;
+        }
         const bootRevealed = stripPreviewOnlyIds(
           [
             ...new Set([
@@ -843,6 +853,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           wavesKnown: Array.isArray(savedWaves),
         }));
         save("profile");
+        if (seedExistingWavesAsOpened) save("seen");
         save("ripples");
         save("revealed");
 

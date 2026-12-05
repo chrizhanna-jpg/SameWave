@@ -53,6 +53,7 @@ import {
 } from "@/core/waveCaught";
 import { traceWaveList } from "@/core/waveLoopTrace";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
+import { wavesCaughtHeadingMeta } from "@/core/wavesCaughtHeading";
 import { findWaveByPhotos, sortOffers, sortWaves } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
 import { useTabBarClearance } from "@/state/TabBarHeight";
@@ -136,8 +137,8 @@ const SECTION_HEADING_TONE: HeadingTone = {
  * "received" — on one line without crowding the ? (letterSpacing + 2px slack).
  * Before layout, use minSize so we never flash a 23pt clip of "received".
  */
-const SECTION_HEADING_FIT_SAMPLE =
-  "Making Waves (99 ripples received)";
+const SECTION_HEADING_FIT_SAMPLE = "Making Waves (99 ripples received)";
+const WAVES_CAUGHT_FIT_SAMPLE = "Waves (99 new)";
 const SECTION_HEADING_MAX_SIZE = 23;
 const SECTION_HEADING_MIN_SIZE = 12;
 /** Inter_700Bold average advance for mixed case. */
@@ -185,7 +186,6 @@ export default function WavesScreen() {
     purgePreviewOnlyWaves,
     newWaves,
     considerPushPrompt,
-    markWaveSeen,
   } = useAppState();
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
@@ -229,18 +229,6 @@ export default function WavesScreen() {
       if (!hasPending && !hasNewWave) return;
       void considerPushPrompt("waves");
     }, [offers, waves, newWaves, considerPushPrompt]),
-  );
-
-  // Tab dot clears once Waves caught tiles are on screen (seenWaveIds persists).
-  useFocusEffect(
-    useCallback(() => {
-      if (newWaves.length === 0) return;
-      const ids = newWaves.map((w) => w.id);
-      const timer = setTimeout(() => {
-        for (const id of ids) markWaveSeen(id);
-      }, 350);
-      return () => clearTimeout(timer);
-    }, [newWaves, markWaveSeen]),
   );
 
   const pendingOffers = useMemo(() => {
@@ -381,13 +369,20 @@ export default function WavesScreen() {
   };
 
   const makeWaveCount = ripplesReceived.length;
-  const wavesCaughtCount = caughtItems.length;
+  const unopenedWavesCount = newWaves.length;
+  const unopenedWaveIds = useMemo(
+    () => new Set(newWaves.map((wave) => wave.id)),
+    [newWaves],
+  );
   const rippleWord = makeWaveCount === 1 ? "ripple" : "ripples";
   const makeWaveTitle = `Making Waves (${makeWaveCount} ${rippleWord} received)`;
-  const wavesCaughtTitle = `Waves (${wavesCaughtCount})`;
+  const wavesCaughtMeta = wavesCaughtHeadingMeta(unopenedWavesCount);
+  const wavesCaughtTitle = `Waves ${wavesCaughtMeta}`;
   /** Longer live title wins so both headings share one fitted size. */
-  const headingFitSample =
-    makeWaveTitle.length >= wavesCaughtTitle.length ? makeWaveTitle : wavesCaughtTitle;
+  const headingFitSample = [makeWaveTitle, wavesCaughtTitle, WAVES_CAUGHT_FIT_SAMPLE].reduce(
+    (longest, candidate) => (candidate.length > longest.length ? candidate : longest),
+    makeWaveTitle,
+  );
 
   const helpTitle =
     sectionHelp === "make"
@@ -506,7 +501,7 @@ export default function WavesScreen() {
       <View style={styles.half} accessibilityLabel={wavesCaughtTitle}>
         <SectionHeading
           titleMain="Waves"
-          titleMeta={`(${wavesCaughtCount})`}
+          titleMeta={wavesCaughtMeta}
           fitSample={headingFitSample}
           tone={SECTION_HEADING_TONE}
           mark="wave"
@@ -569,6 +564,9 @@ export default function WavesScreen() {
                 at: item.at,
               };
               const [top, bottom] = orderPair(mine, theirs);
+              const showNewBadge =
+                item.kind === "mutual" &&
+                Boolean(item.waveId && unopenedWaveIds.has(item.waveId));
               return (
                 <PairStackTile
                   key={item.id}
@@ -576,6 +574,7 @@ export default function WavesScreen() {
                   bottom={bottom}
                   onOpen={() => openCaught(item)}
                   kindLabel={waveCaughtLabel(item.kind)}
+                  showWaveNewBadge={showNewBadge}
                 />
               );
             })}
@@ -871,6 +870,8 @@ function PairThumb({
 }
 
 /** Stacked photo pair box — size follows PairRow measurement. */
+const WAVE_NEW_BADGE_W = 22;
+
 function PairStackTile({
   top,
   bottom,
@@ -878,6 +879,7 @@ function PairStackTile({
   kindLabel,
   tileKey,
   holdTopUntilLoad = false,
+  showWaveNewBadge = false,
 }: {
   top: Thumb;
   bottom: Thumb;
@@ -885,6 +887,7 @@ function PairStackTile({
   kindLabel?: string;
   tileKey?: string;
   holdTopUntilLoad?: boolean;
+  showWaveNewBadge?: boolean;
 }) {
   const size = React.useContext(PairTileSizeContext);
   const id = tileKey ?? `${top.photoId}|${bottom.photoId}`;
@@ -896,7 +899,13 @@ function PairStackTile({
       accessibilityHint="Opens the full-screen Wave layout"
       style={styles.tileHit}
     >
-      <View style={[styles.tile, { width: size }]} accessibilityLabel="Matched photo pair">
+      <View style={[styles.tileOuter, { width: size }]}>
+        {showWaveNewBadge ? (
+          <View style={styles.waveNewBadge} accessibilityElementsHidden>
+            <WaveMark width={WAVE_NEW_BADGE_W} />
+          </View>
+        ) : null}
+        <View style={[styles.tile, { width: size }]} accessibilityLabel="Matched photo pair">
         <PairThumb
           uri={top.uri}
           photoId={top.photoId}
@@ -916,6 +925,7 @@ function PairStackTile({
           slotKey={`${id}:bottom:${bottom.photoId}`}
           priority="high"
         />
+        </View>
       </View>
     </Pressable>
   );
@@ -1056,6 +1066,29 @@ const styles = StyleSheet.create({
     }),
   },
   /** Separate wave/ripple box: rounded border; thumbs fill cover. Width set inline. */
+  tileOuter: {
+    position: "relative",
+    flexShrink: 0,
+  },
+  waveNewBadge: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    zIndex: 2,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    padding: 2,
+    ...Platform.select({
+      ios: {
+        shadowColor: colors.ink,
+        shadowOpacity: 0.12,
+        shadowRadius: 3,
+        shadowOffset: { width: 0, height: 1 },
+      },
+      android: { elevation: 2 },
+      default: {},
+    }),
+  },
   tile: {
     borderRadius: radius.md,
     overflow: "hidden",
