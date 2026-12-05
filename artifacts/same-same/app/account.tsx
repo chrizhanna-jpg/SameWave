@@ -172,7 +172,7 @@ export default function AccountScreen() {
           <View style={listStyles.menuFill}>
             <Txt>Your Ripples</Txt>
             <Txt variant="quiet" tone="secondary">
-              Pending pairs
+              Waiting for your reply
             </Txt>
           </View>
           <Txt tone="secondary">Open</Txt>
@@ -186,7 +186,7 @@ export default function AccountScreen() {
           <View style={listStyles.menuFill}>
             <Txt>Your Waves</Txt>
             <Txt variant="quiet" tone="secondary">
-              Mutual pairs
+              Photos you both waved at
             </Txt>
           </View>
           <Txt tone="secondary">Open</Txt>

@@ -79,7 +79,7 @@ export default function AccountYourRipplesScreen() {
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
         <Txt variant="title">Your Ripples</Txt>
         <Txt tone="secondary" style={styles.hint}>
-          Pending pairs — tap to open Match and respond.
+          Ripples waiting for your reply. Tap one to respond.
         </Txt>
         {ripples.length === 0 ? (
           <Txt tone="secondary" style={styles.empty}>

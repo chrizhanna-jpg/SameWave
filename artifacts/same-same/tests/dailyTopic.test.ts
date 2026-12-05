@@ -88,9 +88,12 @@ test("moderator override beats UTC rotation; unknown/null fall back", () => {
   assert.equal(isTodaysDailyTopic(utc.id, at), utc.id === "garden");
 
   applyDailyTopicOverride("not-a-real-topic");
-  assert.equal(dailyTopicFor(at).id, utc.id);
+  assert.equal(dailyTopicFor(at).id, "coffee");
 
   applyDailyTopicOverride(null);
+  assert.equal(dailyTopicFor(at).id, "coffee");
+
+  applyAutomatedDailyTopic(null);
   assert.equal(dailyTopicFor(at).id, utc.id);
   resetDailyTopicOverrideForTests();
 });

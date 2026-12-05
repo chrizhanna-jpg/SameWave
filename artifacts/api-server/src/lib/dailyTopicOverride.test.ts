@@ -21,7 +21,7 @@ test("TOPIC_CATALOG stays in sync with app data/topics.ts", () => {
   const start = topicsSrc.indexOf("export const TOPICS");
   assert.ok(start >= 0, "TOPICS export missing");
   const appIds = [
-    ...topicsSrc.slice(start).matchAll(/\bid:\s*"([a-z0-9]+)"/g),
+    ...topicsSrc.slice(start).matchAll(/\bid:\s*"([a-z0-9_]+)"/g),
   ].map((m) => m[1]!);
   const catalogIds = TOPIC_CATALOG.map((t) => t.id);
   assert.equal(
