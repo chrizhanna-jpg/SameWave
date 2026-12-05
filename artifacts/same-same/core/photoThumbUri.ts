@@ -4,8 +4,8 @@
  * Never invents hosts or touches stored originals.
  */
 
-/** Long-edge width used for list / placeholder thumbs (?w=). */
-export const PHOTO_THUMB_MAX_WIDTH = 400;
+/** Long-edge width for /image?w= thumbs (matches deck-preview scale). */
+export const PHOTO_THUMB_MAX_WIDTH = 480;
 
 /**
  * Best-effort thumb for a Wave / inbox display URI.

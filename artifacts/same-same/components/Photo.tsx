@@ -11,8 +11,8 @@ interface Props {
   /** A file, data or web address. Null when only the server has the photo. */
   uri: string | null;
   /**
-   * Cheap progressive thumb (deck-preview / ?w=400). Passed to expo-image
-   * `placeholder` so the soft frame paints fast while the full photo loads.
+   * Cached deck-preview (or ?w=480). Painted under the full display so warm
+   * thumbs show first; display swaps in once loaded.
    */
   thumbUri?: string | null;
   /** With no `uri`, the user's own photo is fetched from the server by this id. */
@@ -20,9 +20,8 @@ interface Props {
   /** Static blur. Ignored while `blurIn` is driving the soft→sharp settle. */
   blurRadius?: number;
   /**
-   * Wave-style load: keep the image at opacity 0 until it has loaded *with*
-   * soft blur already applied, then reveal instantly (no fade). After a hold,
-   * snap sharp with transition 0 — never paint a sharp first frame.
+   * Soft while loading; once onLoad fires, a short ~200ms settle to sharp.
+   * Wave ceremony uses WaveJoin's static blurRadius + motion.waveSharpen instead.
    */
   blurIn?: boolean;
   /**
@@ -58,17 +57,22 @@ export function Photo({
   const [failed, setFailed] = useState(false);
   const [useRemoteFallback, setUseRemoteFallback] = useState(false);
   const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : PHOTO_BLUR_IN_MS);
-  /** Hold opacity at 0 until onLoad fires with soft blur already set. */
+  /** Hold full opacity at 0 until onLoad fires with soft blur already set. */
   const [revealed, setRevealed] = useState(!blurIn);
+  /** Full display has loaded — thumb underlayer can stay as cheap fallback. */
+  const [displayReady, setDisplayReady] = useState(false);
   const sharpenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Prevents onLoad → blurRadius change → onLoad loops that flicker soft↔sharp. */
   const sharpenArmed = useRef(false);
   const unavailableNotified = useRef(false);
 
+  const thumb = thumbUri?.trim() || null;
+
   useEffect(() => {
     setFailed(false);
     setAttempt(0);
     setUseRemoteFallback(false);
+    setDisplayReady(false);
     unavailableNotified.current = false;
     if (blurIn) {
       setBlurElapsed(-1);
@@ -81,7 +85,7 @@ export function Photo({
     } else {
       setRevealed(true);
     }
-  }, [uri, ownPhotoId, blurIn]);
+  }, [uri, ownPhotoId, thumbUri, blurIn]);
 
   useEffect(() => {
     return () => {
@@ -120,19 +124,13 @@ export function Photo({
     return remote;
   }, [uri, useRemoteFallback, remote]);
 
-  const placeholderSource = useMemo<ExpoImageSource | null>(() => {
-    const thumb = thumbUri?.trim();
-    if (!thumb) return null;
-    if (source?.uri === thumb) return null;
-    return { uri: thumb };
-  }, [thumbUri, source]);
-
   // Soft from the first painted frame when blurIn; static blurRadius otherwise.
   const effectiveBlur = blurIn
     ? blurInRadiusAt(blurElapsed)
     : (blurRadius ?? 0);
 
   const beginSharpen = () => {
+    setDisplayReady(true);
     if (!blurIn) return;
     // Reveal only once the soft frame is ready — never show sharp first.
     setRevealed(true);
@@ -165,12 +163,25 @@ export function Photo({
 
   // Waiting on remote fetch is not a failure — never flash "Unavailable".
   const waitingForRemote = Boolean(ownPhotoId) && !source && !failed;
-  const showImage = Boolean(source) && !failed;
-  const showLabel = failed && !quiet && !waitingForRemote;
+  const showFull = Boolean(source) && !failed;
+  const showThumb = Boolean(thumb) && !failed;
+  const showLabel = failed && !quiet && !waitingForRemote && !showThumb;
 
   return (
     <View style={[styles.box, quiet && styles.boxQuiet, style as StyleProp<object>]}>
-      {showImage ? (
+      {/* Cached deck-preview first — stays under until display is ready. */}
+      {showThumb ? (
+        <Image
+          source={{ uri: thumb! }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={0}
+          cachePolicy="memory-disk"
+          accessibilityElementsHidden={displayReady}
+          importantForAccessibility="no-hide-descendants"
+        />
+      ) : null}
+      {showFull ? (
         <Image
           source={source}
           style={[
@@ -183,16 +194,14 @@ export function Photo({
               : null,
           ]}
           contentFit="cover"
-          placeholder={placeholderSource ?? undefined}
-          placeholderContentFit="cover"
           blurRadius={
             Platform.OS === "web"
               ? 0
               : // Apply soft radius before first paint when blurIn (elapsed -1 → radius).
                 Math.max(effectiveBlur, blurIn && !revealed ? PHOTO_BLUR_IN_RADIUS : 0)
           }
-          // No fade on reveal or on soft→sharp — Chris wants snap, not soft↔sharp flicker.
-          transition={0}
+          // Short fade when swapping display over the thumb; snap soft→sharp blur.
+          transition={showThumb ? PHOTO_BLUR_IN_MS : 0}
           cachePolicy="memory-disk"
           accessibilityLabel={accessibilityLabel}
           onLoad={beginSharpen}
@@ -204,13 +213,13 @@ export function Photo({
             Unavailable
           </Txt>
         </View>
-      ) : (
+      ) : !showThumb ? (
         // Loading remote, or quiet failure — dark placeholder only.
         <View
           style={styles.placeholder}
           accessibilityLabel={failed ? "Photo unavailable" : undefined}
         />
-      )}
+      ) : null}
     </View>
   );
 }

@@ -38,7 +38,7 @@ export function errorKind(error: unknown): BackendErrorKind {
 }
 
 export interface RippleUpload {
-  /** JPEG, about 1080 pixels wide, base64 without a data: prefix. */
+  /** JPEG, about 960 pixels wide, base64 without a data: prefix. */
   displayBase64: string;
   /** JPEG, about 480 pixels wide, base64 without a data: prefix. */
   previewBase64: string;

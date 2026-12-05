@@ -7,7 +7,7 @@ import {
   blurInRadiusAt,
 } from "../core/photoBlurIn";
 
-test("blur-in starts soft and sharpens after the hold", () => {
+test("blur-in starts soft and sharpens after the short post-load fade", () => {
   assert.equal(blurInRadiusAt(-1), PHOTO_BLUR_IN_RADIUS);
   assert.equal(blurInRadiusAt(0), PHOTO_BLUR_IN_RADIUS);
   assert.equal(blurInRadiusAt(PHOTO_BLUR_IN_MS - 1), PHOTO_BLUR_IN_RADIUS);
@@ -15,7 +15,9 @@ test("blur-in starts soft and sharpens after the hold", () => {
   assert.equal(blurInRadiusAt(PHOTO_BLUR_IN_MS + 50), 0);
 });
 
-test("blur-in radius matches the Wave ceremony soft start; hold is short", () => {
+test("blur-in radius matches ceremony soft start; settle is ~200ms not 1.5s", () => {
   assert.equal(PHOTO_BLUR_IN_RADIUS, 16);
-  assert.equal(PHOTO_BLUR_IN_MS, 350);
+  assert.equal(PHOTO_BLUR_IN_MS, 200);
+  assert.ok(PHOTO_BLUR_IN_MS <= 250);
+  assert.ok(PHOTO_BLUR_IN_MS < 1500);
 });
