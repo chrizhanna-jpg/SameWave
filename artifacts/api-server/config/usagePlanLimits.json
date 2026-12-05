@@ -1,0 +1,68 @@
+{
+  "neon": {
+    "projectId": "shiny-base-39439212",
+    "planLabel": "Free",
+    "resetCycle": "monthly",
+    "metrics": {
+      "storage": {
+        "label": "Storage",
+        "limitBytes": 536870912
+      },
+      "computeHours": {
+        "label": "Compute hours",
+        "limitHours": 192
+      },
+      "egress": {
+        "label": "Network transfer",
+        "limitBytes": 5368709120
+      }
+    }
+  },
+  "render": {
+    "serviceId": "srv-d7vij8vaqgkc7399hkt0",
+    "planLabel": "Free",
+    "billingUrl": "https://dashboard.render.com/billing",
+    "resetCycle": "monthly",
+    "metrics": {
+      "instanceHours": {
+        "label": "Instance hours",
+        "limitHours": 750
+      },
+      "bandwidth": {
+        "label": "Outbound bandwidth",
+        "limitBytes": 5368709120
+      }
+    }
+  },
+  "cloudflareR2": {
+    "planLabel": "Free tier",
+    "resetCycle": "monthly",
+    "defaultBucket": "samewave-photos",
+    "metrics": {
+      "storage": {
+        "label": "Storage",
+        "limitBytes": 10737418240
+      },
+      "classA": {
+        "label": "Class A operations",
+        "limitCount": 1000000
+      },
+      "classB": {
+        "label": "Class B operations",
+        "limitCount": 10000000
+      }
+    }
+  },
+  "eas": {
+    "planLabel": "Free",
+    "resetCycle": "monthly",
+    "optional": true,
+    "projectId": "435d5953-8fbe-48a4-9b0c-85096db24c53",
+    "metrics": {
+      "builds": {
+        "label": "Cloud builds this month",
+        "limitCount": 30
+      }
+    }
+  }
+}

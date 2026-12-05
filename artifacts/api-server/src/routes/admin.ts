@@ -44,6 +44,11 @@ import {
   removeReportedPhoto,
   REPORT_HIDE_THRESHOLD,
 } from "../lib/reportedPhotos";
+import {
+  buildUsageLimitsPayload,
+  sampleUsageLimitsPayload,
+  USAGE_CACHE_MS,
+} from "../lib/usageSnapshot";
 
 const router: IRouter = Router();
 
@@ -707,6 +712,26 @@ router.post("/admin/reported-photos/:id/remove", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "admin reported-photos remove failed");
     res.status(500).json({ error: "remove failed" });
+  }
+});
+
+// ---- GET /api/admin/usage-limits ------------------------------------------
+// Provider usage vs free-tier caps (read-only, ~10 min server cache).
+router.get("/admin/usage-limits", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const useSample =
+      req.query.sample === "1" || req.query.sample === "true";
+    const forceRefresh = req.query.refresh === "1";
+    const payload = useSample
+      ? sampleUsageLimitsPayload()
+      : await buildUsageLimitsPayload({ forceRefresh });
+    const maxAge = Math.floor(USAGE_CACHE_MS / 1000);
+    res.set("Cache-Control", `private, max-age=${maxAge}`);
+    res.json(payload);
+  } catch (err) {
+    req.log.error({ err }, "admin usage-limits failed");
+    res.status(500).json({ error: "usage-limits failed" });
   }
 });
 

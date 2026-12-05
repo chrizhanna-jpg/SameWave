@@ -159,8 +159,14 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
   try {
     await mkdir(configDstDir, { recursive: true });
     await cp(configSrc, path.join(configDstDir, "android-latest.json"));
+    const usageLimitsSrc = path.resolve(
+      artifactDir,
+      "config",
+      "usagePlanLimits.json",
+    );
+    await cp(usageLimitsSrc, path.join(configDstDir, "usagePlanLimits.json"));
   } catch (err) {
-    console.warn("[build] could not copy android-latest.json into dist/config", err);
+    console.warn("[build] could not copy config JSON into dist/config", err);
   }
 }
 
