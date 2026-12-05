@@ -39,7 +39,7 @@ body { background: #888; }
 .topic { font-size: 28px; font-weight: 700; line-height: 34px; color: #2A3340; margin-bottom: 8px; }
 .stack { display: inline-block; max-width: 100%; margin-bottom: 8px; }
 .feel { font-size: 17px; font-weight: 700; color: #187346; display: block; }
-.stack-under { display: block; width: 100%; height: 12px; opacity: .45; }
+.motif { display: block; width: ${CONTENT_W}px; height: 56px; margin-top: 8px; }
 .hero { position: absolute; left: ${LEFT_INSET}px; top: 657px; width: ${CONTENT_W}px; font-size: 30px; font-weight: 700; line-height: 36px; color: #0E62D0; white-space: nowrap; }
 .strap { position: absolute; left: ${LEFT_INSET}px; bottom: 40px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
 .strap span { font-size: 30px; font-weight: 700; color: #2A3340; }
@@ -55,7 +55,7 @@ body { background: #888; }
         <div class="place">Paris, France</div>
         <div class="topic">Coffee &amp; tea</div>
         <span class="feel">feeling Calm</span>
-        <svg class="stack-under" viewBox="0 0 220 12"><path d="M0 8 Q55 3 110 8 T220 8" fill="none" stroke="rgba(14,98,208,.2)" stroke-width="3"/></svg>
+        <svg class="motif" viewBox="0 0 ${CONTENT_W} 56"><path d="M0 28 C${Math.round(CONTENT_W * 0.25)} 8,${Math.round(CONTENT_W * 0.5)} 48,${CONTENT_W} 28" fill="none" stroke="rgba(14,98,208,0.07)" stroke-width="5" stroke-linecap="round"/></svg>
       </div>
     </div>
     <div class="hero">Same quarter. Same continent.</div>
@@ -64,7 +64,7 @@ body { background: #888; }
         <div class="place">Tokyo, Japan</div>
         <div class="topic">Family</div>
         <span class="feel">feeling Hope</span>
-        <svg class="stack-under" viewBox="0 0 200 12"><path d="M0 8 Q50 3 100 8 T200 8" fill="none" stroke="rgba(14,98,208,.2)" stroke-width="3"/></svg>
+        <svg class="motif" viewBox="0 0 ${CONTENT_W} 56"><path d="M0 28 C${Math.round(CONTENT_W * 0.25)} 8,${Math.round(CONTENT_W * 0.5)} 48,${CONTENT_W} 28" fill="none" stroke="rgba(14,98,208,0.07)" stroke-width="5" stroke-linecap="round"/></svg>
       </div>
     </div>
     <div class="strap">

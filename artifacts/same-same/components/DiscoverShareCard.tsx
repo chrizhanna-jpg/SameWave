@@ -1,4 +1,4 @@
-import React, { forwardRef, useId, useMemo, useState } from "react";
+import React, { forwardRef, useId, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg";
 
@@ -69,8 +69,10 @@ const INK_MUTED = "rgba(42, 51, 64, 0.62)";
 const SKY_WASH = "#E7F3FB";
 const SKY_MOTIF = "rgba(14, 98, 208, 0.07)";
 
-const FEELING_UNDERLINE_H = 14;
-/** Location → topic → feeling title + wave base; centred on each photo half. */
+/** Original left-panel faint wave motif (curve band + stroke) — reused under each caption. */
+export const SHARE_CARD_WAVE_MOTIF_BAND = 56;
+const SHARE_CARD_WAVE_MOTIF_STROKE = 5;
+/** Location → topic → feeling + wave base; centred on each photo half. */
 const CAPTION_BLOCK_H =
   TYPE_META_LH +
   GRID +
@@ -78,7 +80,7 @@ const CAPTION_BLOCK_H =
   GRID +
   TYPE_CAPTION_LH +
   GRID +
-  FEELING_UNDERLINE_H;
+  SHARE_CARD_WAVE_MOTIF_BAND;
 
 type Props = {
   copy: DiscoverShareCopy;
@@ -231,8 +233,8 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
   );
 });
 
-function captionMotifPath(width: number): string {
-  const curve = logoWaveCurve(width, 36);
+function shareCardWaveMotifPath(width: number): string {
+  const curve = logoWaveCurve(width, SHARE_CARD_WAVE_MOTIF_BAND);
   const parts = [`M ${curve.start.x} ${curve.start.y}`];
   for (const c of curve.curves) {
     parts.push(`C ${c.c1.x} ${c.c1.y} ${c.c2.x} ${c.c2.y} ${c.end.x} ${c.end.y}`);
@@ -240,12 +242,23 @@ function captionMotifPath(width: number): string {
   return parts.join(" ");
 }
 
-function FeelingWaveUnderline({ width }: { width: number }) {
-  const w = Math.max(GRID * 4, Math.round(width));
-  const d = useMemo(() => captionMotifPath(w), [w]);
+/** Same motif that previously ran across the Sky panel — one copy per caption stack. */
+function ShareCardWaveMotifUnderline() {
+  const d = useMemo(() => shareCardWaveMotifPath(CONTENT_W), []);
   return (
-    <Svg width={w} height={FEELING_UNDERLINE_H} pointerEvents="none">
-      <Path d={d} fill="none" stroke={SKY_MOTIF} strokeWidth={3} strokeLinecap="round" />
+    <Svg
+      width={CONTENT_W}
+      height={SHARE_CARD_WAVE_MOTIF_BAND}
+      pointerEvents="none"
+      style={styles.captionWaveMotif}
+    >
+      <Path
+        d={d}
+        fill="none"
+        stroke={SKY_MOTIF}
+        strokeWidth={SHARE_CARD_WAVE_MOTIF_STROKE}
+        strokeLinecap="round"
+      />
     </Svg>
   );
 }
@@ -255,27 +268,18 @@ function FeelingWaveUnderline({ width }: { width: number }) {
  */
 function CaptionPhotoStack({ side, anchorY }: { side: DiscoverShareSideCopy; anchorY: number }) {
   const top = anchorY - CAPTION_BLOCK_H / 2;
-  const [stackWidth, setStackWidth] = useState(0);
   const hasStack = Boolean(side.place || side.topic || side.feeling);
 
   return (
     <View style={[styles.caption, { top }]} pointerEvents="none">
       {hasStack ? (
-        <View
-          style={styles.captionStack}
-          onLayout={(event) => {
-            const next = Math.round(event.nativeEvent.layout.width);
-            if (next > 0 && next !== stackWidth) setStackWidth(next);
-          }}
-        >
+        <View style={styles.captionStack}>
           {side.place ? <Text style={styles.location}>{side.place}</Text> : null}
           {side.topic ? <Text style={styles.topic}>{side.topic}</Text> : null}
           {side.feeling ? (
             <Text style={styles.feeling}>{`feeling ${side.feeling}`}</Text>
           ) : null}
-          {side.feeling && stackWidth > 0 ? (
-            <FeelingWaveUnderline width={stackWidth} />
-          ) : null}
+          {side.feeling ? <ShareCardWaveMotifUnderline /> : null}
         </View>
       ) : null}
     </View>
@@ -360,6 +364,9 @@ const styles = StyleSheet.create({
   captionStack: {
     alignSelf: "flex-start",
     maxWidth: "100%",
+  },
+  captionWaveMotif: {
+    marginTop: GRID,
   },
   location: {
     fontFamily: font.medium,

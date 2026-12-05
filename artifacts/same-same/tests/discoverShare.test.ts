@@ -124,12 +124,15 @@ test("Sky DiscoverShareCard uses wave seam math, Inter, and Sky colours", () => 
   assert.match(card, /LEFT_INSET = GRID \* 6/);
   assert.match(card, /CAPTION_EXTRA_INDENT/);
   assert.match(card, /logoRow/);
-  assert.match(card, /FeelingWaveUnderline/);
+  assert.match(card, /ShareCardWaveMotifUnderline/);
+  assert.match(card, /SHARE_CARD_WAVE_MOTIF_BAND\s*=\s*56/);
+  assert.match(card, /SHARE_CARD_WAVE_MOTIF_STROKE\s*=\s*5/);
+  assert.match(card, /logoWaveCurve\(width,\s*SHARE_CARD_WAVE_MOTIF_BAND\)/);
   assert.match(card, /CaptionPhotoStack/);
   assert.match(card, /captionStack/);
   assert.match(card, /styles\.location/);
   assert.match(card, /Location → topic → feeling/i);
-  assert.doesNotMatch(card, /CaptionWaveMotif|FeelingTitle|feelingTitleBlock/);
+  assert.doesNotMatch(card, /CaptionWaveMotif|FeelingWaveUnderline|FeelingTitle|feelingTitleBlock/);
   assert.match(card, /numberOfLines=\{1\}/);
   assert.match(card, /SHARE_CARD_CLOSENESS_LONGEST/);
   assert.match(card, /PHOTO_SEAM_Y/);
