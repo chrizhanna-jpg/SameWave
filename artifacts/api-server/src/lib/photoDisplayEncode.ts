@@ -1,9 +1,9 @@
 import { resizePhotoForDisplay } from "./photoImageResize";
 
-/** Matches client DISPLAY_PHOTO_MAX_WIDTH — stored at upload for fast streams. */
-export const DECK_DISPLAY_WIDTH = 960;
-/** Inline /candidates preview — small enough to embed for every returned row. */
-export const DECK_PREVIEW_WIDTH = 480;
+/** Matches client display encode — ~1080 long edge for Wave / Discover streams. */
+export const DECK_DISPLAY_WIDTH = 1080;
+/** List / progressive thumb — ~400 long edge (was 480). */
+export const DECK_PREVIEW_WIDTH = 400;
 
 export type EncodedDeckSizes = {
   displayB64: string;
@@ -14,8 +14,9 @@ export type EncodedDeckSizes = {
 };
 
 /**
- * Encode the two deck sizes we persist at upload time: a 960w stream for
- * GET /photos/:id/image and a 480w preview inlined in /candidates JSON.
+ * Encode the two deck sizes we persist at upload time: a 1080w stream for
+ * GET /photos/:id/image and a 400w thumb (inline /candidates + progressive load).
+ * Existing photos without variants still resize on the fly via ?w=.
  */
 export async function encodeDeckPhotoSizes(
   rawB64: string,

@@ -15,7 +15,7 @@ test("blur-in starts soft and sharpens after the hold", () => {
   assert.equal(blurInRadiusAt(PHOTO_BLUR_IN_MS + 50), 0);
 });
 
-test("blur-in radius matches the Wave ceremony soft start", () => {
+test("blur-in radius matches the Wave ceremony soft start; hold is short", () => {
   assert.equal(PHOTO_BLUR_IN_RADIUS, 16);
-  assert.equal(PHOTO_BLUR_IN_MS, 1500);
+  assert.equal(PHOTO_BLUR_IN_MS, 350);
 });

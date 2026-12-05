@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -22,6 +23,7 @@ import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { WaveSimilarityLine } from "@/components/WaveSimilarityLine";
 import type { WaveDetail } from "@/backend/types";
 import { describeGap, matchBonuses } from "@/core/bonuses";
+import { photoThumbUriFromDisplay } from "@/core/photoThumbUri";
 import { sampleWaveDetail } from "@/core/sampleWaveDetail";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
 import { flagFor, nameFor } from "@/data/countries";
@@ -194,6 +196,16 @@ export default function WaveScreen() {
       cancelled = true;
     };
   }, [wave, backend]);
+
+  // Prefetch thumb then full for both sides (Discover / pair stay sharp sooner).
+  useEffect(() => {
+    if (!wave) return;
+    for (const side of [wave.mine, wave.theirs]) {
+      const thumb = photoThumbUriFromDisplay(side.uri);
+      if (thumb) void Image.prefetch(thumb);
+      if (side.uri) void Image.prefetch(side.uri);
+    }
+  }, [wave]);
 
   // Circles + ocean swoosh before the photo ceremony (push / first arrival only).
   useEffect(() => {
@@ -419,11 +431,18 @@ export default function WaveScreen() {
             blurRadius={blur}
             top={{
               uri: wave.mine.uri,
+              thumbUri: photoThumbUriFromDisplay(wave.mine.uri),
               ownPhotoId: wave.mine.photoId,
+              blurIn: true,
+              quiet: true,
               accessibilityLabel: "Your photo",
             }}
             bottom={{
               uri: wave.theirs.uri,
+              thumbUri: photoThumbUriFromDisplay(wave.theirs.uri),
+              ownPhotoId: wave.theirs.photoId,
+              blurIn: true,
+              quiet: true,
               accessibilityLabel: "Their photo",
             }}
           />

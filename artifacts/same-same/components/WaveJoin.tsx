@@ -30,6 +30,8 @@ import { waveJoin } from "@/theme";
 
 interface PhotoSide {
   uri: string | null;
+  /** Cheap thumb for progressive load (deck-preview / ?w=400). */
+  thumbUri?: string | null;
   ownPhotoId?: string;
   accessibilityLabel?: string;
   /** Soft→sharp load (Wave reveal / Match candidate). */
@@ -124,6 +126,7 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
           <MaskedClip width={width} height={bottomBox} clipD={below}>
             <Photo
               uri={bottom.uri}
+              thumbUri={bottom.thumbUri}
               ownPhotoId={bottom.ownPhotoId}
               blurRadius={bottom.blurRadius ?? blurRadius}
               blurIn={bottom.blurRadius != null ? false : bottom.blurIn}
@@ -149,6 +152,7 @@ export function WaveJoin({ width: widthProp, height: heightProp, top, bottom, bl
           <MaskedClip width={width} height={topBox} clipD={above}>
             <Photo
               uri={top.uri}
+              thumbUri={top.thumbUri}
               ownPhotoId={top.ownPhotoId}
               blurRadius={top.blurRadius ?? blurRadius}
               blurIn={top.blurRadius != null ? false : top.blurIn}

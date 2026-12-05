@@ -10,6 +10,11 @@ import { colors } from "@/theme";
 interface Props {
   /** A file, data or web address. Null when only the server has the photo. */
   uri: string | null;
+  /**
+   * Cheap progressive thumb (deck-preview / ?w=400). Passed to expo-image
+   * `placeholder` so the soft frame paints fast while the full photo loads.
+   */
+  thumbUri?: string | null;
   /** With no `uri`, the user's own photo is fetched from the server by this id. */
   ownPhotoId?: string;
   /** Static blur. Ignored while `blurIn` is driving the soft→sharp settle. */
@@ -38,6 +43,7 @@ interface Props {
  */
 export function Photo({
   uri,
+  thumbUri = null,
   ownPhotoId,
   blurRadius,
   blurIn = false,
@@ -114,6 +120,13 @@ export function Photo({
     return remote;
   }, [uri, useRemoteFallback, remote]);
 
+  const placeholderSource = useMemo<ExpoImageSource | null>(() => {
+    const thumb = thumbUri?.trim();
+    if (!thumb) return null;
+    if (source?.uri === thumb) return null;
+    return { uri: thumb };
+  }, [thumbUri, source]);
+
   // Soft from the first painted frame when blurIn; static blurRadius otherwise.
   const effectiveBlur = blurIn
     ? blurInRadiusAt(blurElapsed)
@@ -170,6 +183,8 @@ export function Photo({
               : null,
           ]}
           contentFit="cover"
+          placeholder={placeholderSource ?? undefined}
+          placeholderContentFit="cover"
           blurRadius={
             Platform.OS === "web"
               ? 0

@@ -11,9 +11,13 @@ export function photoStreamEtag(
   return `"${photoId}-w${width}-${hash}"`;
 }
 
-/** User-upload thumbnail caching — short TTL + long SWR, validated via ETag. */
+/**
+ * User photo byte streams are immutable per photo id + ETag.
+ * Long private TTL so warm devices reuse memory/disk without revalidation
+ * chatter; auth still required on /api/photos/:id/image.
+ */
 export function userPhotoCacheControl(): string {
-  return "private, max-age=3600, stale-while-revalidate=86400";
+  return "private, max-age=31536000, immutable";
 }
 
 export function sendPhotoImageBytes(

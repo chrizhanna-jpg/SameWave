@@ -21,8 +21,8 @@ export interface ChosenPhoto {
 }
 
 /** Sizes the server stores. It skips its own resizing when it receives both. */
-const DISPLAY = { width: 960, quality: 0.82 };
-const PREVIEW = { width: 480, quality: 0.8 };
+const DISPLAY = { width: 1080, quality: 0.8 };
+const PREVIEW = { width: 400, quality: 0.8 };
 
 function stripPrefix(base64: string): string {
   return base64.replace(/^data:[^;]+;base64,/, "").trim();

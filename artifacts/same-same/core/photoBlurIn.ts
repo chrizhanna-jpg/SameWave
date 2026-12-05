@@ -8,9 +8,11 @@ export const PHOTO_BLUR_IN_RADIUS = 16;
 
 /**
  * How long the soft start holds after the image reports loaded,
- * before snapping sharp — mirrors `motion.waveSharpen` timing.
+ * before snapping sharp. Kept short (Instagram-style) so warm-cache
+ * loads are not stuck soft for a full second-plus. Wave ceremony
+ * blur still uses `motion.waveSharpen` on WaveJoin's static radius.
  */
-export const PHOTO_BLUR_IN_MS = 1500;
+export const PHOTO_BLUR_IN_MS = 350;
 
 /** Discrete blur radius: soft until `elapsedMs` reaches the hold, then sharp. */
 export function blurInRadiusAt(elapsedMs: number, holdMs = PHOTO_BLUR_IN_MS): number {
