@@ -1050,16 +1050,6 @@ export default function WaveScreen() {
                   {describeGap(wave.mine.takenAt, wave.theirs.takenAt)}
                 </Txt>
               ) : null}
-              {discoverShareCopy ? (
-                <Button
-                  kind="soft"
-                  label={shareBusy ? "Sharing…" : "Share"}
-                  onPress={() => void onShareDiscover()}
-                  busy={shareBusy}
-                  style={styles.shareDiscover}
-                  accessibilityHint="Opens the system share sheet with this Wave's photos and closeness text"
-                />
-              ) : null}
               <Button
                 kind="quiet"
                 tone="ember"
@@ -1248,7 +1238,6 @@ const styles = StyleSheet.create({
     top: 0,
     opacity: 1,
   },
-  shareDiscover: { marginTop: space.md, alignSelf: "stretch" },
   hint: {
     flexDirection: "row",
     alignItems: "center",

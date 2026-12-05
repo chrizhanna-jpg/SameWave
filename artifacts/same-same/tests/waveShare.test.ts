@@ -93,9 +93,11 @@ test("Waves list long-press share uses Sky card for real mutual Waves", () => {
   assert.match(waves, /Long press shares this Wave/);
 });
 
-test("Wave pair screen Share is gated to real Waves", () => {
+test("Wave pair screen Share is gated to real Waves and chrome-only", () => {
   const wave = readFileSync(path.join(root, "app/wave/[id].tsx"), "utf8");
   assert.match(wave, /isShareableWaveId\(wave\.id\)/);
   assert.match(wave, /buildWaveShareCopy\(wave/);
+  assert.match(wave, /\{chrome \? \([\s\S]*accessibilityLabel="Share"/);
   assert.doesNotMatch(wave, /Share discovery/);
+  assert.doesNotMatch(wave, /label=\{shareBusy \? "Sharing…" : "Share"\}/);
 });
