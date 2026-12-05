@@ -124,19 +124,36 @@ export function contentPrefixMd5(base64: string): string {
   return createHash("md5").update(stripped.slice(0, 4096), "utf8").digest("hex");
 }
 
-function clientSignature(cfg: R2Config): string {
-  return `${cfg.accountId}\n${cfg.accessKeyId}\n${cfg.bucket}`;
+export type R2S3Credentials = {
+  accountId: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+};
+
+/** S3 listing credentials (no public URL required). Used by photo storage and usage panel. */
+export function readR2S3Credentials(): R2S3Credentials | null {
+  const accountId = envValue("R2_ACCOUNT_ID");
+  const accessKeyId = envValue("R2_ACCESS_KEY_ID");
+  const secretAccessKey = envValue("R2_SECRET_ACCESS_KEY");
+  const bucket = envValue("R2_BUCKET");
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) return null;
+  return { accountId, accessKeyId, secretAccessKey, bucket };
 }
 
-function realClient(cfg: R2Config): S3Client {
-  const signature = clientSignature(cfg);
+function s3ClientSignature(accountId: string, accessKeyId: string): string {
+  return `${accountId}\n${accessKeyId}`;
+}
+
+function s3ClientFor(accountId: string, accessKeyId: string, secretAccessKey: string): S3Client {
+  const signature = s3ClientSignature(accountId, accessKeyId);
   if (cachedClient && cachedClient.signature === signature) return cachedClient.client;
   const config: S3ClientConfig = {
     region: "auto",
-    endpoint: `https://${cfg.accountId}.r2.cloudflarestorage.com`,
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
     credentials: {
-      accessKeyId: cfg.accessKeyId,
-      secretAccessKey: cfg.secretAccessKey,
+      accessKeyId,
+      secretAccessKey,
     },
     // Account endpoint is path-style: https://<accountid>.r2.cloudflarestorage.com/<bucket>/<key>
     forcePathStyle: true,
@@ -147,6 +164,16 @@ function realClient(cfg: R2Config): S3Client {
   const client = new S3Client(config);
   cachedClient = { signature, client };
   return client;
+}
+
+export function getR2S3Client(): S3Client | null {
+  const creds = readR2S3Credentials();
+  if (!creds) return null;
+  return s3ClientFor(creds.accountId, creds.accessKeyId, creds.secretAccessKey);
+}
+
+function realClient(cfg: R2Config): S3Client {
+  return s3ClientFor(cfg.accountId, cfg.accessKeyId, cfg.secretAccessKey);
 }
 
 async function sender(): Promise<R2CommandSender> {

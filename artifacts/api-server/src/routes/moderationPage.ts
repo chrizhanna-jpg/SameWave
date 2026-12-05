@@ -93,6 +93,21 @@ const PAGE = `<!doctype html>
     .reported-thumb { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; background: var(--soft); border: 1px solid var(--line); }
     .reported-thumb.missing { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
     .pill.hide { background: #fde8e4; color: var(--danger, #a33); }
+  .usage-wrap { display: grid; gap: 14px; }
+    .usage-service { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; }
+    .usage-service.warn { border-color: #c97a2a88; box-shadow: inset 3px 0 0 var(--warn); }
+    .usage-service.disconnected { opacity: 0.85; }
+    .usage-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; margin-bottom: 10px; font-family: ui-sans-serif, system-ui, sans-serif; }
+    .usage-head strong { font-size: 16px; }
+    .usage-metric { margin-bottom: 12px; }
+    .usage-metric:last-child { margin-bottom: 0; }
+    .usage-metric .lab { display: flex; justify-content: space-between; gap: 8px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .usage-metric .lab span.pct { font-weight: 600; color: var(--ink); }
+    .usage-metric .lab span.pct.warn { color: var(--warn); }
+    .usage-bar { height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+    .usage-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--ok); max-width: 100%; }
+    .usage-bar > i.warn { background: var(--warn); }
+    .usage-bar > i.over { background: var(--danger); }
   </style>
 </head>
 <body>
@@ -122,6 +137,16 @@ const PAGE = `<!doctype html>
           <button id="logout" class="danger" type="button">Sign out</button>
         </div>
       </div>
+
+      <section class="panel" id="usagePanel">
+        <div class="meta" style="margin-bottom:8px">
+          <h2 style="margin:0">Usage &amp; limits</h2>
+          <span id="usageMeta" class="status">Loading…</span>
+        </div>
+        <p class="sub">Free-tier caps for Neon, Render, Cloudflare R2, and optional EAS. Read-only; refreshes about every 10 minutes server-side. <span class="mono">GET /api/admin/usage-limits</span></p>
+        <p id="usageSetupHint" class="sub hidden" style="margin-top:0"></p>
+        <div id="usageServices" class="usage-wrap"></div>
+      </section>
 
       <div class="grid">
         <section class="panel">
@@ -328,7 +353,12 @@ const PAGE = `<!doctype html>
     const suggestMeta = document.getElementById("suggestMeta");
     const reportedPhotosEl = document.getElementById("reportedPhotos");
     const reportedMeta = document.getElementById("reportedMeta");
+    const usageMeta = document.getElementById("usageMeta");
+    const usageServicesEl = document.getElementById("usageServices");
     let timer = null;
+    let usageTimer = null;
+    let usageFetchedAt = 0;
+    const USAGE_CLIENT_MS = 600000;
     let busy = false;
     let me = null;
     let reportedBusy = false;
@@ -788,6 +818,8 @@ const PAGE = `<!doctype html>
       who.textContent = me ? ("Signed in as " + me) : "";
       if (timer) clearInterval(timer);
       timer = setInterval(() => { if (!busy) refresh().catch(() => {}); }, 8000);
+      if (usageTimer) clearInterval(usageTimer);
+      usageTimer = setInterval(() => { refreshUsage(true).catch(() => {}); }, USAGE_CLIENT_MS);
     }
 
     async function promote(label) {
@@ -964,6 +996,71 @@ const PAGE = `<!doctype html>
       });
     }
 
+    function renderUsageLimits(payload) {
+      if (!payload || !usageServicesEl) return;
+      const setupHintEl = document.getElementById("usageSetupHint");
+      if (setupHintEl) {
+        if (payload.setupHint) {
+          setupHintEl.textContent = payload.setupHint;
+          setupHintEl.classList.remove("hidden");
+        } else {
+          setupHintEl.textContent = "";
+          setupHintEl.classList.add("hidden");
+        }
+      }
+      const services = payload.services || [];
+      const metaBits = ["Updated " + when(payload.fetchedAt || new Date().toISOString())];
+      if (payload.fromCache) metaBits.push("cached");
+      if (payload.cacheExpiresAt) metaBits.push("until " + when(payload.cacheExpiresAt));
+      usageMeta.textContent = metaBits.join(" · ");
+      usageMeta.className = "status ok";
+      if (!services.length) {
+        usageServicesEl.innerHTML = '<div class="item"><strong>No usage data</strong></div>';
+        return;
+      }
+      usageServicesEl.innerHTML = services.map((svc) => {
+        const disconnected = svc.status === "disconnected";
+        const svcClass = disconnected ? "usage-service disconnected" : (svc.status === "warn" ? "usage-service warn" : "usage-service");
+        const head = '<div class="usage-head"><strong>' + esc(svc.name) + '</strong>'
+          + '<span class="pill">' + esc(svc.plan) + '</span></div>';
+        if (disconnected) {
+          return '<div class="' + svcClass + '">' + head
+            + '<p class="sub" style="margin:0">Not connected — ' + esc(svc.disconnectedReason || "token missing") + '</p>'
+            + (svc.link ? '<p class="hint"><a href="' + esc(svc.link) + '" target="_blank" rel="noopener">Open provider</a></p>' : "")
+            + '</div>';
+        }
+        const resetLine = '<div class="hint">Resets ' + esc(svc.resetLabel || "—") + '</div>';
+        const metrics = (svc.metrics || []).map((m) => {
+          const pct = m.percent != null ? m.percent : null;
+          const pctClass = m.warn ? "pct warn" : "pct";
+          const barClass = pct === null ? "" : (pct >= 100 ? "over" : (m.warn ? "warn" : ""));
+          const width = pct === null ? "0" : String(Math.min(100, pct));
+          const pctLabel = pct === null ? "—" : (pct + "%");
+          return '<div class="usage-metric"><div class="lab"><span>' + esc(m.label) + '</span>'
+            + '<span>' + esc(m.usedLabel) + ' / ' + esc(m.limitLabel) + ' · <span class="' + pctClass + '">' + pctLabel + '</span></span></div>'
+            + '<div class="usage-bar"><i class="' + barClass + '" style="width:' + width + '%"></i></div></div>';
+        }).join("");
+        const note = svc.note ? '<p class="hint" style="margin:8px 0 0">' + esc(svc.note) + '</p>' : "";
+        const link = svc.link ? '<p class="hint" style="margin:4px 0 0"><a href="' + esc(svc.link) + '" target="_blank" rel="noopener">Billing / dashboard</a></p>' : "";
+        return '<div class="' + svcClass + '">' + head + resetLine + metrics + note + link + '</div>';
+      }).join("");
+    }
+
+    async function refreshUsage(force) {
+      const now = Date.now();
+      if (!force && usageFetchedAt && now - usageFetchedAt < USAGE_CLIENT_MS) return;
+      try {
+        const body = await api("/api/admin/usage-limits");
+        renderUsageLimits(body);
+        usageFetchedAt = now;
+      } catch (e) {
+        if (usageMeta) {
+          usageMeta.textContent = e.message || "Usage unavailable";
+          usageMeta.className = "status err";
+        }
+      }
+    }
+
     async function refresh() {
       liveStatus.textContent = "Refreshing…";
       liveStatus.className = "status";
@@ -992,15 +1089,19 @@ const PAGE = `<!doctype html>
       fillCatalog(catalog || { topics: [], emotions: [] });
       liveStatus.textContent = "Updated " + when(activity.fetchedAt || new Date().toISOString()) + " · auto-refresh 8s";
       liveStatus.className = "status ok";
+      void refreshUsage(false);
     }
 
     document.getElementById("login").addEventListener("click", () => login());
     document.getElementById("logout").addEventListener("click", () => logout());
-    document.getElementById("refresh").addEventListener("click", () => refresh().catch((e) => {
-      if (e.status === 401 || e.status === 403) logout();
-      liveStatus.textContent = e.message || "Refresh failed";
-      liveStatus.className = "status err";
-    }));
+    document.getElementById("refresh").addEventListener("click", () => {
+      refreshUsage(true).catch(() => {});
+      refresh().catch((e) => {
+        if (e.status === 401 || e.status === 403) logout();
+        liveStatus.textContent = e.message || "Refresh failed";
+        liveStatus.className = "status err";
+      });
+    });
     document.getElementById("matchSave").addEventListener("click", () => saveMatching());
     document.getElementById("matchReset").addEventListener("click", () => resetMatching());
     document.getElementById("dailyTopicSave").addEventListener("click", () => saveDailyTopic());
