@@ -159,9 +159,25 @@ function offerResultFromVote(body: Json): OfferResult {
   return body.echo === "pending" ? "waiting" : "skipped";
 }
 
-/** Wire array `echoes` on `/echoes/inbox` and `/echoes/mine`. */
+/** Wire array `echoes` on `/echoes/inbox`, `/echoes/outbox`, and `/echoes/mine`. */
 function cardsFromEchoesPayload(body: Json): unknown[] {
   return Array.isArray(body.echoes) ? body.echoes : [];
+}
+
+/** Map one `/echoes/outbox` card into a sent Ripple row. */
+export function sentRippleFromCard(raw: unknown): import("@/core/types").SentRipple | null {
+  const offer = offerFromCard(raw);
+  if (!offer) return null;
+  return {
+    id: offer.id,
+    myPhotoId: offer.myPhotoId,
+    theirPhotoId: offer.theirPhotoId,
+    sentAt: offer.createdAt,
+    myUri: offer.myUri,
+    theirUri: offer.theirUri,
+    theirEmotion: offer.theirEmotion,
+    theirTopic: offer.theirTopic,
+  };
 }
 
 export function candidateFromRow(raw: unknown): Candidate | null {
@@ -391,6 +407,13 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       return cardsFromEchoesPayload(body)
         .map(offerFromCard)
         .filter((o): o is Offer => o !== null);
+    },
+
+    async listSentRipples() {
+      const body = await call("GET", "/echoes/outbox", { repeatable: true });
+      return cardsFromEchoesPayload(body)
+        .map(sentRippleFromCard)
+        .filter((r): r is NonNullable<ReturnType<typeof sentRippleFromCard>> => r !== null);
     },
 
     async acceptOffer(offerId) {

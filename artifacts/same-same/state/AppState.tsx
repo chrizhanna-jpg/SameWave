@@ -56,7 +56,7 @@ import {
   stripPreviewOnlyWaves,
 } from "@/core/stripSampleWaves";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
-import type { Candidate, Offer, Ripple, Wave } from "@/core/types";
+import type { Candidate, Offer, Ripple, SentRipple, Wave } from "@/core/types";
 import {
   pinMineUriForRemember,
   resolveWaveMineDisplayUri,
@@ -169,6 +169,9 @@ interface Data {
   /** Pending inbox offers waiting for the user's Wave-back / Dismiss. */
   offers: Offer[];
   offersKnown: boolean;
+  /** Outgoing Ripples this user sent — waiting on the other person. */
+  sentRipples: SentRipple[];
+  sentRipplesKnown: boolean;
   seenWaveIds: string[];
   /** Wave ids that already played the rings+swoosh reveal (persisted). */
   revealedWaveIds: string[];
@@ -195,6 +198,9 @@ export interface AppStateValue {
    */
   offers: Offer[];
   offersKnown: boolean;
+  /** Same-votes the user sent that are still waiting on a response. */
+  sentRipples: SentRipple[];
+  sentRipplesKnown: boolean;
   /** Wave tab: accept (verdict same) or dismiss (verdict different). */
   respondToOffer(offerId: string, verdict: "same" | "different"): Promise<void>;
   /**
@@ -346,6 +352,8 @@ function emptyData(): Data {
     wavesKnown: false,
     offers: [],
     offersKnown: false,
+    sentRipples: [],
+    sentRipplesKnown: false,
     seenWaveIds: [],
     revealedWaveIds: [],
     hidden: { photoIds: [], waveIds: [] },
@@ -665,13 +673,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       // Inbox stays pending until the user Waves back or Dismisses on the Wave tab.
       // Do not auto-accept here (offersToAccept / acceptOffer loop removed).
-      const [offers, waves] = await Promise.all([backend.listOffers(), backend.listWaves()]);
+      const [offers, waves, sentRipples] = await Promise.all([
+        backend.listOffers(),
+        backend.listWaves(),
+        backend.listSentRipples(),
+      ]);
       if (!stillCurrent()) return;
       commit((current) => ({
         ...current,
         // Newest received Ripple first — same helper as Waves tab strips.
         offers: sortOffers(offers),
         offersKnown: true,
+        sentRipples,
+        sentRipplesKnown: true,
       }));
 
       const store = async (list: Wave[]) => {
@@ -1452,15 +1466,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       save("waves");
 
       try {
-        const [offers, waves] = await Promise.all([
+        const [offers, waves, sentRipples] = await Promise.all([
           backend.listOffers(),
           backend.listWaves(),
+          backend.listSentRipples(),
         ]);
         const cached = await withCachedPhotos(waves);
         commit((current) => ({
           ...current,
           offers: sortOffers(offers),
           offersKnown: true,
+          sentRipples,
+          sentRipplesKnown: true,
           // Force-drop again after merge so grace/protect cannot bring it back.
           waves: mergeIncomingWaves(
             current.waves.filter((w) => w.id !== waveId),
@@ -1662,8 +1679,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ripples: [],
       waves: [],
       offers: [],
+      sentRipples: [],
       wavesKnown: true,
       offersKnown: true,
+      sentRipplesKnown: true,
       seenWaveIds: [],
       revealedWaveIds: [],
       hidden: { photoIds: [], waveIds: [] },
@@ -1804,6 +1823,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       wavesKnown: data.wavesKnown,
       offers: data.offers,
       offersKnown: data.offersKnown,
+      sentRipples: data.sentRipples,
+      sentRipplesKnown: data.sentRipplesKnown,
       respondToOffer,
       undoWave,
       rememberWave,
@@ -1863,6 +1884,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       data.wavesKnown,
       data.offers,
       data.offersKnown,
+      data.sentRipples,
+      data.sentRipplesKnown,
       data.sync,
       respondToOffer,
       undoWave,

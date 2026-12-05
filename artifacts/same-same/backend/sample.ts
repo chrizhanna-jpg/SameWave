@@ -281,6 +281,10 @@ export function createSampleBackend(
       return [];
     },
 
+    async listSentRipples() {
+      return [];
+    },
+
     async acceptOffer() {},
 
     async dismissOffer() {},

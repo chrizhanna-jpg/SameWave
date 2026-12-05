@@ -557,6 +557,62 @@ router.get("/echoes/inbox", async (req, res) => {
   }
 });
 
+// ---- GET /api/echoes/outbox -----------------------------------------------
+// Pending Ripples this user sent — waiting on the other person to Wave back.
+router.get("/echoes/outbox", async (req, res) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const rows = await db.execute(sql`
+      SELECT
+        e.id,
+        e.state,
+        e.theme,
+        e.created_at AS "createdAt",
+        e.mutual_at AS "mutualAt",
+        e.photo_low_id AS "photoLowId",
+        e.photo_high_id AS "photoHighId",
+        e.user_low_id AS "userLowId",
+        e.user_high_id AS "userHighId",
+        ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
+        pl.country_code AS "lowCountry",
+        pl.capture_country_code AS "lowCaptureCountry",
+        pl.capture_country_source AS "lowCaptureCountrySource",
+        pl.captured_at AS "lowCapturedAt",
+        pl.created_at AS "lowCreatedAt",
+        pl.theme AS "lowTheme",
+        pl.emotion AS "lowEmotion",
+        ${photoObjectKeySql("pl", "low")},
+        ${displayOrOriginalSql("ph", "highBytes", "highMime")},
+        ${photoObjectKeySql("ph", "high")},
+        ph.country_code AS "highCountry",
+        ph.capture_country_code AS "highCaptureCountry",
+        ph.capture_country_source AS "highCaptureCountrySource",
+        ph.captured_at AS "highCapturedAt",
+        ph.created_at AS "highCreatedAt",
+        ph.theme AS "highTheme",
+        ph.emotion AS "highEmotion"
+      FROM echoes e
+      JOIN photos pl ON pl.id = e.photo_low_id
+      JOIN photos ph ON ph.id = e.photo_high_id
+      WHERE e.state = 'pending'
+        AND (e.user_low_id = ${user.id} OR e.user_high_id = ${user.id})
+        AND e.pending_from_user_id = ${user.id}
+      ORDER BY e.created_at DESC
+    `);
+    const echoes = (rows.rows as Array<Record<string, unknown>>).map((r) =>
+      buildEchoCard(r, user.id),
+    );
+    res.json({ echoes });
+  } catch (err) {
+    req.log.error({ err }, "echoes outbox failed");
+    res.status(500).json({ error: "outbox failed" });
+  }
+});
+
 // ---- GET /api/echoes/mine -------------------------------------------------
 // Mutual echoes I'm involved in (either side).
 router.get("/echoes/mine", async (req, res) => {

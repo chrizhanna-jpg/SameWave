@@ -94,6 +94,18 @@ export interface Candidate {
   wavedAtYou?: boolean;
 }
 
+/** A same-vote the user sent — waiting on the other person to respond. */
+export interface SentRipple {
+  id: string;
+  myPhotoId: string;
+  theirPhotoId: string;
+  sentAt: string | null;
+  myUri?: string | null;
+  theirUri?: string | null;
+  theirEmotion?: string | null;
+  theirTopic?: string | null;
+}
+
 /** Someone else's Ripple reached one of the user's photos. */
 export interface Offer {
   id: string;

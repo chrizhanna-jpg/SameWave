@@ -170,9 +170,9 @@ export default function AccountScreen() {
           style={listStyles.menuRow}
         >
           <View style={listStyles.menuFill}>
-            <Txt>Your Ripples</Txt>
+            <Txt>Ripples you sent</Txt>
             <Txt variant="quiet" tone="secondary">
-              Ripples received
+              Waiting for their Wave
             </Txt>
           </View>
           <Txt tone="secondary">Open</Txt>

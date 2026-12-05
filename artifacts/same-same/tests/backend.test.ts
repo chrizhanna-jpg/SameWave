@@ -319,6 +319,40 @@ test("a pass is a 'different' vote without a voter photo", async () => {
   assert.deepEqual(calls[0]!.body, { verdict: "different" });
 });
 
+test("outgoing sent Ripples are read from /echoes/outbox", async () => {
+  const { backend, calls } = fakeServer((call) =>
+    call.method === "GET" && call.url.includes("/echoes/outbox")
+      ? {
+          status: 200,
+          body: {
+            echoes: [
+              {
+                id: "out-1",
+                createdAt: "2026-10-04T00:00:00Z",
+                mine: { id: "mine-2", uri: "https://mine" },
+                theirs: { id: "theirs-2", uri: "https://theirs", theme: "coffee" },
+              },
+            ],
+          },
+        }
+      : { status: 200, body: { echoes: [] } },
+  );
+  const sent = await backend.listSentRipples();
+  assert.equal(calls[0]!.url, "https://api.example/api/echoes/outbox");
+  assert.deepEqual(sent, [
+    {
+      id: "out-1",
+      myPhotoId: "mine-2",
+      theirPhotoId: "theirs-2",
+      sentAt: "2026-10-04T00:00:00.000Z",
+      myUri: "https://mine",
+      theirUri: "https://theirs",
+      theirEmotion: null,
+      theirTopic: "coffee",
+    },
+  ]);
+});
+
 test("incoming offers are read from the inbox and accepted with 'same'", async () => {
   const { backend, calls } = fakeServer((call) =>
     call.method === "GET"

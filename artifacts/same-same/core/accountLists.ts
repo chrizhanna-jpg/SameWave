@@ -1,4 +1,5 @@
-import type { Offer, Wave } from "@/core/types";
+import type { Offer, SentRipple, Wave } from "@/core/types";
+import { sortNewestFirst } from "@/core/waves";
 import type { PastMoment } from "@/core/pastMoments";
 import type { HistoryPhoto } from "@/core/history";
 import { findWaveByPhotos } from "@/core/waves";
@@ -72,5 +73,18 @@ export function buildAccountRippleOffers(
 ): Offer[] {
   return offers.filter(
     (offer) => !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId),
+  );
+}
+
+/** Outgoing Ripples the user sent that have not become Waves yet. */
+export function buildAccountSentRipples(
+  sent: readonly SentRipple[],
+  waves: readonly Wave[],
+): SentRipple[] {
+  return sortNewestFirst(
+    sent.filter(
+      (row) => !findWaveByPhotos(waves, row.myPhotoId, row.theirPhotoId),
+    ),
+    (row) => row.sentAt,
   );
 }

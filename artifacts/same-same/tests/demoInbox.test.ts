@@ -14,6 +14,7 @@ import {
   demoWaveAfterAccept,
   mergeDemoInboxOffers,
   mergeDemoInboxWaves,
+  mergeDemoSentRipples,
   resolveDemoOffer,
   resetDemoInboxForTests,
   unopenedCaughtWaveCount,
@@ -101,6 +102,14 @@ test("ripple-to-wave path: 2 unseen demo caught → 3 after one inbox accept", (
   };
   live = mergeWaves(live, [serverEcho]);
   assert.equal(unopenedCaughtWaveCount(live, seen, null), 3);
+});
+
+test("demo inbox injects two sent Ripples for Account preview", () => {
+  if (!demoOn) {
+    assert.equal(mergeDemoSentRipples([]).length, 0);
+    return;
+  }
+  assert.equal(mergeDemoSentRipples([]).length, 2);
 });
 
 test("production eas profile does not set EXPO_PUBLIC_DEMO_INBOX", () => {

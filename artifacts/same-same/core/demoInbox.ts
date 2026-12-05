@@ -5,7 +5,7 @@
  */
 import type { ImageSource } from "expo-image";
 
-import type { Offer, Wave } from "@/core/types";
+import type { Offer, SentRipple, Wave } from "@/core/types";
 import {
   dedupeWavesByPhotoPair,
   sortOffers,
@@ -15,6 +15,7 @@ import {
 } from "@/core/waves";
 
 export const DEMO_OFFER_PREFIX = "demo-inbox-offer-";
+export const DEMO_SENT_PREFIX = "demo-sent-ripple-";
 export const DEMO_WAVE_PREFIX = "demo_wave_";
 export const DEMO_PHOTO_PREFIX = "demo_photo_";
 
@@ -31,6 +32,10 @@ export function demoInboxBuildEnabled(): boolean {
 
 export function isDemoOfferId(id: string): boolean {
   return stripUiShotOfferPad(id).startsWith(DEMO_OFFER_PREFIX);
+}
+
+export function isDemoSentRippleId(id: string): boolean {
+  return String(id ?? "").startsWith(DEMO_SENT_PREFIX);
 }
 
 export function isDemoWaveId(id: string): boolean {
@@ -87,6 +92,37 @@ const DEMO_OFFER_SPECS: readonly DemoOfferSpec[] = [
     thumbMine: 4,
     thumbTheirs: 5,
     createdAt: "2026-12-05T09:00:00.000Z",
+  },
+];
+
+type DemoSentSpec = {
+  id: string;
+  minePhotoId: string;
+  theirPhotoId: string;
+  thumbMine: number;
+  thumbTheirs: number;
+  sentAt: string;
+  theirTopic: string;
+};
+
+const DEMO_SENT_SPECS: readonly DemoSentSpec[] = [
+  {
+    id: `${DEMO_SENT_PREFIX}1`,
+    minePhotoId: `${DEMO_PHOTO_PREFIX}13`,
+    theirPhotoId: `${DEMO_PHOTO_PREFIX}14`,
+    thumbMine: 4,
+    thumbTheirs: 5,
+    sentAt: "2026-12-05T11:15:00.000Z",
+    theirTopic: "sunset",
+  },
+  {
+    id: `${DEMO_SENT_PREFIX}2`,
+    minePhotoId: `${DEMO_PHOTO_PREFIX}15`,
+    theirPhotoId: `${DEMO_PHOTO_PREFIX}16`,
+    thumbMine: 6,
+    thumbTheirs: 7,
+    sentAt: "2026-12-05T10:45:00.000Z",
+    theirTopic: "city",
   },
 ];
 
@@ -192,7 +228,44 @@ export function demoBundledThumbForPhotoId(photoId: string): ImageSource | null 
   const match = /^demo_photo_(\d+)$/.exec(photoId);
   if (!match) return null;
   const idx = Number(match[1]) - 1;
-  return bundledThumbAt(idx);
+  return bundledThumbAt(idx % THUMB_SOURCES.length);
+}
+
+function sentFromSpec(spec: DemoSentSpec): SentRipple {
+  return {
+    id: spec.id,
+    myPhotoId: spec.minePhotoId,
+    theirPhotoId: spec.theirPhotoId,
+    sentAt: spec.sentAt,
+    myUri: null,
+    theirUri: null,
+    theirTopic: spec.theirTopic,
+    theirEmotion: "calm",
+  };
+}
+
+export function demoSentRippleThumbMine(row: SentRipple): ImageSource | null {
+  const spec = DEMO_SENT_SPECS.find((s) => s.id === row.id);
+  return spec ? bundledThumbAt(spec.thumbMine) : demoBundledThumbForPhotoId(row.myPhotoId);
+}
+
+export function demoSentRippleThumbTheirs(row: SentRipple): ImageSource | null {
+  const spec = DEMO_SENT_SPECS.find((s) => s.id === row.id);
+  return spec ? bundledThumbAt(spec.thumbTheirs) : demoBundledThumbForPhotoId(row.theirPhotoId);
+}
+
+export function mergeDemoSentRipples(sent: readonly SentRipple[]): SentRipple[] {
+  if (!demoInboxBuildEnabled()) return [...sent];
+  const live = sent.filter((s) => !isDemoSentRippleId(s.id));
+  return sortSentSpecs([...DEMO_SENT_SPECS.map(sentFromSpec), ...live]);
+}
+
+function sortSentSpecs(rows: readonly SentRipple[]): SentRipple[] {
+  return [...rows].sort((a, b) => {
+    const ta = Date.parse(a.sentAt ?? "") || 0;
+    const tb = Date.parse(b.sentAt ?? "") || 0;
+    return tb - ta;
+  });
 }
 
 function waveFromCaught(spec: DemoWaveSpec): Wave {

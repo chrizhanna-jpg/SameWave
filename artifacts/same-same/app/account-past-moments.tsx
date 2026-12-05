@@ -141,7 +141,7 @@ export default function AccountPastMomentsScreen() {
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad}>
         <Txt variant="title">Past moments</Txt>
         <Txt tone="secondary" style={styles.hint}>
-          Uploads only — Ripples waiting on a match live under Your Ripples.
+          Uploads only — outgoing Ripples live under Ripples you sent on Account.
         </Txt>
         {pastMoments === null && !pastMomentsError && rows.length === 0 ? (
           <Txt tone="secondary" style={styles.empty}>
