@@ -23,6 +23,12 @@ const UUID =
 export const PHOTO_PREVIEW_CROSSFADE_MS = 220;
 
 /**
+ * Soft hold while `blurPreview` is on (Match, Wave load, Ripples received).
+ * Zero — deck-preview paints immediately; sharpen as soon as HD loads.
+ */
+export const PHOTO_BLUR_PREVIEW_HOLD_MS = 0;
+
+/**
  * Client-side deck-preview URL, or null when this source has no preview.
  * `photoId` is used only when the display URI is missing or is the authed
  * image stream — never for file/data/stock sources.

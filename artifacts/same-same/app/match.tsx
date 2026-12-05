@@ -31,8 +31,9 @@ import {
   MATCH_PASS_FINDING_AFTER_MS,
   MATCH_PASS_FINDING_COPY,
   MATCH_PASS_MORPH_MS,
-  MATCH_PASS_SHARPEN_MS,
 } from "@/core/matchPassTransition";
+import { deckPreviewUrlFromDisplay } from "@/core/photoBlurPreview";
+import { prefetchMatchCandidateImages } from "@/core/matchCandidatePrefetch";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
@@ -924,6 +925,21 @@ export default function MatchScreen() {
     }
   }, [offerId, inboxOffer, myUri, myPhotoId, backend]);
 
+  // Warm deck-preview + HD for the next one or two bottom candidates while you decide.
+  useEffect(() => {
+    if (load !== "ready" || deck.length === 0) return;
+    prefetchMatchCandidateImages({
+      backend,
+      deck,
+      startIndex: index + 1,
+      count: 2,
+      prefetch: (url) => {
+        if (/^(https?:|data:)/i.test(url)) void Image.prefetch(url);
+      },
+      previewUrl: deckPreviewUrlFromDisplay,
+    });
+  }, [backend, deck, index, load]);
+
   const bottomSideFor = (row: Candidate, opts: { holdBlur?: boolean; incoming?: boolean }) => {
     const sampleRow = isSample(row.id);
     const sampleOrInbox = sampleRow || inboxDecision;
@@ -955,12 +971,11 @@ export default function MatchScreen() {
       return { ...base, blurRadius: MATCH_PASS_BLUR_RADIUS, blurIn: false, blurPreview: false };
     }
     if (opts.incoming) {
-      // Pass morph: short sharpen only. Do not start the 1.5s overlap clock.
+      // Pass morph: deck-preview immediately (no opacity-0 gap), then HD crossfade.
       return {
         ...base,
         blurIn: true,
-        blurInHoldMs: MATCH_PASS_SHARPEN_MS,
-        blurPreview: false,
+        blurPreview: true,
         onSoftReady: onIncomingSoftReady,
       };
     }

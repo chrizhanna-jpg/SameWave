@@ -286,6 +286,7 @@ export function WaveJoin({
             recyclingKey={sideRecyclingKey(top)}
             blurRadius={top.blurRadius ?? blurRadius}
             blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
+            blurInHoldMs={top.blurInHoldMs}
             blurPreview={top.blurPreview}
             holdUntilLoad={top.holdUntilLoad}
             priority={top.priority}
@@ -303,6 +304,7 @@ export function WaveJoin({
               recyclingKey={sideRecyclingKey(top)}
               blurRadius={top.blurRadius ?? blurRadius}
               blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
+              blurInHoldMs={top.blurInHoldMs}
               blurPreview={top.blurPreview}
               holdUntilLoad={top.holdUntilLoad}
               priority={top.priority}

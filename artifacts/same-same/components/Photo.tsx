@@ -12,6 +12,7 @@ import {
 import { Txt } from "@/components/Txt";
 import { PHOTO_BLUR_IN_MS, PHOTO_BLUR_IN_RADIUS, blurInRadiusAt } from "@/core/photoBlurIn";
 import {
+  PHOTO_BLUR_PREVIEW_HOLD_MS,
   PHOTO_PREVIEW_CROSSFADE_MS,
   deckPreviewUrlFromDisplay,
   remainingHoldAfterLoadMs,
@@ -54,7 +55,7 @@ interface Props {
    * derived, paint that blurred copy immediately, then crossfade to HD.
    * Sharp at max(download, hold) — never the sum. No preview URL keeps
    * today's black hold, with the same overlapping clock.
-   * Pass morph must leave this off (short MATCH_PASS_SHARPEN_MS).
+   * On for Match Pass incoming so deck-preview covers the HD load gap.
    */
   blurPreview?: boolean;
   /**
@@ -95,7 +96,7 @@ export function Photo({
   recyclingKey = null,
   blurRadius,
   blurIn = false,
-  blurInHoldMs = PHOTO_BLUR_IN_MS,
+  blurInHoldMs,
   blurPreview = false,
   quiet = false,
   canvas = "light",
@@ -127,12 +128,17 @@ export function Photo({
   const sourceIdentity =
     typeof uri === "string" && uri.length > 0 ? `${baseIdentity}|${uri}` : baseIdentity;
   const displayUri = uri;
+  const holdMs = Math.max(
+    0,
+    blurInHoldMs ??
+      (blurPreview ? PHOTO_BLUR_PREVIEW_HOLD_MS : PHOTO_BLUR_IN_MS),
+  );
 
   const [remote, setRemote] = useState<ExpoImageSource | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [useRemoteFallback, setUseRemoteFallback] = useState(false);
-  const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : blurInHoldMs);
+  const [blurElapsed, setBlurElapsed] = useState(blurIn ? -1 : holdMs);
   /** Hold opacity at 0 until onLoad (blurIn and/or holdUntilLoad). */
   const [revealed, setRevealed] = useState(!(blurIn || holdUntilLoad));
   const [previewFailed, setPreviewFailed] = useState(false);
@@ -149,7 +155,6 @@ export function Photo({
   const softReadyNotified = useRef(false);
   const onSoftReadyRef = useRef(onSoftReady);
   onSoftReadyRef.current = onSoftReady;
-  const holdMs = Math.max(0, blurInHoldMs);
   const holding = blurIn || holdUntilLoad;
   const motionPref = useMotionPreference();
   // Reset reveal in the same render as a source identity change so expo-image
@@ -184,12 +189,12 @@ export function Photo({
       holdRevealTimer.current = null;
     }
     if (holding) {
-      setBlurElapsed(blurIn ? -1 : blurInHoldMs);
+      setBlurElapsed(blurIn ? -1 : holdMs);
       setRevealed(false);
     } else {
       setRevealed(true);
     }
-  }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn, holdUntilLoad, blurInHoldMs, holding]);
+  }, [displayUri, localSource, ownPhotoId, recyclingKey, sourceIdentity, blurIn, holdUntilLoad, holdMs, holding, blurPreview]);
 
   // Reduce-motion: skip the soft hold — snap sharp once Accessibility answers.
   useEffect(() => {

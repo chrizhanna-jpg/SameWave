@@ -20,6 +20,8 @@ import {
 } from "../core/matchPassTransition";
 import { PHOTO_BLUR_IN_MS } from "../core/photoBlurIn";
 import {
+  PHOTO_BLUR_PREVIEW_HOLD_MS,
+  PHOTO_PREVIEW_CROSSFADE_MS,
   deckPreviewUrlFromDisplay,
   isDeckPreviewUri,
   overlapSharpenWaitMs,
@@ -52,9 +54,8 @@ test("Pass morph, sharpen, and finding copy are unchanged", () => {
   const steadyAt = match.indexOf("return { ...base, blurIn: true, blurPreview: true }");
   assert.ok(incomingAt >= 0 && steadyAt > incomingAt);
   const incoming = match.slice(incomingAt, steadyAt);
-  assert.match(incoming, /MATCH_PASS_SHARPEN_MS/);
-  assert.match(incoming, /blurPreview: false/);
-  assert.doesNotMatch(incoming, /blurPreview: true/);
+  assert.match(incoming, /blurPreview: true/);
+  assert.doesNotMatch(incoming, /blurPreview: false/);
   const holdAt = match.indexOf("if (opts.holdBlur)");
   const hold = match.slice(holdAt, incomingAt);
   assert.match(hold, /blurPreview: false/);
