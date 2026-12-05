@@ -90,13 +90,12 @@ export function buildAccountSentRipples(
 }
 
 export const ACCOUNT_WAVES_YOU_CREATED_TITLE = "Waves you made";
-export const ACCOUNT_WAVES_OTHERS_SENT_TITLE =
-  "Their Wave in response to your Ripple";
+export const ACCOUNT_WAVES_OTHERS_SENT_TITLE = "Waves other people sent you";
 
 export const ACCOUNT_WAVES_CREATED_MENU_SUBTITLE =
   "You waved back on their Ripple";
 export const ACCOUNT_WAVES_RECEIVED_MENU_SUBTITLE =
-  "They waved back on your Ripple";
+  "Their Wave in response to your Ripple";
 
 export const ACCOUNT_WAVES_CREATED_EMPTY =
   "When you make a Wave from someone's Ripple, it appears here.";
