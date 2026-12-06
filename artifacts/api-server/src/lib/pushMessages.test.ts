@@ -16,8 +16,8 @@ test("buildExpoPushMessages keeps only Expo tokens and sets waves channel", () =
       "",
     ],
     {
-      title: "Catch a Wave! ✨",
-      body: "They rippled back!",
+      title: "🌊 You made a wave!",
+      body: "You both agreed your moments matched. See it in Waves.",
       categoryId: "wave_mutual",
       data: { waveId: "w1", reveal: "1" },
     },
@@ -29,7 +29,7 @@ test("buildExpoPushMessages keeps only Expo tokens and sets waves channel", () =
     assert.equal(m.channelId, EXPO_WAVE_CHANNEL_ID);
     assert.equal(m.channelId, "waves");
     assert.equal(m.sound, "default");
-    assert.equal(m.title, "Catch a Wave! ✨");
+    assert.equal(m.title, "🌊 You made a wave!");
     assert.deepEqual(m.data, { waveId: "w1", reveal: "1" });
     assert.equal(m.categoryId, "wave_mutual");
   }
