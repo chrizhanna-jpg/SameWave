@@ -4,13 +4,13 @@
  */
 export const PUSH_COPY = {
   pending: {
-    title: "Someone tapped Ripple",
-    body: "Ripple back if you feel the same — then it's a Wave.",
+    title: "💧 Someone sent you a ripple",
+    body: "They think your moments match. If you agree, make a wave in Making Waves.",
     categoryId: "ripple_incoming",
   },
   mutual: {
-    title: "Catch a Wave! ✨",
-    body: "They rippled back!",
+    title: "🌊 You made a wave!",
+    body: "You both agreed your moments matched. See it in Waves.",
     categoryId: "wave_mutual",
   },
 } as const;

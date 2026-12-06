@@ -188,8 +188,8 @@ export async function scheduleLocalWaveNotification(options: {
     const seconds = Math.max(1, options.delaySeconds ?? 3);
     return await notifications.scheduleNotificationAsync({
       content: {
-        title: options.title ?? "Catch a Wave! ✨",
-        body: options.body ?? "They rippled back!",
+        title: options.title ?? "🌊 You made a wave!",
+        body: options.body ?? "You both agreed your moments matched. See it in Waves.",
         data: {
           waveId,
           echoId: waveId,
