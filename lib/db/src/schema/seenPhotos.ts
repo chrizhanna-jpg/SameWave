@@ -14,8 +14,8 @@ import { photosTable } from "./photos";
 // Server-side mirror of the client's "seen photos" ledger. A row exists
 // when a candidate photo has been displayed to (or otherwise consumed by)
 // a given user — independent of whether they cast a vote. This lets the
-// /api/photos/candidates endpoint suppress photos the user has already
-// reacted to even after a reinstall or on a second device.
+// /api/photos/candidates suppresses seen rows until the viewer uploads again
+// (table cleared on upload). Permanent exclusion is for "same" votes only.
 //
 // Votes already imply seen, so the candidates query unions both. We still
 // keep this table separate (rather than synthesising a "different" vote)

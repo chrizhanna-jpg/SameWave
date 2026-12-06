@@ -737,8 +737,10 @@ router.post("/photos", async (req, res) => {
 //                          subject heavily dominates (it's the whole
 //                          point of the deck).
 //
-// We exclude the user's own photos, expired/removed/over-reported, and
-// anything they've already voted on or seen.
+// We exclude the user's own photos, expired/removed/over-reported,
+// permanent "same" votes, and pass/seen rows for the current upload
+// session only (MATCH_CANDIDATE_SESSION_DOC). Client excludeIds dedupe
+// within a single Match session.
 router.get("/photos/candidates", async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);
@@ -895,26 +897,59 @@ router.get("/photos/candidates", async (req, res) => {
           )}]::text[]`
         : sql`ARRAY[]::text[]`;
 
-    // Same-day topic boost needs the voter's Ripple capture/share time.
+    // Same-day topic boost + pass/seen session window for the voter Ripple.
     let voterAtIso: string | null = null;
-    if (pts.sameDayTopic > 0 && voterPhotoId) {
-      try {
+    let sessionVoterPhotoId = voterPhotoId;
+    let sessionStartedAtIso: string | null = null;
+    try {
+      if (voterPhotoId) {
         const voterRows = await db.execute(sql`
-          SELECT coalesce(captured_at, created_at) AS at
+          SELECT
+            coalesce(captured_at, created_at) AS at,
+            created_at AS uploaded_at
           FROM photos
           WHERE id::text = ${voterPhotoId}
             AND user_id = ${user.id}
           LIMIT 1
         `);
-        const at = (voterRows.rows[0] as { at?: Date | string } | undefined)?.at;
+        const row = voterRows.rows[0] as
+          | { at?: Date | string; uploaded_at?: Date | string }
+          | undefined;
+        const at = row?.at;
+        const uploadedAt = row?.uploaded_at;
         if (at instanceof Date) voterAtIso = at.toISOString();
         else if (typeof at === "string" && at.trim()) voterAtIso = at;
-      } catch (voterAtErr) {
-        req.log.warn({ err: voterAtErr }, "voter photo time for same-day boost failed");
+        if (uploadedAt instanceof Date) sessionStartedAtIso = uploadedAt.toISOString();
+        else if (typeof uploadedAt === "string" && uploadedAt.trim()) {
+          sessionStartedAtIso = uploadedAt;
+        }
+      } else {
+        const latestRows = await db.execute(sql`
+          SELECT id::text AS id, created_at AS uploaded_at
+          FROM photos
+          WHERE user_id = ${user.id}
+          ORDER BY created_at DESC
+          LIMIT 1
+        `);
+        const row = latestRows.rows[0] as
+          | { id?: string; uploaded_at?: Date | string }
+          | undefined;
+        const id = typeof row?.id === "string" ? row.id : "";
+        if (id) sessionVoterPhotoId = id;
+        const uploadedAt = row?.uploaded_at;
+        if (uploadedAt instanceof Date) sessionStartedAtIso = uploadedAt.toISOString();
+        else if (typeof uploadedAt === "string" && uploadedAt.trim()) {
+          sessionStartedAtIso = uploadedAt;
+        }
       }
+    } catch (sessionErr) {
+      req.log.warn({ err: sessionErr }, "voter photo session window failed");
     }
     const voterAtExpr = voterAtIso
       ? sql`${voterAtIso}::timestamptz`
+      : sql`NULL::timestamptz`;
+    const sessionStartedAtExpr = sessionStartedAtIso
+      ? sql`${sessionStartedAtIso}::timestamptz`
       : sql`NULL::timestamptz`;
 
     // Content-hash-based dedupe. We hash a 4 KB prefix of the base64 bytes
@@ -1110,9 +1145,27 @@ router.get("/photos/candidates", async (req, res) => {
           AND (p.expires_at IS NULL OR p.expires_at > now())
           AND ${photoContentHashSql("p")} <> ALL(${bannedPrefixMd5Expr})
           AND p.id NOT IN (
-            SELECT v.photo_id FROM votes v WHERE v.voter_user_id = ${user.id}
+            SELECT v.photo_id
+            FROM votes v
+            WHERE v.voter_user_id = ${user.id}
+              AND v.verdict = 'same'
             UNION ALL
-            SELECT s.photo_id FROM seen_photos s WHERE s.user_id = ${user.id}
+            SELECT v.photo_id
+            FROM votes v
+            WHERE v.voter_user_id = ${user.id}
+              AND v.verdict = 'different'
+              AND (
+                (${sessionVoterPhotoId} <> '' AND v.voter_photo_id = ${sessionVoterPhotoId})
+                OR (
+                  v.voter_photo_id IS NULL
+                  AND ${sessionStartedAtExpr} IS NOT NULL
+                  AND v.created_at >= ${sessionStartedAtExpr}
+                )
+              )
+            UNION ALL
+            SELECT s.photo_id
+            FROM seen_photos s
+            WHERE s.user_id = ${user.id}
           )
           AND p.id <> ALL(${excludeIdsExpr})
           AND ${photoContentHashSql("p")} NOT IN (
@@ -1120,6 +1173,21 @@ router.get("/photos/candidates", async (req, res) => {
             FROM votes v
             JOIN photos p2 ON p2.id = v.photo_id
             WHERE v.voter_user_id = ${user.id}
+              AND v.verdict = 'same'
+            UNION ALL
+            SELECT ${photoContentHashSql("p2")}
+            FROM votes v
+            JOIN photos p2 ON p2.id = v.photo_id
+            WHERE v.voter_user_id = ${user.id}
+              AND v.verdict = 'different'
+              AND (
+                (${sessionVoterPhotoId} <> '' AND v.voter_photo_id = ${sessionVoterPhotoId})
+                OR (
+                  v.voter_photo_id IS NULL
+                  AND ${sessionStartedAtExpr} IS NOT NULL
+                  AND v.created_at >= ${sessionStartedAtExpr}
+                )
+              )
             UNION ALL
             SELECT ${photoContentHashSql("p3")}
             FROM seen_photos s

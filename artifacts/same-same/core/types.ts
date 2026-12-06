@@ -75,7 +75,7 @@ export interface ReachProgress {
   /** How many times the app has looked for a match for this Ripple. */
   passes: number;
   lastPassAt: string | null;
-  /** Photos this Ripple has already been offered to. */
+  /** Photos this Ripple has already been offered to (reset per new upload / Ripple). */
   offeredIds: string[];
 }
 
