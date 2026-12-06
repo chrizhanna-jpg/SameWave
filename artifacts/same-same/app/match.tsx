@@ -684,7 +684,7 @@ export default function MatchScreen() {
 
     if (!isSample(current.id)) {
       try {
-        await backend.pass(current.id);
+        await backend.pass(current.id, myPhotoId || undefined);
       } catch {
         // Still move on — local exclude keeps it out of this session.
       }

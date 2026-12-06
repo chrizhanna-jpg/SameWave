@@ -403,9 +403,12 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       return offerResultFromVote(body);
     },
 
-    async pass(photoId) {
+    async pass(photoId, voterPhotoId) {
       await call("POST", `/photos/${id(photoId)}/vote`, {
-        body: { verdict: "different" },
+        body: {
+          verdict: "different",
+          ...(voterPhotoId ? { voterPhotoId } : {}),
+        },
         repeatable: true,
       });
     },

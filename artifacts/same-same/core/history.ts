@@ -6,7 +6,7 @@
 import { normalizeCountryCode } from "../data/countries";
 import type { Ripple, Wave } from "./types";
 
-function emptyReach(): Ripple["reach"] {
+export function emptyReach(): Ripple["reach"] {
   return { passes: 0, lastPassAt: null, offeredIds: [] };
 }
 

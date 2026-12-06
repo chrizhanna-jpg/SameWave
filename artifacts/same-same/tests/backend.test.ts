@@ -310,7 +310,7 @@ test("an offer is a 'same' vote made on behalf of my photo", async () => {
   assert.deepEqual(calls[0]!.body, { verdict: "same", voterPhotoId: "mine-1" });
 });
 
-test("a pass is a 'different' vote without a voter photo", async () => {
+test("a pass is a different vote and may include the voter Ripple id", async () => {
   const { backend, calls } = fakeServer(() => ({
     status: 200,
     body: { ok: true },
@@ -318,6 +318,8 @@ test("a pass is a 'different' vote without a voter photo", async () => {
   await backend.pass("theirs-3");
   assert.equal(calls[0]!.url, "https://api.example/api/photos/theirs-3/vote");
   assert.deepEqual(calls[0]!.body, { verdict: "different" });
+  await backend.pass("theirs-4", "mine-1");
+  assert.deepEqual(calls[1]!.body, { verdict: "different", voterPhotoId: "mine-1" });
 });
 
 test("mutual Waves map startedByMe from /echoes/mine", async () => {

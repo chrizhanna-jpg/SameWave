@@ -20,6 +20,7 @@ import { errorKind, type Backend } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
 import { requireGpsCaptureCountry } from "@/core/captureCountry";
 import {
+  emptyReach,
   mergeRipples,
   newRipple,
   photoHistory,
@@ -1209,7 +1210,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         subjects: sent.subjects,
       });
       if (dataRef.current.accountId === forAccount) {
-        commit((current) => ({ ...current, ripples: mergeRipples([ripple], current.ripples) }));
+        commit((current) => ({
+          ...current,
+          ripples: mergeRipples(
+            [ripple],
+            current.ripples.map((r) => ({ ...r, reach: emptyReach() })),
+          ),
+        }));
         save("ripples");
         setNow(Date.now());
         setSentThisSession(true);
