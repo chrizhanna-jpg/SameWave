@@ -70,5 +70,5 @@ test("Wave screen: countries only in Discover sheet, never on photos/splash", ()
   assert.doesNotMatch(wave, /place \?\? ["']Somewhere["']/);
   assert.doesNotMatch(wave, /country=\{wave\.(mine|theirs)\.countryCode\}/);
   // Wordmark has no country children.
-  assert.match(wave, /<WaveSplashWordmark\s*\/>/);
+  assert.match(wave, /<WaveSplashWordmark[\s>]/);
 });

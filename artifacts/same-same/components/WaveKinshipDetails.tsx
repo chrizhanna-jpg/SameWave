@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
-import type { WaveKinship } from "@/core/waveKinship";
+import { kinshipSecondsBetweenLine, type WaveKinship } from "@/core/waveKinship";
 import { space } from "@/theme";
 
 interface Props {
@@ -33,6 +33,7 @@ export function WaveKinshipDetails({
   style,
 }: Props) {
   const factLines = facts?.filter((line) => line.trim().length > 0) ?? [];
+  const secondsLine = kinshipSecondsBetweenLine(kinship);
 
   const body = (
     <View style={styles.copy}>
@@ -54,6 +55,17 @@ export function WaveKinshipDetails({
           style={styles.note}
         >
           {kinship.placeNote}
+        </Txt>
+      ) : null}
+      {secondsLine ? (
+        <Txt
+          variant="quiet"
+          center
+          tone={surface === "photo" ? "white" : "secondary"}
+          overPhoto={surface === "photo"}
+          style={styles.note}
+        >
+          {secondsLine}
         </Txt>
       ) : null}
       {factLines.length > 0 ? (
