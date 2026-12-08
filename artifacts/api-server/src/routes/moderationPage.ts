@@ -116,6 +116,7 @@ const PAGE = `<!doctype html>
     .mod-echo-tag.wave { background: #e6f5ec; color: #1f6b45; }
     .mod-thumb-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-width: 520px; }
     .user-thumb-more { margin-top: 6px; }
+    .dash-tools { margin: 4px 0 10px; }
   </style>
 </head>
 <body>
@@ -146,7 +147,11 @@ const PAGE = `<!doctype html>
         </div>
       </div>
 
-      <div class="grid">
+      <div class="row dash-tools">
+        <button type="button" class="soft" id="toggleMatchPanel" aria-expanded="false">Match ranking</button>
+      </div>
+
+      <div class="grid hidden" id="matchPanel">
         <section class="panel">
           <h2>Match ranking</h2>
           <p class="sub">Live for build 57 via <span class="mono">GET /api/config/matching</span>. Changes apply within about a minute (30s client cache + short server cache). Source: <span id="matchSource" class="mono">—</span></p>
@@ -363,6 +368,7 @@ const PAGE = `<!doctype html>
     let photoEchoTags = {};
     let newPostsShown = 50;
     const userUploadsShown = {};
+    const userUploadsOpen = {};
     let lastPresentation = null;
     const THUMB_PAGE = 50;
     let matchDefaults = { showAll: true, weights: { emotion: 70, topic: 45, sameDayTopic: 220, relatedEmotionFactor: 0.45 } };
@@ -468,6 +474,14 @@ const PAGE = `<!doctype html>
     function renderUserUploadThumbs(userId, uploads) {
       const all = uploads || [];
       if (!all.length) return "";
+      const open = Boolean(userUploadsOpen[userId]);
+      const toggleBtn =
+        '<div class="row user-thumb-more"><button type="button" class="soft" data-user-thumbs="' +
+        esc(userId) +
+        '">' +
+        (open ? "Hide photos" : "Show photos (" + all.length + ")") +
+        "</button></div>";
+      if (!open) return toggleBtn;
       const shown = userUploadsShown[userId] ?? THUMB_PAGE;
       const slice = all.slice(0, shown);
       const grid = slice.map((up) => renderModThumb(up.photoId, up.thumbAvailable, "")).join("");
@@ -475,7 +489,7 @@ const PAGE = `<!doctype html>
         all.length > shown
           ? '<div class="row user-thumb-more"><button type="button" class="soft" data-user-more="' + esc(userId) + '">Show more (' + esc(all.length - shown) + ")</button></div>"
           : "";
-      return '<div class="mod-thumb-grid">' + grid + "</div>" + more;
+      return toggleBtn + '<div class="mod-thumb-grid">' + grid + "</div>" + more;
     }
 
     function renderPresentation(stats) {
@@ -505,6 +519,14 @@ const PAGE = `<!doctype html>
         + "<td>" + esc(u.ripplesReceivedAllTime) + (u.ripplesReceivedLast7Days ? " <span class='pill'>" + esc(u.ripplesReceivedLast7Days) + " /7d</span>" : "") + "</td>"
         + "<td>" + esc(u.wavesAllTime) + (u.wavesLast7Days ? " <span class='pill'>" + esc(u.wavesLast7Days) + " /7d</span>" : "") + "</td></tr>";
       }).join("") || '<tr><td colspan="7">No Match deliveries recorded yet.</td></tr>';
+      byUserEl.querySelectorAll("[data-user-thumbs]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-user-thumbs");
+          if (!id) return;
+          userUploadsOpen[id] = !userUploadsOpen[id];
+          renderPresentation(lastPresentation);
+        });
+      });
       byUserEl.querySelectorAll("[data-user-more]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const id = btn.getAttribute("data-user-more");
@@ -1176,6 +1198,13 @@ const PAGE = `<!doctype html>
         document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
         renderNewPosts();
       });
+    });
+
+    document.getElementById("toggleMatchPanel").addEventListener("click", () => {
+      const panel = document.getElementById("matchPanel");
+      const btn = document.getElementById("toggleMatchPanel");
+      const open = panel.classList.toggle("hidden");
+      btn.setAttribute("aria-expanded", open ? "false" : "true");
     });
 
     api("/api/moderation/me").then((body) => {

@@ -104,12 +104,15 @@ test("Home / Match / Compose fetch daily-topic override with short timeout", () 
     "utf8",
   );
   assert.match(client, /\/api\/config\/daily-topic/);
-  assert.match(client, /FETCH_MS\s*=\s*2500/);
+  assert.match(client, /FETCH_MS\s*=\s*12_000/);
+  assert.match(client, /samewave\.dailyTopicOverride\.v2/);
   assert.match(client, /applyDailyTopicOverride/);
   assert.match(client, /applyAutomatedDailyTopic/);
   assert.match(client, /automatedTopicId/);
 
   const home = readFileSync(path.join(root, "app/(tabs)/home.tsx"), "utf8");
+  assert.match(home, /readCachedDailyTopicOverride/);
+  assert.match(home, /useFocusEffect/);
   assert.match(home, /fetchDailyTopicOverride/);
   assert.match(home, /label="Capture today's topic"/);
   assert.doesNotMatch(home, /label="Topical moment"/);
@@ -121,7 +124,7 @@ test("Home / Match / Compose fetch daily-topic override with short timeout", () 
   assert.match(match, /fetchDailyTopicOverride/);
 
   const deck = readFileSync(path.join(root, "core/matchDeck.ts"), "utf8");
-  assert.match(deck, /dailyTopicFor\(\)\.id/);
+  assert.match(deck, /preserve server order|no client re-rank/i);
 });
 
 test("same-day same-Topic peers outrank ordinary Topic matches", () => {

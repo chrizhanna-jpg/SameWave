@@ -5,7 +5,8 @@
  * people sharing the **same local calendar day** anywhere on Earth
  * ("Same day, same planet"). Country/continent only flavour within a time tier.
  *
- * Time tiers (closest first): day → week → calendar month → calendar quarter
+ * Absolute tiers (trustworthy capture times only): minute (≤60s) → hour (≤1h).
+ * Calendar tiers (closest first): day → week → calendar month → calendar quarter
  * (Jan–Mar / Apr–Jun / Jul–Sep / Oct–Dec) → calendar year.
  *
  * Local calendar day: offset ISO date prefix (`2026-06-15T…+01:00`); `Z` → UTC day.
@@ -14,10 +15,15 @@
 import { continentFor, normalizeCountryCode } from "../data/countries";
 
 export type PlaceTier = "planet" | "continent" | "country";
-export type TimeTier = "year" | "quarter" | "month" | "week" | "day";
+export type TimeTier = "minute" | "hour" | "year" | "quarter" | "month" | "week" | "day";
+
+const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
 export type WaveKinshipMoment = {
   takenAt: string | null | undefined;
+  /** Real capture instant when known — not upload-time fallback. */
+  capturedAt?: string | null | undefined;
   countryCode: string | null | undefined;
 };
 
@@ -26,17 +32,24 @@ export type WaveKinship = {
   time: TimeTier | null;
   /** Primary splash line — same day always foregrounds the planet. */
   headline: string;
-  /** Optional quieter place nicety (e.g. same country under same-day planet). */
+  /** Optional quieter place nicety (tier name only, e.g. Same country). */
   placeNote: string | null;
   /**
+   * When `time === "minute"` and both sides have trustworthy absolute times,
+   * whole seconds between the two capture instants (1–60).
+   */
+  secondsBetween: number | null;
+  /**
    * Visual / haptic weight. Time dominates:
-   * day ≈ 40–43, week ≈ 30–33, month ≈ 20–23, quarter ≈ 15–18,
-   * year ≈ 10–13, planet-only = 0.
+   * minute ≈ 48–50, hour ≈ 43–45, day ≈ 40–43, week ≈ 30–33, month ≈ 20–23,
+   * quarter ≈ 15–18, year ≈ 10–13, planet-only = 0.
    */
   intensity: number;
 };
 
 const TIME_BASE: Record<TimeTier, number> = {
+  minute: 50,
+  hour: 45,
   day: 40,
   week: 30,
   month: 20,
@@ -50,6 +63,37 @@ const PLACE_BOOST: Record<PlaceTier, number> = {
   continent: 2,
   country: 3,
 };
+
+const PLACE_LABEL: Record<PlaceTier, string> = {
+  planet: "Same planet",
+  continent: "Same continent",
+  country: "Same country",
+};
+
+/** ISO carries an explicit zone (UTC `Z` or numeric offset) — safe for absolute gaps. */
+export function hasExplicitTimeZone(iso: string): boolean {
+  const trimmed = iso.trim();
+  return /[zZ]$/.test(trimmed) || /[+-]\d{2}:\d{2}$/.test(trimmed) || /[+-]\d{4}$/.test(trimmed);
+}
+
+/**
+ * Trustworthy absolute instant for minute/hour tiers.
+ * Uses camera capture (`capturedAt`) or offset/UTC ISO — never upload fallback
+ * or naive EXIF local strings without a zone.
+ */
+export function trustworthyAbsoluteMs(moment: WaveKinshipMoment): number | null {
+  const captured = moment.capturedAt?.trim();
+  if (captured) {
+    const ms = Date.parse(captured);
+    if (Number.isFinite(ms)) return ms;
+  }
+  const taken = moment.takenAt?.trim();
+  if (taken && hasExplicitTimeZone(taken)) {
+    const ms = Date.parse(taken);
+    if (Number.isFinite(ms)) return ms;
+  }
+  return null;
+}
 
 /**
  * Local calendar day `YYYY-MM-DD`.
@@ -96,19 +140,38 @@ export function calendarQuarterKey(day: string): string | null {
   return `${year}-Q${quarter}`;
 }
 
-function closestTime(dayA: string | null, dayB: string | null): TimeTier | null {
+function closestCalendarTime(dayA: string | null, dayB: string | null): TimeTier | null {
   if (!dayA || !dayB) return null;
   if (dayA === dayB) return "day";
   const weekA = isoWeekKey(dayA);
   const weekB = isoWeekKey(dayB);
   if (weekA && weekB && weekA === weekB) return "week";
-  // Calendar month (YYYY-MM), not a rolling window.
   if (dayA.slice(0, 7) === dayB.slice(0, 7)) return "month";
   const quarterA = calendarQuarterKey(dayA);
   const quarterB = calendarQuarterKey(dayB);
   if (quarterA && quarterB && quarterA === quarterB) return "quarter";
   if (dayA.slice(0, 4) === dayB.slice(0, 4)) return "year";
   return null;
+}
+
+function absoluteTimeTier(
+  a: WaveKinshipMoment,
+  b: WaveKinshipMoment,
+): { time: "minute" | "hour" | null; secondsBetween: number | null } {
+  const ta = trustworthyAbsoluteMs(a);
+  const tb = trustworthyAbsoluteMs(b);
+  if (ta === null || tb === null) {
+    return { time: null, secondsBetween: null };
+  }
+  const gap = Math.abs(ta - tb);
+  if (gap <= MINUTE_MS) {
+    const seconds = Math.max(1, Math.round(gap / 1000));
+    return { time: "minute", secondsBetween: seconds };
+  }
+  if (gap <= HOUR_MS) {
+    return { time: "hour", secondsBetween: null };
+  }
+  return { time: null, secondsBetween: null };
 }
 
 function placeHeadline(timeWord: string, place: PlaceTier): string {
@@ -131,18 +194,35 @@ function capitalize(line: string): string {
   return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
+export function kinshipSecondsBetweenLine(kinship: Pick<WaveKinship, "time" | "secondsBetween">): string | null {
+  if (kinship.time !== "minute" || kinship.secondsBetween == null) return null;
+  const n = kinship.secondsBetween;
+  if (n < 1) return null;
+  return `${n} ${n === 1 ? "second" : "seconds"} between moments`;
+}
+
 export function waveKinship(a: WaveKinshipMoment, b: WaveKinshipMoment): WaveKinship {
   const place = closestPlace(a.countryCode, b.countryCode);
-  const time = closestTime(localCalendarDay(a.takenAt), localCalendarDay(b.takenAt));
+  const absolute = absoluteTimeTier(a, b);
+  const calendarTime = closestCalendarTime(
+    localCalendarDay(a.takenAt ?? a.capturedAt),
+    localCalendarDay(b.takenAt ?? b.capturedAt),
+  );
+  const time: TimeTier | null = absolute.time ?? calendarTime;
 
   let headline: string;
   let placeNote: string | null = null;
 
-  if (time === "day") {
-    // Top mission beat — always foreground the planet on same day.
+  if (time === "minute") {
+    headline = placeHeadline("Same minute", place);
+    if (place !== "planet") placeNote = PLACE_LABEL[place];
+  } else if (time === "hour") {
+    headline = placeHeadline("Same hour", place);
+    if (place !== "planet") placeNote = PLACE_LABEL[place];
+  } else if (time === "day") {
     headline = "Same day, same planet!";
-    if (place === "country") placeNote = "Same country too";
-    else if (place === "continent") placeNote = "Same continent too";
+    if (place === "country") placeNote = PLACE_LABEL.country;
+    else if (place === "continent") placeNote = PLACE_LABEL.continent;
   } else if (time === "week") {
     headline = placeHeadline("Same week", place);
   } else if (time === "month") {
@@ -152,7 +232,7 @@ export function waveKinship(a: WaveKinshipMoment, b: WaveKinshipMoment): WaveKin
   } else if (time === "year") {
     headline = placeHeadline("Same year", place);
   } else {
-    headline = "Same planet";
+    headline = PLACE_LABEL.planet;
   }
 
   const intensity = (time ? TIME_BASE[time] : 0) + PLACE_BOOST[place];
@@ -162,6 +242,7 @@ export function waveKinship(a: WaveKinshipMoment, b: WaveKinshipMoment): WaveKin
     time,
     headline: capitalize(headline.replace(/^Same/, "Same")),
     placeNote,
+    secondsBetween: absolute.secondsBetween,
     intensity,
   };
 }
@@ -175,8 +256,9 @@ export function kinshipShowsBurst(kinship: WaveKinship): boolean {
 export function kinshipHapticStyle(
   kinship: WaveKinship,
 ): "Light" | "Medium" | "Heavy" {
-  if (kinship.time === "day") return "Heavy";
+  if (kinship.time === "minute" || kinship.time === "day") return "Heavy";
   if (
+    kinship.time === "hour" ||
     kinship.time === "week" ||
     kinship.time === "month" ||
     kinship.time === "quarter"

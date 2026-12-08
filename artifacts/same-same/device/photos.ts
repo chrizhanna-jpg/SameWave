@@ -258,7 +258,7 @@ function libraryPickerOptions(
     quality: 1,
     exif: true,
     aspect: [Math.round(aspectRatio * 1000), 1000],
-    allowsEditing: Platform.OS === "ios",
+    allowsEditing: true,
     legacy: Platform.OS === "android" && legacy ? true : undefined,
   };
 }

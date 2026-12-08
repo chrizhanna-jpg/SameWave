@@ -138,6 +138,9 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
     [copy.closeness],
   );
   const closenessLineHeight = Math.round(closenessFontSize * 1.2);
+  const secondsFontSize = Math.max(14, Math.round(closenessFontSize * 0.55));
+  const secondsLineHeight = Math.round(secondsFontSize * 1.25);
+  const secondsGap = copy.secondsBetweenLine ? secondsLineHeight + GRID : 0;
 
   const iconVisible = useMemo(
     () =>
@@ -155,7 +158,8 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
 
   /** Closeness copy only — no rules, ticks, or connectors on the left at the seam. */
   const PHOTO_SEAM_Y = mid;
-  const closenessTop = PHOTO_SEAM_Y - closenessLineHeight / 2;
+  const closenessBlockH = closenessLineHeight + secondsGap;
+  const closenessTop = PHOTO_SEAM_Y - closenessBlockH / 2;
 
   const homeTaglineMetrics = useMemo(() => {
     const closenessCapY =
@@ -176,7 +180,7 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
   const homeTaglineFontSize = homeTaglineMetrics.fontSize;
   const homeTaglineLineHeight = homeTaglineMetrics.lineHeight;
   const homeTaglineBlockHeight = homeTaglineMetrics.blockHeight;
-  const closenessBottom = PHOTO_SEAM_Y + closenessLineHeight / 2;
+  const closenessBottom = PHOTO_SEAM_Y + closenessBlockH / 2;
   const seamGapBottom = GRID * 3;
 
   const topPhotoCenterY = topBox / 2;
@@ -245,6 +249,21 @@ export const DiscoverShareCard = forwardRef<View, Props>(function DiscoverShareC
         >
           {copy.closeness}
         </Text>
+        {copy.secondsBetweenLine ? (
+          <Text
+            style={[
+              styles.closenessSeconds,
+              {
+                top: closenessTop + closenessLineHeight,
+                fontSize: secondsFontSize,
+                lineHeight: secondsLineHeight,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {copy.secondsBetweenLine}
+          </Text>
+        ) : null}
 
         <CaptionPhotoStack side={copy.theirs} anchorY={theirsAnchorY} />
 
@@ -489,6 +508,15 @@ const styles = StyleSheet.create({
     fontSize: TYPE_HERO,
     lineHeight: TYPE_HERO_LH,
     color: BRAND_BLUE,
+    zIndex: 2,
+  },
+  closenessSeconds: {
+    position: "absolute",
+    left: TEXT_BLOCK_LEFT,
+    width: TEXT_BLOCK_WIDTH,
+    fontFamily: font.medium,
+    color: BRAND_BLUE,
+    opacity: 0.9,
     zIndex: 2,
   },
   strapline: {

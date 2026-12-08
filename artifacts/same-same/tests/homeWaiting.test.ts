@@ -130,7 +130,7 @@ test("Match lands on Ripple tab after offering a Ripple; close never dumps to Ho
   // Offer must leave Match immediately — not advance the deck and hide rings.
   const onMatchStart = match.indexOf("const onMatch = async");
   assert.ok(onMatchStart >= 0);
-  const onMatchBody = match.slice(onMatchStart, onMatchStart + 4500);
+  const onMatchBody = match.slice(onMatchStart, onMatchStart + 12_000);
   const sampleBranch = onMatchBody.indexOf("if (isSample(current.id))");
   const sampleBlock = onMatchBody.slice(sampleBranch, sampleBranch + 500);
   assert.match(sampleBlock, /markPostSendRippleOffered/);

@@ -3,6 +3,35 @@
  */
 import type { Offer, Wave, WaveSide } from "./types";
 
+/** Ensure `mine` is always the viewer's photo for pair UI. */
+export function orientWaveForViewer(wave: Wave, ownPhotoIds: ReadonlySet<string>): Wave {
+  if (ownPhotoIds.has(wave.mine.photoId)) return wave;
+  if (ownPhotoIds.has(wave.theirs.photoId)) {
+    return {
+      ...wave,
+      mine: wave.theirs,
+      theirs: wave.mine,
+      startedByMe:
+        wave.startedByMe === true ? false : wave.startedByMe === false ? true : wave.startedByMe,
+    };
+  }
+  return wave;
+}
+
+export function orientOfferForViewer(offer: Offer, ownPhotoIds: ReadonlySet<string>): Offer {
+  if (ownPhotoIds.has(offer.myPhotoId)) return offer;
+  if (ownPhotoIds.has(offer.theirPhotoId)) {
+    return {
+      ...offer,
+      myPhotoId: offer.theirPhotoId,
+      theirPhotoId: offer.myPhotoId,
+      myUri: offer.theirUri,
+      theirUri: offer.myUri,
+    };
+  }
+  return offer;
+}
+
 function time(value: string | null | undefined): number | null {
   if (!value) return null;
   const ms = Date.parse(value);

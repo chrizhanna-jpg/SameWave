@@ -98,6 +98,7 @@ function waveSide(raw: unknown): WaveSide | null {
     captureCountryCode: capture,
     // Server null/missing provenance → approximate fallback (incl. legacy rows).
     countrySource: fromServer ?? "fallback",
+    capturedAt: isoOrNull(side.capturedAt),
     takenAt: isoOrNull(side.capturedAt) ?? isoOrNull(side.createdAt),
     theme,
     emotion,

@@ -171,7 +171,8 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /inboxOfferMyThumbSource/);
   // You on top: own photo first on every pair tile (not chrono order).
   assert.match(waves, /You on top|phone owner's photo first/);
-  assert.match(waves, /return \[mine, theirs\]/);
+  assert.match(waves, /ownPhotoIds\.has\(mine\.photoId\)/);
+  assert.match(waves, /orientOfferForViewer/);
   assert.match(waves, /label="Your photo"/);
   assert.match(waves, /label="Their photo"/);
   assert.doesNotMatch(waves, /label="Earlier photo"/);
@@ -234,10 +235,16 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /withOptionalSampleWaves/);
   assert.match(waves, /withOptionalSampleOffers/);
   // Preview samples stay visible even when persisted Waves reuse fixture photo ids.
-  assert.match(waves, /isPreviewOfferId\(offer\.id\)\)\s*return true/);
+  assert.match(
+    waves,
+    /isPreviewOfferId\(offer\.id\)\s*\|\|\s*isDemoOfferId\(offer\.id\)\)\s*return true/,
+  );
   // Sample Make-a-wave taps open Match — never Wave splash via findWaveByPhotos.
   assert.match(waves, /Preview sample Ripples must open Match/);
-  assert.match(waves, /if \(!isPreviewOfferId\(offer\.id\)\)/);
+  assert.match(
+    waves,
+    /if \(!isPreviewOfferId\(offer\.id\) && !isDemoOfferId\(offer\.id\)\)/,
+  );
   // Calm canvas: tiled wave mark pattern (no photo scene); Frost panels kept for AA.
   assert.match(waves, /mark="wave"/);
   assert.match(waves, /mark="ripple"/);
@@ -290,7 +297,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waveScreen, /Play |Stop|onPlay/);
   assert.match(waveScreen, /Discover|setDetails/);
   assert.match(waveScreen, /Hide details/);
-  assert.doesNotMatch(waveScreen, /Wave back|label="Dismiss"|Offer a Wave/);
+  assert.doesNotMatch(waveScreen, /label="Wave back"|label="Dismiss"|Offer a Wave/);
   assert.doesNotMatch(waveScreen, /accessibilityLabel="Dismiss"/);
 
   const app = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");

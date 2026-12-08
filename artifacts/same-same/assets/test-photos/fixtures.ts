@@ -217,7 +217,7 @@ export const FIXTURE_PAIRS: readonly FixturePair[] = [
     caseId: "same_minute",
     mine: 0,
     theirs: 1,
-    expect: { strongestTime: "hour", strongestPlace: "country", headline: "Same hour, same country" },
+    expect: { strongestTime: "minute", strongestPlace: "country", headline: "Same minute, same country" },
   },
   {
     caseId: "same_hour",
@@ -248,7 +248,7 @@ export const FIXTURE_PAIRS: readonly FixturePair[] = [
     mine: 0,
     theirs: 1,
     // same_minute pair also hits same_country — assert place includes country
-    expect: { strongestTime: "hour", strongestPlace: "country", headline: "Same hour, same country" },
+    expect: { strongestTime: "minute", strongestPlace: "country", headline: "Same minute, same country" },
   },
   {
     caseId: "same_continent",

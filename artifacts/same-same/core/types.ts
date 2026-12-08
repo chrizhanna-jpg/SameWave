@@ -25,6 +25,8 @@ export interface WaveSide {
   countrySource?: CaptureCountrySource | null;
   /** When the photo was taken, falling back to when it was sent. ISO string. */
   takenAt: string | null;
+  /** Capture instant when the server knows it — absent when only upload time exists. */
+  capturedAt?: string | null;
   /** Optional precise map position (sample fixtures / GPS). Ignored when source is fallback. */
   lat?: number | null;
   lng?: number | null;

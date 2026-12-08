@@ -66,6 +66,8 @@ import { wavesCaughtHeadingMeta } from "@/core/wavesCaughtHeading";
 import {
   dedupeWavesByPhotoPair,
   findWaveByPhotos,
+  orientOfferForViewer,
+  orientWaveForViewer,
   sortOffers,
   sortWaves,
 } from "@/core/waves";
@@ -183,8 +185,14 @@ function fitHeadingSize(
   return Math.max(minSize, Math.min(maxSize, Math.floor(size * 10) / 10));
 }
 
-/** You on top: phone owner's photo first on every Waves pair tile. */
-function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
+/** You on top: viewer photo first regardless of inbox sender/receiver framing. */
+function orderPair(
+  mine: Thumb,
+  theirs: Thumb,
+  ownPhotoIds: ReadonlySet<string>,
+): [Thumb, Thumb] {
+  if (ownPhotoIds.has(mine.photoId)) return [mine, theirs];
+  if (ownPhotoIds.has(theirs.photoId)) return [theirs, mine];
   return [mine, theirs];
 }
 
@@ -206,12 +214,17 @@ export default function WavesScreen() {
     offersKnown,
     waves,
     wavesKnown,
+    ripples,
     sync,
     syncNow,
     purgePreviewOnlyWaves,
     newWaves,
     considerPushPrompt,
   } = useAppState();
+  const ownPhotoIds = useMemo(
+    () => new Set(ripples.map((r) => r.photoId)),
+    [ripples],
+  );
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
@@ -266,12 +279,14 @@ export default function WavesScreen() {
     // sample photo ids (refill recycles images; findWaveByPhotos would empty
     // Make a wave after earlier accepts).
     return sortOffers(
-      mergedOffers.filter((offer) => {
-        if (isPreviewOfferId(offer.id) || isDemoOfferId(offer.id)) return true;
-        return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
-      }),
+      mergedOffers
+        .map((offer) => orientOfferForViewer(offer, ownPhotoIds))
+        .filter((offer) => {
+          if (isPreviewOfferId(offer.id) || isDemoOfferId(offer.id)) return true;
+          return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
+        }),
     );
-  }, [offers, waves, useSampleData]);
+  }, [offers, waves, useSampleData, ownPhotoIds]);
 
   /** Make a wave = pending inbox Ripples. Waves caught = mutual Waves only. */
   const ripplesReceived = useMemo(() => {
@@ -288,10 +303,11 @@ export default function WavesScreen() {
     const merged = mergeDemoInboxWaves(
       withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
     );
-    return sortWaves(
+  const ordered = sortWaves(
       stripPreviewOnlyWaves(dedupeWavesByPhotoPair(merged), clientFixturesOn),
     );
-  }, [waves, useSampleData, clientFixturesOn]);
+    return ordered.map((w) => orientWaveForViewer(w, ownPhotoIds));
+  }, [waves, useSampleData, clientFixturesOn, ownPhotoIds]);
 
   const caughtItems = useMemo(() => {
     return buildWavesCaught({ waves: mutualWaves });
@@ -494,7 +510,7 @@ export default function WavesScreen() {
                 bundled: theirBundled,
                 at: offer.createdAt,
               };
-              const [top, bottom] = orderPair(mine, theirs);
+              const [top, bottom] = orderPair(mine, theirs, ownPhotoIds);
               if (myUri) void Image.prefetch(myUri);
               if (theirUri) void Image.prefetch(theirUri);
               if (isPreviewSinglePhotoOffer(offer.id)) {
@@ -592,7 +608,7 @@ export default function WavesScreen() {
                   : null,
                 at: item.at,
               };
-              const [top, bottom] = orderPair(mine, theirs);
+              const [top, bottom] = orderPair(mine, theirs, ownPhotoIds);
               const showNewBadge =
                 item.kind === "mutual" &&
                 Boolean(item.waveId && unopenedWaveIds.has(item.waveId));
