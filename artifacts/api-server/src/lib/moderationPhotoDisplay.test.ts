@@ -54,7 +54,9 @@ test("admin routes and moderation UI wire photo thumbs and echo tags", () => {
   const admin = readFileSync(apiServerFile("routes", "admin.ts"), "utf8");
   assert.match(admin, /\/admin\/photos\/:id\/thumb/);
   assert.match(admin, /\/admin\/photo-echo-tags/);
+  assert.match(admin, /\/admin\/photo-echo-matches/);
   assert.match(admin, /batchPhotoEchoTags/);
+  assert.match(admin, /batchPhotoEchoMatches/);
   assert.match(admin, /listModerationUploadsByUserIds/);
   assert.match(admin, /thumbAvailable/);
 
@@ -63,12 +65,18 @@ test("admin routes and moderation UI wire photo thumbs and echo tags", () => {
   assert.match(display, /pending_from_user_id IS NOT NULL/);
   assert.match(display, /state = 'mutual'/);
   assert.match(display, /mutual_at IS NOT NULL/);
+  assert.match(display, /batchPhotoEchoMatches/);
+  assert.match(display, /photo_low_id/);
 
   const page = readFileSync(apiServerFile("routes", "moderationPage.ts"), "utf8");
   assert.match(page, /\/api\/admin\/photos\//);
   assert.match(page, /photo-echo-tags/);
-  assert.match(page, /In Ripple/);
-  assert.match(page, /In Wave/);
+  assert.match(page, /photo-echo-matches/);
+  assert.match(page, /toggleMatchRanking/);
+  assert.match(page, /matchRankingPanel/);
+  assert.match(page, /data-user-thumbs/);
+  assert.match(page, /echoPartnerModal/);
+  assert.match(page, /mod-echo-tag-btn/);
   assert.match(page, /loading="lazy"/);
   assert.match(page, /newPostsMore/);
   assert.match(page, /data-user-more/);

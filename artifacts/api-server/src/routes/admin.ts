@@ -38,6 +38,7 @@ import {
   recordModerationAudit,
 } from "../lib/moderationAuth";
 import {
+  batchPhotoEchoMatches,
   batchPhotoEchoTags,
   listModerationUploadsByUserIds,
   PHOTO_THUMB_AVAILABLE_SQL,
@@ -664,6 +665,24 @@ router.post("/admin/photo-echo-tags", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "admin photo-echo-tags failed");
     res.status(500).json({ error: "photo echo tags failed" });
+  }
+});
+
+// ---- POST /api/admin/photo-echo-matches ------------------------------------
+// Batched Ripple / Wave pairs per photo (partner id + time for moderator UI).
+router.post("/admin/photo-echo-matches", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const body = (req.body ?? {}) as { photoIds?: unknown };
+  const photoIds = Array.isArray(body.photoIds)
+    ? body.photoIds.map((id) => String(id))
+    : [];
+  try {
+    const matches = await batchPhotoEchoMatches(photoIds);
+    res.set("Cache-Control", "private, no-store");
+    res.json({ matches, fetchedAt: new Date().toISOString() });
+  } catch (err) {
+    req.log.error({ err }, "admin photo-echo-matches failed");
+    res.status(500).json({ error: "photo echo matches failed" });
   }
 });
 

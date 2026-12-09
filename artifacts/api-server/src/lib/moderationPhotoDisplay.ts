@@ -5,9 +5,11 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
+  echoRowTagsPhoto,
   emptyPhotoEchoTags,
   type PhotoEchoTags,
 } from "./moderationEchoTagRules";
+import { shortUserLabel } from "./matchPresentation";
 
 export type { PhotoEchoTags } from "./moderationEchoTagRules";
 export { emptyPhotoEchoTags } from "./moderationEchoTagRules";
@@ -98,6 +100,117 @@ export async function batchPhotoEchoTags(
     };
   }
   return tags;
+}
+
+export type PhotoEchoMatch = {
+  kind: "ripple" | "wave";
+  partnerPhotoId: string;
+  partnerUserId: string;
+  partnerUserLabel: string;
+  /** ISO time: mutual_at for waves, created_at for ripples. */
+  at: string | null;
+};
+
+function isoTime(v: Date | string | null | undefined): string | null {
+  if (v == null || v === "") return null;
+  if (v instanceof Date) return v.toISOString();
+  const d = new Date(String(v));
+  return Number.isNaN(d.getTime()) ? String(v) : d.toISOString();
+}
+
+type RawEchoRow = {
+  photoLowId: string;
+  photoHighId: string;
+  userLowId: string;
+  userHighId: string;
+  state: string;
+  pendingFromUserId: string | null;
+  createdAt: Date | string | null;
+  mutualAt: Date | string | null;
+};
+
+/** Per photo: every Ripple / Wave pair (partner photo + short user id). */
+export async function batchPhotoEchoMatches(
+  photoIds: string[],
+): Promise<Record<string, PhotoEchoMatch[]>> {
+  const ids = normalizePhotoIds(photoIds);
+  const out: Record<string, PhotoEchoMatch[]> = {};
+  for (const id of ids) out[id] = [];
+  if (ids.length === 0) return out;
+
+  const idList = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+  const rows = await db.execute(sql`
+    SELECT
+      e.photo_low_id AS photo_low_id,
+      e.photo_high_id AS photo_high_id,
+      e.user_low_id AS user_low_id,
+      e.user_high_id AS user_high_id,
+      e.state AS state,
+      e.pending_from_user_id AS pending_from_user_id,
+      e.created_at AS created_at,
+      e.mutual_at AS mutual_at
+    FROM echoes e
+    WHERE e.photo_low_id IN (${idList})
+       OR e.photo_high_id IN (${idList})
+  `);
+
+  for (const raw of rows.rows) {
+    const r = raw as Record<string, unknown>;
+    const row: RawEchoRow = {
+      photoLowId: String(r.photo_low_id ?? ""),
+      photoHighId: String(r.photo_high_id ?? ""),
+      userLowId: String(r.user_low_id ?? ""),
+      userHighId: String(r.user_high_id ?? ""),
+      state: String(r.state ?? ""),
+      pendingFromUserId:
+        r.pending_from_user_id != null && r.pending_from_user_id !== ""
+          ? String(r.pending_from_user_id)
+          : null,
+      createdAt: (r.created_at as Date | string | null) ?? null,
+      mutualAt: (r.mutual_at as Date | string | null) ?? null,
+    };
+    const tags = echoRowTagsPhoto(
+      row.state,
+      row.pendingFromUserId,
+      row.mutualAt,
+    );
+    if (!tags.inRipple && !tags.inWave) continue;
+
+    for (const photoId of ids) {
+      if (photoId !== row.photoLowId && photoId !== row.photoHighId) continue;
+      const onLow = photoId === row.photoLowId;
+      const partnerPhotoId = onLow ? row.photoHighId : row.photoLowId;
+      const partnerUserId = onLow ? row.userHighId : row.userLowId;
+      const list = out[photoId] ?? [];
+      if (tags.inWave) {
+        list.push({
+          kind: "wave",
+          partnerPhotoId,
+          partnerUserId,
+          partnerUserLabel: shortUserLabel(partnerUserId),
+          at: isoTime(row.mutualAt) ?? isoTime(row.createdAt),
+        });
+      } else if (tags.inRipple) {
+        list.push({
+          kind: "ripple",
+          partnerPhotoId,
+          partnerUserId,
+          partnerUserLabel: shortUserLabel(partnerUserId),
+          at: isoTime(row.createdAt),
+        });
+      }
+      out[photoId] = list;
+    }
+  }
+
+  for (const id of ids) {
+    out[id].sort((a, b) => {
+      const ta = a.at ? Date.parse(a.at) : 0;
+      const tb = b.at ? Date.parse(b.at) : 0;
+      return tb - ta;
+    });
+  }
+  return out;
 }
 
 /** Recent uploads per viewer user id (newest first), for the per-user table. */

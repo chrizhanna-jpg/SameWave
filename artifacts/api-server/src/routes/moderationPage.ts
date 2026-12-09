@@ -116,6 +116,27 @@ const PAGE = `<!doctype html>
     .mod-echo-tag.wave { background: #e6f5ec; color: #1f6b45; }
     .mod-thumb-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-width: 520px; }
     .user-thumb-more { margin-top: 6px; }
+    .mod-echo-tag-btn {
+      font-family: ui-sans-serif, system-ui, sans-serif; font-size: 9px; font-weight: 600;
+      line-height: 1.2; padding: 1px 4px; border-radius: 4px; letter-spacing: 0.02em;
+      border: 0; cursor: pointer;
+    }
+    .mod-echo-tag-btn.ripple { background: #e8f0ff; color: #1d4f8c; }
+    .mod-echo-tag-btn.wave { background: #e6f5ec; color: #1f6b45; }
+    .mod-echo-tag-btn:hover { filter: brightness(0.95); }
+    .mod-partner-modal {
+      position: fixed; inset: 0; z-index: 1000;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(20, 32, 26, 0.45); padding: 20px;
+    }
+    .mod-partner-card {
+      background: #fff; border: 1px solid var(--line); border-radius: 16px;
+      padding: 16px; max-width: 280px; width: 100%;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+    }
+    .mod-partner-card img { width: 100%; border-radius: 12px; display: block; margin-top: 10px; }
+    .mod-partner-meta { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    .dash-menu-row { margin-bottom: 12px; }
   </style>
 </head>
 <body>
@@ -146,40 +167,44 @@ const PAGE = `<!doctype html>
         </div>
       </div>
 
+      <div class="dash-menu-row row">
+        <button id="toggleMatchRanking" class="soft" type="button" aria-expanded="false">Match ranking</button>
+      </div>
+      <section id="matchRankingPanel" class="panel hidden">
+        <h2>Match ranking</h2>
+        <p class="sub">Live for build 57 via <span class="mono">GET /api/config/matching</span>. Changes apply within about a minute (30s client cache + short server cache). Source: <span id="matchSource" class="mono">—</span></p>
+        <div class="toggle-row field">
+          <input id="matchShowAll" type="checkbox" />
+          <label for="matchShowAll" style="margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)">Show all real candidates (neither feeling nor topic last)</label>
+        </div>
+        <div class="field">
+          <label for="wEmotion">Feeling weight <span id="wEmotionVal" class="val"></span></label>
+          <input id="wEmotion" type="range" min="0" max="200" step="1" />
+          <input id="wEmotionNum" class="weight" type="number" min="0" max="1000" step="1" />
+        </div>
+        <div class="field">
+          <label for="wTopic">Topic weight <span id="wTopicVal" class="val"></span></label>
+          <input id="wTopic" type="range" min="0" max="200" step="1" />
+          <input id="wTopicNum" class="weight" type="number" min="0" max="1000" step="1" />
+        </div>
+        <div class="field">
+          <label for="wSameDay">Same-day topic boost <span id="wSameDayVal" class="val"></span></label>
+          <input id="wSameDay" type="range" min="0" max="500" step="5" />
+          <input id="wSameDayNum" class="weight" type="number" min="0" max="5000" step="1" />
+        </div>
+        <div class="field">
+          <label for="wRelated">Related-feeling factor <span id="wRelatedVal" class="val"></span></label>
+          <input id="wRelated" type="range" min="0" max="1" step="0.01" />
+          <input id="wRelatedNum" class="weight" type="number" min="0" max="1" step="0.01" />
+        </div>
+        <div class="row">
+          <button id="matchSave" type="button">Save matching</button>
+          <button id="matchReset" class="soft" type="button">Reset to defaults</button>
+          <span id="matchStatus" class="status"></span>
+        </div>
+      </section>
+
       <div class="grid">
-        <section class="panel">
-          <h2>Match ranking</h2>
-          <p class="sub">Live for build 57 via <span class="mono">GET /api/config/matching</span>. Changes apply within about a minute (30s client cache + short server cache). Source: <span id="matchSource" class="mono">—</span></p>
-          <div class="toggle-row field">
-            <input id="matchShowAll" type="checkbox" />
-            <label for="matchShowAll" style="margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)">Show all real candidates (neither feeling nor topic last)</label>
-          </div>
-          <div class="field">
-            <label for="wEmotion">Feeling weight <span id="wEmotionVal" class="val"></span></label>
-            <input id="wEmotion" type="range" min="0" max="200" step="1" />
-            <input id="wEmotionNum" class="weight" type="number" min="0" max="1000" step="1" />
-          </div>
-          <div class="field">
-            <label for="wTopic">Topic weight <span id="wTopicVal" class="val"></span></label>
-            <input id="wTopic" type="range" min="0" max="200" step="1" />
-            <input id="wTopicNum" class="weight" type="number" min="0" max="1000" step="1" />
-          </div>
-          <div class="field">
-            <label for="wSameDay">Same-day topic boost <span id="wSameDayVal" class="val"></span></label>
-            <input id="wSameDay" type="range" min="0" max="500" step="5" />
-            <input id="wSameDayNum" class="weight" type="number" min="0" max="5000" step="1" />
-          </div>
-          <div class="field">
-            <label for="wRelated">Related-feeling factor <span id="wRelatedVal" class="val"></span></label>
-            <input id="wRelated" type="range" min="0" max="1" step="0.01" />
-            <input id="wRelatedNum" class="weight" type="number" min="0" max="1" step="0.01" />
-          </div>
-          <div class="row">
-            <button id="matchSave" type="button">Save matching</button>
-            <button id="matchReset" class="soft" type="button">Reset to defaults</button>
-            <span id="matchStatus" class="status"></span>
-          </div>
-        </section>
         <section class="panel">
           <h2>Match photos sent</h2>
           <p class="sub" id="presentNote">Photos returned in Match candidate API responses — not confirmed views.</p>
@@ -336,6 +361,16 @@ const PAGE = `<!doctype html>
         </section>
       </div>
     </section>
+    <div id="echoPartnerModal" class="mod-partner-modal hidden" role="dialog" aria-modal="true" aria-label="Echo partner">
+      <div class="mod-partner-card">
+        <strong id="echoPartnerTitle">Partner</strong>
+        <div id="echoPartnerMeta" class="mod-partner-meta"></div>
+        <div id="echoPartnerThumb"></div>
+        <div class="row" style="margin-top:12px">
+          <button type="button" class="soft" id="echoPartnerClose">Close</button>
+        </div>
+      </div>
+    </div>
   </main>
   <script>
     const gate = document.getElementById("gate");
@@ -361,8 +396,11 @@ const PAGE = `<!doctype html>
     let latestByUser = [];
     let lastUploadSummary = null;
     let photoEchoTags = {};
+    let photoEchoMatches = {};
     let newPostsShown = 50;
     const userUploadsShown = {};
+    const userThumbsOpen = {};
+    let matchRankingOpen = false;
     let lastPresentation = null;
     const THUMB_PAGE = 50;
     let matchDefaults = { showAll: true, weights: { emotion: 70, topic: 45, sameDayTopic: 220, relatedEmotionFactor: 0.45 } };
@@ -425,11 +463,55 @@ const PAGE = `<!doctype html>
     }
 
     function renderEchoTags(photoId) {
+      const matches = photoEchoMatches[photoId] || [];
+      if (matches.length) {
+        const parts = matches.map((m) => {
+          const base = m.kind === "wave" ? "Wave" : "Ripple";
+          const label = m.partnerUserLabel ? base + " · " + m.partnerUserLabel : base;
+          const payload = encodeURIComponent(JSON.stringify(m));
+          return '<button type="button" class="mod-echo-tag-btn ' + m.kind + '" data-echo-partner="' + esc(payload) + '" title="' + esc(m.partnerUserLabel) + '">' + label + "</button>";
+        });
+        return '<div class="mod-echo-tags">' + parts.join("") + "</div>";
+      }
       const t = photoEchoTags[photoId] || {};
       const parts = [];
-      if (t.inRipple) parts.push('<span class="mod-echo-tag ripple">In Ripple</span>');
-      if (t.inWave) parts.push('<span class="mod-echo-tag wave">In Wave</span>');
+      if (t.inRipple) parts.push('<span class="mod-echo-tag ripple">Ripple</span>');
+      if (t.inWave) parts.push('<span class="mod-echo-tag wave">Wave</span>');
       return parts.length ? '<div class="mod-echo-tags">' + parts.join("") + "</div>" : "";
+    }
+
+    function bindEchoPartnerButtons(root) {
+      (root || document).querySelectorAll("[data-echo-partner]").forEach((btn) => {
+        if (btn.dataset.boundEcho) return;
+        btn.dataset.boundEcho = "1";
+        btn.addEventListener("click", () => {
+          let m;
+          try {
+            const raw = btn.getAttribute("data-echo-partner") || "";
+            m = JSON.parse(decodeURIComponent(raw));
+          } catch { return; }
+          openEchoPartnerModal(m);
+        });
+      });
+    }
+
+    function openEchoPartnerModal(m) {
+      const modal = document.getElementById("echoPartnerModal");
+      const title = document.getElementById("echoPartnerTitle");
+      const meta = document.getElementById("echoPartnerMeta");
+      const thumb = document.getElementById("echoPartnerThumb");
+      if (!modal || !title || !meta || !thumb || !m) return;
+      const kind = m.kind === "wave" ? "Wave" : "Ripple";
+      title.textContent = kind + " · partner";
+      meta.innerHTML = '<span class="mono">' + esc(m.partnerUserLabel || m.partnerUserId || "—") + "</span>"
+        + (m.at ? ("<br>" + esc(when(m.at))) : "");
+      thumb.innerHTML = '<img alt="" src="' + modThumbUrl(m.partnerPhotoId) + '" />';
+      modal.classList.remove("hidden");
+    }
+
+    function closeEchoPartnerModal() {
+      const modal = document.getElementById("echoPartnerModal");
+      if (modal) modal.classList.add("hidden");
     }
 
     function renderModThumb(photoId, thumbAvailable, labelHtml) {
@@ -456,18 +538,31 @@ const PAGE = `<!doctype html>
       const ids = [...new Set(collectDashboardPhotoIds().filter(Boolean))];
       if (!ids.length) {
         photoEchoTags = {};
+        photoEchoMatches = {};
         return;
       }
-      const body = await api("/api/admin/photo-echo-tags", {
-        method: "POST",
-        body: JSON.stringify({ photoIds: ids }),
-      });
-      photoEchoTags = body.tags || {};
+      const [tagsBody, matchesBody] = await Promise.all([
+        api("/api/admin/photo-echo-tags", {
+          method: "POST",
+          body: JSON.stringify({ photoIds: ids }),
+        }),
+        api("/api/admin/photo-echo-matches", {
+          method: "POST",
+          body: JSON.stringify({ photoIds: ids }),
+        }),
+      ]);
+      photoEchoTags = tagsBody.tags || {};
+      photoEchoMatches = matchesBody.matches || {};
     }
 
     function renderUserUploadThumbs(userId, uploads) {
       const all = uploads || [];
       if (!all.length) return "";
+      const open = !!userThumbsOpen[userId];
+      const toggleBtn =
+        '<button type="button" class="soft user-thumb-more" data-user-thumbs="' + esc(userId) + '">'
+        + (open ? "Hide photos" : "Show photos (" + esc(all.length) + ")") + "</button>";
+      if (!open) return toggleBtn;
       const shown = userUploadsShown[userId] ?? THUMB_PAGE;
       const slice = all.slice(0, shown);
       const grid = slice.map((up) => renderModThumb(up.photoId, up.thumbAvailable, "")).join("");
@@ -475,7 +570,7 @@ const PAGE = `<!doctype html>
         all.length > shown
           ? '<div class="row user-thumb-more"><button type="button" class="soft" data-user-more="' + esc(userId) + '">Show more (' + esc(all.length - shown) + ")</button></div>"
           : "";
-      return '<div class="mod-thumb-grid">' + grid + "</div>" + more;
+      return toggleBtn + '<div class="mod-thumb-grid">' + grid + "</div>" + more;
     }
 
     function renderPresentation(stats) {
@@ -513,6 +608,15 @@ const PAGE = `<!doctype html>
           renderPresentation(lastPresentation);
         });
       });
+      byUserEl.querySelectorAll("[data-user-thumbs]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-user-thumbs");
+          if (!id) return;
+          userThumbsOpen[id] = !userThumbsOpen[id];
+          renderPresentation(lastPresentation);
+        });
+      });
+      bindEchoPartnerButtons(byUserEl);
     }
 
     function fillDailyTopic(body) {
@@ -1036,6 +1140,7 @@ const PAGE = `<!doctype html>
         ? '<div class="item"><button type="button" class="soft" id="newPostsMore">Show more (' + esc(rows.length - newPostsShown) + ")</button></div>"
         : "";
       newPostsEl.innerHTML = cards + moreBtn;
+      bindEchoPartnerButtons(newPostsEl);
       const more = document.getElementById("newPostsMore");
       if (more) {
         more.addEventListener("click", () => {
@@ -1152,6 +1257,21 @@ const PAGE = `<!doctype html>
       liveStatus.textContent = "Updated " + when(activity.fetchedAt || new Date().toISOString()) + " · auto-refresh 8s";
       liveStatus.className = "status ok";
     }
+
+    document.getElementById("toggleMatchRanking").addEventListener("click", () => {
+      matchRankingOpen = !matchRankingOpen;
+      const panel = document.getElementById("matchRankingPanel");
+      const btn = document.getElementById("toggleMatchRanking");
+      if (panel) panel.classList.toggle("hidden", !matchRankingOpen);
+      if (btn) {
+        btn.setAttribute("aria-expanded", matchRankingOpen ? "true" : "false");
+        btn.textContent = matchRankingOpen ? "Hide match ranking" : "Match ranking";
+      }
+    });
+    document.getElementById("echoPartnerClose").addEventListener("click", () => closeEchoPartnerModal());
+    document.getElementById("echoPartnerModal").addEventListener("click", (e) => {
+      if (e.target && e.target.id === "echoPartnerModal") closeEchoPartnerModal();
+    });
 
     document.getElementById("login").addEventListener("click", () => login());
     document.getElementById("logout").addEventListener("click", () => logout());
