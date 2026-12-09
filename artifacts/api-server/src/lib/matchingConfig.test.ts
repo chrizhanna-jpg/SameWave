@@ -95,6 +95,7 @@ test("public matching route and candidates counter are wired", () => {
   assert.match(admin, /\/admin\/match-presentation/);
   const page = readFileSync(path.join(here, "../routes/moderationPage.ts"), "utf8");
   assert.match(page, /Match ranking/);
+  assert.match(page, /toggleMatchRanking/);
   assert.match(page, /Match photos sent/);
   assert.match(page, /not confirmed views/);
 });
