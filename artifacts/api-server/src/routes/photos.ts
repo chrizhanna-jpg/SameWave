@@ -2596,6 +2596,11 @@ router.post("/photos/:id/vote", async (req, res) => {
         ? body.voterPhotoId
         : null;
 
+    if (verdict === "same" && !voterPhotoId) {
+      res.status(400).json({ error: "voterPhotoId required for same verdict" });
+      return;
+    }
+
     if (verdict === "same" && voterPhotoId) {
       const ownerRows = await db
         .select({ userId: photosTable.userId })
@@ -2628,37 +2633,6 @@ router.post("/photos/:id/vote", async (req, res) => {
     // If a "same" vote was made while the user was representing one of
     // their own photos, also create / promote an echo offer for the pair.
     let echoState: "pending" | "mutual" | "skipped" = "skipped";
-    if (verdict === "same" && !voterPhotoId) {
-      const fallback = await db
-        .select({ id: photosTable.id })
-        .from(photosTable)
-        .where(
-          and(
-            eq(photosTable.userId, user.id),
-            eq(photosTable.status, "active"),
-            ne(photosTable.id, photoId),
-            lt(photosTable.reportCount, REPORT_HIDE_THRESHOLD),
-            or(
-              isNull(photosTable.expiresAt),
-              gt(photosTable.expiresAt, sql`now()`),
-            ),
-          ),
-        )
-        .orderBy(desc(photosTable.createdAt))
-        .limit(1);
-      voterPhotoId = fallback[0]?.id ?? null;
-      if (voterPhotoId) {
-        await db
-          .update(votesTable)
-          .set({ voterPhotoId })
-          .where(
-            and(
-              eq(votesTable.voterUserId, user.id),
-              eq(votesTable.photoId, photoId),
-            ),
-          );
-      }
-    }
     if (verdict === "same" && voterPhotoId) {
       try {
         const result = await recordEchoOffer({

@@ -11,3 +11,8 @@ test("POST /photos/:id/vote rejects voterPhotoId that is not owned by the caller
   assert.match(photos, /voterPhotoId must be your active photo/);
   assert.match(photos, /ownerRows\[0\]\.userId !== user\.id/);
 });
+
+test("POST /photos/:id/vote requires voterPhotoId for same verdict (no active-photo fallback)", () => {
+  assert.match(photos, /voterPhotoId required for same verdict/);
+  assert.doesNotMatch(photos, /fallback = await db[\s\S]*orderBy\(desc\(photosTable\.createdAt\)\)/);
+});

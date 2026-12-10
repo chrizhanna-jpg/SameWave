@@ -252,6 +252,8 @@ export function upsertWave(waves: readonly Wave[], wave: Wave): Wave[] {
         theirs: mergeWaveSide(prior.theirs, wave.theirs),
         startedByMe:
           wave.startedByMe !== undefined ? wave.startedByMe : prior.startedByMe,
+        youSentFirst:
+          wave.youSentFirst !== undefined ? wave.youSentFirst : prior.youSentFirst,
       }
     : wave;
   return sortWaves([...rest, next]);
