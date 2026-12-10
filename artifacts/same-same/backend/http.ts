@@ -163,12 +163,16 @@ export function offerFromCard(raw: unknown): Offer | null {
 }
 
 /**
- * Vote response field `echo` on the live API — mutual → Wave, pending → waiting.
- * Path and JSON keys stay server-shaped; the app speaks Wave/Ripple.
+ * Vote response field `echo` on the live API — pending → waiting,
+ * incoming_ripple → explicit wave-back prompt. Votes must not form Waves.
  */
 function offerResultFromVote(body: Json): OfferResult {
-  // Wire: body.echo === "mutual" | "pending" | …
-  if (body.echo === "mutual") return "wave";
+  if (body.echo === "incoming_ripple") {
+    const echoId = typeof body.echoId === "string" ? body.echoId.trim() : "";
+    return echoId ? { kind: "incoming_ripple", echoId } : "skipped";
+  }
+  // Legacy servers may still emit "mutual" on vote — ignore; Waves need respond.
+  if (body.echo === "mutual") return "skipped";
   return body.echo === "pending" ? "waiting" : "skipped";
 }
 

@@ -2632,7 +2632,8 @@ router.post("/photos/:id/vote", async (req, res) => {
 
     // If a "same" vote was made while the user was representing one of
     // their own photos, also create / promote an echo offer for the pair.
-    let echoState: "pending" | "mutual" | "skipped" = "skipped";
+    let echoState: "pending" | "incoming_ripple" | "skipped" = "skipped";
+    let echoId: string | null = null;
     if (verdict === "same" && voterPhotoId) {
       try {
         const result = await recordEchoOffer({
@@ -2641,12 +2642,18 @@ router.post("/photos/:id/vote", async (req, res) => {
           targetPhotoId: photoId,
         });
         echoState = result.state;
+        echoId = result.id ?? null;
       } catch (err) {
         req.log.error({ err }, "echo offer write failed");
       }
     }
 
-    res.json({ ok: true, echo: echoState, voterPhotoId: voterPhotoId ?? null });
+    res.json({
+      ok: true,
+      echo: echoState,
+      echoId,
+      voterPhotoId: voterPhotoId ?? null,
+    });
   } catch (err) {
     req.log.error({ err }, "vote failed");
     res.status(500).json({ error: "vote failed" });

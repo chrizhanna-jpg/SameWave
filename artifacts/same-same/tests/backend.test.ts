@@ -306,10 +306,17 @@ test("looking for matches sends emotion separately from musicGenre", async () =>
 test("an offer is a 'same' vote made on behalf of my photo", async () => {
   const { backend, calls } = fakeServer((call) => ({
     status: 200,
-    body: { ok: true, echo: call.url.endsWith("/photos/first/vote") ? "pending" : "mutual" },
+    body: {
+      ok: true,
+      echo: call.url.endsWith("/photos/first/vote") ? "pending" : "incoming_ripple",
+      echoId: call.url.endsWith("/photos/second/vote") ? "echo-pair-2" : null,
+    },
   }));
   assert.equal(await backend.offer("mine-1", "first"), "waiting");
-  assert.equal(await backend.offer("mine-1", "second"), "wave");
+  assert.deepEqual(await backend.offer("mine-1", "second"), {
+    kind: "incoming_ripple",
+    echoId: "echo-pair-2",
+  });
   assert.deepEqual(calls[0]!.body, { verdict: "same", voterPhotoId: "mine-1" });
 });
 

@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Pressable,
   StyleSheet,
@@ -63,6 +64,7 @@ import {
   testPhotosBuildEnabled,
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
+import type { OfferResult } from "@/backend/types";
 import type { Candidate } from "@/core/types";
 import { startAnimatedWithSettle } from "@/core/animationSettle";
 import {
@@ -798,7 +800,7 @@ export default function MatchScreen() {
       return;
     }
 
-    let result: "waiting" | "wave" | "skipped" = "waiting";
+    let result: OfferResult = "waiting";
     try {
       result = await backend.offer(myPhotoId, current.id);
     } catch (error) {
@@ -816,6 +818,73 @@ export default function MatchScreen() {
     recordMatchSeen(myPhotoId, [current.id]);
     finishedRef.current = true;
     finishMatchLook(myPhotoId, seenRef.current);
+
+    if (typeof result === "object" && result.kind === "incoming_ripple") {
+      const theirPhotoId = current.id;
+      const incomingEchoId = result.echoId;
+      setBusy(false);
+      Alert.alert("They already rippled this pair", "Wave back?", [
+        {
+          text: "Not now",
+          style: "cancel",
+          onPress: () => router.replace("/ripple"),
+        },
+        {
+          text: "Wave back",
+          onPress: () => {
+            void (async () => {
+              setBusy(true);
+              void playWaveSwoosh();
+              try {
+                await respondToOffer(incomingEchoId, "same");
+              } catch (error) {
+                finishedRef.current = false;
+                setBusy(false);
+                setProblem(
+                  errorKind(error) === "unreachable"
+                    ? "Can't reach SameWave right now. Try again in a moment."
+                    : "That match didn't go. Please try again.",
+                );
+                return;
+              }
+              let formed = findWaveByPhotos(waves, myPhotoId, theirPhotoId);
+              try {
+                await syncNow({ force: true });
+                const fresh = await backend.listWaves();
+                formed = findWaveByPhotos(fresh, myPhotoId, theirPhotoId) ?? formed;
+              } catch {
+                // Offer already accepted; Waves tab catches up on next sync.
+              }
+              if (formed) {
+                const pinnedMine = pinMineUriForRemember(
+                  formed.mine.photoId,
+                  myPhotoId && formed.mine.photoId === myPhotoId ? myUri : null,
+                  formed.mine.uri,
+                  ripples,
+                );
+                rememberWave({
+                  ...formed,
+                  mine: { ...formed.mine, uri: pinnedMine },
+                  theirs: {
+                    ...formed.theirs,
+                    uri:
+                      theirPhotoId && formed.theirs.photoId === theirPhotoId && current.uri
+                        ? current.uri
+                        : formed.theirs.uri,
+                  },
+                });
+              }
+              setBusy(false);
+              router.replace({
+                pathname: "/wave/[id]",
+                params: { id: formed?.id ?? incomingEchoId, from: "" },
+              });
+            })();
+          },
+        },
+      ]);
+      return;
+    }
 
     if (result === "wave") {
       let formed = findWaveByPhotos(waves, myPhotoId, current.id);

@@ -19,10 +19,11 @@ const router: IRouter = Router();
  * Idempotent: when user X taps "same same" on user Y's photo while
  * representing one of X's own photos, we upsert a row for the unordered
  * pair. If the row already exists with `pendingFromUserId = Y` (i.e. Y
- * already tapped on X's photo earlier), this flips the row to `mutual`.
+ * already rippled this pair), the row stays pending until an explicit
+ * wave-back (POST /echoes/:id/respond).
  *
  * Returns:
- *   { state: "pending" | "mutual" | "skipped" }
+ *   { state: "pending" | "incoming_ripple" | "skipped" }
  *
  * "skipped" when self-vote, or either photo is missing/expired/etc — the
  * vote itself still succeeds (handled in the vote endpoint), we just
@@ -32,7 +33,7 @@ export async function recordEchoOffer(input: {
   voterUserId: string;
   voterPhotoId: string;
   targetPhotoId: string;
-}): Promise<{ state: "pending" | "mutual" | "skipped"; id?: string }> {
+}): Promise<{ state: "pending" | "incoming_ripple" | "skipped"; id?: string }> {
   const { voterUserId, voterPhotoId, targetPhotoId } = input;
   if (!voterPhotoId || !targetPhotoId || voterPhotoId === targetPhotoId) {
     return { state: "skipped" };
@@ -81,10 +82,10 @@ export async function recordEchoOffer(input: {
     "";
 
   // Read the row's current state BEFORE we upsert so we can detect a
-  // genuine state transition (no row → pending, or pending → mutual)
-  // and only fire a push on those edges. Without this, repeating the
-  // same vote (clients retry, idempotent re-tap, etc.) would keep
-  // re-sending the same notification and spam the recipient.
+  // genuine state transition (no row → pending) and only fire a push on
+  // that edge. Without this, repeating the same vote (clients retry,
+  // idempotent re-tap, etc.) would keep re-sending the same notification
+  // and spam the recipient.
   const existingRows = await db
     .select({
       state: echoesTable.state,
@@ -100,10 +101,8 @@ export async function recordEchoOffer(input: {
     .limit(1);
   const before = existingRows[0];
 
-  // Atomic upsert. The conflict path checks whether the existing row's
-  // `pending_from_user_id` is the OTHER user — if so, the new tap
-  // completes the loop and we promote to mutual. Otherwise the row stays
-  // pending (re-voting from the same direction is a no-op).
+  // Atomic upsert. On conflict the row stays pending — mutual is only via
+  // POST /echoes/:id/respond (explicit wave-back).
   const upserted = await db
     .insert(echoesTable)
     .values({
@@ -120,27 +119,6 @@ export async function recordEchoOffer(input: {
       set: {
         userLowId: pair.lowPayload.userId,
         userHighId: pair.highPayload.userId,
-        state: sql`CASE
-          WHEN ${echoesTable.state} = 'pending'
-            AND ${echoesTable.pendingFromUserId} IS NOT NULL
-            AND ${echoesTable.pendingFromUserId} <> ${voterUserId}
-          THEN 'mutual'
-          ELSE ${echoesTable.state}
-        END`,
-        pendingFromUserId: sql`CASE
-          WHEN ${echoesTable.state} = 'pending'
-            AND ${echoesTable.pendingFromUserId} IS NOT NULL
-            AND ${echoesTable.pendingFromUserId} <> ${voterUserId}
-          THEN NULL
-          ELSE ${echoesTable.pendingFromUserId}
-        END`,
-        mutualAt: sql`CASE
-          WHEN ${echoesTable.state} = 'pending'
-            AND ${echoesTable.pendingFromUserId} IS NOT NULL
-            AND ${echoesTable.pendingFromUserId} <> ${voterUserId}
-          THEN now()
-          ELSE ${echoesTable.mutualAt}
-        END`,
       },
     })
     .returning({
@@ -151,10 +129,21 @@ export async function recordEchoOffer(input: {
   const row = upserted[0];
   if (!row) return { state: "skipped" };
 
+  if (row.state === "mutual") {
+    // Legacy row — votes must not surface or re-notify as a new Wave.
+    return { state: "skipped", id: row.id };
+  }
+
+  const incomingRipple =
+    before?.state === "pending" &&
+    before.pendingFromUserId != null &&
+    before.pendingFromUserId !== voterUserId;
+
+  if (incomingRipple) {
+    return { state: "incoming_ripple", id: row.id };
+  }
+
   // Push on genuine edges only (idempotent re-votes must not re-notify).
-  const becameMutual =
-    !!before && before.state === "pending" && row.state === "mutual";
-  // Fresh pending: no row before, or we just created pending (not mutual).
   const becamePending = !before && row.state === "pending";
   const recipientUserId =
     pair.lowPayload.userId === voterUserId
@@ -183,40 +172,7 @@ export async function recordEchoOffer(input: {
       { platforms: ["android"] },
     ).catch((err) => logger.error({ err }, "echo push (pending) failed"));
   }
-  if (becameMutual) {
-    // Chris (28 Nov): wave-match push to BOTH phones.
-    // Client routes waveId → full-screen Wave reveal (`/wave/[id]?reveal=1`).
-    const waveLink = `/wave/${encodeURIComponent(echoId)}?reveal=1`;
-    const pairLink = `/echo-pair?a=${encodeURIComponent(
-      pair.lowId,
-    )}&b=${encodeURIComponent(pair.highId)}`;
-    const mutualData = {
-      deepLink: waveLink,
-      legacyDeepLink: pairLink,
-      waveId: echoId,
-      echoId,
-      state: "mutual" as const,
-      reveal: "1",
-      a: pair.lowId,
-      b: pair.highId,
-    };
-    void Promise.allSettled([
-      sendPushToUser(recipientUserId, {
-        title: PUSH_COPY.mutual.title,
-        body: PUSH_COPY.mutual.body,
-        categoryId: PUSH_COPY.mutual.categoryId,
-        data: mutualData,
-      }),
-      sendPushToUser(voterUserId, {
-        title: PUSH_COPY.mutual.title,
-        body: PUSH_COPY.mutual.body,
-        categoryId: PUSH_COPY.mutual.categoryId,
-        data: mutualData,
-      }),
-    ]).catch((err) => logger.error({ err }, "echo push (mutual) failed"));
-  }
-
-  return { state: row.state === "mutual" ? "mutual" : "pending", id: row.id };
+  return { state: "pending", id: row.id };
 }
 
 /**
