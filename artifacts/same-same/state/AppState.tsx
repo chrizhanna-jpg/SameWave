@@ -1,8 +1,7 @@
 /**
  * The app's one store. It holds what the screens show (country, Ripples,
  * Waves), keeps the small things on the device, and does the quiet work in
- * the background: collecting Waves from the server and looking for a match
- * for the latest Ripple.
+ * the background: collecting Waves and inbox offers from the server.
  */
 import React, {
   createContext,
@@ -27,13 +26,7 @@ import {
   ripplesFromLegacyState,
   type HistoryPhoto,
 } from "@/core/history";
-import {
-  MATCH,
-  reachDecision,
-  selectReachTargets,
-  travellingRipple,
-  withReachPass,
-} from "@/core/reach";
+import { travellingRipple, withReachPass } from "@/core/reach";
 import {
   demoInboxBuildEnabled,
   demoInboxDefaultSeenWaveIds,
@@ -57,7 +50,7 @@ import {
   stripPreviewOnlyWaves,
 } from "@/core/stripSampleWaves";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
-import type { Candidate, Offer, Ripple, SentRipple, Wave } from "@/core/types";
+import type { Offer, Ripple, SentRipple, Wave } from "@/core/types";
 import {
   pinMineUriForRemember,
   resolveWaveMineDisplayUri,
@@ -249,8 +242,8 @@ export interface AppStateValue {
    */
   postSendWaiting: boolean;
   /**
-   * True once the user has offered a Ripple on Match (or background reach
-   * has). Gates "Your Ripple is out there" with `postSendWaiting`.
+   * True once the user has offered a Ripple on Match. Gates "Your Ripple is out
+   * there" with `postSendWaiting`.
    */
   postSendRippleOffered: boolean;
   /**
@@ -258,7 +251,7 @@ export interface AppStateValue {
    * this so we return to Ripple (not Home) even before a Ripple was offered.
    */
   sentThisSession: boolean;
-  /** Match / background reach: user offered a Ripple — arm splash flags. */
+  /** Match: user offered a Ripple — arm splash flags. */
   markPostSendRippleOffered(): void;
   /** Leave Home waiting / tap Send another — clear until the next send. */
   dismissPostSendWaiting(): void;
@@ -275,7 +268,7 @@ export interface AppStateValue {
   purgePreviewOnlyWaves(): void;
   /** Match screen: remember candidates already shown without counting a background look. */
   recordMatchSeen(myPhotoId: string, theirIds: readonly string[]): void;
-  /** Match screen closed / mutual Wave: count one look so background reach waits. */
+  /** Match screen closed / mutual Wave: count one look and remember seen photos. */
   finishMatchLook(myPhotoId: string, theirIds: readonly string[]): void;
   markWaveSeen(waveId: string): void;
   /** Waves tab: dismiss every unopened caught Wave badge (persisted by photo pair). */
@@ -322,8 +315,6 @@ export function useAppState(): AppStateValue {
 }
 
 const SYNC_MIN_GAP_MS = 60_000;
-const TRAVEL_POLL_MS = 3 * 60_000;
-const MAX_EXCLUDE_IDS = 200;
 /**
  * Show “still waking…” only after a real stall. Render free-plan cold starts
  * can take tens of seconds, but a warm API often finishes getToken + profile
@@ -608,70 +599,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
   }, [persistRememberedWaves, save]);
 
-  /** Looks once for a match for the latest Ripple, if it is time to. */
-  const reach = useCallback(
-    async (forAccount: string): Promise<boolean> => {
-      const ripple = dataRef.current.ripples[0];
-      if (!ripple) return false;
-      // First look belongs to the Match screen (manual X / wave). Background
-      // reach starts after finishMatchLook bumps passes past 0.
-      if (ripple.reach.passes === 0) return false;
-      const decision = reachDecision(ripple, dataRef.current.waves, Date.now());
-      if (!decision.due) return false;
-
-      const looked: string[] = [];
-      let targets: Candidate[] = [];
-      for (let page = 0; page < MATCH.maxPages && targets.length === 0; page++) {
-        const rawTopic = ripple.topic ?? ripple.theme ?? null;
-        // Suggestions never drive theme matching.
-        const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
-        const emotion = ripple.emotion ?? null;
-        const musicGenre = ripple.vibe ?? null;
-        const candidates = await backend.findCandidates({
-          theme: topic ?? "",
-          tags: ripple.tags,
-          subjects: ripple.subjects,
-          emotion,
-          musicGenre,
-          voterPhotoId: ripple.photoId,
-          limit: MATCH.pageSize,
-          excludeIds: [...ripple.reach.offeredIds, ...looked].slice(-MAX_EXCLUDE_IDS),
-        });
-        targets = selectReachTargets(candidates, {
-          minScore: decision.minScore,
-          limit: MATCH.offersPerPass,
-          alreadyOffered: ripple.reach.offeredIds,
-          emotion,
-          topic,
-          sentAt: ripple.sentAt,
-          relaxMinScoreForSameDayTopic: true,
-        });
-        if (candidates.length < MATCH.pageSize) break;
-        looked.push(...candidates.map((c) => c.id));
-      }
-
-      let formedWave = false;
-      const offered: string[] = [];
-      for (const target of targets) {
-        const result = await backend.offer(ripple.photoId, target.id);
-        offered.push(target.id);
-        if (result === "wave") formedWave = true;
-      }
-
-      if (dataRef.current.accountId !== forAccount) return false;
-      if (offered.length > 0) setPostSendRippleOffered(true);
-      commit((current) => ({
-        ...current,
-        ripples: current.ripples.map((r) =>
-          r.photoId === ripple.photoId ? withReachPass(r, offered, Date.now()) : r,
-        ),
-      }));
-      save("ripples");
-      return formedWave;
-    },
-    [backend, commit, save],
-  );
-
   const runSync = useCallback(async () => {
     const forAccount = dataRef.current.accountId;
     if (!forAccount || !dataRef.current.ready) return;
@@ -717,7 +644,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       };
       await store(waves);
 
-      if (await reach(forAccount)) await store(await backend.listWaves());
       if (!stillCurrent()) return;
       lastSyncAt.current = Date.now();
       commit((current) => ({ ...current, sync: "idle" }));
@@ -730,7 +656,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setNow(Date.now());
     }
-  }, [backend, commit, mergeIncomingWaves, reach, save]);
+  }, [backend, commit, mergeIncomingWaves, save]);
 
   const syncNow = useCallback(
     async (options?: { force?: boolean }) => {
@@ -1097,16 +1023,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const hiddenPhotos = new Set(data.hidden.photoIds);
     return photoHistory(data.ripples, data.waves).filter((p) => !hiddenPhotos.has(p.photoId));
   }, [data.ripples, data.waves, data.hidden]);
-
-  // While a Ripple is out and the app is open, look in on it now and then.
-  const travellingId = travelling?.photoId ?? null;
-  useEffect(() => {
-    if (!travellingId) return;
-    const timer = setInterval(() => {
-      if (NativeAppState.currentState === "active") void syncNow({ force: true });
-    }, TRAVEL_POLL_MS);
-    return () => clearInterval(timer);
-  }, [travellingId, syncNow]);
 
   const setCountry = useCallback(
     async (countryCode: string) => {

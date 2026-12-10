@@ -485,7 +485,7 @@ export default function MatchScreen() {
   }, [loadDeck]);
 
   // If the screen unmounts (close, Wave ceremony, or app background kill path),
-  // count the first look so background reach can continue later.
+  // count the first look and remember photos already shown.
   useEffect(() => {
     return () => {
       if (!finishedRef.current && myPhotoId) {

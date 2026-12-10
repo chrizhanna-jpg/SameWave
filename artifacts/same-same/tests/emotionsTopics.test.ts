@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { combinedMatchScore, emotionTopicScore, MATCH_WEIGHTS } from "../core/matchScore";
-import { selectReachTargets } from "../core/reach";
-import type { Candidate } from "../core/types";
 import { defaultMusicForEmotion, EMOTION_TO_MUSIC } from "../data/emotionMusic";
 import {
   EMOTION_IDS,
@@ -335,44 +333,7 @@ test("same emotion and Topic outranks emotion alone, which outranks Topic alone"
   assert.ok(related > 0 && related < emotionOnly);
 });
 
-test("reach picks the candidate strongest on emotion and Topic after the server score", () => {
-  const candidates: Candidate[] = [
-    {
-      id: "a",
-      score: 12,
-      uri: "/api/photos/a/image",
-      createdAt: "2026-11-01T00:00:00Z",
-      theme: "dinner",
-      emotion: "sad",
-    },
-    {
-      id: "b",
-      score: 11,
-      uri: "/api/photos/b/image",
-      createdAt: "2026-11-02T00:00:00Z",
-      theme: "nature",
-      emotion: "calm",
-    },
-    {
-      id: "stock",
-      score: 30,
-      uri: "https://images.unsplash.com/photo-1",
-      createdAt: null,
-      theme: "nature",
-      emotion: "calm",
-    },
-  ];
-  const picked = selectReachTargets(candidates, {
-    minScore: 4,
-    limit: 1,
-    alreadyOffered: [],
-    emotion: "calm",
-    topic: "nature",
-  });
-  assert.deepEqual(
-    picked.map((c) => c.id),
-    ["b"],
-  );
+test("combined match score ranks emotion and topic alignment above raw server score", () => {
   assert.ok(
     combinedMatchScore(11, { emotion: "calm", topic: "nature" }, { emotion: "calm", topic: "nature" }) >
       combinedMatchScore(12, { emotion: "calm", topic: "nature" }, { emotion: "sad", topic: "dinner" }),
