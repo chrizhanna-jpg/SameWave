@@ -25,6 +25,7 @@ import {
 import { resolveDailyTopicPublic } from "./lib/dailyTopicResolve";
 import { resolveAndroidLatestWithOverride } from "./lib/androidLatestOverride";
 import { getPresetCatalogPublic } from "./lib/presetCatalog";
+import { getFeelingsCatalogPublic } from "./lib/feelingsCatalog";
 import { logger } from "./lib/logger";
 import {
   CLERK_PROXY_PATH,
@@ -155,6 +156,20 @@ app.get("/api/config/catalog", async (_req, res) => {
     logger.warn({ err }, "preset catalog resolve failed; serving empty");
     res.set("Cache-Control", "public, max-age=30");
     res.json({ topics: [], emotions: [] });
+  }
+});
+
+// Full Feelings catalog — active rows from catalog_feelings (seed fallback when empty).
+app.get("/api/config/feelings", async (_req, res) => {
+  try {
+    const feelings = await getFeelingsCatalogPublic();
+    res.set("Cache-Control", "public, max-age=30");
+    res.json({ feelings });
+  } catch (err) {
+    logger.warn({ err }, "feelings catalog resolve failed; serving fallback");
+    res.set("Cache-Control", "public, max-age=30");
+    const feelings = await getFeelingsCatalogPublic({ bypassCache: true });
+    res.json({ feelings });
   }
 });
 

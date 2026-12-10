@@ -1,0 +1,458 @@
+[
+  {
+    "id": "joy",
+    "label": "Happy",
+    "aliases": [
+      "glad",
+      "cheerful",
+      "smiling",
+      "contented",
+      "upbeat",
+      "good mood"
+    ],
+    "musicKey": "joy",
+    "sortOrder": 0,
+    "active": true
+  },
+  {
+    "id": "fun",
+    "label": "Fun",
+    "aliases": [
+      "playful",
+      "amusing",
+      "entertaining",
+      "lighthearted",
+      "enjoying",
+      "a laugh"
+    ],
+    "musicKey": "joy",
+    "sortOrder": 1,
+    "active": true
+  },
+  {
+    "id": "laughing",
+    "label": "Laughing",
+    "aliases": [
+      "funny",
+      "hilarious",
+      "lol",
+      "cracking up",
+      "amused"
+    ],
+    "musicKey": "joy",
+    "sortOrder": 2,
+    "active": true
+  },
+  {
+    "id": "overjoyed",
+    "label": "Overjoyed",
+    "aliases": [
+      "ecstatic",
+      "thrilled",
+      "elated",
+      "delighted",
+      "buzzing"
+    ],
+    "musicKey": "overjoyed",
+    "sortOrder": 3,
+    "active": true
+  },
+  {
+    "id": "celebrating",
+    "label": "Celebrating",
+    "aliases": [
+      "celebration",
+      "party mood",
+      "festive",
+      "rejoicing",
+      "toasting",
+      "merry",
+      "jubilant",
+      "cheers"
+    ],
+    "musicKey": "joy",
+    "sortOrder": 4,
+    "active": true
+  },
+  {
+    "id": "love",
+    "label": "Love",
+    "aliases": [
+      "loving",
+      "adore",
+      "affection",
+      "heartfelt"
+    ],
+    "musicKey": "love",
+    "sortOrder": 5,
+    "active": true
+  },
+  {
+    "id": "caring",
+    "label": "Caring",
+    "aliases": [
+      "tender",
+      "nurturing",
+      "kind",
+      "gentle care"
+    ],
+    "musicKey": "caring",
+    "sortOrder": 6,
+    "active": true
+  },
+  {
+    "id": "romance",
+    "label": "Connected",
+    "aliases": [
+      "close",
+      "together",
+      "intimate",
+      "bonded",
+      "in sync"
+    ],
+    "musicKey": "romance",
+    "sortOrder": 7,
+    "active": true
+  },
+  {
+    "id": "passion",
+    "label": "Passionate",
+    "aliases": [
+      "fervent",
+      "driven",
+      "all in",
+      "fired up"
+    ],
+    "musicKey": "passion",
+    "sortOrder": 8,
+    "active": true
+  },
+  {
+    "id": "intense",
+    "label": "Intense",
+    "aliases": [
+      "charged",
+      "heightened",
+      "amped",
+      "full on",
+      "high energy"
+    ],
+    "musicKey": "passion",
+    "sortOrder": 9,
+    "active": true
+  },
+  {
+    "id": "hope",
+    "label": "Hopeful",
+    "aliases": [
+      "optimistic",
+      "looking forward",
+      "encouraged",
+      "bright side"
+    ],
+    "musicKey": "hope",
+    "sortOrder": 10,
+    "active": true
+  },
+  {
+    "id": "gratitude",
+    "label": "Grateful",
+    "aliases": [
+      "thankful",
+      "appreciative",
+      "blessed",
+      "thanks"
+    ],
+    "musicKey": "gratitude",
+    "sortOrder": 11,
+    "active": true
+  },
+  {
+    "id": "pride",
+    "label": "Strength",
+    "aliases": [
+      "proud",
+      "strong",
+      "capable",
+      "confident",
+      "resilient"
+    ],
+    "musicKey": "pride",
+    "sortOrder": 12,
+    "active": true
+  },
+  {
+    "id": "wonder",
+    "label": "Surprised",
+    "aliases": [
+      "astonished",
+      "shocked",
+      "startled",
+      "unexpected",
+      "wow"
+    ],
+    "musicKey": "wonder",
+    "sortOrder": 13,
+    "active": true
+  },
+  {
+    "id": "awe",
+    "label": "Wonder",
+    "aliases": [
+      "awe",
+      "amazed",
+      "marvel",
+      "magical",
+      "breathtaking",
+      "sublime"
+    ],
+    "musicKey": "wonder",
+    "sortOrder": 14,
+    "active": true
+  },
+  {
+    "id": "beautiful",
+    "label": "Beautiful",
+    "aliases": [
+      "lovely",
+      "gorgeous",
+      "stunning",
+      "pretty",
+      "radiant",
+      "breathtaking",
+      "attractive"
+    ],
+    "musicKey": "beautiful",
+    "sortOrder": 15,
+    "active": true
+  },
+  {
+    "id": "curious",
+    "label": "Curious",
+    "aliases": [
+      "inquisitive",
+      "intrigued",
+      "interesting",
+      "wondering",
+      "eager to learn",
+      "questioning",
+      "nosy",
+      "exploring"
+    ],
+    "musicKey": "fascinated",
+    "sortOrder": 16,
+    "active": true
+  },
+  {
+    "id": "weird",
+    "label": "Weird",
+    "aliases": [
+      "odd",
+      "strange",
+      "bizarre",
+      "quirky",
+      "peculiar",
+      "unusual",
+      "surreal",
+      "funny peculiar"
+    ],
+    "musicKey": "weird",
+    "sortOrder": 17,
+    "active": true
+  },
+  {
+    "id": "calm",
+    "label": "Calm",
+    "aliases": [
+      "peaceful",
+      "serene",
+      "quiet",
+      "still",
+      "settled"
+    ],
+    "musicKey": "calm",
+    "sortOrder": 18,
+    "active": true
+  },
+  {
+    "id": "relaxing",
+    "label": "Relaxing",
+    "aliases": [
+      "relaxed",
+      "unwind",
+      "chill",
+      "easygoing",
+      "laid back"
+    ],
+    "musicKey": "relaxed",
+    "sortOrder": 19,
+    "active": true
+  },
+  {
+    "id": "rest",
+    "label": "Rest",
+    "aliases": [
+      "resting",
+      "recharge",
+      "pause",
+      "break",
+      "downtime",
+      "recuperate"
+    ],
+    "musicKey": "content",
+    "sortOrder": 20,
+    "active": true
+  },
+  {
+    "id": "tired",
+    "label": "Tired",
+    "aliases": [
+      "sleepy",
+      "exhausted",
+      "worn out",
+      "weary",
+      "drained",
+      "fatigued"
+    ],
+    "musicKey": "tired",
+    "sortOrder": 21,
+    "active": true
+  },
+  {
+    "id": "sad",
+    "label": "Sad",
+    "aliases": [
+      "unhappy",
+      "down",
+      "blue",
+      "melancholy",
+      "tearful"
+    ],
+    "musicKey": "sad",
+    "sortOrder": 22,
+    "active": true
+  },
+  {
+    "id": "lonely",
+    "label": "Lonely",
+    "aliases": [
+      "alone",
+      "isolated",
+      "missing someone",
+      "solitary"
+    ],
+    "musicKey": "lonely",
+    "sortOrder": 23,
+    "active": true
+  },
+  {
+    "id": "grief",
+    "label": "Loss",
+    "aliases": [
+      "mourning",
+      "bereft",
+      "grieving",
+      "gone"
+    ],
+    "musicKey": "grief",
+    "sortOrder": 24,
+    "active": true
+  },
+  {
+    "id": "heartbroken",
+    "label": "Hurt",
+    "aliases": [
+      "hurt",
+      "aching",
+      "broken-hearted",
+      "wounded",
+      "pain"
+    ],
+    "musicKey": "heartbroken",
+    "sortOrder": 25,
+    "active": true
+  },
+  {
+    "id": "longing",
+    "label": "Shame",
+    "aliases": [
+      "embarrassed",
+      "ashamed",
+      "guilty",
+      "awkward",
+      "self-conscious"
+    ],
+    "musicKey": "longing",
+    "sortOrder": 26,
+    "active": true
+  },
+  {
+    "id": "scared",
+    "label": "Scared",
+    "aliases": [
+      "afraid",
+      "frightened",
+      "anxious",
+      "nervous",
+      "worried"
+    ],
+    "musicKey": "scared",
+    "sortOrder": 27,
+    "active": true
+  },
+  {
+    "id": "anger",
+    "label": "Anger",
+    "aliases": [
+      "angry",
+      "mad",
+      "furious",
+      "irritated",
+      "cross"
+    ],
+    "musicKey": "anger",
+    "sortOrder": 28,
+    "active": true
+  },
+  {
+    "id": "stress",
+    "label": "Frustrated",
+    "aliases": [
+      "annoyed",
+      "fed up",
+      "tense",
+      "impatient"
+    ],
+    "musicKey": "stress",
+    "sortOrder": 29,
+    "active": true
+  },
+  {
+    "id": "stressful",
+    "label": "Stressful",
+    "aliases": [
+      "stressed",
+      "under pressure",
+      "wound up",
+      "overwhelmed",
+      "strained"
+    ],
+    "musicKey": "stress",
+    "sortOrder": 30,
+    "active": true
+  },
+  {
+    "id": "fear",
+    "label": "Disgust",
+    "aliases": [
+      "revolted",
+      "grossed out",
+      "aversion",
+      "repelled",
+      "yuck"
+    ],
+    "musicKey": "fear",
+    "sortOrder": 31,
+    "active": true
+  }
+]
