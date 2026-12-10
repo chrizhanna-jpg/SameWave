@@ -6,6 +6,7 @@ import { sendPushToUser } from "../lib/push";
 import { PUSH_COPY } from "../lib/pushCopy";
 import { logger } from "../lib/logger";
 import { frameEchoSidesForViewer, orderPair } from "../lib/echoPairOrder";
+import { startedByMeFromVoteRows } from "../lib/echoVoteStarter";
 import {
   loadEchoAudioFields,
   preferredImageKey,
@@ -117,6 +118,8 @@ export async function recordEchoOffer(input: {
     .onConflictDoUpdate({
       target: [echoesTable.photoLowId, echoesTable.photoHighId],
       set: {
+        userLowId: pair.lowPayload.userId,
+        userHighId: pair.highPayload.userId,
         state: sql`CASE
           WHEN ${echoesTable.state} = 'pending'
             AND ${echoesTable.pendingFromUserId} IS NOT NULL
@@ -466,24 +469,6 @@ function photoSideFromRow(
   };
 }
 
-/** Read-only: who offered the first same-vote on this pair (no schema change). */
-export function startedByMeFromVoteRows(
-  row: Record<string, unknown>,
-  meId: string,
-  firstRippleUserId?: string | null,
-): boolean | null {
-  const myAt = isoOrNull(row.mySameVoteAt);
-  const theirAt = isoOrNull(row.theirSameVoteAt);
-  if (!myAt || !theirAt) return null;
-  const tMine = Date.parse(myAt);
-  const tTheirs = Date.parse(theirAt);
-  if (!Number.isFinite(tMine) || !Number.isFinite(tTheirs)) return null;
-  if (tMine < tTheirs) return true;
-  if (tTheirs < tMine) return false;
-  if (firstRippleUserId) return firstRippleUserId === meId;
-  return null;
-}
-
 function buildEchoCard(
   row: Record<string, unknown>,
   meId: string,
@@ -686,8 +671,8 @@ router.get("/echoes/mine", async (req, res) => {
           WHERE v.verdict = 'same'
             AND v.voter_user_id = ${user.id}
             AND v.photo_id = CASE
-              WHEN e.user_low_id = ${user.id} THEN e.photo_high_id
-              ELSE e.photo_low_id
+              WHEN pl.user_id = ${user.id} THEN ph.id
+              ELSE pl.id
             END
           ORDER BY v.created_at ASC
           LIMIT 1
@@ -697,10 +682,10 @@ router.get("/echoes/mine", async (req, res) => {
           FROM votes v
           WHERE v.verdict = 'same'
             AND v.voter_user_id <> ${user.id}
-            AND v.voter_user_id IN (e.user_low_id, e.user_high_id)
+            AND v.voter_user_id IN (pl.user_id, ph.user_id)
             AND v.photo_id = CASE
-              WHEN e.user_low_id = ${user.id} THEN e.photo_low_id
-              ELSE e.photo_high_id
+              WHEN pl.user_id = ${user.id} THEN pl.id
+              ELSE ph.id
             END
           ORDER BY v.created_at ASC
           LIMIT 1

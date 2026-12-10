@@ -116,12 +116,15 @@ export function waveFromCard(raw: unknown): Wave | null {
   const mutual = card.state === "mutual" || card.mutualAt != null;
   const startedByMe =
     card.startedByMe === true ? true : card.startedByMe === false ? false : null;
+  const youSentFirst =
+    card.youSentFirst === true ? true : card.youSentFirst === false ? false : undefined;
   return {
     id,
     formedAt: isoOrNull(card.mutualAt) ?? isoOrNull(card.createdAt),
     mine,
     theirs,
     startedByMe: mutual ? startedByMe : undefined,
+    youSentFirst: mutual ? youSentFirst : undefined,
   };
 }
 
