@@ -15,6 +15,7 @@
  *   • Curious — wanting to look closer or understand more
  *   • Beautiful — moved by something lovely you noticed
  *   • Celebrating — festive joy at an occasion or milestone
+ *   • Laughing — amused, tickled, or caught in giggles
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -65,28 +66,28 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "joy",
     label: "Happy",
     description: "A simple, bright good mood",
-    related: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe", "celebrating"],
+    related: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe", "celebrating", "laughing"],
     aliases: ["glad", "cheerful", "smiling", "contented", "upbeat", "good mood"],
   },
   {
     id: "fun",
     label: "Fun",
     description: "Playful, light, and enjoying it",
-    related: ["joy", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating"],
+    related: ["joy", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating", "laughing"],
     aliases: ["playful", "amusing", "entertaining", "lighthearted", "enjoying", "a laugh"],
   },
   {
     id: "overjoyed",
     label: "Overjoyed",
     description: "Bursting with delight",
-    related: ["joy", "fun", "passion", "wonder", "hope", "awe", "celebrating"],
+    related: ["joy", "fun", "passion", "wonder", "hope", "awe", "celebrating", "laughing"],
     aliases: ["ecstatic", "thrilled", "elated", "delighted", "buzzing"],
   },
   {
     id: "celebrating",
     label: "Celebrating",
     description: "Festive joy at an occasion or milestone",
-    related: ["joy", "overjoyed", "fun", "pride", "gratitude", "hope"],
+    related: ["joy", "overjoyed", "fun", "laughing", "pride", "gratitude", "hope"],
     aliases: [
       "celebration",
       "party mood",
@@ -96,6 +97,24 @@ export const EMOTIONS: readonly Emotion[] = [
       "merry",
       "jubilant",
       "cheers",
+    ],
+  },
+  {
+    id: "laughing",
+    label: "Laughing",
+    description: "Amused, tickled, or caught in giggles",
+    related: ["joy", "fun", "overjoyed", "celebrating", "weird"],
+    aliases: [
+      "funny",
+      "hilarious",
+      "comedy",
+      "lol",
+      "laugh",
+      "laughing",
+      "giggling",
+      "chuckling",
+      "amused",
+      "cracking up",
     ],
   },
   {
