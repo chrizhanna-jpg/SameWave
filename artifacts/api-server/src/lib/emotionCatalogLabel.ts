@@ -8,6 +8,7 @@ const EMOTION_LABELS: Record<string, string> = {
   fun: "Fun",
   overjoyed: "Overjoyed",
   celebrating: "Celebrating",
+  laughing: "Laughing",
   love: "Love",
   caring: "Caring",
   romance: "Connected",

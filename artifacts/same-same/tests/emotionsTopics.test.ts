@@ -100,6 +100,7 @@ const SERVER_EMOTIONS = new Set([
   "curious",
   "beautiful",
   "celebrating",
+  "laughing",
 ]);
 
 test("every picker emotion is persisted as photos.emotion", () => {
@@ -109,8 +110,8 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.deepEqual([...SERVER_EMOTIONS].sort(), [...EMOTION_IDS].sort());
   assert.equal(new Set(EMOTION_IDS).size, EMOTION_IDS.length);
   // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired + Relaxing + Rest
-  // + Stressful + Intense + Weird + Fun + Celebrating
-  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 31);
+  // + Stressful + Intense + Weird + Fun + Celebrating + Laughing
+  assert.ok(EMOTIONS.length >= 23 && EMOTIONS.length <= 32);
   assert.ok(EMOTIONS.some((e) => e.label === "Calm" && e.id === "calm"));
   assert.ok(EMOTIONS.some((e) => e.label === "Grateful" && e.id === "gratitude"));
   assert.ok(EMOTIONS.some((e) => e.label === "Surprised" && e.id === "wonder"));
@@ -119,6 +120,7 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.ok(EMOTIONS.some((e) => e.label === "Curious" && e.id === "curious"));
   assert.ok(EMOTIONS.some((e) => e.label === "Beautiful" && e.id === "beautiful"));
   assert.ok(EMOTIONS.some((e) => e.label === "Celebrating" && e.id === "celebrating"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Laughing" && e.id === "laughing"));
   assert.ok(EMOTIONS.some((e) => e.label === "Tired" && e.id === "tired"));
   assert.ok(EMOTIONS.some((e) => e.label === "Relaxing" && e.id === "relaxing"));
   assert.ok(EMOTIONS.some((e) => e.label === "Rest" && e.id === "rest"));
