@@ -9,6 +9,8 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
+  AppState,
+  type AppStateStatus,
   Platform,
   StyleSheet,
   useWindowDimensions,
@@ -16,6 +18,7 @@ import {
 } from "react-native";
 
 import { Button } from "@/components/Button";
+import { GalleryLocationPermissionBanner } from "@/components/GalleryLocationPermissionBanner";
 import { EmotionPicker } from "@/components/EmotionPicker";
 import { Frost } from "@/components/Frost";
 import { Photo } from "@/components/Photo";
@@ -41,6 +44,8 @@ import {
   isPhotoGpsRequiredError,
   libraryMissingGps,
 } from "@/core/captureCountry";
+import { shouldShowGalleryLocationPermissionNudge } from "@/core/galleryLocationPermissionNudge";
+import type { PhotoLocationPermissionSnapshot } from "@/core/photoLocationPermission";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
@@ -51,6 +56,11 @@ import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { sceneFor } from "@/data/scenes";
 import { defaultMusicForEmotion } from "@/data/emotionMusic";
 import { topicDisplayLabel, topicFor } from "@/data/topics";
+import {
+  fixPhotoLocationAccess,
+  readCanRequestPhotoLocationAccess,
+} from "@/device/photoLocationAccess";
+import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
 import { chooseFromLibrary } from "@/device/photos";
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
@@ -139,6 +149,22 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const [problem, setProblem] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [soundHelpOpen, setSoundHelpOpen] = useState(false);
+  const [photoLocation, setPhotoLocation] =
+    useState<PhotoLocationPermissionSnapshot | null>(null);
+  const [canRequestPhotoLocation, setCanRequestPhotoLocation] = useState(false);
+
+  const photoLocationPlatform: PhotoLocationPermissionSnapshot["platform"] =
+    Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web";
+
+  const refreshPhotoLocationAccess = useCallback(async () => {
+    if (photoLocationPlatform === "web") return;
+    const [snapshot, canRequest] = await Promise.all([
+      readPhotoLocationPermissionSnapshot(),
+      readCanRequestPhotoLocationAccess(),
+    ]);
+    setPhotoLocation(snapshot);
+    setCanRequestPhotoLocation(canRequest);
+  }, [photoLocationPlatform]);
 
   /** UI-shot only: force Ripple-sent waiting chrome for headless screenshots. */
   const shotRippleSent =
@@ -208,6 +234,26 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   }, [draft.emotion, draft.song, draft.songTouched]);
 
   const photo = draft.photo;
+  const libraryFlowActive =
+    picking ||
+    (sending && photo?.source === "library") ||
+    (photo?.source === "library" && libraryMissingGps(photo.coords));
+  const showGalleryLocationNudge = shouldShowGalleryLocationPermissionNudge({
+    platform: photoLocationPlatform,
+    snapshot: photoLocation,
+    libraryFlowActive,
+  });
+
+  useEffect(() => {
+    if (!libraryFlowActive) return;
+    void refreshPhotoLocationAccess();
+    const onChange = (state: AppStateStatus) => {
+      if (state === "active") void refreshPhotoLocationAccess();
+    };
+    const sub = AppState.addEventListener("change", onChange);
+    return () => sub.remove();
+  }, [libraryFlowActive, refreshPhotoLocationAccess]);
+
   const pickerLocked = sending || sent;
   const canSend =
     Boolean(photo && draft.emotion && draft.topic && draft.song) && !sending && !sent;
@@ -234,6 +280,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const addPhotoLibrary = async () => {
     setProblem(null);
     setPicking(true);
+    void refreshPhotoLocationAccess();
     try {
       const chosen = await chooseFromLibrary();
       if (!chosen) return;
@@ -399,6 +446,14 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
           </View>
         )}
       </Frost>
+
+      <GalleryLocationPermissionBanner
+        visible={showGalleryLocationNudge}
+        canRequest={canRequestPhotoLocation}
+        onFix={() => {
+          void fixPhotoLocationAccess().then(() => refreshPhotoLocationAccess());
+        }}
+      />
 
       <Frost kind="card" style={styles.card} contentStyle={styles.cardPad} clip={false}>
         <View>
