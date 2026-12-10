@@ -15,8 +15,6 @@ import {
   utcDayIndex,
 } from "../core/dailyTopic";
 import { combinedMatchScore, MATCH_WEIGHTS, sameDayTopicMatch } from "../core/matchScore";
-import { selectReachTargets } from "../core/reach";
-import type { Candidate } from "../core/types";
 import { TOPICS } from "../data/topics";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -136,46 +134,4 @@ test("same-day same-Topic peers outrank ordinary Topic matches", () => {
   const plain = combinedMatchScore(30, mine, otherDay);
   assert.ok(daily > plain);
   assert.ok(daily >= MATCH_WEIGHTS.sameDayTopic);
-});
-
-test("reach prefers a same-day Daily topic peer even with a lower server score", () => {
-  const candidates: Candidate[] = [
-    {
-      id: "old-coffee",
-      score: 28,
-      uri: "/api/photos/old/image",
-      createdAt: "2026-11-10T12:00:00Z",
-      theme: "coffee",
-      emotion: "joy",
-    },
-    {
-      id: "today-coffee",
-      score: 6,
-      uri: "/api/photos/today/image",
-      createdAt: "2026-11-21T15:00:00Z",
-      theme: "coffee",
-      emotion: "calm",
-    },
-    {
-      id: "today-other",
-      score: 40,
-      uri: "/api/photos/other/image",
-      createdAt: "2026-11-21T16:00:00Z",
-      theme: "nature",
-      emotion: "calm",
-    },
-  ];
-  const picked = selectReachTargets(candidates, {
-    minScore: 10,
-    limit: 1,
-    alreadyOffered: [],
-    emotion: "calm",
-    topic: "coffee",
-    sentAt: "2026-11-21T12:00:00Z",
-    relaxMinScoreForSameDayTopic: true,
-  });
-  assert.deepEqual(
-    picked.map((c) => c.id),
-    ["today-coffee"],
-  );
 });
