@@ -63,12 +63,13 @@ test("the headline joins the strongest time and the strongest place", () => {
   assert.equal(matchBonuses(at(base, "GB"), at(plus(90 * DAY), "BR")).headline, null);
 });
 
-test("rank follows hour, day, week, month, country, continent", () => {
-  assert.deepEqual(BONUS_RANK, ["hour", "day", "week", "month", "country", "continent"]);
+test("rank follows minute, hour, day, week, month, country, continent", () => {
+  assert.deepEqual(BONUS_RANK, ["minute", "hour", "day", "week", "month", "country", "continent"]);
   assert.equal(matchBonuses(at(base, "GB"), at(plus(MIN), "JP")).rank, 0);
-  assert.equal(matchBonuses(at(base, "GB"), at(plus(20 * DAY), "GB")).rank, 3);
-  assert.equal(matchBonuses(at(base, "GB"), at(plus(90 * DAY), "GB")).rank, 4);
-  assert.equal(matchBonuses(at(base, "GB"), at(plus(90 * DAY), "FR")).rank, 5);
+  assert.equal(matchBonuses(at(base, "GB"), at(plus(30), "GB")).strongestTime, "minute");
+  assert.equal(matchBonuses(at(base, "GB"), at(plus(20 * DAY), "GB")).rank, 4);
+  assert.equal(matchBonuses(at(base, "GB"), at(plus(90 * DAY), "GB")).rank, 5);
+  assert.equal(matchBonuses(at(base, "GB"), at(plus(90 * DAY), "FR")).rank, 6);
 });
 
 test("a same-country pair is a normal match with a place bonus", () => {

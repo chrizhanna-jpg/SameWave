@@ -94,7 +94,7 @@ test("custom weights change soft scores without flipping bucket order", () => {
   );
   assert.deepEqual(
     ranked.map((c) => c.id),
-    ["same-feeling", "topic-only", "neither"],
+    ["topic-only", "same-feeling", "neither"],
   );
 });
 

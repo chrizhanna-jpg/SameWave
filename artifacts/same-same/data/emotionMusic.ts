@@ -24,6 +24,7 @@ const EMOTION_MUSIC_OVERRIDES: Readonly<Record<string, string>> = Object.freeze(
   awe: "wonder",
   // Fun has no dedicated vibe — bright Happy/joy set is the closest default.
   fun: "joy",
+  laughing: "joy",
   celebrating: "joy",
   // Curious defaults to the Fascinated music vibe.
   curious: "fascinated",
@@ -43,13 +44,29 @@ export const EMOTION_TO_MUSIC: Readonly<Record<string, string>> = Object.freeze(
   ),
 );
 
+let serverMusicKeys = new Map<string, string>();
+
+export function applyServerFeelingMusicKeys(
+  list: readonly { id: string; musicKey: string }[],
+): void {
+  serverMusicKeys = new Map(
+    list.map((row) => [row.id.trim().toLowerCase(), row.musicKey.trim().toLowerCase()] as const),
+  );
+}
+
+export function resetServerFeelingMusicKeysForTests(): void {
+  serverMusicKeys = new Map();
+}
+
 function vibeExists(id: string): boolean {
   return VIBES.some((v) => v.id === id);
 }
 
 export function defaultMusicForEmotion(emotionId: string | null | undefined): string | null {
   if (!emotionId) return null;
-  const vibeId = EMOTION_TO_MUSIC[emotionId] ?? emotionId;
+  const key = emotionId.trim().toLowerCase();
+  const vibeId =
+    serverMusicKeys.get(key) ?? EMOTION_TO_MUSIC[key] ?? key;
   return vibeExists(vibeId) ? vibeId : null;
 }
 

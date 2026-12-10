@@ -105,7 +105,11 @@ export interface CandidateQuery {
   voterPhotoId?: string | null;
 }
 
-export type OfferResult = "waiting" | "wave" | "skipped";
+export type OfferResult =
+  | "waiting"
+  | "wave"
+  | "skipped"
+  | { kind: "incoming_ripple"; echoId: string };
 
 export interface VibeDetail {
   vibe: string | null;

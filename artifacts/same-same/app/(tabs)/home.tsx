@@ -19,8 +19,15 @@ import {
   LIBRARY_GPS_REQUIRED_MESSAGE,
   libraryMissingGps,
 } from "@/core/captureCountry";
-import { dailyTopicFor } from "@/core/dailyTopic";
-import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
+import {
+  applyAutomatedDailyTopic,
+  applyDailyTopicOverride,
+  dailyTopicFor,
+} from "@/core/dailyTopic";
+import {
+  fetchDailyTopicOverride,
+  readCachedDailyTopicOverride,
+} from "@/core/dailyTopicOverrideClient";
 import { shouldShowInviteFriendOnHome } from "@/core/inviteFriend";
 import { fetchInviteUrl } from "@/core/inviteUrlClient";
 import { sceneFor } from "@/data/scenes";
@@ -71,17 +78,27 @@ export default function HomeScreen() {
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
   const tabClearance = useTabBarClearance(space.lg);
 
+  const refreshDailyTopic = useCallback(async () => {
+    const cached = await readCachedDailyTopicOverride();
+    applyDailyTopicOverride(cached.overrideTopicId);
+    applyAutomatedDailyTopic(
+      cached.overrideTopicId ? null : cached.automatedTopicId ?? null,
+    );
+    setToday(dailyTopicFor());
+    await fetchDailyTopicOverride();
+    setToday(dailyTopicFor());
+  }, []);
+
   // Moderator Daily topic override (null → UTC rotation). Refresh on mount.
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      await fetchDailyTopicOverride();
-      if (!cancelled) setToday(dailyTopicFor());
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    void refreshDailyTopic();
+  }, [refreshDailyTopic]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshDailyTopic();
+    }, [refreshDailyTopic]),
+  );
 
   // Two-button splash lives on Ripple — never keep post-send chrome on Home.
   useEffect(() => {
@@ -319,7 +336,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: space.md,
+    marginBottom: space.lg,
     paddingBottom: space.sm,
     zIndex: 2,
   },
@@ -334,7 +351,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexShrink: 1,
     width: "100%",
-    gap: space.md,
+    gap: space.lg,
     justifyContent: "flex-end",
   },
   brandCard: {

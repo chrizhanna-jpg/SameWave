@@ -136,7 +136,7 @@ const PAGE = `<!doctype html>
     }
     .mod-partner-card img { width: 100%; border-radius: 12px; display: block; margin-top: 10px; }
     .mod-partner-meta { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
-    .dash-menu-row { margin-bottom: 12px; }
+    .dash-tools { margin: 4px 0 10px; }
   </style>
 </head>
 <body>
@@ -167,44 +167,44 @@ const PAGE = `<!doctype html>
         </div>
       </div>
 
-      <div class="dash-menu-row row">
-        <button id="toggleMatchRanking" class="soft" type="button" aria-expanded="false">Match ranking</button>
+      <div class="row dash-tools">
+        <button type="button" class="soft" id="toggleMatchPanel" aria-expanded="false">Match ranking</button>
       </div>
-      <section id="matchRankingPanel" class="panel hidden">
-        <h2>Match ranking</h2>
-        <p class="sub">Live for build 57 via <span class="mono">GET /api/config/matching</span>. Changes apply within about a minute (30s client cache + short server cache). Source: <span id="matchSource" class="mono">—</span></p>
-        <div class="toggle-row field">
-          <input id="matchShowAll" type="checkbox" />
-          <label for="matchShowAll" style="margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)">Show all real candidates (neither feeling nor topic last)</label>
-        </div>
-        <div class="field">
-          <label for="wEmotion">Feeling weight <span id="wEmotionVal" class="val"></span></label>
-          <input id="wEmotion" type="range" min="0" max="200" step="1" />
-          <input id="wEmotionNum" class="weight" type="number" min="0" max="1000" step="1" />
-        </div>
-        <div class="field">
-          <label for="wTopic">Topic weight <span id="wTopicVal" class="val"></span></label>
-          <input id="wTopic" type="range" min="0" max="200" step="1" />
-          <input id="wTopicNum" class="weight" type="number" min="0" max="1000" step="1" />
-        </div>
-        <div class="field">
-          <label for="wSameDay">Same-day topic boost <span id="wSameDayVal" class="val"></span></label>
-          <input id="wSameDay" type="range" min="0" max="500" step="5" />
-          <input id="wSameDayNum" class="weight" type="number" min="0" max="5000" step="1" />
-        </div>
-        <div class="field">
-          <label for="wRelated">Related-feeling factor <span id="wRelatedVal" class="val"></span></label>
-          <input id="wRelated" type="range" min="0" max="1" step="0.01" />
-          <input id="wRelatedNum" class="weight" type="number" min="0" max="1" step="0.01" />
-        </div>
-        <div class="row">
-          <button id="matchSave" type="button">Save matching</button>
-          <button id="matchReset" class="soft" type="button">Reset to defaults</button>
-          <span id="matchStatus" class="status"></span>
-        </div>
-      </section>
 
-      <div class="grid">
+      <div class="grid hidden" id="matchPanel">
+        <section class="panel">
+          <h2>Match ranking</h2>
+          <p class="sub">Live for build 57 via <span class="mono">GET /api/config/matching</span>. Changes apply within about a minute (30s client cache + short server cache). Source: <span id="matchSource" class="mono">—</span></p>
+          <div class="toggle-row field">
+            <input id="matchShowAll" type="checkbox" />
+            <label for="matchShowAll" style="margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)">Show all real candidates (neither feeling nor topic last)</label>
+          </div>
+          <div class="field">
+            <label for="wEmotion">Feeling weight <span id="wEmotionVal" class="val"></span></label>
+            <input id="wEmotion" type="range" min="0" max="200" step="1" />
+            <input id="wEmotionNum" class="weight" type="number" min="0" max="1000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wTopic">Topic weight <span id="wTopicVal" class="val"></span></label>
+            <input id="wTopic" type="range" min="0" max="200" step="1" />
+            <input id="wTopicNum" class="weight" type="number" min="0" max="1000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wSameDay">Same-day topic boost <span id="wSameDayVal" class="val"></span></label>
+            <input id="wSameDay" type="range" min="0" max="500" step="5" />
+            <input id="wSameDayNum" class="weight" type="number" min="0" max="5000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wRelated">Related-feeling factor <span id="wRelatedVal" class="val"></span></label>
+            <input id="wRelated" type="range" min="0" max="1" step="0.01" />
+            <input id="wRelatedNum" class="weight" type="number" min="0" max="1" step="0.01" />
+          </div>
+          <div class="row">
+            <button id="matchSave" type="button">Save matching</button>
+            <button id="matchReset" class="soft" type="button">Reset to defaults</button>
+            <span id="matchStatus" class="status"></span>
+          </div>
+        </section>
         <section class="panel">
           <h2>Match photos sent</h2>
           <p class="sub" id="presentNote">Photos returned in Match candidate API responses — not confirmed views.</p>
@@ -275,8 +275,8 @@ const PAGE = `<!doctype html>
       </section>
 
       <section class="panel">
-        <h2>Extra Topics &amp; Feelings</h2>
-        <p class="sub">Add entries the app merges with built-ins. No seed — you add (e.g. Newborn, Delighted). Built-in ids cannot be overwritten. Public: <span class="mono">GET /api/config/catalog</span>.</p>
+        <h2>Topics &amp; Feelings catalog</h2>
+        <p class="sub">Extra Topics merge with app built-ins (<span class="mono">GET /api/config/catalog</span>). Feelings are fully managed in <span class="mono">catalog_feelings</span> — edit labels, search aliases, default music, and order. Public: <span class="mono">GET /api/config/feelings</span>.</p>
         <div class="grid">
           <div class="field">
             <h3 style="margin:0 0 8px;font:600 15px/1.3 Georgia,serif">Topic</h3>
@@ -297,15 +297,15 @@ const PAGE = `<!doctype html>
           <div class="field">
             <h3 style="margin:0 0 8px;font:600 15px/1.3 Georgia,serif">Feeling</h3>
             <label for="catEmotionId">id</label>
-            <input id="catEmotionId" placeholder="delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <input id="catEmotionId" placeholder="laughing" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
             <label for="catEmotionLabel">label</label>
-            <input id="catEmotionLabel" placeholder="Delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
-            <label for="catEmotionDesc">description</label>
-            <input id="catEmotionDesc" placeholder="Quietly delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
-            <label for="catEmotionAliases">aliases (comma)</label>
-            <input id="catEmotionAliases" placeholder="delight, pleased" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
-            <label for="catEmotionRelated">related ids (comma)</label>
-            <input id="catEmotionRelated" placeholder="joy, overjoyed, gratitude" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <input id="catEmotionLabel" placeholder="Laughing" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionAliases">alternate words (comma)</label>
+            <input id="catEmotionAliases" placeholder="funny, hilarious" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionMusic">music key (vibe id)</label>
+            <input id="catEmotionMusic" placeholder="joy" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionSort">sort order</label>
+            <input id="catEmotionSort" type="number" placeholder="32" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
             <div class="row">
               <button id="catEmotionSave" type="button">Save feeling</button>
               <span id="catEmotionStatus" class="status"></span>
@@ -399,8 +399,7 @@ const PAGE = `<!doctype html>
     let photoEchoMatches = {};
     let newPostsShown = 50;
     const userUploadsShown = {};
-    const userThumbsOpen = {};
-    let matchRankingOpen = false;
+    const userUploadsOpen = {};
     let lastPresentation = null;
     const THUMB_PAGE = 50;
     let matchDefaults = { showAll: true, weights: { emotion: 70, topic: 45, sameDayTopic: 220, relatedEmotionFactor: 0.45 } };
@@ -558,10 +557,13 @@ const PAGE = `<!doctype html>
     function renderUserUploadThumbs(userId, uploads) {
       const all = uploads || [];
       if (!all.length) return "";
-      const open = !!userThumbsOpen[userId];
+      const open = Boolean(userUploadsOpen[userId]);
       const toggleBtn =
-        '<button type="button" class="soft user-thumb-more" data-user-thumbs="' + esc(userId) + '">'
-        + (open ? "Hide photos" : "Show photos (" + esc(all.length) + ")") + "</button>";
+        '<div class="row user-thumb-more"><button type="button" class="soft" data-user-thumbs="' +
+        esc(userId) +
+        '">' +
+        (open ? "Hide photos" : "Show photos (" + all.length + ")") +
+        "</button></div>";
       if (!open) return toggleBtn;
       const shown = userUploadsShown[userId] ?? THUMB_PAGE;
       const slice = all.slice(0, shown);
@@ -600,19 +602,19 @@ const PAGE = `<!doctype html>
         + "<td>" + esc(u.ripplesReceivedAllTime) + (u.ripplesReceivedLast7Days ? " <span class='pill'>" + esc(u.ripplesReceivedLast7Days) + " /7d</span>" : "") + "</td>"
         + "<td>" + esc(u.wavesAllTime) + (u.wavesLast7Days ? " <span class='pill'>" + esc(u.wavesLast7Days) + " /7d</span>" : "") + "</td></tr>";
       }).join("") || '<tr><td colspan="7">No Match deliveries recorded yet.</td></tr>';
+      byUserEl.querySelectorAll("[data-user-thumbs]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-user-thumbs");
+          if (!id) return;
+          userUploadsOpen[id] = !userUploadsOpen[id];
+          renderPresentation(lastPresentation);
+        });
+      });
       byUserEl.querySelectorAll("[data-user-more]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const id = btn.getAttribute("data-user-more");
           if (!id) return;
           userUploadsShown[id] = (userUploadsShown[id] ?? THUMB_PAGE) + THUMB_PAGE;
-          renderPresentation(lastPresentation);
-        });
-      });
-      byUserEl.querySelectorAll("[data-user-thumbs]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.getAttribute("data-user-thumbs");
-          if (!id) return;
-          userThumbsOpen[id] = !userThumbsOpen[id];
           renderPresentation(lastPresentation);
         });
       });
@@ -756,6 +758,7 @@ const PAGE = `<!doctype html>
 
     function fillCatalog(body) {
       const topics = body.topics || [];
+      const feelings = body.feelings || [];
       const emotions = body.emotions || [];
       const topicList = document.getElementById("catTopicList");
       const emotionList = document.getElementById("catEmotionList");
@@ -772,11 +775,14 @@ const PAGE = `<!doctype html>
               '</div></div>';
           }).join("")
         : '<p class="sub">No extra Topics yet.</p>';
-      emotionList.innerHTML = emotions.length
-        ? emotions.map((e) => {
+      emotionList.innerHTML = feelings.length
+        ? feelings.map((e) => {
             const active = e.active !== false;
+            const music = e.musicKey || e.music_key || '';
             return '<div class="card" style="padding:10px 12px;margin-bottom:8px">' +
               '<div><strong>' + esc(e.label) + '</strong> <span class="mono">' + esc(e.id) + '</span>' +
+              (music ? ' · music <span class="mono">' + esc(music) + '</span>' : '') +
+              ' · #' + esc(String(e.sortOrder ?? e.sort_order ?? '')) +
               (active ? '' : ' · <em>inactive</em>') + '</div>' +
               '<div class="row" style="margin-top:8px">' +
               '<button type="button" class="soft" data-cat-emotion-edit="' + esc(e.id) + '">Edit</button>' +
@@ -784,7 +790,7 @@ const PAGE = `<!doctype html>
               (active ? 'Deactivate' : 'Activate') + '</button>' +
               '</div></div>';
           }).join("")
-        : '<p class="sub">No extra Feelings yet.</p>';
+        : '<p class="sub">Feelings catalog empty — run migration 0010 on test DB.</p>';
 
       topicList.querySelectorAll("[data-cat-topic-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -805,13 +811,13 @@ const PAGE = `<!doctype html>
       });
       emotionList.querySelectorAll("[data-cat-emotion-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const row = emotions.find((e) => e.id === btn.getAttribute("data-cat-emotion-edit"));
+          const row = feelings.find((e) => e.id === btn.getAttribute("data-cat-emotion-edit"));
           if (!row) return;
           document.getElementById("catEmotionId").value = row.id;
           document.getElementById("catEmotionLabel").value = row.label || "";
-          document.getElementById("catEmotionDesc").value = row.description || "";
           document.getElementById("catEmotionAliases").value = (row.aliases || []).join(", ");
-          document.getElementById("catEmotionRelated").value = (row.related || []).join(", ");
+          document.getElementById("catEmotionMusic").value = row.musicKey || row.music_key || "";
+          document.getElementById("catEmotionSort").value = String(row.sortOrder ?? row.sort_order ?? 0);
         });
       });
       emotionList.querySelectorAll("[data-cat-emotion-active]").forEach((btn) => {
@@ -870,14 +876,14 @@ const PAGE = `<!doctype html>
       status.textContent = "Saving…";
       status.className = "status";
       try {
-        const body = await api("/api/admin/catalog/emotions", {
+        const body = await api("/api/admin/catalog/feelings", {
           method: "PUT",
           body: JSON.stringify({
             id: document.getElementById("catEmotionId").value,
             label: document.getElementById("catEmotionLabel").value,
-            description: document.getElementById("catEmotionDesc").value,
             aliases: splitCsv(document.getElementById("catEmotionAliases").value),
-            related: splitCsv(document.getElementById("catEmotionRelated").value),
+            musicKey: document.getElementById("catEmotionMusic").value,
+            sortOrder: Number(document.getElementById("catEmotionSort").value) || 0,
             active: true,
           }),
         });
@@ -895,7 +901,7 @@ const PAGE = `<!doctype html>
       status.textContent = active ? "Activating…" : "Deactivating…";
       status.className = "status";
       try {
-        const body = await api("/api/admin/catalog/emotions/" + encodeURIComponent(id) + "/active", {
+        const body = await api("/api/admin/catalog/feelings/" + encodeURIComponent(id) + "/active", {
           method: "PUT",
           body: JSON.stringify({ active }),
         });
@@ -1258,16 +1264,6 @@ const PAGE = `<!doctype html>
       liveStatus.className = "status ok";
     }
 
-    document.getElementById("toggleMatchRanking").addEventListener("click", () => {
-      matchRankingOpen = !matchRankingOpen;
-      const panel = document.getElementById("matchRankingPanel");
-      const btn = document.getElementById("toggleMatchRanking");
-      if (panel) panel.classList.toggle("hidden", !matchRankingOpen);
-      if (btn) {
-        btn.setAttribute("aria-expanded", matchRankingOpen ? "true" : "false");
-        btn.textContent = matchRankingOpen ? "Hide match ranking" : "Match ranking";
-      }
-    });
     document.getElementById("echoPartnerClose").addEventListener("click", () => closeEchoPartnerModal());
     document.getElementById("echoPartnerModal").addEventListener("click", (e) => {
       if (e.target && e.target.id === "echoPartnerModal") closeEchoPartnerModal();
@@ -1296,6 +1292,13 @@ const PAGE = `<!doctype html>
         document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
         renderNewPosts();
       });
+    });
+
+    document.getElementById("toggleMatchPanel").addEventListener("click", () => {
+      const panel = document.getElementById("matchPanel");
+      const btn = document.getElementById("toggleMatchPanel");
+      const open = panel.classList.toggle("hidden");
+      btn.setAttribute("aria-expanded", open ? "false" : "true");
     });
 
     api("/api/moderation/me").then((body) => {

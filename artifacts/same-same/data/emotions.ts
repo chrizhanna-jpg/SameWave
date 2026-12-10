@@ -72,8 +72,15 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "fun",
     label: "Fun",
     description: "Playful, light, and enjoying it",
-    related: ["joy", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating"],
+    related: ["joy", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating", "laughing"],
     aliases: ["playful", "amusing", "entertaining", "lighthearted", "enjoying", "a laugh"],
+  },
+  {
+    id: "laughing",
+    label: "Laughing",
+    description: "Amused, laughing out loud",
+    related: ["fun", "joy", "overjoyed"],
+    aliases: ["funny", "hilarious", "lol", "cracking up", "amused"],
   },
   {
     id: "overjoyed",
@@ -331,8 +338,16 @@ export const EMOTION_IDS: readonly string[] = EMOTIONS.map((e) => e.id);
 
 const BUILTIN_BY_ID = new Map(EMOTIONS.map((e) => [e.id, e] as const));
 
-/** Server extras from GET /api/config/catalog — never replace built-ins. */
-let serverExtras: Emotion[] = [];
+/** Legacy extras from GET /api/config/catalog (catalog_emotions). */
+let legacyExtras: Emotion[] = [];
+
+/** Full catalog from GET /api/config/feelings (catalog_feelings). */
+let serverCatalog: {
+  order: string[];
+  disabled: Set<string>;
+  overrides: Map<string, { label: string; aliases: readonly string[] }>;
+  added: Emotion[];
+} | null = null;
 
 export function applyExtraEmotions(list: readonly unknown[]): void {
   const next: Emotion[] = [];
@@ -363,20 +378,104 @@ export function applyExtraEmotions(list: readonly unknown[]): void {
     seen.add(id);
     next.push({ id, label, description, aliases, related });
   }
-  serverExtras = next;
+  legacyExtras = next;
+}
+
+export type ServerFeelingRow = {
+  id: string;
+  label: string;
+  aliases: readonly string[];
+  sortOrder: number;
+};
+
+export function applyServerFeelingsCatalog(list: readonly ServerFeelingRow[]): void {
+  if (list.length === 0) {
+    serverCatalog = null;
+    return;
+  }
+  const order: string[] = [];
+  const disabled = new Set<string>();
+  const overrides = new Map<string, { label: string; aliases: readonly string[] }>();
+  const added: Emotion[] = [];
+  const activeIds = new Set(list.map((r) => r.id));
+  for (const row of list) {
+    order.push(row.id);
+    overrides.set(row.id, { label: row.label, aliases: row.aliases });
+  }
+  for (const builtin of EMOTIONS) {
+    if (!activeIds.has(builtin.id)) disabled.add(builtin.id);
+  }
+  for (const row of list) {
+    if (BUILTIN_BY_ID.has(row.id)) continue;
+    const alreadyLegacy = legacyExtras.find((e) => e.id === row.id);
+    added.push(
+      alreadyLegacy ?? {
+        id: row.id,
+        label: row.label,
+        description: "",
+        aliases: [...row.aliases],
+        related: [],
+      },
+    );
+  }
+  serverCatalog = { order, disabled, overrides, added };
 }
 
 export function resetExtraEmotionsForTests(): void {
-  serverExtras = [];
+  legacyExtras = [];
+  serverCatalog = null;
+}
+
+function mergeEmotion(base: Emotion): Emotion {
+  const o = serverCatalog?.overrides.get(base.id);
+  if (!o) return base;
+  return { ...base, label: o.label, aliases: o.aliases };
+}
+
+function orderedEmotionList(): Emotion[] {
+  if (!serverCatalog) {
+    return legacyExtras.length === 0
+      ? [...EMOTIONS]
+      : [...EMOTIONS, ...legacyExtras];
+  }
+  const byId = new Map<string, Emotion>();
+  for (const e of EMOTIONS) {
+    if (serverCatalog.disabled.has(e.id)) continue;
+    byId.set(e.id, mergeEmotion(e));
+  }
+  for (const e of serverCatalog.added) {
+    if (!byId.has(e.id)) byId.set(e.id, mergeEmotion(e));
+  }
+  for (const e of legacyExtras) {
+    if (!byId.has(e.id)) byId.set(e.id, e);
+  }
+  const out: Emotion[] = [];
+  for (const id of serverCatalog.order) {
+    const emotion = byId.get(id);
+    if (emotion) {
+      out.push(emotion);
+      byId.delete(id);
+    }
+  }
+  for (const emotion of byId.values()) out.push(emotion);
+  return out;
 }
 
 export function allEmotions(): readonly Emotion[] {
-  return serverExtras.length === 0 ? EMOTIONS : [...EMOTIONS, ...serverExtras];
+  return orderedEmotionList();
 }
 
 export function emotionFor(id: string | null | undefined): Emotion | null {
   if (!id) return null;
-  return BUILTIN_BY_ID.get(id) ?? serverExtras.find((e) => e.id === id) ?? null;
+  const key = id.trim().toLowerCase();
+  if (serverCatalog?.disabled.has(key)) return null;
+  const base = BUILTIN_BY_ID.get(key);
+  if (base) return mergeEmotion(base);
+  return (
+    serverCatalog?.added.find((e) => e.id === key) ??
+    legacyExtras.find((e) => e.id === key) ??
+    null
+  );
 }
 
 /** Label for UI — known entry, else title-cased id (older-client friendly). */

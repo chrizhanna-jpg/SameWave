@@ -111,6 +111,20 @@ export function parseAccountWavesFilter(
   return value === "received" ? "received" : "created";
 }
 
+/**
+ * Resolve who offered the first same-vote for Account “Your Waves” sections.
+ * Prefers vote timestamps; falls back to `youSentFirst` from the API.
+ */
+export function resolveWaveStartedByMe(wave: Wave): boolean | null {
+  if (wave.startedByMe === true || wave.startedByMe === false) {
+    return wave.startedByMe;
+  }
+  if (wave.youSentFirst === true || wave.youSentFirst === false) {
+    return wave.youSentFirst;
+  }
+  return null;
+}
+
 /** Split mutual Waves for Account by who sent the first same-vote. */
 export function splitAccountWavesByStarter(waves: readonly Wave[]): {
   wavesYouCreated: Wave[];
@@ -119,8 +133,9 @@ export function splitAccountWavesByStarter(waves: readonly Wave[]): {
   const wavesYouCreated: Wave[] = [];
   const wavesOthersSentYou: Wave[] = [];
   for (const wave of sortNewestFirst(waves, (w) => w.formedAt)) {
-    if (wave.startedByMe === true) wavesOthersSentYou.push(wave);
-    else wavesYouCreated.push(wave);
+    const starter = resolveWaveStartedByMe(wave);
+    if (starter === true) wavesOthersSentYou.push(wave);
+    else if (starter === false) wavesYouCreated.push(wave);
   }
   return { wavesYouCreated, wavesOthersSentYou };
 }

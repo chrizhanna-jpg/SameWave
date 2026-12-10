@@ -2596,6 +2596,23 @@ router.post("/photos/:id/vote", async (req, res) => {
         ? body.voterPhotoId
         : null;
 
+    if (verdict === "same" && !voterPhotoId) {
+      res.status(400).json({ error: "voterPhotoId required for same verdict" });
+      return;
+    }
+
+    if (verdict === "same" && voterPhotoId) {
+      const ownerRows = await db
+        .select({ userId: photosTable.userId })
+        .from(photosTable)
+        .where(eq(photosTable.id, voterPhotoId))
+        .limit(1);
+      if (!ownerRows[0] || ownerRows[0].userId !== user.id) {
+        res.status(400).json({ error: "voterPhotoId must be your active photo" });
+        return;
+      }
+    }
+
     // Idempotent: re-voting upserts the verdict.
     await db
       .insert(votesTable)
@@ -2615,38 +2632,8 @@ router.post("/photos/:id/vote", async (req, res) => {
 
     // If a "same" vote was made while the user was representing one of
     // their own photos, also create / promote an echo offer for the pair.
-    let echoState: "pending" | "mutual" | "skipped" = "skipped";
-    if (verdict === "same" && !voterPhotoId) {
-      const fallback = await db
-        .select({ id: photosTable.id })
-        .from(photosTable)
-        .where(
-          and(
-            eq(photosTable.userId, user.id),
-            eq(photosTable.status, "active"),
-            ne(photosTable.id, photoId),
-            lt(photosTable.reportCount, REPORT_HIDE_THRESHOLD),
-            or(
-              isNull(photosTable.expiresAt),
-              gt(photosTable.expiresAt, sql`now()`),
-            ),
-          ),
-        )
-        .orderBy(desc(photosTable.createdAt))
-        .limit(1);
-      voterPhotoId = fallback[0]?.id ?? null;
-      if (voterPhotoId) {
-        await db
-          .update(votesTable)
-          .set({ voterPhotoId })
-          .where(
-            and(
-              eq(votesTable.voterUserId, user.id),
-              eq(votesTable.photoId, photoId),
-            ),
-          );
-      }
-    }
+    let echoState: "pending" | "incoming_ripple" | "skipped" = "skipped";
+    let echoId: string | null = null;
     if (verdict === "same" && voterPhotoId) {
       try {
         const result = await recordEchoOffer({
@@ -2655,12 +2642,18 @@ router.post("/photos/:id/vote", async (req, res) => {
           targetPhotoId: photoId,
         });
         echoState = result.state;
+        echoId = result.id ?? null;
       } catch (err) {
         req.log.error({ err }, "echo offer write failed");
       }
     }
 
-    res.json({ ok: true, echo: echoState, voterPhotoId: voterPhotoId ?? null });
+    res.json({
+      ok: true,
+      echo: echoState,
+      echoId,
+      voterPhotoId: voterPhotoId ?? null,
+    });
   } catch (err) {
     req.log.error({ err }, "vote failed");
     res.status(500).json({ error: "vote failed" });

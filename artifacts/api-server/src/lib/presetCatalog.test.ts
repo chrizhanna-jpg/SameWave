@@ -6,10 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { isValidCatalogId } from "./presetCatalog";
 import { normalizeEmotion } from "./allowedEmotions";
-import {
-  peekActiveExtraEmotionIds,
-  setActiveExtraEmotions,
-} from "./presetCatalogActive";
+import { setActiveFeelingIds } from "./feelingsCatalogActive";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../../../..");
@@ -23,13 +20,12 @@ test("isValidCatalogId accepts lowercase ids", () => {
   assert.equal(isValidCatalogId(""), false);
 });
 
-test("normalizeEmotion accepts active catalog extras", () => {
-  setActiveExtraEmotions(["delighted"]);
+test("normalizeEmotion accepts active catalog feelings", () => {
+  setActiveFeelingIds(["delighted", "joy"]);
   assert.equal(normalizeEmotion("delighted"), "delighted");
   assert.equal(normalizeEmotion("DELIGHTED"), "delighted");
   assert.equal(normalizeEmotion("chilling"), null);
-  assert.ok(peekActiveExtraEmotionIds().has("delighted"));
-  setActiveExtraEmotions([]);
+  setActiveFeelingIds([]);
   assert.equal(normalizeEmotion("delighted"), null);
 });
 

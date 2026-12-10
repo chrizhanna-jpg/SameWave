@@ -25,6 +25,8 @@ export interface WaveSide {
   countrySource?: CaptureCountrySource | null;
   /** When the photo was taken, falling back to when it was sent. ISO string. */
   takenAt: string | null;
+  /** Capture instant when the server knows it — absent when only upload time exists. */
+  capturedAt?: string | null;
   /** Optional precise map position (sample fixtures / GPS). Ignored when source is fallback. */
   lat?: number | null;
   lng?: number | null;
@@ -43,9 +45,14 @@ export interface Wave {
   theirs: WaveSide;
   /**
    * From `/echoes/mine`: true when your same-vote came first; false when theirs
-   * did; null when either vote is missing (Account lists as “Waves you made”).
+   * did; null when either vote timestamp is missing.
    */
   startedByMe?: boolean | null;
+  /**
+   * From `/echoes/mine`: true when you offered the first same-vote on this pair.
+   * Used when `startedByMe` is null (legacy rows / denormalized user columns).
+   */
+  youSentFirst?: boolean;
 }
 
 /** A photo the user has sent. Kept on the device as the account's history. */

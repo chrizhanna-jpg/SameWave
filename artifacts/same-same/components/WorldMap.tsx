@@ -4,6 +4,7 @@ import {
   Animated,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -747,6 +748,11 @@ export function WorldMap({
             <Text style={styles.listTitle}>
               {clusterList ? `${clusterList.count} Waves here` : ""}
             </Text>
+            <ScrollView
+              style={styles.listScroll}
+              contentContainerStyle={styles.listScrollContent}
+              keyboardShouldPersistTaps="handled"
+            >
             {clusterList?.members.map((m) => {
               const wave = waves.find((w) => w.id === m.waveId);
               const side = wave ? (m.side === "mine" ? wave.mine : wave.theirs) : null;
@@ -846,6 +852,7 @@ export function WorldMap({
                 </Pressable>
               );
             })}
+            </ScrollView>
             <Pressable style={styles.listClose} onPress={() => setClusterList(null)}>
               <Text style={styles.listCloseText}>Close</Text>
             </Pressable>
@@ -1032,6 +1039,14 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
     paddingBottom: space.xl,
     gap: space.sm,
+    maxHeight: "72%",
+  },
+  listScroll: {
+    flexGrow: 0,
+    maxHeight: 420,
+  },
+  listScrollContent: {
+    paddingBottom: space.xs,
   },
   listHandle: {
     alignSelf: "center",

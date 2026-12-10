@@ -86,7 +86,8 @@ test("WaveJoin prefers SVG clip on web when a uri is set (MaskedView web stub is
   assert.match(src, /topUseSvg/);
   assert.match(src, /Platform\.OS === "web"/);
   assert.match(src, /ClippedSvgPhoto/);
-  // Web path must not rely solely on MaskedView for uri-backed sides.
-  assert.match(src, /Platform\.OS === "web" \|\| !bottomNeedsPhoto/);
-  assert.match(src, /Platform\.OS === "web" \|\| !topNeedsPhoto/);
+  // Uri-backed sides prefer SVG clip; web falls back to unclipped Photo (MaskedView stub).
+  assert.match(src, /bottomUseSvg && bottom\.uri/);
+  assert.match(src, /topUseSvg && top\.uri/);
+  assert.match(src, /MaskedView web stub paints only the white mask/);
 });
