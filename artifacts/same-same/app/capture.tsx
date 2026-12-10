@@ -3,7 +3,16 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  AppState,
+  type AppStateStatus,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   GestureHandlerRootView,
   PinchGestureHandler,
@@ -15,6 +24,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
+import { GalleryLocationPermissionBanner } from "@/components/GalleryLocationPermissionBanner";
 import { Frost } from "@/components/Frost";
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
@@ -30,6 +40,8 @@ import {
   PHOTO_GPS_REQUIRED_MESSAGE,
   libraryMissingGps,
 } from "@/core/captureCountry";
+import { shouldShowGalleryLocationPermissionNudge } from "@/core/galleryLocationPermissionNudge";
+import type { PhotoLocationPermissionSnapshot } from "@/core/photoLocationPermission";
 import {
   ZOOM_1X,
   ZOOM_2X,
@@ -46,6 +58,11 @@ import {
   stopLocationWarmup,
   warmLocation,
 } from "@/device/location";
+import {
+  fixPhotoLocationAccess,
+  readCanRequestPhotoLocationAccess,
+} from "@/device/photoLocationAccess";
+import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
 import { chooseFromLibrary, cropToWaveSlot } from "@/device/photos";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
@@ -70,7 +87,11 @@ export default function CaptureScreen() {
   const [ready, setReady] = useState(false);
   const [restarts, setRestarts] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [libraryPicking, setLibraryPicking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [photoLocation, setPhotoLocation] =
+    useState<PhotoLocationPermissionSnapshot | null>(null);
+  const [canRequestPhotoLocation, setCanRequestPhotoLocation] = useState(false);
   /** Non-error status while waiting on a cold GPS fix. */
   const [status, setStatus] = useState<string | null>(null);
   const [room, setRoom] = useState<number | null>(null);
@@ -87,6 +108,35 @@ export default function CaptureScreen() {
   );
   const slot = wavePhotoSlot(metrics.width, metrics.height);
   const { width, height } = metrics;
+
+  const photoLocationPlatform: PhotoLocationPermissionSnapshot["platform"] =
+    Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web";
+
+  const refreshPhotoLocationAccess = useCallback(async () => {
+    if (photoLocationPlatform === "web") return;
+    const [snapshot, canRequest] = await Promise.all([
+      readPhotoLocationPermissionSnapshot(),
+      readCanRequestPhotoLocationAccess(),
+    ]);
+    setPhotoLocation(snapshot);
+    setCanRequestPhotoLocation(canRequest);
+  }, [photoLocationPlatform]);
+
+  const showGalleryLocationNudge = shouldShowGalleryLocationPermissionNudge({
+    platform: photoLocationPlatform,
+    snapshot: photoLocation,
+    libraryFlowActive: libraryPicking,
+  });
+
+  useEffect(() => {
+    if (!libraryPicking) return;
+    void refreshPhotoLocationAccess();
+    const onChange = (state: AppStateStatus) => {
+      if (state === "active") void refreshPhotoLocationAccess();
+    };
+    const sub = AppState.addEventListener("change", onChange);
+    return () => sub.remove();
+  }, [libraryPicking, refreshPhotoLocationAccess]);
 
   useFocusEffect(
     useCallback(() => {
@@ -117,6 +167,8 @@ export default function CaptureScreen() {
   }, [live, permission?.granted, facing, restarts]);
 
   const useLibrary = async () => {
+    setLibraryPicking(true);
+    void refreshPhotoLocationAccess();
     try {
       const photo = await chooseFromLibrary();
       if (!photo) return;
@@ -132,6 +184,8 @@ export default function CaptureScreen() {
           ? error.message || AI_PHOTO_REJECT_MESSAGE
           : "That photo couldn't be opened. Try another.",
       );
+    } finally {
+      setLibraryPicking(false);
     }
   };
 
@@ -286,6 +340,13 @@ export default function CaptureScreen() {
             {status}
           </Txt>
         ) : null}
+        <GalleryLocationPermissionBanner
+          visible={showGalleryLocationNudge}
+          canRequest={canRequestPhotoLocation}
+          onFix={() => {
+            void fixPhotoLocationAccess().then(() => refreshPhotoLocationAccess());
+          }}
+        />
       </View>
 
       <View style={[styles.controls, { paddingBottom: insets.bottom + space.lg }]}>
