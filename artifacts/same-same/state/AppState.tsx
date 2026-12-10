@@ -645,6 +645,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           topic,
           sentAt: ripple.sentAt,
           relaxMinScoreForSameDayTopic: true,
+          skipWavedAtYou: true,
         });
         if (candidates.length < MATCH.pageSize) break;
         looked.push(...candidates.map((c) => c.id));
@@ -656,6 +657,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const result = await backend.offer(ripple.photoId, target.id);
         offered.push(target.id);
         if (result === "wave") formedWave = true;
+        // Never auto wave-back from background reach — inbox / Match own that.
+        if (typeof result === "object" && result.kind === "incoming_ripple") {
+          continue;
+        }
       }
 
       if (dataRef.current.accountId !== forAccount) return false;

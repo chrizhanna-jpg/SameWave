@@ -68,6 +68,12 @@ export function selectReachTargets(
      * early Daily topic peers still find each other.
      */
     relaxMinScoreForSameDayTopic?: boolean;
+    /**
+     * Background reach only: skip candidates whose owner already has a pending
+     * "same" on this Ripple (`wavedAtYou` from `/photos/candidates`). Match UI
+     * still surfaces those for an explicit wave-back.
+     */
+    skipWavedAtYou?: boolean;
   },
 ): Candidate[] {
   const offered = new Set(options.alreadyOffered);
@@ -82,6 +88,7 @@ export function selectReachTargets(
     .filter((c) => {
       if (seen.has(c.id) || offered.has(c.id)) return false;
       seen.add(c.id);
+      if (options.skipWavedAtYou && c.wavedAtYou) return false;
       if (!isRealUpload(c)) return false;
       if (c.score >= floor) return true;
       if (!options.relaxMinScoreForSameDayTopic) return false;
