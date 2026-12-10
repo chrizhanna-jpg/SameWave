@@ -231,6 +231,7 @@ test("Waves come back with my photo and theirs, and capture country wins", async
       emotion: null,
     },
     startedByMe: null,
+    youSentFirst: undefined,
   });
 });
 
