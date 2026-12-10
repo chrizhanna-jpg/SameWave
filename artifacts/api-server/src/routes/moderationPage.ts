@@ -275,8 +275,8 @@ const PAGE = `<!doctype html>
       </section>
 
       <section class="panel">
-        <h2>Extra Topics &amp; Feelings</h2>
-        <p class="sub">Add entries the app merges with built-ins. No seed — you add (e.g. Newborn, Delighted). Built-in ids cannot be overwritten. Public: <span class="mono">GET /api/config/catalog</span>.</p>
+        <h2>Topics &amp; Feelings catalog</h2>
+        <p class="sub">Extra Topics merge with app built-ins (<span class="mono">GET /api/config/catalog</span>). Feelings are fully managed in <span class="mono">catalog_feelings</span> — edit labels, search aliases, default music, and order. Public: <span class="mono">GET /api/config/feelings</span>.</p>
         <div class="grid">
           <div class="field">
             <h3 style="margin:0 0 8px;font:600 15px/1.3 Georgia,serif">Topic</h3>
@@ -297,15 +297,15 @@ const PAGE = `<!doctype html>
           <div class="field">
             <h3 style="margin:0 0 8px;font:600 15px/1.3 Georgia,serif">Feeling</h3>
             <label for="catEmotionId">id</label>
-            <input id="catEmotionId" placeholder="delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <input id="catEmotionId" placeholder="laughing" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
             <label for="catEmotionLabel">label</label>
-            <input id="catEmotionLabel" placeholder="Delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
-            <label for="catEmotionDesc">description</label>
-            <input id="catEmotionDesc" placeholder="Quietly delighted" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
-            <label for="catEmotionAliases">aliases (comma)</label>
-            <input id="catEmotionAliases" placeholder="delight, pleased" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
-            <label for="catEmotionRelated">related ids (comma)</label>
-            <input id="catEmotionRelated" placeholder="joy, overjoyed, gratitude" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <input id="catEmotionLabel" placeholder="Laughing" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionAliases">alternate words (comma)</label>
+            <input id="catEmotionAliases" placeholder="funny, hilarious" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionMusic">music key (vibe id)</label>
+            <input id="catEmotionMusic" placeholder="joy" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
+            <label for="catEmotionSort">sort order</label>
+            <input id="catEmotionSort" type="number" placeholder="32" autocomplete="off" style="width:100%;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;" />
             <div class="row">
               <button id="catEmotionSave" type="button">Save feeling</button>
               <span id="catEmotionStatus" class="status"></span>
@@ -756,6 +756,7 @@ const PAGE = `<!doctype html>
 
     function fillCatalog(body) {
       const topics = body.topics || [];
+      const feelings = body.feelings || [];
       const emotions = body.emotions || [];
       const topicList = document.getElementById("catTopicList");
       const emotionList = document.getElementById("catEmotionList");
@@ -772,11 +773,14 @@ const PAGE = `<!doctype html>
               '</div></div>';
           }).join("")
         : '<p class="sub">No extra Topics yet.</p>';
-      emotionList.innerHTML = emotions.length
-        ? emotions.map((e) => {
+      emotionList.innerHTML = feelings.length
+        ? feelings.map((e) => {
             const active = e.active !== false;
+            const music = e.musicKey || e.music_key || '';
             return '<div class="card" style="padding:10px 12px;margin-bottom:8px">' +
               '<div><strong>' + esc(e.label) + '</strong> <span class="mono">' + esc(e.id) + '</span>' +
+              (music ? ' · music <span class="mono">' + esc(music) + '</span>' : '') +
+              ' · #' + esc(String(e.sortOrder ?? e.sort_order ?? '')) +
               (active ? '' : ' · <em>inactive</em>') + '</div>' +
               '<div class="row" style="margin-top:8px">' +
               '<button type="button" class="soft" data-cat-emotion-edit="' + esc(e.id) + '">Edit</button>' +
@@ -784,7 +788,7 @@ const PAGE = `<!doctype html>
               (active ? 'Deactivate' : 'Activate') + '</button>' +
               '</div></div>';
           }).join("")
-        : '<p class="sub">No extra Feelings yet.</p>';
+        : '<p class="sub">Feelings catalog empty — run migration 0010 on test DB.</p>';
 
       topicList.querySelectorAll("[data-cat-topic-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -805,13 +809,13 @@ const PAGE = `<!doctype html>
       });
       emotionList.querySelectorAll("[data-cat-emotion-edit]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const row = emotions.find((e) => e.id === btn.getAttribute("data-cat-emotion-edit"));
+          const row = feelings.find((e) => e.id === btn.getAttribute("data-cat-emotion-edit"));
           if (!row) return;
           document.getElementById("catEmotionId").value = row.id;
           document.getElementById("catEmotionLabel").value = row.label || "";
-          document.getElementById("catEmotionDesc").value = row.description || "";
           document.getElementById("catEmotionAliases").value = (row.aliases || []).join(", ");
-          document.getElementById("catEmotionRelated").value = (row.related || []).join(", ");
+          document.getElementById("catEmotionMusic").value = row.musicKey || row.music_key || "";
+          document.getElementById("catEmotionSort").value = String(row.sortOrder ?? row.sort_order ?? 0);
         });
       });
       emotionList.querySelectorAll("[data-cat-emotion-active]").forEach((btn) => {
@@ -870,14 +874,14 @@ const PAGE = `<!doctype html>
       status.textContent = "Saving…";
       status.className = "status";
       try {
-        const body = await api("/api/admin/catalog/emotions", {
+        const body = await api("/api/admin/catalog/feelings", {
           method: "PUT",
           body: JSON.stringify({
             id: document.getElementById("catEmotionId").value,
             label: document.getElementById("catEmotionLabel").value,
-            description: document.getElementById("catEmotionDesc").value,
             aliases: splitCsv(document.getElementById("catEmotionAliases").value),
-            related: splitCsv(document.getElementById("catEmotionRelated").value),
+            musicKey: document.getElementById("catEmotionMusic").value,
+            sortOrder: Number(document.getElementById("catEmotionSort").value) || 0,
             active: true,
           }),
         });
@@ -895,7 +899,7 @@ const PAGE = `<!doctype html>
       status.textContent = active ? "Activating…" : "Deactivating…";
       status.className = "status";
       try {
-        const body = await api("/api/admin/catalog/emotions/" + encodeURIComponent(id) + "/active", {
+        const body = await api("/api/admin/catalog/feelings/" + encodeURIComponent(id) + "/active", {
           method: "PUT",
           body: JSON.stringify({ active }),
         });

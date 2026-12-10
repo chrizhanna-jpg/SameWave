@@ -1,45 +1,16 @@
 /**
- * Feeling id → label for moderator dashboard copy. Synced with emotions.ts via test.
+ * Feeling id → label for moderator dashboard copy.
+ * Uses catalog_feelings seed fallback — kept in sync via feelingsCatalog.test.ts.
  */
-import { peekActiveExtraEmotionIds } from "./presetCatalogActive";
+import { feelingsCatalogFallbackSeed } from "./feelingsCatalog";
 
-const EMOTION_LABELS: Record<string, string> = {
-  joy: "Happy",
-  fun: "Fun",
-  overjoyed: "Overjoyed",
-  celebrating: "Celebrating",
-  love: "Love",
-  caring: "Caring",
-  romance: "Connected",
-  passion: "Passionate",
-  intense: "Intense",
-  hope: "Hopeful",
-  gratitude: "Grateful",
-  pride: "Strength",
-  wonder: "Surprised",
-  awe: "Wonder",
-  weird: "Weird",
-  calm: "Calm",
-  relaxing: "Relaxing",
-  rest: "Rest",
-  tired: "Tired",
-  sad: "Sad",
-  lonely: "Lonely",
-  grief: "Loss",
-  heartbroken: "Hurt",
-  longing: "Shame",
-  scared: "Scared",
-  anger: "Anger",
-  stress: "Frustrated",
-  stressful: "Stressful",
-  fear: "Disgust",
-  curious: "Curious",
-  beautiful: "Beautiful",
-};
+const EMOTION_LABELS: Record<string, string> = Object.fromEntries(
+  feelingsCatalogFallbackSeed.map((row) => [row.id, row.label] as const),
+);
 
 export function emotionCatalogLabel(id: string | null | undefined): string | null {
   if (!id) return null;
   const key = id.trim().toLowerCase();
   if (!key) return null;
-  return EMOTION_LABELS[key] ?? (peekActiveExtraEmotionIds().has(key) ? key : null);
+  return EMOTION_LABELS[key] ?? null;
 }

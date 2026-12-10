@@ -25,11 +25,10 @@ import {
   TOPIC_CATALOG,
   topicCatalogLabel,
 } from "../data/topicCatalog";
-import {
-  peekActiveExtraEmotionIds,
-  peekActiveExtraTopicIds,
-} from "./presetCatalogActive";
-import { ALLOWED_EMOTIONS, normalizeEmotion } from "./allowedEmotions";
+import { peekActiveExtraTopicIds } from "./presetCatalogActive";
+import { normalizeEmotion } from "./allowedEmotions";
+import { peekActiveFeelingIds } from "./feelingsCatalog";
+import { ALLOWED_EMOTIONS } from "./allowedEmotions";
 import {
   readAutomationCacheDay,
   writeAutomationCacheDay,
@@ -74,9 +73,9 @@ function isAllowedTopic(id: string): boolean {
 }
 
 function allowedFeelingIds(): Set<string> {
-  const set = new Set<string>(ALLOWED_EMOTIONS);
-  for (const id of peekActiveExtraEmotionIds()) set.add(id);
-  return set;
+  const active = peekActiveFeelingIds();
+  if (active.size > 0) return new Set(active);
+  return new Set(ALLOWED_EMOTIONS);
 }
 
 async function automatedPickForUtcDay(
