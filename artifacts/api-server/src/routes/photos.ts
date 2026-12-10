@@ -2596,6 +2596,18 @@ router.post("/photos/:id/vote", async (req, res) => {
         ? body.voterPhotoId
         : null;
 
+    if (verdict === "same" && voterPhotoId) {
+      const ownerRows = await db
+        .select({ userId: photosTable.userId })
+        .from(photosTable)
+        .where(eq(photosTable.id, voterPhotoId))
+        .limit(1);
+      if (!ownerRows[0] || ownerRows[0].userId !== user.id) {
+        res.status(400).json({ error: "voterPhotoId must be your active photo" });
+        return;
+      }
+    }
+
     // Idempotent: re-voting upserts the verdict.
     await db
       .insert(votesTable)

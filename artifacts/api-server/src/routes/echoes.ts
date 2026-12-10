@@ -5,6 +5,7 @@ import { resolveUserFromRequest } from "../lib/users";
 import { sendPushToUser } from "../lib/push";
 import { PUSH_COPY } from "../lib/pushCopy";
 import { logger } from "../lib/logger";
+import { frameEchoSidesForViewer, orderPair } from "../lib/echoPairOrder";
 import {
   loadEchoAudioFields,
   preferredImageKey,
@@ -12,20 +13,6 @@ import {
 } from "../lib/r2PhotoStore";
 
 const router: IRouter = Router();
-
-// Helper: build the canonical (low, high) photo-pair ordering used by
-// the unique index on `echoes`. Lexicographic on the varchar UUIDs.
-function orderPair<A>(
-  aId: string,
-  bId: string,
-  aPayload: A,
-  bPayload: A,
-): { lowId: string; highId: string; lowPayload: A; highPayload: A } {
-  if (aId < bId) {
-    return { lowId: aId, highId: bId, lowPayload: aPayload, highPayload: bPayload };
-  }
-  return { lowId: bId, highId: aId, lowPayload: aPayload, highPayload: bPayload };
-}
 
 /**
  * Idempotent: when user X taps "same same" on user Y's photo while
@@ -501,11 +488,10 @@ function buildEchoCard(
   row: Record<string, unknown>,
   meId: string,
 ): EchoCard {
-  const lowId = String(row.userLowId);
   const lowSide = photoSideFromRow(row, "low");
   const highSide = photoSideFromRow(row, "high");
-  const mine = lowId === meId ? lowSide : highSide;
-  const theirs = lowId === meId ? highSide : lowSide;
+  const lowOwnerId = String(row.lowPhotoOwnerId ?? row.userLowId);
+  const { mine, theirs } = frameEchoSidesForViewer(meId, lowOwnerId, lowSide, highSide);
   const stateRaw = String(row.state);
   const firstRippleUserId =
     typeof row.firstRippleUserId === "string" ? row.firstRippleUserId : null;
@@ -547,6 +533,8 @@ router.get("/echoes/inbox", async (req, res) => {
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
         e.user_high_id AS "userHighId",
+        pl.user_id AS "lowPhotoOwnerId",
+        ph.user_id AS "highPhotoOwnerId",
         ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
         pl.country_code AS "lowCountry",
         pl.capture_country_code AS "lowCaptureCountry",
@@ -604,6 +592,8 @@ router.get("/echoes/outbox", async (req, res) => {
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
         e.user_high_id AS "userHighId",
+        pl.user_id AS "lowPhotoOwnerId",
+        ph.user_id AS "highPhotoOwnerId",
         ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
         pl.country_code AS "lowCountry",
         pl.capture_country_code AS "lowCaptureCountry",
@@ -662,6 +652,8 @@ router.get("/echoes/mine", async (req, res) => {
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
         e.user_high_id AS "userHighId",
+        pl.user_id AS "lowPhotoOwnerId",
+        ph.user_id AS "highPhotoOwnerId",
         ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
         pl.country_code AS "lowCountry",
         pl.capture_country_code AS "lowCaptureCountry",
