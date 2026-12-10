@@ -6,6 +6,7 @@ import { emotionDisplayLabel } from "../data/emotions";
 import { topicDisplayLabel } from "../data/topics";
 import { waveSplashCountryName } from "./waveSplashCountry";
 import type { PlaceTier, TimeTier, WaveKinship } from "./waveKinship";
+import { kinshipSecondsBetweenLine } from "./waveKinship";
 
 /** Sky share card canvas — 4:5 at 1080×1350. */
 export const DISCOVER_SHARE_CARD_W = 1080;
@@ -151,6 +152,8 @@ export type DiscoverShareSideCopy = {
 export type DiscoverShareCopy = {
   /** Time + place closeness, e.g. "Same day. Same planet." — never feeling. */
   closeness: string;
+  /** Under closeness when both captures are within a minute — text only. */
+  secondsBetweenLine: string | null;
   tagline: string;
   mine: DiscoverShareSideCopy;
   theirs: DiscoverShareSideCopy;
@@ -164,6 +167,8 @@ export type DiscoverShareCopy = {
 };
 
 const TIME_WORD: Record<TimeTier, string> = {
+  minute: "Same minute",
+  hour: "Same hour",
   day: "Same day",
   week: "Same week",
   month: "Same month",
@@ -220,7 +225,7 @@ export function discoverShareSideCopy(input: {
 
 /** Build Sky card copy from kinship + both Wave sides. */
 export function buildDiscoverShareCopy(input: {
-  kinship: Pick<WaveKinship, "time" | "place">;
+  kinship: Pick<WaveKinship, "time" | "place" | "secondsBetween">;
   mine: {
     city?: string | null;
     countryCode?: string | null;
@@ -239,6 +244,7 @@ export function buildDiscoverShareCopy(input: {
   const closeness = discoverShareClosenessLine(input.kinship);
   return {
     closeness,
+    secondsBetweenLine: kinshipSecondsBetweenLine(input.kinship),
     tagline: DISCOVER_SHARE_TAGLINE,
     mine: discoverShareSideCopy(input.mine),
     theirs: discoverShareSideCopy(input.theirs),

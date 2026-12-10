@@ -136,7 +136,7 @@ const PAGE = `<!doctype html>
     }
     .mod-partner-card img { width: 100%; border-radius: 12px; display: block; margin-top: 10px; }
     .mod-partner-meta { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
-    .dash-menu-row { margin-bottom: 12px; }
+    .dash-tools { margin: 4px 0 10px; }
   </style>
 </head>
 <body>
@@ -167,44 +167,44 @@ const PAGE = `<!doctype html>
         </div>
       </div>
 
-      <div class="dash-menu-row row">
-        <button id="toggleMatchRanking" class="soft" type="button" aria-expanded="false">Match ranking</button>
+      <div class="row dash-tools">
+        <button type="button" class="soft" id="toggleMatchPanel" aria-expanded="false">Match ranking</button>
       </div>
-      <section id="matchRankingPanel" class="panel hidden">
-        <h2>Match ranking</h2>
-        <p class="sub">Live for build 57 via <span class="mono">GET /api/config/matching</span>. Changes apply within about a minute (30s client cache + short server cache). Source: <span id="matchSource" class="mono">—</span></p>
-        <div class="toggle-row field">
-          <input id="matchShowAll" type="checkbox" />
-          <label for="matchShowAll" style="margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)">Show all real candidates (neither feeling nor topic last)</label>
-        </div>
-        <div class="field">
-          <label for="wEmotion">Feeling weight <span id="wEmotionVal" class="val"></span></label>
-          <input id="wEmotion" type="range" min="0" max="200" step="1" />
-          <input id="wEmotionNum" class="weight" type="number" min="0" max="1000" step="1" />
-        </div>
-        <div class="field">
-          <label for="wTopic">Topic weight <span id="wTopicVal" class="val"></span></label>
-          <input id="wTopic" type="range" min="0" max="200" step="1" />
-          <input id="wTopicNum" class="weight" type="number" min="0" max="1000" step="1" />
-        </div>
-        <div class="field">
-          <label for="wSameDay">Same-day topic boost <span id="wSameDayVal" class="val"></span></label>
-          <input id="wSameDay" type="range" min="0" max="500" step="5" />
-          <input id="wSameDayNum" class="weight" type="number" min="0" max="5000" step="1" />
-        </div>
-        <div class="field">
-          <label for="wRelated">Related-feeling factor <span id="wRelatedVal" class="val"></span></label>
-          <input id="wRelated" type="range" min="0" max="1" step="0.01" />
-          <input id="wRelatedNum" class="weight" type="number" min="0" max="1" step="0.01" />
-        </div>
-        <div class="row">
-          <button id="matchSave" type="button">Save matching</button>
-          <button id="matchReset" class="soft" type="button">Reset to defaults</button>
-          <span id="matchStatus" class="status"></span>
-        </div>
-      </section>
 
-      <div class="grid">
+      <div class="grid hidden" id="matchPanel">
+        <section class="panel">
+          <h2>Match ranking</h2>
+          <p class="sub">Live for build 57 via <span class="mono">GET /api/config/matching</span>. Changes apply within about a minute (30s client cache + short server cache). Source: <span id="matchSource" class="mono">—</span></p>
+          <div class="toggle-row field">
+            <input id="matchShowAll" type="checkbox" />
+            <label for="matchShowAll" style="margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)">Show all real candidates (neither feeling nor topic last)</label>
+          </div>
+          <div class="field">
+            <label for="wEmotion">Feeling weight <span id="wEmotionVal" class="val"></span></label>
+            <input id="wEmotion" type="range" min="0" max="200" step="1" />
+            <input id="wEmotionNum" class="weight" type="number" min="0" max="1000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wTopic">Topic weight <span id="wTopicVal" class="val"></span></label>
+            <input id="wTopic" type="range" min="0" max="200" step="1" />
+            <input id="wTopicNum" class="weight" type="number" min="0" max="1000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wSameDay">Same-day topic boost <span id="wSameDayVal" class="val"></span></label>
+            <input id="wSameDay" type="range" min="0" max="500" step="5" />
+            <input id="wSameDayNum" class="weight" type="number" min="0" max="5000" step="1" />
+          </div>
+          <div class="field">
+            <label for="wRelated">Related-feeling factor <span id="wRelatedVal" class="val"></span></label>
+            <input id="wRelated" type="range" min="0" max="1" step="0.01" />
+            <input id="wRelatedNum" class="weight" type="number" min="0" max="1" step="0.01" />
+          </div>
+          <div class="row">
+            <button id="matchSave" type="button">Save matching</button>
+            <button id="matchReset" class="soft" type="button">Reset to defaults</button>
+            <span id="matchStatus" class="status"></span>
+          </div>
+        </section>
         <section class="panel">
           <h2>Match photos sent</h2>
           <p class="sub" id="presentNote">Photos returned in Match candidate API responses — not confirmed views.</p>
@@ -399,8 +399,7 @@ const PAGE = `<!doctype html>
     let photoEchoMatches = {};
     let newPostsShown = 50;
     const userUploadsShown = {};
-    const userThumbsOpen = {};
-    let matchRankingOpen = false;
+    const userUploadsOpen = {};
     let lastPresentation = null;
     const THUMB_PAGE = 50;
     let matchDefaults = { showAll: true, weights: { emotion: 70, topic: 45, sameDayTopic: 220, relatedEmotionFactor: 0.45 } };
@@ -558,10 +557,13 @@ const PAGE = `<!doctype html>
     function renderUserUploadThumbs(userId, uploads) {
       const all = uploads || [];
       if (!all.length) return "";
-      const open = !!userThumbsOpen[userId];
+      const open = Boolean(userUploadsOpen[userId]);
       const toggleBtn =
-        '<button type="button" class="soft user-thumb-more" data-user-thumbs="' + esc(userId) + '">'
-        + (open ? "Hide photos" : "Show photos (" + esc(all.length) + ")") + "</button>";
+        '<div class="row user-thumb-more"><button type="button" class="soft" data-user-thumbs="' +
+        esc(userId) +
+        '">' +
+        (open ? "Hide photos" : "Show photos (" + all.length + ")") +
+        "</button></div>";
       if (!open) return toggleBtn;
       const shown = userUploadsShown[userId] ?? THUMB_PAGE;
       const slice = all.slice(0, shown);
@@ -600,19 +602,19 @@ const PAGE = `<!doctype html>
         + "<td>" + esc(u.ripplesReceivedAllTime) + (u.ripplesReceivedLast7Days ? " <span class='pill'>" + esc(u.ripplesReceivedLast7Days) + " /7d</span>" : "") + "</td>"
         + "<td>" + esc(u.wavesAllTime) + (u.wavesLast7Days ? " <span class='pill'>" + esc(u.wavesLast7Days) + " /7d</span>" : "") + "</td></tr>";
       }).join("") || '<tr><td colspan="7">No Match deliveries recorded yet.</td></tr>';
+      byUserEl.querySelectorAll("[data-user-thumbs]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-user-thumbs");
+          if (!id) return;
+          userUploadsOpen[id] = !userUploadsOpen[id];
+          renderPresentation(lastPresentation);
+        });
+      });
       byUserEl.querySelectorAll("[data-user-more]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const id = btn.getAttribute("data-user-more");
           if (!id) return;
           userUploadsShown[id] = (userUploadsShown[id] ?? THUMB_PAGE) + THUMB_PAGE;
-          renderPresentation(lastPresentation);
-        });
-      });
-      byUserEl.querySelectorAll("[data-user-thumbs]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.getAttribute("data-user-thumbs");
-          if (!id) return;
-          userThumbsOpen[id] = !userThumbsOpen[id];
           renderPresentation(lastPresentation);
         });
       });
@@ -1258,16 +1260,6 @@ const PAGE = `<!doctype html>
       liveStatus.className = "status ok";
     }
 
-    document.getElementById("toggleMatchRanking").addEventListener("click", () => {
-      matchRankingOpen = !matchRankingOpen;
-      const panel = document.getElementById("matchRankingPanel");
-      const btn = document.getElementById("toggleMatchRanking");
-      if (panel) panel.classList.toggle("hidden", !matchRankingOpen);
-      if (btn) {
-        btn.setAttribute("aria-expanded", matchRankingOpen ? "true" : "false");
-        btn.textContent = matchRankingOpen ? "Hide match ranking" : "Match ranking";
-      }
-    });
     document.getElementById("echoPartnerClose").addEventListener("click", () => closeEchoPartnerModal());
     document.getElementById("echoPartnerModal").addEventListener("click", (e) => {
       if (e.target && e.target.id === "echoPartnerModal") closeEchoPartnerModal();
@@ -1296,6 +1288,13 @@ const PAGE = `<!doctype html>
         document.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
         renderNewPosts();
       });
+    });
+
+    document.getElementById("toggleMatchPanel").addEventListener("click", () => {
+      const panel = document.getElementById("matchPanel");
+      const btn = document.getElementById("toggleMatchPanel");
+      const open = panel.classList.toggle("hidden");
+      btn.setAttribute("aria-expanded", open ? "false" : "true");
     });
 
     api("/api/moderation/me").then((body) => {

@@ -94,7 +94,7 @@ test("AppState sync merges Waves instead of replacing the list", () => {
   const src = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
   assert.match(src, /backend\.listSentRipples\(\)/);
   assert.match(src, /mergeIncomingWaves\(current\.waves,\s*cached\)/);
-  assert.match(src, /mergeWaves\(local,\s*remote/);
+  assert.match(src, /mergeWaves\(localClean,\s*remote/);
   assert.match(src, /rememberWave/);
   assert.match(src, /upsertWave\(current\.waves/);
   assert.doesNotMatch(

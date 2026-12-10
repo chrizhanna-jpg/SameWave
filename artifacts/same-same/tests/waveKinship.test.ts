@@ -138,16 +138,16 @@ test("same day always headlines same planet and outranks country-only flavour", 
   );
   assert.equal(dayPlanet.time, "day");
   assert.equal(dayPlanet.headline, "Same day, same planet!");
-  assert.equal(dayPlanet.placeNote, "Same continent too");
+  assert.equal(dayPlanet.placeNote, "Same continent");
   assert.equal(kinshipHapticStyle(dayPlanet), "Heavy");
   assert.ok(dayPlanet.intensity >= 40);
 
   const dayCountry = waveKinship(
-    { takenAt: "2026-06-15T12:00:00+01:00", countryCode: "GB" },
-    { takenAt: "2026-06-15T12:00:45+01:00", countryCode: "GB" },
+    { takenAt: "2026-06-15T08:00:00+01:00", countryCode: "GB" },
+    { takenAt: "2026-06-15T20:00:00+01:00", countryCode: "GB" },
   );
   assert.equal(dayCountry.headline, "Same day, same planet!");
-  assert.equal(dayCountry.placeNote, "Same country too");
+  assert.equal(dayCountry.placeNote, "Same country");
   // Country is a nicety — still same day band, not a higher tier than day+planet.
   assert.ok(dayCountry.intensity - dayPlanet.intensity <= 3);
 
@@ -178,13 +178,13 @@ test("preview offer pairs cover several kinship tiers", () => {
       place: "continent",
       time: "day",
       headline: "Same day, same planet!",
-      placeNote: "Same continent too",
+      placeNote: "Same continent",
     },
     test_wave_kinship_same_day_country: {
       place: "country",
-      time: "day",
-      headline: "Same day, same planet!",
-      placeNote: "Same country too",
+      time: "minute",
+      headline: "Same minute, same country",
+      placeNote: "Same country",
     },
     test_wave_kinship_week_country: {
       place: "country",
