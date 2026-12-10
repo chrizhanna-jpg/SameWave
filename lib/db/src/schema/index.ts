@@ -13,4 +13,5 @@ export * from "./dailyTopicOverride";
 export * from "./androidLatest";
 export * from "./catalogTopics";
 export * from "./catalogEmotions";
+export * from "./catalogFeelings";
 

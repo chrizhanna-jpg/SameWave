@@ -37,6 +37,22 @@ export async function ensurePresetCatalogSchema(): Promise<void> {
     await db.execute(sql`
       CREATE INDEX IF NOT EXISTS catalog_emotions_active_idx ON catalog_emotions (active)
     `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS catalog_feelings (
+        id varchar(64) PRIMARY KEY,
+        label varchar(80) NOT NULL,
+        aliases jsonb NOT NULL DEFAULT '[]'::jsonb,
+        music_key varchar(64) NOT NULL DEFAULT '',
+        sort_order integer NOT NULL DEFAULT 0,
+        active boolean NOT NULL DEFAULT true,
+        updated_at timestamptz NOT NULL DEFAULT now(),
+        created_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS catalog_feelings_active_sort_idx
+      ON catalog_feelings (active, sort_order, id)
+    `);
     ensured = true;
     logger.info("preset catalog schema ensured");
   } catch (err) {

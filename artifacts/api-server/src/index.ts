@@ -12,6 +12,7 @@ import { ensureRippleRemovedNoticesSchema } from "./lib/rippleRemovedNotices";
 import { ensureAndroidLatestSchema } from "./lib/ensureAndroidLatestSchema";
 import { ensurePresetCatalogSchema } from "./lib/ensurePresetCatalogSchema";
 import { refreshPresetCatalogActiveIds } from "./lib/presetCatalog";
+import { refreshFeelingsCatalogActiveIds } from "./lib/feelingsCatalog";
 import { isR2Enabled, r2ConfigWarning } from "./lib/r2PhotoStore";
 
 const rawPort = process.env["PORT"];
@@ -41,6 +42,7 @@ void (async () => {
     await ensureAndroidLatestSchema();
     await ensurePresetCatalogSchema();
     await refreshPresetCatalogActiveIds();
+    await refreshFeelingsCatalogActiveIds();
     const r2Warning = r2ConfigWarning();
     if (r2Warning) logger.warn(r2Warning);
   } catch (err) {

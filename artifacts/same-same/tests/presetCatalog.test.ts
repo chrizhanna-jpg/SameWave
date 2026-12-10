@@ -8,12 +8,17 @@ import { humanizePresetId } from "../core/presetLabel";
 import {
   allEmotions,
   applyExtraEmotions,
+  applyServerFeelingsCatalog,
   emotionAffinity,
   emotionDisplayLabel,
   emotionFor,
   filterEmotions,
   resetExtraEmotionsForTests,
 } from "../data/emotions";
+import {
+  applyServerFeelingMusicKeys,
+  defaultMusicForEmotion,
+} from "../data/emotionMusic";
 import {
   allTopics,
   applyExtraTopics,
@@ -81,16 +86,46 @@ test("applyExtraEmotions merges related affinity", () => {
   resetExtraEmotionsForTests();
 });
 
-test("startup fetches /api/config/catalog with short timeout", () => {
+test("applyServerFeelingsCatalog updates labels aliases order and music", () => {
+  resetExtraEmotionsForTests();
+  applyServerFeelingsCatalog([
+    {
+      id: "joy",
+      label: "Glad",
+      aliases: ["cheerful", "custom-alias"],
+      sortOrder: 0,
+    },
+    {
+      id: "laughing",
+      label: "Laughing",
+      aliases: ["funny", "hilarious"],
+      sortOrder: 1,
+    },
+  ]);
+  assert.equal(emotionFor("joy")?.label, "Glad");
+  assert.ok(filterEmotions("custom-alias").some((e) => e.id === "joy"));
+  assert.ok(filterEmotions("hilarious").some((e) => e.id === "laughing"));
+  assert.equal(allEmotions()[0]?.id, "joy");
+  applyServerFeelingMusicKeys([{ id: "laughing", musicKey: "joy" }]);
+  assert.equal(defaultMusicForEmotion("laughing"), "joy");
+  resetExtraEmotionsForTests();
+});
+
+test("startup fetches catalog endpoints with short timeout", () => {
   const client = readFileSync(path.join(root, "core/presetCatalogClient.ts"), "utf8");
   assert.match(client, /\/api\/config\/catalog/);
   assert.match(client, /FETCH_MS\s*=\s*2500/);
   assert.match(client, /applyExtraTopics/);
   assert.match(client, /applyExtraEmotions/);
 
+  const feelingsClient = readFileSync(path.join(root, "core/feelingsCatalogClient.ts"), "utf8");
+  assert.match(feelingsClient, /\/api\/config\/feelings/);
+  assert.match(feelingsClient, /applyServerFeelingsCatalog/);
+
   const layout = readFileSync(path.join(root, "app/_layout.tsx"), "utf8");
   assert.match(layout, /hydratePresetCatalogFromCache/);
   assert.match(layout, /fetchPresetCatalog/);
+  assert.match(layout, /fetchFeelingsCatalog/);
 
   const photoMeta = readFileSync(path.join(root, "core/photoMeta.ts"), "utf8");
   assert.match(photoMeta, /topicDisplayLabel/);

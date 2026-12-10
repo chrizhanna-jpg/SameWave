@@ -26,6 +26,10 @@ import {
   hydratePresetCatalogFromCache,
 } from "@/core/presetCatalogClient";
 import {
+  fetchFeelingsCatalog,
+  hydrateFeelingsCatalogFromCache,
+} from "@/core/feelingsCatalogClient";
+import {
   launchSplashLimitRemainingMs,
   launchSplashMinRemainingMs,
   markLaunchSplashUiConsumed,
@@ -211,6 +215,7 @@ export default function RootLayout() {
     void bootFeatures();
     // Extra Topics/Feelings — cache first, then network (built-ins always kept).
     void hydratePresetCatalogFromCache().then(() => fetchPresetCatalog());
+    void hydrateFeelingsCatalogFromCache().then(() => fetchFeelingsCatalog());
     // Splash already finished this JS session — skip timers and overlay.
     if (peekLaunchSplashUiConsumed()) {
       setFontWaitOver(true);

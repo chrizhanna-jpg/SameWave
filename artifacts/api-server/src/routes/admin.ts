@@ -34,6 +34,11 @@ import {
   upsertCatalogTopic,
 } from "../lib/presetCatalog";
 import {
+  getFeelingsCatalogAdmin,
+  setCatalogFeelingActive,
+  upsertCatalogFeeling,
+} from "../lib/feelingsCatalog";
+import {
   moderatorUsernameFromRequest,
   recordModerationAudit,
 } from "../lib/moderationAuth";
@@ -538,9 +543,12 @@ router.delete("/admin/android-latest", async (req, res) => {
 router.get("/admin/catalog", async (req, res) => {
   if (await rejectIfNotModerator(req, res)) return;
   try {
-    const body = await getPresetCatalogAdmin();
+    const [body, feelings] = await Promise.all([
+      getPresetCatalogAdmin(),
+      getFeelingsCatalogAdmin(),
+    ]);
     res.set("Cache-Control", "private, no-store");
-    res.json(body);
+    res.json({ ...body, feelings });
   } catch (err) {
     req.log.error({ err }, "admin catalog get failed");
     res.status(500).json({ error: "catalog failed" });
@@ -598,7 +606,69 @@ router.put("/admin/catalog/topics/:id/active", async (req, res) => {
   res.json(result);
 });
 
-// ---- PUT /api/admin/catalog/emotions --------------------------------------
+// ---- PUT /api/admin/catalog/feelings --------------------------------------
+router.put("/admin/catalog/feelings", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const result = await upsertCatalogFeeling({
+    id: typeof body.id === "string" ? body.id : "",
+    label: typeof body.label === "string" ? body.label : "",
+    aliases: body.aliases,
+    musicKey:
+      typeof body.musicKey === "string"
+        ? body.musicKey
+        : typeof body.music_key === "string"
+          ? body.music_key
+          : undefined,
+    sortOrder:
+      typeof body.sortOrder === "number"
+        ? body.sortOrder
+        : typeof body.sort_order === "number"
+          ? body.sort_order
+          : undefined,
+    active: body.active !== false,
+  });
+  if ("error" in result) {
+    const status =
+      result.error === "invalid id" || result.error === "invalid label"
+        ? 400
+        : 500;
+    res.status(status).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: "catalog-feeling-save",
+    detail: typeof body.id === "string" ? body.id.trim().toLowerCase() : "",
+    label: typeof body.label === "string" ? body.label : undefined,
+  });
+  const preset = await getPresetCatalogAdmin();
+  res.set("Cache-Control", "private, no-store");
+  res.json({ ...preset, feelings: result });
+});
+
+// ---- PUT /api/admin/catalog/feelings/:id/active ---------------------------
+router.put("/admin/catalog/feelings/:id/active", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  const active = (req.body as { active?: unknown })?.active !== false;
+  const result = await setCatalogFeelingActive(req.params.id ?? "", active);
+  if ("error" in result) {
+    res.status(result.error === "not found" ? 404 : 400).json(result);
+    return;
+  }
+  const who = moderatorUsernameFromRequest(req) || "moderator";
+  recordModerationAudit({
+    username: who,
+    action: active ? "catalog-feeling-save" : "catalog-feeling-deactivate",
+    detail: String(req.params.id ?? ""),
+  });
+  const preset = await getPresetCatalogAdmin();
+  res.set("Cache-Control", "private, no-store");
+  res.json({ ...preset, feelings: result });
+});
+
+// ---- PUT /api/admin/catalog/emotions (legacy extras) ----------------------
 router.put("/admin/catalog/emotions", async (req, res) => {
   if (await rejectIfNotModerator(req, res)) return;
   const body = (req.body ?? {}) as Record<string, unknown>;

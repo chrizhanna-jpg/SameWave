@@ -100,6 +100,7 @@ const SERVER_EMOTIONS = new Set([
   "curious",
   "beautiful",
   "celebrating",
+  "laughing",
 ]);
 
 test("every picker emotion is persisted as photos.emotion", () => {
@@ -110,7 +111,7 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.equal(new Set(EMOTION_IDS).size, EMOTION_IDS.length);
   // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired + Relaxing + Rest
   // + Stressful + Intense + Weird + Fun + Celebrating
-  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 31);
+  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 33);
   assert.ok(EMOTIONS.some((e) => e.label === "Calm" && e.id === "calm"));
   assert.ok(EMOTIONS.some((e) => e.label === "Grateful" && e.id === "gratitude"));
   assert.ok(EMOTIONS.some((e) => e.label === "Surprised" && e.id === "wonder"));
