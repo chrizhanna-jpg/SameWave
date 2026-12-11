@@ -72,6 +72,7 @@ import {
   wavePhotoPairKey,
   withRevealedWaveId,
 } from "@/core/waves";
+import { createBootDiagnostics } from "@/core/bootDiagnostics";
 import { normalizeCountryCode } from "@/data/countries";
 import { countryAt, countryHere } from "@/device/location";
 import {
@@ -673,6 +674,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     },
     [runSync],
   );
+  const syncNowRef = useRef(syncNow);
+  syncNowRef.current = syncNow;
 
   const retryBoot = useCallback(() => {
     setBoot("loading");
@@ -694,6 +697,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setBootDetail(null);
     commit(() => ({ ...emptyData(), accountId }));
 
+    const diagnostics = createBootDiagnostics({
+      accountId,
+      getToken,
+      bootAttempt,
+    });
+    diagnostics.mark("boot_start");
+
     const slowTimer = setTimeout(() => {
       if (cancelled) return;
       setBoot((current) => (current === "loading" ? "slow" : current));
@@ -705,10 +715,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const failTimer = setTimeout(() => {
       if (cancelled) return;
       console.warn("[boot] timed out still checking country / ready");
+      const stallMessage =
+        "Couldn't finish signing you in. Check your connection, wait for the server to wake, then try again.";
+      diagnostics.reportStall(stallMessage);
       setBoot("failed");
-      setBootDetail(
-        "Couldn't finish signing you in. Check your connection, wait for the server to wake, then try again.",
-      );
+      setBootDetail(stallMessage);
       // Unblock the layout: country picker beats an infinite "checking" spinner.
       commit((current) =>
         current.ready
@@ -742,6 +753,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             // Warm promoted Topics into the picker before compose mounts.
             loadPromotedTopics().catch(() => []),
           ]);
+        diagnostics.mark("local_hydrate_done");
         let profile: Profile = { ...freshProfile(), ...(savedProfile ?? {}) };
         let ripples = Array.isArray(savedRipples) ? savedRipples : [];
         if (!profile.migrated) {
@@ -824,11 +836,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             pairKeys: [...rememberedPairKeysRef.current],
           });
         }
+        const bootCountry: CountryStatus = profile.countryCode ? "known" : "needed";
         commit((current) => ({
           ...current,
           ready: true,
           profile,
-          country: profile.countryCode ? "known" : "checking",
+          country: bootCountry,
           ripples,
           seenWaveIds: bootSeen,
           // Seed from seen so Waves opened before this field existed skip auto-reveal.
@@ -844,6 +857,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (seedExistingWavesAsOpened) save("seen");
         save("ripples");
         save("revealed");
+        diagnostics.mark("ready_committed");
 
         if (profile.countryCode) {
           if (stillCurrent()) {
@@ -851,6 +865,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             setBootDetail(null);
           }
         } else {
+          diagnostics.mark("country_fetch_start");
           let fromServer: string | null = null;
           let countryError: string | null = null;
           try {
@@ -868,6 +883,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
                 : "Couldn't reach SameWave";
             if (__DEV__) console.warn("[boot] getCountry failed", error);
           }
+          diagnostics.mark("country_fetch_done");
           if (!stillCurrent()) return;
           if (fromServer) {
             commit((current) => ({
@@ -876,20 +892,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               profile: { ...current.profile, countryCode: fromServer, countrySaved: true },
             }));
             save("profile");
+          } else if (countryError && __DEV__) {
+            console.warn("[boot] continuing to country picker after", countryError);
+          }
+          if (stillCurrent()) {
             setBoot("idle");
             setBootDetail(null);
-          } else {
-            // Server unreachable or no country yet — let them pick locally; sync later.
-            commit((current) => ({ ...current, country: "needed" }));
-            setBoot("idle");
-            setBootDetail(null);
-            if (countryError && __DEV__) {
-              console.warn("[boot] continuing to country picker after", countryError);
-            }
           }
         }
 
-        void syncNow({ force: true });
+        diagnostics.mark("boot_complete");
+        void syncNowRef.current({ force: true });
 
         // Never prompts here: only refreshes the address if notifications are
         // already on in-app and at the OS. Skip register when the person opted out.
@@ -906,12 +919,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         if (!stillCurrent()) return;
         console.warn("[boot] failed", error);
-        setBoot("failed");
-        setBootDetail(
+        const message =
           error instanceof Error && error.message
             ? error.message
-            : "Couldn't finish signing you in. Try again.",
-        );
+            : "Couldn't finish signing you in. Try again.";
+        diagnostics.reportFailure(message);
+        setBoot("failed");
+        setBootDetail(message);
         commit((current) => ({
           ...current,
           ready: true,
@@ -937,7 +951,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(slowTimer);
       clearTimeout(failTimer);
     };
-  }, [accountId, backend, bootAttempt, commit, save, syncNow]);
+  }, [accountId, backend, bootAttempt, commit, getToken, save]);
 
   // Catch up whenever the app comes back to the front. If OS notifications
   // were granted in Settings (S25-style missing token), register immediately.

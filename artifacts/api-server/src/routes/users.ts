@@ -4,6 +4,7 @@ import { db, usersTable } from "@workspace/db";
 import { deleteUserAccount } from "../lib/deleteAccount";
 import { isModeratorAuthId } from "../lib/moderator";
 import { resolveUserFromRequest } from "../lib/users";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -28,6 +29,53 @@ router.get("/users/me", async (req, res) => {
   } catch (err) {
     console.error("[GET /api/users/me]", err);
     res.status(500).json({ error: "failed to load profile" });
+  }
+});
+
+// POST /api/users/me/boot-report — lightweight client boot stall telemetry.
+router.post("/users/me/boot-report", async (req, res) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const body = (req.body ?? {}) as {
+      kind?: unknown;
+      reason?: unknown;
+      bootAttempt?: unknown;
+      platform?: unknown;
+      steps?: unknown;
+    };
+    const kind = body.kind === "stall" || body.kind === "failed" ? body.kind : "stall";
+    const reason =
+      typeof body.reason === "string" ? body.reason.slice(0, 240) : "unknown";
+    const bootAttempt =
+      typeof body.bootAttempt === "number" && Number.isFinite(body.bootAttempt)
+        ? body.bootAttempt
+        : 0;
+    const platform = typeof body.platform === "string" ? body.platform.slice(0, 16) : null;
+    const steps = Array.isArray(body.steps) ? body.steps.slice(0, 24) : [];
+    const lastStep =
+      steps.length > 0 && typeof steps[steps.length - 1] === "object" && steps[steps.length - 1]
+        ? (steps[steps.length - 1] as { step?: unknown }).step
+        : null;
+    logger.info(
+      {
+        userId: user.id,
+        kind,
+        bootAttempt,
+        platform,
+        lastStep,
+        stepCount: steps.length,
+        reason,
+      },
+      "client boot report",
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[POST /api/users/me/boot-report]", err);
+    res.status(500).json({ error: "failed to record boot report" });
   }
 });
 

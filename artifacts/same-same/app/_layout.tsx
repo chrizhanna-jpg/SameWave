@@ -13,6 +13,7 @@ import React, { useEffect, useState } from "react";
 import { LogBox, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { GateRedirect } from "@/components/GateRedirect";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
 import { PhotoLocationRationaleHost } from "@/components/PhotoLocationRationaleHost";
@@ -136,6 +137,7 @@ function Routes() {
   const choosingCountry = !uiShots && signedIn && !starting && !inApp;
   return (
     <>
+      <GateRedirect />
       <Stack
         screenOptions={{
           headerShown: false,

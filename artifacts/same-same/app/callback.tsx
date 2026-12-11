@@ -14,6 +14,8 @@ import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useRef } from "react";
 
 import { Waiting } from "@/components/Waiting";
+import { signedInGatePath } from "@/core/authGate";
+import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -26,9 +28,13 @@ let callbackNavigationDone = false;
 export default function OAuthCallbackScreen() {
   const router = useRouter();
   const session = useSession();
+  const app = useAppState();
   const sent = useRef(false);
   const statusRef = useRef(session.status);
   statusRef.current = session.status;
+
+  const signedInDestination = () =>
+    signedInGatePath({ ready: app.ready, country: app.country });
 
   useEffect(() => {
     if (session.status === "signedOut") {
@@ -43,8 +49,7 @@ export default function OAuthCallbackScreen() {
     if (session.status === "signedIn") {
       sent.current = true;
       callbackNavigationDone = true;
-      // Root layout Protected guards pick starting / country / tabs from here.
-      router.replace("/");
+      router.replace(signedInDestination());
       return;
     }
 
@@ -53,8 +58,8 @@ export default function OAuthCallbackScreen() {
         if (sent.current || callbackNavigationDone) return;
         sent.current = true;
         callbackNavigationDone = true;
-        // Clerk may still be finishing setActive — root layout owns the next gate.
-        router.replace("/");
+        // Clerk may still be finishing setActive — land on a gate route that exists in the stack.
+        router.replace(signedInDestination());
       }, OAUTH_CALLBACK_FALLBACK_MS);
       return () => clearTimeout(timer);
     }
@@ -72,7 +77,7 @@ export default function OAuthCallbackScreen() {
     }
 
     return undefined;
-  }, [session.status, router]);
+  }, [app.country, app.ready, session.status, router]);
 
   return <Waiting message="Signing you in…" />;
 }
