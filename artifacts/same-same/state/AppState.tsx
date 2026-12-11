@@ -709,17 +709,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setBootDetail(
         "Couldn't finish signing you in. Check your connection, wait for the server to wake, then try again.",
       );
-      // Leave the starting gate with a clear error + retry (keep country checking).
+      // Unblock the layout: country picker beats an infinite "checking" spinner.
       commit((current) =>
         current.ready
-          ? current
+          ? current.country === "checking"
+            ? { ...current, country: "needed" }
+            : current
           : {
               ...current,
               ready: true,
-              country: "checking",
+              country: "needed",
             },
       );
     }, BOOT_FAIL_MS);
+
+    const stillCurrent = () => !cancelled && dataRef.current.accountId === accountId;
 
     void (async () => {
       try {
@@ -749,7 +753,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             countryCode: profile.countryCode ?? legacyCountry(legacy),
           };
         }
-        if (cancelled) return;
+        if (!stillCurrent()) return;
         // Restore protect stamps across Fast Refresh / process death so a
         // stale shorter listWaves cannot wipe Waves caught after make.
         // When TEST_PHOTOS is off, drop preview-only sample Wave ids so they
@@ -842,7 +846,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         save("revealed");
 
         if (profile.countryCode) {
-          if (!cancelled) {
+          if (stillCurrent()) {
             setBoot("idle");
             setBootDetail(null);
           }
@@ -864,7 +868,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
                 : "Couldn't reach SameWave";
             if (__DEV__) console.warn("[boot] getCountry failed", error);
           }
-          if (cancelled) return;
+          if (!stillCurrent()) return;
           if (fromServer) {
             commit((current) => ({
               ...current,
@@ -893,14 +897,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const wantsPush = await readNotificationsEnabled();
         if (wantsPush) {
           const address = await enablePushes({ ask: false });
-          if (address && !cancelled) {
+          if (address && stillCurrent()) {
             await backend
               .registerPushToken(address, Platform.OS === "ios" ? "ios" : "android")
               .catch(() => undefined);
           }
         }
       } catch (error) {
-        if (cancelled) return;
+        if (!stillCurrent()) return;
         console.warn("[boot] failed", error);
         setBoot("failed");
         setBootDetail(
@@ -911,11 +915,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         commit((current) => ({
           ...current,
           ready: true,
-          country: current.country === "known" ? "known" : "checking",
+          country: current.country === "known" ? "known" : "needed",
         }));
       } finally {
         clearTimeout(slowTimer);
         clearTimeout(failTimer);
+        if (
+          stillCurrent() &&
+          dataRef.current.ready &&
+          dataRef.current.country === "checking"
+        ) {
+          commit((current) =>
+            current.country === "checking" ? { ...current, country: "needed" } : current,
+          );
+          setBoot((current) => (current === "loading" || current === "slow" ? "idle" : current));
+        }
       }
     })();
     return () => {
