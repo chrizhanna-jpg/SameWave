@@ -30,7 +30,7 @@
     },
     "android": {
       "package": "echo.samewaveripple.app",
-      "versionCode": 62,
+      "versionCode": 63,
       "softwareKeyboardLayoutMode": "resize",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {

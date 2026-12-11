@@ -9,12 +9,15 @@ import {
   dedupeWavesByPhotoPair,
   findWaveByPhotos,
   mergeWaves,
+  orientOfferForViewer,
+  orientWaveForViewer,
   seenWavePairToken,
   sortWaves,
   unseenWaves,
   upsertWave,
   wavePhotoPairKey,
 } from "../core/waves";
+import type { Offer } from "../core/types";
 import { PICKER_VIBE_IDS, VIBES } from "../data/vibes";
 
 const wave = (id: string, formedAt: string | null, mine = `${id}-m`, theirs = `${id}-t`): Wave => ({
@@ -179,6 +182,37 @@ test("a photo always gets the same clip for its feeling", () => {
   assert.ok(clipTitleFor("calm", "photo-123"));
   assert.equal(clipFileFor("not-a-feeling", "photo-123"), null);
   assert.equal(clipFileFor(null, "photo-123"), null);
+});
+
+test("orientWaveForViewer swaps when server framed theirs as mine", () => {
+  const own = new Set(["mine-photo"]);
+  const swapped = orientWaveForViewer(
+    {
+      ...wave("w1", "2026-11-02T00:00:00Z", "their-photo", "mine-photo"),
+      startedByMe: true,
+    },
+    own,
+  );
+  assert.equal(swapped.mine.photoId, "mine-photo");
+  assert.equal(swapped.theirs.photoId, "their-photo");
+  assert.equal(swapped.startedByMe, false);
+});
+
+test("orientOfferForViewer swaps inbox offer sides for the viewer", () => {
+  const own = new Set(["p-mine"]);
+  const offer: Offer = {
+    id: "o1",
+    myPhotoId: "p-theirs",
+    theirPhotoId: "p-mine",
+    myUri: "data:their",
+    theirUri: "data:mine",
+    createdAt: "2026-11-02T00:00:00Z",
+  };
+  const fixed = orientOfferForViewer(offer, own);
+  assert.equal(fixed.myPhotoId, "p-mine");
+  assert.equal(fixed.theirPhotoId, "p-theirs");
+  assert.equal(fixed.myUri, "data:mine");
+  assert.equal(fixed.theirUri, "data:their");
 });
 
 test("bundled clip registry covers every vibe file", () => {
