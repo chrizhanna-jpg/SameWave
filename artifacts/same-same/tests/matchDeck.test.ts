@@ -53,20 +53,20 @@ test("stock CDN and stock_/atlas_global_seed_ ids are filtered out", () => {
   assert.equal(isMatchableCandidate(real("live-1", 12, "pets", "joy")), true);
 });
 
-test("defaults (showAll true): neither goes last; matching order unchanged", () => {
+test("defaults (showAll true): preserves server order while filtering stock", () => {
   const ranked = rankMatchCandidates(mixedDeck(), mine);
   assert.deepEqual(
     ranked.map((c) => c.id),
-    ["same-feeling-topic", "same-feeling", "related-feeling", "topic-only", "neither"],
+    ["related-feeling", "topic-only", "same-feeling-topic", "same-feeling", "neither"],
   );
   assert.equal(ranked.some((c) => c.id === "stock_pool_v1_x"), false);
 });
 
-test("showAll false: neither feeling nor topic is dropped (legacy)", () => {
+test("showAll false: drops neither only — server order kept", () => {
   const ranked = rankMatchCandidates(mixedDeck(), mine, { showAll: false });
   assert.deepEqual(
     ranked.map((c) => c.id),
-    ["same-feeling-topic", "same-feeling", "related-feeling", "topic-only"],
+    ["related-feeling", "topic-only", "same-feeling-topic", "same-feeling"],
   );
   assert.equal(ranked.some((c) => c.id === "neither"), false);
 });
@@ -90,54 +90,17 @@ test("own photos and exclude ids are dropped", () => {
   );
 });
 
-test("inbound wavedAtYou candidates sort ahead of equal-tier peers", () => {
+test("preserves server order for wavedAtYou and tie-break fields", () => {
   const inbound: Candidate = { ...real("inbound", 5, "pets", "joy"), wavedAtYou: true };
-  const ranked = rankMatchCandidates(
-    [real("local", 40, "pets", "joy"), inbound],
-    mine,
-  );
-  assert.deepEqual(
-    ranked.map((c) => c.id),
-    ["inbound", "local"],
-  );
-});
+  const ranked = rankMatchCandidates([real("local", 40, "pets", "joy"), inbound], mine);
+  assert.deepEqual(ranked.map((c) => c.id), ["local", "inbound"]);
 
-test("same country and newer recency win equal-tier tie-breaks", () => {
-  const olderAbroad: Candidate = {
-    ...real("abroad-old", 20, "travel", "joy"),
-    countryCode: "FR",
-    createdAt: "2026-10-01T00:00:00Z",
-  };
-  const newerHome: Candidate = {
-    ...real("home-new", 20, "travel", "joy"),
-    countryCode: "GB",
-    createdAt: "2026-11-01T00:00:00Z",
-  };
-  const olderHome: Candidate = {
-    ...real("home-old", 20, "travel", "joy"),
-    countryCode: "GB",
-    createdAt: "2026-09-01T00:00:00Z",
-  };
-  const ranked = rankMatchCandidates([olderAbroad, olderHome, newerHome], mine, {
-    countryCode: "GB",
-    dailyTopicId: null,
-  });
-  assert.deepEqual(
-    ranked.map((c) => c.id),
-    ["home-new", "home-old", "abroad-old"],
-  );
-});
-
-test("Daily topic boosts within the same feeling tier", () => {
-  const ranked = rankMatchCandidates(
+  const ranked2 = rankMatchCandidates(
     [real("other-topic", 50, "travel", "joy"), real("daily", 10, "coffee", "joy")],
     mine,
     { dailyTopicId: "coffee" },
   );
-  assert.deepEqual(
-    ranked.map((c) => c.id),
-    ["daily", "other-topic"],
-  );
+  assert.deepEqual(ranked2.map((c) => c.id), ["other-topic", "daily"]);
 });
 
 test("bucket helper is feeling-first; neither has tier -1", () => {

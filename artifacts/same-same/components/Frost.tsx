@@ -58,16 +58,28 @@ export function Frost({
   const fill = fillFor(kind);
   const shape =
     kind === "card" ? styles.card : kind === "bar" ? styles.bar : styles.chrome;
+  /** BlurView is empty on some Android GPUs — card uses an opaque linen fill instead. */
+  const solidCardOnAndroid = Platform.OS === "android" && kind === "card";
 
   return (
     <View style={[shape, style, clip ? styles.clip : styles.noClip]}>
-      <BlurView
-        intensity={intensity}
-        tint="light"
-        {...(Platform.OS === "android" ? { blurMethod: "dimezisBlurView" as const } : null)}
-        style={StyleSheet.absoluteFill}
+      {solidCardOnAndroid ? null : (
+        <BlurView
+          intensity={intensity}
+          tint="light"
+          {...(Platform.OS === "android" ? { blurMethod: "dimezisBlurView" as const } : null)}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: solidCardOnAndroid ? colors.surface : fill,
+          },
+        ]}
+        pointerEvents="none"
       />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} pointerEvents="none" />
       {kind === "card" ? (
         <View
           style={[StyleSheet.absoluteFill, { backgroundColor: FILL.whiteSoft }]}

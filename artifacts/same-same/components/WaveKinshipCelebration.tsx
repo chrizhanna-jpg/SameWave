@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, View } from "react-native";
 
 import { Txt } from "@/components/Txt";
 import {
+  kinshipSecondsBetweenLine,
   kinshipShowsBurst,
   type WaveKinship,
 } from "@/core/waveKinship";
@@ -29,8 +30,15 @@ export function WaveKinshipCelebration({ active, reduced, kinship }: Props) {
     [],
   );
   const burst = kinshipShowsBurst(kinship);
+  const secondsLine = kinshipSecondsBetweenLine(kinship);
   const particleCount =
-    kinship.time === "day" ? 6 : kinship.time === "week" ? 4 : burst ? 3 : 0;
+    kinship.time === "minute" || kinship.time === "day"
+      ? 6
+      : kinship.time === "week"
+        ? 4
+        : burst
+          ? 3
+          : 0;
 
   useEffect(() => {
     if (!active) {
@@ -159,6 +167,11 @@ export function WaveKinshipCelebration({ active, reduced, kinship }: Props) {
         {kinship.placeNote ? (
           <Txt variant="quiet" tone="white" center style={styles.note}>
             {kinship.placeNote}
+          </Txt>
+        ) : null}
+        {secondsLine ? (
+          <Txt variant="quiet" tone="white" center style={styles.note}>
+            {secondsLine}
           </Txt>
         ) : null}
       </Animated.View>

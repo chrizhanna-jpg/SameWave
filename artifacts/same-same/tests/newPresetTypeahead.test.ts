@@ -34,6 +34,8 @@ test("new feelings surface synonym type-ahead", () => {
   expectEmotion("strange", "weird");
   expectEmotion("bizarre", "weird");
   expectEmotion("quirky", "weird");
+  expectEmotion("hilarious", "laughing");
+  expectEmotion("funny", "laughing");
 });
 
 test("Weird has a dedicated music vibe in the library", () => {

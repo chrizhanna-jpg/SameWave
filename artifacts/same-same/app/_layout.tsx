@@ -13,6 +13,7 @@ import React, { useEffect, useState } from "react";
 import { LogBox, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { GateRedirect } from "@/components/GateRedirect";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
 import { PhotoLocationRationaleHost } from "@/components/PhotoLocationRationaleHost";
@@ -25,6 +26,10 @@ import {
   fetchPresetCatalog,
   hydratePresetCatalogFromCache,
 } from "@/core/presetCatalogClient";
+import {
+  fetchFeelingsCatalog,
+  hydrateFeelingsCatalogFromCache,
+} from "@/core/feelingsCatalogClient";
 import {
   launchSplashLimitRemainingMs,
   launchSplashMinRemainingMs,
@@ -132,6 +137,7 @@ function Routes() {
   const choosingCountry = !uiShots && signedIn && !starting && !inApp;
   return (
     <>
+      <GateRedirect />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -211,6 +217,7 @@ export default function RootLayout() {
     void bootFeatures();
     // Extra Topics/Feelings — cache first, then network (built-ins always kept).
     void hydratePresetCatalogFromCache().then(() => fetchPresetCatalog());
+    void hydrateFeelingsCatalogFromCache().then(() => fetchFeelingsCatalog());
     // Splash already finished this JS session — skip timers and overlay.
     if (peekLaunchSplashUiConsumed()) {
       setFontWaitOver(true);

@@ -8,8 +8,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const echoes = readFileSync(path.join(here, "echoes.ts"), "utf8");
 
 test("GET /echoes/mine exposes startedByMe from vote timestamps", () => {
-  assert.match(echoes, /startedByMeFromVoteRows/);
+  assert.match(echoes, /echoVoteStarter/);
   assert.match(echoes, /"mySameVoteAt"/);
   assert.match(echoes, /"theirSameVoteAt"/);
   assert.match(echoes, /startedByMe:/);
+  assert.match(echoes, /WHEN pl\.user_id = \$\{user\.id\} THEN ph\.id/);
 });

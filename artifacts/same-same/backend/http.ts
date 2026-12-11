@@ -98,6 +98,7 @@ function waveSide(raw: unknown): WaveSide | null {
     captureCountryCode: capture,
     // Server null/missing provenance → approximate fallback (incl. legacy rows).
     countrySource: fromServer ?? "fallback",
+    capturedAt: isoOrNull(side.capturedAt),
     takenAt: isoOrNull(side.capturedAt) ?? isoOrNull(side.createdAt),
     theme,
     emotion,
@@ -115,12 +116,15 @@ export function waveFromCard(raw: unknown): Wave | null {
   const mutual = card.state === "mutual" || card.mutualAt != null;
   const startedByMe =
     card.startedByMe === true ? true : card.startedByMe === false ? false : null;
+  const youSentFirst =
+    card.youSentFirst === true ? true : card.youSentFirst === false ? false : undefined;
   return {
     id,
     formedAt: isoOrNull(card.mutualAt) ?? isoOrNull(card.createdAt),
     mine,
     theirs,
     startedByMe: mutual ? startedByMe : undefined,
+    youSentFirst: mutual ? youSentFirst : undefined,
   };
 }
 
@@ -159,12 +163,16 @@ export function offerFromCard(raw: unknown): Offer | null {
 }
 
 /**
- * Vote response field `echo` on the live API — mutual → Wave, pending → waiting.
- * Path and JSON keys stay server-shaped; the app speaks Wave/Ripple.
+ * Vote response field `echo` on the live API — pending → waiting,
+ * incoming_ripple → explicit wave-back prompt. Votes must not form Waves.
  */
 function offerResultFromVote(body: Json): OfferResult {
-  // Wire: body.echo === "mutual" | "pending" | …
-  if (body.echo === "mutual") return "wave";
+  if (body.echo === "incoming_ripple") {
+    const echoId = typeof body.echoId === "string" ? body.echoId.trim() : "";
+    return echoId ? { kind: "incoming_ripple", echoId } : "skipped";
+  }
+  // Legacy servers may still emit "mutual" on vote — ignore; Waves need respond.
+  if (body.echo === "mutual") return "skipped";
   return body.echo === "pending" ? "waiting" : "skipped";
 }
 

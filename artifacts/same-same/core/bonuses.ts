@@ -7,7 +7,7 @@
  */
 import { continentFor, normalizeCountryCode } from "../data/countries";
 
-export type TimeBonus = "hour" | "day" | "week" | "month";
+export type TimeBonus = "minute" | "hour" | "day" | "week" | "month";
 export type PlaceBonus = "country" | "continent";
 
 export interface Moment {
@@ -31,7 +31,10 @@ export interface MatchBonuses {
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
+const MINUTE = 60 * 1000;
+
 const TIME_WINDOWS: readonly { bonus: TimeBonus; within: number }[] = [
+  { bonus: "minute", within: MINUTE },
   { bonus: "hour", within: HOUR },
   { bonus: "day", within: DAY },
   { bonus: "week", within: 7 * DAY },
@@ -40,6 +43,7 @@ const TIME_WINDOWS: readonly { bonus: TimeBonus; within: number }[] = [
 
 /** Strongest to weakest. */
 export const BONUS_RANK: readonly (TimeBonus | PlaceBonus)[] = [
+  "minute",
   "hour",
   "day",
   "week",
@@ -49,6 +53,7 @@ export const BONUS_RANK: readonly (TimeBonus | PlaceBonus)[] = [
 ];
 
 const WORDS: Record<TimeBonus | PlaceBonus, string> = {
+  minute: "same minute",
   hour: "same hour",
   day: "same day",
   week: "same week",
