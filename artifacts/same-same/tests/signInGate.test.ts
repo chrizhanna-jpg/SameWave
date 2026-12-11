@@ -15,7 +15,7 @@ test("callback finishes loading and avoids repeat redirects", () => {
   assert.match(callback, /OAUTH_CALLBACK_FALLBACK_MS\s*=\s*4_000/);
   assert.match(callback, /session\.status === "loading"/);
   assert.match(callback, /callbackNavigationDone/);
-  assert.match(callback, /router\.replace\("\/"\)/);
+  assert.match(callback, /signedInGatePath/);
 });
 
 test("starting offers retry and sign-out when country stays checking", () => {
