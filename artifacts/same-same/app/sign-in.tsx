@@ -9,8 +9,9 @@ import { useSSO } from "@clerk/expo";
 import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import * as AuthSession from "expo-auth-session";
 import Constants from "expo-constants";
+import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, StyleSheet, TextInput, View } from "react-native";
 
 import { Button } from "@/components/Button";
@@ -18,7 +19,9 @@ import { Frost } from "@/components/Frost";
 import { Screen, type ScreenScroll } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { isExpoGo } from "@/config/env";
+import { signedInGatePath } from "@/core/authGate";
 import { sceneFor } from "@/data/scenes";
+import { useAppState } from "@/state/AppState";
 import { clerkErrorCode, clerkErrorMessage } from "@/lib/clerkError";
 import { colors, radius, space, type } from "@/theme";
 
@@ -61,6 +64,8 @@ type EmailStep = "email" | "code";
 type EmailFlow = "signIn" | "signUp";
 
 export default function SignInScreen() {
+  const router = useRouter();
+  const app = useAppState();
   const { startSSOFlow } = useSSO();
   const { isLoaded: signInLoaded, signIn, setActive: setActiveFromSignIn } = useSignIn();
   const { isLoaded: signUpLoaded, signUp, setActive: setActiveFromSignUp } = useSignUp();
@@ -78,6 +83,10 @@ export default function SignInScreen() {
   const [androidKeyboardPad, setAndroidKeyboardPad] = useState(0);
   const scrollRef = useRef<ScreenScroll | null>(null);
   const inExpoGo = isExpoGo();
+
+  const enterSignedInGate = useCallback(() => {
+    router.replace(signedInGatePath({ ready: app.ready, country: app.country }));
+  }, [app.country, app.ready, router]);
 
   // Android opens the sign-in page faster if the browser is already awake.
   useEffect(() => {
@@ -236,6 +245,7 @@ export default function SignInScreen() {
         const result = await signUp.attemptEmailAddressVerification({ code: value });
         if (result.status === "complete" && result.createdSessionId) {
           await setActive({ session: result.createdSessionId });
+          enterSignedInGate();
           return;
         }
         setProblem("That code didn't work. Request a new one and try again.");
@@ -246,6 +256,7 @@ export default function SignInScreen() {
       const result = await signIn.attemptFirstFactor({ strategy: "email_code", code: value });
       if (result.status === "complete" && result.createdSessionId) {
         await setActive({ session: result.createdSessionId });
+        enterSignedInGate();
         return;
       }
       setProblem("That code didn't work. Request a new one and try again.");

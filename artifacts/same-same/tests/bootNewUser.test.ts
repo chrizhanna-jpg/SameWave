@@ -39,3 +39,18 @@ test("boot effect does not restart when syncNow identity changes", () => {
   assert.match(appState, /syncNowRef\.current/);
   assert.doesNotMatch(appState, /\[accountId, backend, bootAttempt, commit, save, syncNow\]/);
 });
+
+test("email code sign-in lands on the signed-in gate instead of blocked /home", () => {
+  const signIn = readFileSync(path.join(root, "app/sign-in.tsx"), "utf8");
+  assert.match(signIn, /enterSignedInGate/);
+  assert.match(signIn, /signedInGatePath/);
+  assert.match(signIn, /enterSignedInGate\(\)/);
+});
+
+test("GateRedirect sends signed-in users without country to the country gate from any route", () => {
+  const gate = readFileSync(path.join(root, "components/GateRedirect.tsx"), "utf8");
+  assert.match(gate, /const inApp = ready && country === "known"/);
+  assert.doesNotMatch(gate, /GATE_SEGMENTS\.has\(leaf\)\) return/);
+  assert.match(gate, /leaf === targetLeaf/);
+  assert.match(gate, /SIGNED_IN_PUBLIC/);
+});
