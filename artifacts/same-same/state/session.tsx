@@ -92,6 +92,12 @@ function ClerkBridge({
     return () => clearTimeout(timer);
   }, [auth.isLoaded]);
 
+  // Partial Clerk session after a failed OAuth / email handoff — signed in flag without an id.
+  useEffect(() => {
+    if (!auth.isLoaded || !auth.isSignedIn || auth.userId) return;
+    void auth.signOut();
+  }, [auth.isLoaded, auth.isSignedIn, auth.userId]);
+
   // Clerk hands out new function identities on every render; the app needs stable ones.
   const authRef = useRef(auth);
   authRef.current = auth;

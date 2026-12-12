@@ -14,6 +14,7 @@ import { LogBox, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { GateRedirect } from "@/components/GateRedirect";
+import { LaunchAuthResolve } from "@/components/LaunchAuthResolve";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
 import { PhotoLocationRationaleHost } from "@/components/PhotoLocationRationaleHost";
@@ -133,6 +134,7 @@ function Routes() {
   const choosingCountry = !uiShots && signedIn && !starting && !inApp;
   return (
     <>
+      <LaunchAuthResolve />
       <GateRedirect />
       <Stack
         screenOptions={{

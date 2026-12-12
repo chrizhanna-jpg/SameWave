@@ -50,6 +50,7 @@ test("GateRedirect sends signed-in users without country to the country gate fro
   const gate = readFileSync(path.join(root, "components/GateRedirect.tsx"), "utf8");
   assert.match(gate, /const inApp = ready && country === "known"/);
   assert.doesNotMatch(gate, /GATE_SEGMENTS\.has\(leaf\)\) return/);
-  assert.match(gate, /leaf === targetLeaf/);
+  assert.match(gate, /leafStr === targetLeaf/);
   assert.match(gate, /SIGNED_IN_PUBLIC/);
+  assert.match(gate, /onBlockedInApp/);
 });

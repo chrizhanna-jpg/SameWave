@@ -1,7 +1,8 @@
-import { useRouter, useSegments } from "expo-router";
+import { usePathname, useRouter, useSegments } from "expo-router";
 import React, { useEffect, useRef } from "react";
 
 import { signedInGatePath } from "@/core/authGate";
+import { isBlockedInAppPath, isInAppSegmentLeaf } from "@/core/gateRoutes";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
@@ -17,21 +18,37 @@ const SIGNED_IN_PUBLIC = new Set(["callback", "how-it-works", "+not-found"]);
 export function GateRedirect() {
   const router = useRouter();
   const segments = useSegments();
+  const pathname = usePathname();
   const session = useSession();
   const { ready, country } = useAppState();
   const lastTarget = useRef<string | null>(null);
 
   useEffect(() => {
-    if (uiShotsBuildEnabled() || session.status !== "signedIn") return;
+    if (uiShotsBuildEnabled()) return;
+
     const leaf = segments[segments.length - 1];
-    if (typeof leaf !== "string") return;
+    const leafStr = typeof leaf === "string" ? leaf : null;
+    const onBlockedInApp =
+      isBlockedInAppPath(pathname) || isInAppSegmentLeaf(leafStr);
+
+    if (session.status !== "signedIn") {
+      if (!onBlockedInApp) {
+        lastTarget.current = null;
+        return;
+      }
+      const signIn = "/sign-in" as const;
+      if (lastTarget.current === signIn) return;
+      lastTarget.current = signIn;
+      router.replace(signIn);
+      return;
+    }
 
     const inApp = ready && country === "known";
     const target = signedInGatePath({ ready, country });
     const targetLeaf = target === "/home" ? "home" : target.slice(1);
 
     if (inApp) {
-      if (leaf === "starting" || leaf === "country" || leaf === "sign-in") {
+      if (leafStr === "starting" || leafStr === "country" || leafStr === "sign-in") {
         const home = "/home" as const;
         if (lastTarget.current === home) return;
         lastTarget.current = home;
@@ -40,16 +57,20 @@ export function GateRedirect() {
       return;
     }
 
-    if (SIGNED_IN_PUBLIC.has(leaf)) return;
+    if (leafStr && SIGNED_IN_PUBLIC.has(leafStr)) return;
 
-    if (leaf === targetLeaf) {
+    const onCorrectLeaf = leafStr === targetLeaf;
+    const onCorrectPath = pathname === target || (target === "/home" && pathname === "/");
+    if (onCorrectLeaf || onCorrectPath) {
       lastTarget.current = target;
       return;
     }
-    if (lastTarget.current === target) return;
-    lastTarget.current = target;
-    router.replace(target);
-  }, [session.status, ready, country, segments, router]);
+    if (onBlockedInApp || !leafStr) {
+      if (lastTarget.current === target) return;
+      lastTarget.current = target;
+      router.replace(target);
+    }
+  }, [session.status, ready, country, segments, pathname, router]);
 
   return null;
 }
