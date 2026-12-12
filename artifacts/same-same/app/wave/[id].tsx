@@ -62,7 +62,7 @@ import {
   waveKinship,
 } from "@/core/waveKinship";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
-import { waveOpenClearsNewBadge } from "@/core/waves";
+import { orientWaveForViewer, waveOpenClearsNewBadge } from "@/core/waves";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { waveSplashCountryPair } from "@/core/waveSplashCountry";
@@ -154,11 +154,18 @@ export default function WaveScreen() {
     return isSampleWaveId(waveId);
   };
 
+  const ownPhotoIds = useMemo(
+    () => new Set(ripples.map((r) => r.photoId)),
+    [ripples],
+  );
+
   const wave = useMemo(() => {
-    const live = waves.find((w) => w.id === id) ?? null;
+    const orient = (row: (typeof waves)[number] | null) =>
+      row ? orientWaveForViewer(row, ownPhotoIds) : null;
+    const live = orient(waves.find((w) => w.id === id) ?? null);
     if (live) return live;
     if (typeof id === "string" && demoInboxBuildEnabled()) {
-      const demo = demoWaveById(id);
+      const demo = orient(demoWaveById(id));
       if (demo) return demo;
     }
     // Dev/preview sample fixtures — only resolve when the build flag is on.
@@ -167,10 +174,10 @@ export default function WaveScreen() {
       const { loadSampleWaves } = require("@/core/testPhotos") as {
         loadSampleWaves: () => typeof waves;
       };
-      return loadSampleWaves().find((w) => w.id === id) ?? null;
+      return orient(loadSampleWaves().find((w) => w.id === id) ?? null);
     }
     return null;
-  }, [waves, id]);
+  }, [waves, id, ownPhotoIds]);
   const motionPref = useMotionPreference();
   const reduced = motionPref.reduced;
   // Persist across push-tap + auto-reveal so the ceremony never double-plays.

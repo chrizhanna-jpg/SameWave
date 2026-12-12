@@ -13,13 +13,18 @@ import React, { useEffect, useState } from "react";
 import { LogBox, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { GateRedirect } from "@/components/GateRedirect";
+import { GateStuckOverlay } from "@/components/GateStuckOverlay";
+import { LaunchAuthResolve } from "@/components/LaunchAuthResolve";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
 import { PhotoLocationRationaleHost } from "@/components/PhotoLocationRationaleHost";
 import { PushDeniedNudgeModal } from "@/components/PushDeniedNudgeModal";
 import { RippleRemovedNoticeBanner } from "@/components/RippleRemovedNoticeBanner";
 import { UpdateBanner } from "@/components/UpdateBanner";
+import { PreviewGateDiagCaption } from "@/components/PreviewGateDiag";
 import { Waiting } from "@/components/Waiting";
+import { previewDiagEnabled } from "@/core/previewBuild";
 import { bootFeatures } from "@/core/features";
 import {
   fetchPresetCatalog,
@@ -107,18 +112,20 @@ function Routes() {
         message="Can't reach SameWave"
         detail="Check your connection and try again."
         onRetry={session.retry}
+        showPreviewDiag={previewDiagEnabled()}
       />
     );
   }
-  if (session.status === "loading") {
-    return session.slow ? (
+  // Only block the whole navigator while clerk-config retries without a baked key.
+  // Clerk `loading` must still mount sign-in / callback for OAuth and email code.
+  if (session.status === "loading" && session.wakingServer) {
+    return (
       <Waiting
-        message="Still connecting…"
-        detail="This can take a moment on a slow connection."
+        message="Waking SameWave's server…"
+        detail="The hosted API can take up to a minute to start after it has been idle. Hang on, or tap Try again."
         onRetry={session.retry}
+        showPreviewDiag={previewDiagEnabled()}
       />
-    ) : (
-      <Waiting />
     );
   }
 
@@ -132,6 +139,8 @@ function Routes() {
   const choosingCountry = !uiShots && signedIn && !starting && !inApp;
   return (
     <>
+      <LaunchAuthResolve />
+      <GateRedirect />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -184,6 +193,8 @@ function Routes() {
           <PhotoLocationRationaleHost />
         </>
       ) : null}
+      <GateStuckOverlay />
+      {previewDiagEnabled() ? <PreviewGateDiagCaption bottom /> : null}
     </>
   );
 }

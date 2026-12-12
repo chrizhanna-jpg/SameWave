@@ -14,39 +14,63 @@ import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useRef } from "react";
 
 import { Waiting } from "@/components/Waiting";
+import { signedInGatePath } from "@/core/authGate";
+import {
+  claimCallbackSignInRedirect,
+  isOAuthFlowInFlight,
+  OAUTH_CALLBACK_FALLBACK_MS,
+  resetCallbackNavigationLock,
+} from "@/core/oauthSignIn";
+import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 
 WebBrowser.maybeCompleteAuthSession();
 
-const FALLBACK_MS = 4_000;
+export { OAUTH_CALLBACK_FALLBACK_MS };
 
 export default function OAuthCallbackScreen() {
   const router = useRouter();
   const session = useSession();
+  const app = useAppState();
   const sent = useRef(false);
+  const statusRef = useRef(session.status);
+  statusRef.current = session.status;
+
+  const signedInDestination = () =>
+    signedInGatePath({ ready: app.ready, country: app.country });
+
+  useEffect(() => {
+    if (session.status === "signedOut") {
+      resetCallbackNavigationLock();
+      sent.current = false;
+    }
+  }, [session.status]);
 
   useEffect(() => {
     if (sent.current) return;
 
     if (session.status === "signedIn") {
+      if (sent.current) return;
       sent.current = true;
-      // Root layout Protected guards pick starting / country / tabs from here.
-      router.replace("/");
+      resetCallbackNavigationLock();
+      router.replace(signedInDestination());
       return;
     }
 
     if (session.status === "signedOut" || session.status === "unavailable") {
-      // Brief grace for setActive to land after the browser closes.
+      // Brief grace for setActive / sign-in.tsx to finish the Clerk reload after the browser closes.
       const timer = setTimeout(() => {
-        if (sent.current) return;
+        if (sent.current || !claimCallbackSignInRedirect()) return;
+        if (statusRef.current === "signedIn") return;
+        if (isOAuthFlowInFlight()) return;
         sent.current = true;
         router.replace("/sign-in");
-      }, FALLBACK_MS);
+      }, OAUTH_CALLBACK_FALLBACK_MS);
       return () => clearTimeout(timer);
     }
 
     return undefined;
-  }, [session.status, router]);
+  }, [app.country, app.ready, session.status, router]);
 
   return <Waiting message="Signing you in…" />;
 }

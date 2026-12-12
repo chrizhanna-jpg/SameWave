@@ -24,8 +24,15 @@ module.exports = () => {
     return entry;
   });
 
+  // Stock Expo Go only loads EAS updates whose runtime is `exposdk:<sdk>` (sdkVersion
+  // policy). The default app.json `appVersion` runtime (1.3.24) targets Play/APK builds.
+  const expoGoUpdate = process.env.EAS_EXPO_GO_UPDATE === "1";
+
   return {
     ...appJson.expo,
+    runtimeVersion: expoGoUpdate
+      ? { policy: "sdkVersion" }
+      : appJson.expo.runtimeVersion,
     plugins,
     android: {
       ...appJson.expo.android,

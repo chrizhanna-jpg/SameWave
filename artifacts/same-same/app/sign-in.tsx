@@ -9,8 +9,9 @@ import { useSSO } from "@clerk/expo";
 import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import * as AuthSession from "expo-auth-session";
 import Constants from "expo-constants";
+import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, StyleSheet, TextInput, View } from "react-native";
 
 import { Button } from "@/components/Button";
@@ -18,7 +19,15 @@ import { Frost } from "@/components/Frost";
 import { Screen, type ScreenScroll } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { isExpoGo } from "@/config/env";
+import {
+  completeOAuthSession,
+  markOAuthFlowFinished,
+  markOAuthFlowStarted,
+} from "@/core/oauthSignIn";
+import { navigateToSignedInGate } from "@/core/postSignIn";
 import { sceneFor } from "@/data/scenes";
+import { useAppState } from "@/state/AppState";
+import { useSession } from "@/state/session";
 import { clerkErrorCode, clerkErrorMessage } from "@/lib/clerkError";
 import { colors, radius, space, type } from "@/theme";
 
@@ -61,6 +70,11 @@ type EmailStep = "email" | "code";
 type EmailFlow = "signIn" | "signUp";
 
 export default function SignInScreen() {
+  const router = useRouter();
+  const app = useAppState();
+  const session = useSession();
+  const sessionStatusRef = useRef(session.status);
+  sessionStatusRef.current = session.status;
   const { startSSOFlow } = useSSO();
   const { isLoaded: signInLoaded, signIn, setActive: setActiveFromSignIn } = useSignIn();
   const { isLoaded: signUpLoaded, signUp, setActive: setActiveFromSignUp } = useSignUp();
@@ -78,6 +92,15 @@ export default function SignInScreen() {
   const [androidKeyboardPad, setAndroidKeyboardPad] = useState(0);
   const scrollRef = useRef<ScreenScroll | null>(null);
   const inExpoGo = isExpoGo();
+
+  const enterSignedInGate = useCallback(async () => {
+    return navigateToSignedInGate({
+      router,
+      readStatus: () => sessionStatusRef.current,
+      ready: app.ready,
+      country: app.country,
+    });
+  }, [app.country, app.ready, router]);
 
   // Android opens the sign-in page faster if the browser is already awake.
   useEffect(() => {
@@ -128,21 +151,37 @@ export default function SignInScreen() {
     setBusy(true);
     setProblem(null);
     const oauthRedirect = redirectUrl();
+    markOAuthFlowStarted();
     try {
-      const { createdSessionId, setActive: setActiveFromSso } = await startSSOFlow({
+      const flow = await startSSOFlow({
         strategy: "oauth_google",
         redirectUrl: oauthRedirect,
       });
-      const activate = setActiveFromSso ?? setActive;
-      if (createdSessionId && activate) {
-        await activate({ session: createdSessionId });
+      const activate = flow.setActive ?? setActive;
+      const finished = await completeOAuthSession(
+        {
+          createdSessionId: flow.createdSessionId,
+          setActive: flow.setActive,
+          signIn: flow.signIn,
+          signUp: flow.signUp,
+          authSessionResult: flow.authSessionResult,
+        },
+        oauthRedirect,
+        activate,
+      );
+      if (finished) {
+        const navigated = await enterSignedInGate();
+        if (!navigated) {
+          setProblem("Sign-in didn't finish. Please try again.");
+        }
       } else {
         setProblem("Sign-in didn't finish. Please try again.");
       }
     } catch (err) {
       console.warn("[sign-in] Google SSO failed", err);
-      setProblem(clerkErrorMessage(err, "We couldn't sign you in just now. Please try again."));
+      setProblem(clerkErrorMessage(err, "We couldn't sign in just now. Please try again."));
     } finally {
+      markOAuthFlowFinished();
       setBusy(false);
     }
   };
@@ -236,6 +275,8 @@ export default function SignInScreen() {
         const result = await signUp.attemptEmailAddressVerification({ code: value });
         if (result.status === "complete" && result.createdSessionId) {
           await setActive({ session: result.createdSessionId });
+          if (await enterSignedInGate()) return;
+          setProblem("Sign-in didn't finish. Please try again.");
           return;
         }
         setProblem("That code didn't work. Request a new one and try again.");
@@ -246,6 +287,8 @@ export default function SignInScreen() {
       const result = await signIn.attemptFirstFactor({ strategy: "email_code", code: value });
       if (result.status === "complete" && result.createdSessionId) {
         await setActive({ session: result.createdSessionId });
+        if (await enterSignedInGate()) return;
+        setProblem("Sign-in didn't finish. Please try again.");
         return;
       }
       setProblem("That code didn't work. Request a new one and try again.");

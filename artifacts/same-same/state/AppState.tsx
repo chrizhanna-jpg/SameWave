@@ -1,8 +1,7 @@
 /**
  * The app's one store. It holds what the screens show (country, Ripples,
  * Waves), keeps the small things on the device, and does the quiet work in
- * the background: collecting Waves from the server and looking for a match
- * for the latest Ripple.
+ * the background: collecting Waves and inbox offers from the server.
  */
 import React, {
   createContext,
@@ -16,7 +15,7 @@ import React, {
 import { AppState as NativeAppState, Platform } from "react-native";
 
 import { createHttpBackend } from "@/backend/http";
-import { errorKind, type Backend } from "@/backend/types";
+import { errorKind, type Backend, type BackendErrorKind } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
 import { requireGpsCaptureCountry } from "@/core/captureCountry";
 import {
@@ -27,13 +26,7 @@ import {
   ripplesFromLegacyState,
   type HistoryPhoto,
 } from "@/core/history";
-import {
-  MATCH,
-  reachDecision,
-  selectReachTargets,
-  travellingRipple,
-  withReachPass,
-} from "@/core/reach";
+import { travellingRipple, withReachPass } from "@/core/reach";
 import {
   demoInboxBuildEnabled,
   demoInboxDefaultSeenWaveIds,
@@ -57,7 +50,7 @@ import {
   stripPreviewOnlyWaves,
 } from "@/core/stripSampleWaves";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
-import type { Candidate, Offer, Ripple, SentRipple, Wave } from "@/core/types";
+import type { Offer, Ripple, SentRipple, Wave } from "@/core/types";
 import {
   pinMineUriForRemember,
   resolveWaveMineDisplayUri,
@@ -79,6 +72,7 @@ import {
   wavePhotoPairKey,
   withRevealedWaveId,
 } from "@/core/waves";
+import { createBootDiagnostics } from "@/core/bootDiagnostics";
 import { normalizeCountryCode } from "@/data/countries";
 import { countryAt, countryHere } from "@/device/location";
 import {
@@ -249,8 +243,8 @@ export interface AppStateValue {
    */
   postSendWaiting: boolean;
   /**
-   * True once the user has offered a Ripple on Match (or background reach
-   * has). Gates "Your Ripple is out there" with `postSendWaiting`.
+   * True once the user has offered a Ripple on Match. Gates "Your Ripple is out
+   * there" with `postSendWaiting`.
    */
   postSendRippleOffered: boolean;
   /**
@@ -258,7 +252,7 @@ export interface AppStateValue {
    * this so we return to Ripple (not Home) even before a Ripple was offered.
    */
   sentThisSession: boolean;
-  /** Match / background reach: user offered a Ripple — arm splash flags. */
+  /** Match: user offered a Ripple — arm splash flags. */
   markPostSendRippleOffered(): void;
   /** Leave Home waiting / tap Send another — clear until the next send. */
   dismissPostSendWaiting(): void;
@@ -275,7 +269,7 @@ export interface AppStateValue {
   purgePreviewOnlyWaves(): void;
   /** Match screen: remember candidates already shown without counting a background look. */
   recordMatchSeen(myPhotoId: string, theirIds: readonly string[]): void;
-  /** Match screen closed / mutual Wave: count one look so background reach waits. */
+  /** Match screen closed / mutual Wave: count one look and remember seen photos. */
   finishMatchLook(myPhotoId: string, theirIds: readonly string[]): void;
   markWaveSeen(waveId: string): void;
   /** Waves tab: dismiss every unopened caught Wave badge (persisted by photo pair). */
@@ -322,8 +316,6 @@ export function useAppState(): AppStateValue {
 }
 
 const SYNC_MIN_GAP_MS = 60_000;
-const TRAVEL_POLL_MS = 3 * 60_000;
-const MAX_EXCLUDE_IDS = 200;
 /**
  * Show “still waking…” only after a real stall. Render free-plan cold starts
  * can take tens of seconds, but a warm API often finishes getToken + profile
@@ -336,6 +328,23 @@ const BOOT_SLOW_MS = 20_000;
  */
 const BOOT_FAIL_MS = 35_000;
 const BOOT_COUNTRY_TIMEOUT_MS = 28_000;
+/** Clerk can report signedIn before getToken() returns a bearer token after OAuth. */
+const BOOT_TOKEN_POLL_MS = 300;
+const BOOT_TOKEN_WAIT_MS = 10_000;
+
+async function waitForBootToken(
+  getToken: (options?: { fresh?: boolean }) => Promise<string | null>,
+): Promise<boolean> {
+  const deadline = Date.now() + BOOT_TOKEN_WAIT_MS;
+  let fresh = false;
+  while (Date.now() < deadline) {
+    const token = await getToken({ fresh }).catch(() => null);
+    if (token) return true;
+    fresh = true;
+    await new Promise((resolve) => setTimeout(resolve, BOOT_TOKEN_POLL_MS));
+  }
+  return false;
+}
 
 function freshProfile(): Profile {
   return {
@@ -608,70 +617,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
   }, [persistRememberedWaves, save]);
 
-  /** Looks once for a match for the latest Ripple, if it is time to. */
-  const reach = useCallback(
-    async (forAccount: string): Promise<boolean> => {
-      const ripple = dataRef.current.ripples[0];
-      if (!ripple) return false;
-      // First look belongs to the Match screen (manual X / wave). Background
-      // reach starts after finishMatchLook bumps passes past 0.
-      if (ripple.reach.passes === 0) return false;
-      const decision = reachDecision(ripple, dataRef.current.waves, Date.now());
-      if (!decision.due) return false;
-
-      const looked: string[] = [];
-      let targets: Candidate[] = [];
-      for (let page = 0; page < MATCH.maxPages && targets.length === 0; page++) {
-        const rawTopic = ripple.topic ?? ripple.theme ?? null;
-        // Suggestions never drive theme matching.
-        const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
-        const emotion = ripple.emotion ?? null;
-        const musicGenre = ripple.vibe ?? null;
-        const candidates = await backend.findCandidates({
-          theme: topic ?? "",
-          tags: ripple.tags,
-          subjects: ripple.subjects,
-          emotion,
-          musicGenre,
-          voterPhotoId: ripple.photoId,
-          limit: MATCH.pageSize,
-          excludeIds: [...ripple.reach.offeredIds, ...looked].slice(-MAX_EXCLUDE_IDS),
-        });
-        targets = selectReachTargets(candidates, {
-          minScore: decision.minScore,
-          limit: MATCH.offersPerPass,
-          alreadyOffered: ripple.reach.offeredIds,
-          emotion,
-          topic,
-          sentAt: ripple.sentAt,
-          relaxMinScoreForSameDayTopic: true,
-        });
-        if (candidates.length < MATCH.pageSize) break;
-        looked.push(...candidates.map((c) => c.id));
-      }
-
-      let formedWave = false;
-      const offered: string[] = [];
-      for (const target of targets) {
-        const result = await backend.offer(ripple.photoId, target.id);
-        offered.push(target.id);
-        if (result === "wave") formedWave = true;
-      }
-
-      if (dataRef.current.accountId !== forAccount) return false;
-      if (offered.length > 0) setPostSendRippleOffered(true);
-      commit((current) => ({
-        ...current,
-        ripples: current.ripples.map((r) =>
-          r.photoId === ripple.photoId ? withReachPass(r, offered, Date.now()) : r,
-        ),
-      }));
-      save("ripples");
-      return formedWave;
-    },
-    [backend, commit, save],
-  );
-
   const runSync = useCallback(async () => {
     const forAccount = dataRef.current.accountId;
     if (!forAccount || !dataRef.current.ready) return;
@@ -717,7 +662,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       };
       await store(waves);
 
-      if (await reach(forAccount)) await store(await backend.listWaves());
       if (!stillCurrent()) return;
       lastSyncAt.current = Date.now();
       commit((current) => ({ ...current, sync: "idle" }));
@@ -730,7 +674,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setNow(Date.now());
     }
-  }, [backend, commit, mergeIncomingWaves, reach, save]);
+  }, [backend, commit, mergeIncomingWaves, save]);
 
   const syncNow = useCallback(
     async (options?: { force?: boolean }) => {
@@ -747,6 +691,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     },
     [runSync],
   );
+  const syncNowRef = useRef(syncNow);
+  syncNowRef.current = syncNow;
 
   const retryBoot = useCallback(() => {
     setBoot("loading");
@@ -764,9 +710,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     let cancelled = false;
+    let deferCountryNeeded = false;
     setBoot("loading");
     setBootDetail(null);
     commit(() => ({ ...emptyData(), accountId }));
+
+    const diagnostics = createBootDiagnostics({
+      accountId,
+      getToken,
+      bootAttempt,
+    });
+    diagnostics.mark("boot_start");
 
     const slowTimer = setTimeout(() => {
       if (cancelled) return;
@@ -779,21 +733,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const failTimer = setTimeout(() => {
       if (cancelled) return;
       console.warn("[boot] timed out still checking country / ready");
+      const stallMessage =
+        "Couldn't finish signing you in. Check your connection, wait for the server to wake, then try again.";
+      diagnostics.reportStall(stallMessage);
       setBoot("failed");
-      setBootDetail(
-        "Couldn't finish signing you in. Check your connection, wait for the server to wake, then try again.",
-      );
-      // Leave the starting gate with a clear error + retry (keep country checking).
+      setBootDetail(stallMessage);
+      // Unblock the layout: country picker beats an infinite "checking" spinner.
       commit((current) =>
         current.ready
-          ? current
+          ? current.country === "checking"
+            ? { ...current, country: "needed" }
+            : current
           : {
               ...current,
               ready: true,
-              country: "checking",
+              country: "needed",
             },
       );
     }, BOOT_FAIL_MS);
+
+    const stillCurrent = () => !cancelled && dataRef.current.accountId === accountId;
 
     void (async () => {
       try {
@@ -812,6 +771,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             // Warm promoted Topics into the picker before compose mounts.
             loadPromotedTopics().catch(() => []),
           ]);
+        diagnostics.mark("local_hydrate_done");
         let profile: Profile = { ...freshProfile(), ...(savedProfile ?? {}) };
         let ripples = Array.isArray(savedRipples) ? savedRipples : [];
         if (!profile.migrated) {
@@ -823,7 +783,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             countryCode: profile.countryCode ?? legacyCountry(legacy),
           };
         }
-        if (cancelled) return;
+        if (!stillCurrent()) return;
         // Restore protect stamps across Fast Refresh / process death so a
         // stale shorter listWaves cannot wipe Waves caught after make.
         // When TEST_PHOTOS is off, drop preview-only sample Wave ids so they
@@ -894,11 +854,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             pairKeys: [...rememberedPairKeysRef.current],
           });
         }
+        // Stay on `checking` until /users/me returns when local storage has no country.
+        const bootCountry: CountryStatus = profile.countryCode ? "known" : "checking";
         commit((current) => ({
           ...current,
           ready: true,
           profile,
-          country: profile.countryCode ? "known" : "checking",
+          country: bootCountry,
           ripples,
           seenWaveIds: bootSeen,
           // Seed from seen so Waves opened before this field existed skip auto-reveal.
@@ -914,52 +876,75 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (seedExistingWavesAsOpened) save("seen");
         save("ripples");
         save("revealed");
+        diagnostics.mark("ready_committed");
 
         if (profile.countryCode) {
-          if (!cancelled) {
+          if (stillCurrent()) {
             setBoot("idle");
             setBootDetail(null);
           }
         } else {
-          let fromServer: string | null = null;
-          let countryError: string | null = null;
-          try {
-            fromServer = normalizeCountryCode(
-              await withTimeout(
-                backend.getCountry(),
-                BOOT_COUNTRY_TIMEOUT_MS,
-                "Profile request timed out",
-              ),
-            );
-          } catch (error) {
-            countryError =
-              error instanceof Error && error.message
-                ? error.message
-                : "Couldn't reach SameWave";
-            if (__DEV__) console.warn("[boot] getCountry failed", error);
-          }
-          if (cancelled) return;
-          if (fromServer) {
-            commit((current) => ({
-              ...current,
-              country: "known",
-              profile: { ...current.profile, countryCode: fromServer, countrySaved: true },
-            }));
-            save("profile");
-            setBoot("idle");
-            setBootDetail(null);
+          let leaveCountryChecking = false;
+          const hasToken = await waitForBootToken(getToken);
+          if (!hasToken) {
+            diagnostics.mark("country_fetch_wait_token");
+            leaveCountryChecking = true;
+            deferCountryNeeded = true;
+            if (stillCurrent()) setBootAttempt((n) => n + 1);
           } else {
-            // Server unreachable or no country yet — let them pick locally; sync later.
-            commit((current) => ({ ...current, country: "needed" }));
+            diagnostics.mark("country_fetch_start");
+            let fromServer: string | null = null;
+            let countryError: string | null = null;
+            let countryErrorKind: BackendErrorKind | null = null;
+            try {
+              fromServer = normalizeCountryCode(
+                await withTimeout(
+                  backend.getCountry(),
+                  BOOT_COUNTRY_TIMEOUT_MS,
+                  "Profile request timed out",
+                ),
+              );
+            } catch (error) {
+              countryErrorKind = errorKind(error);
+              countryError =
+                error instanceof Error && error.message
+                  ? error.message
+                  : "Couldn't reach SameWave";
+              if (__DEV__) console.warn("[boot] getCountry failed", error);
+            }
+            diagnostics.mark("country_fetch_done");
+            if (!stillCurrent()) return;
+            if (fromServer) {
+              commit((current) => ({
+                ...current,
+                country: "known",
+                profile: { ...current.profile, countryCode: fromServer, countrySaved: true },
+              }));
+              save("profile");
+            } else if (countryErrorKind === "signed-out") {
+              leaveCountryChecking = true;
+              deferCountryNeeded = true;
+              if (stillCurrent()) setBootAttempt((n) => n + 1);
+            } else {
+              commit((current) =>
+                current.country === "checking" ? { ...current, country: "needed" } : current,
+              );
+              if (countryError && __DEV__) {
+                console.warn("[boot] continuing to country picker after", countryError);
+              }
+            }
+          }
+          if (stillCurrent()) {
             setBoot("idle");
             setBootDetail(null);
-            if (countryError && __DEV__) {
-              console.warn("[boot] continuing to country picker after", countryError);
-            }
+          }
+          if (leaveCountryChecking) {
+            diagnostics.mark("country_fetch_deferred");
           }
         }
 
-        void syncNow({ force: true });
+        diagnostics.mark("boot_complete");
+        void syncNowRef.current({ force: true });
 
         // Never prompts here: only refreshes the address if notifications are
         // already on in-app and at the OS. Skip register when the person opted out.
@@ -967,29 +952,41 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const wantsPush = await readNotificationsEnabled();
         if (wantsPush) {
           const address = await enablePushes({ ask: false });
-          if (address && !cancelled) {
+          if (address && stillCurrent()) {
             await backend
               .registerPushToken(address, Platform.OS === "ios" ? "ios" : "android")
               .catch(() => undefined);
           }
         }
       } catch (error) {
-        if (cancelled) return;
+        if (!stillCurrent()) return;
         console.warn("[boot] failed", error);
-        setBoot("failed");
-        setBootDetail(
+        const message =
           error instanceof Error && error.message
             ? error.message
-            : "Couldn't finish signing you in. Try again.",
-        );
+            : "Couldn't finish signing you in. Try again.";
+        diagnostics.reportFailure(message);
+        setBoot("failed");
+        setBootDetail(message);
         commit((current) => ({
           ...current,
           ready: true,
-          country: current.country === "known" ? "known" : "checking",
+          country: current.country === "known" ? "known" : "needed",
         }));
       } finally {
         clearTimeout(slowTimer);
         clearTimeout(failTimer);
+        if (
+          !deferCountryNeeded &&
+          stillCurrent() &&
+          dataRef.current.ready &&
+          dataRef.current.country === "checking"
+        ) {
+          commit((current) =>
+            current.country === "checking" ? { ...current, country: "needed" } : current,
+          );
+          setBoot((current) => (current === "loading" || current === "slow" ? "idle" : current));
+        }
       }
     })();
     return () => {
@@ -997,7 +994,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(slowTimer);
       clearTimeout(failTimer);
     };
-  }, [accountId, backend, bootAttempt, commit, save, syncNow]);
+  }, [accountId, backend, bootAttempt, commit, getToken, save]);
 
   // Catch up whenever the app comes back to the front. If OS notifications
   // were granted in Settings (S25-style missing token), register immediately.
@@ -1097,16 +1094,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const hiddenPhotos = new Set(data.hidden.photoIds);
     return photoHistory(data.ripples, data.waves).filter((p) => !hiddenPhotos.has(p.photoId));
   }, [data.ripples, data.waves, data.hidden]);
-
-  // While a Ripple is out and the app is open, look in on it now and then.
-  const travellingId = travelling?.photoId ?? null;
-  useEffect(() => {
-    if (!travellingId) return;
-    const timer = setInterval(() => {
-      if (NativeAppState.currentState === "active") void syncNow({ force: true });
-    }, TRAVEL_POLL_MS);
-    return () => clearInterval(timer);
-  }, [travellingId, syncNow]);
 
   const setCountry = useCallback(
     async (countryCode: string) => {
