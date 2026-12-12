@@ -42,6 +42,13 @@ test("Planet tab prompts for home country when profile has none", () => {
   assert.match(map, /markPlanetHomeFocusDone/);
 });
 
+test("legacy /country route redirects instead of rendering picker", () => {
+  const country = readFileSync(path.join(root, "app/country.tsx"), "utf8");
+  assert.match(country, /signedInGatePath/);
+  assert.match(country, /session\.status !== "signedIn"/);
+  assert.doesNotMatch(country, /CountryPicker/);
+});
+
 test("Change country screen bounds CountryPicker height", () => {
   const screen = readFileSync(path.join(root, "app/change-country.tsx"), "utf8");
   assert.match(screen, /pickerHeight/);
