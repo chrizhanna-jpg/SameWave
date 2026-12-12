@@ -1,6 +1,7 @@
 /**
  * The SameWave HTTP API client.
  */
+import { notePreviewApiResult } from "../core/previewDiag";
 import { parseCaptureCountrySource } from "../core/captureCountry";
 import { pastMomentsFromPayload } from "../core/pastMoments";
 import { normalizeCountryCode } from "../data/countries";
@@ -282,6 +283,8 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     } finally {
       clearTimeout(timer);
     }
+
+    notePreviewApiResult(method, path, response.status);
 
     if (response.status === 304) {
       const cached = getJsonCache.get(cacheKey);

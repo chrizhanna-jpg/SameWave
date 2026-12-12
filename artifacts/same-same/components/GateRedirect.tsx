@@ -37,7 +37,12 @@ export function GateRedirect() {
     }
 
     if (session.status !== "signedIn") {
-      if (!onBlockedInApp) {
+      const onSignIn = pathname === "/sign-in" || leafStr === "sign-in";
+      if (onSignIn) {
+        lastTarget.current = "/sign-in";
+        return;
+      }
+      if (!onBlockedInApp && pathname !== "/" && leafStr) {
         lastTarget.current = null;
         return;
       }
