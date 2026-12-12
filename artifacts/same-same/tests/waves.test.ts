@@ -11,6 +11,7 @@ import {
   mergeWaves,
   orientOfferForViewer,
   orientWaveForViewer,
+  orderPairForViewer,
   seenWavePairToken,
   sortWaves,
   unseenWaves,
@@ -196,6 +197,15 @@ test("orientWaveForViewer swaps when server framed theirs as mine", () => {
   assert.equal(swapped.mine.photoId, "mine-photo");
   assert.equal(swapped.theirs.photoId, "their-photo");
   assert.equal(swapped.startedByMe, false);
+});
+
+test("orderPairForViewer puts viewer photo on top for stacked tiles", () => {
+  const own = new Set(["mine-photo"]);
+  const mine = { photoId: "theirs-photo", uri: "a" };
+  const theirs = { photoId: "mine-photo", uri: "b" };
+  const [top, bottom] = orderPairForViewer(mine, theirs, own);
+  assert.equal(top.photoId, "mine-photo");
+  assert.equal(bottom.photoId, "theirs-photo");
 });
 
 test("orientOfferForViewer swaps inbox offer sides for the viewer", () => {

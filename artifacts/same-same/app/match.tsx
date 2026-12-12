@@ -76,7 +76,11 @@ import { resolveInboxTopPhoto } from "@/core/inboxTopPhoto";
 import { shouldPlayRippleReceiveCue } from "@/core/receiverCeremonyAudio";
 import { pinMineUriForRemember } from "@/core/waveMineUri";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
-import { findWaveByPhotos } from "@/core/waves";
+import {
+  findWaveByPhotos,
+  orientOfferForViewer,
+  viewerPhotoIds,
+} from "@/core/waves";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { isTopicSuggestion } from "@/data/topics";
@@ -190,6 +194,12 @@ export default function MatchScreen() {
       }),
     [offerId, liveInboxOffer, inboxOfferSnapshot],
   );
+  const ownPhotoIds = useMemo(() => viewerPhotoIds(ripples), [ripples]);
+  /** Viewer-oriented sides — your photo always maps to top / mine fields. */
+  const inboxOfferForUi = useMemo(
+    () => (inboxOffer ? orientOfferForViewer(inboxOffer, ownPhotoIds) : null),
+    [inboxOffer, ownPhotoIds],
+  );
   const inboxDecision = isInboxDecisionRoute(offerId, inboxOffer);
   /** Receive cue once per offerId when opening Make a wave → Match. */
   const receiveCueFor = useRef<string | null>(null);
@@ -263,8 +273,10 @@ export default function MatchScreen() {
   // Prefer offer → route photoId. Do NOT prefer ripple?.photoId before route
   // photoId when offerId is set (that selected the last camera).
   const myPhotoId = offerId
-    ? (inboxOffer?.myPhotoId ?? (typeof photoId === "string" ? photoId : "") ?? "")
-    : (inboxOffer?.myPhotoId ?? ripple?.photoId ?? photoId);
+    ? (inboxOfferForUi?.myPhotoId ??
+      (typeof photoId === "string" ? photoId : "") ??
+      "")
+    : (inboxOfferForUi?.myPhotoId ?? ripple?.photoId ?? photoId);
 
   const [deck, setDeck] = useState<Candidate[]>([]);
   const [index, setIndex] = useState(0);
@@ -357,17 +369,17 @@ export default function MatchScreen() {
 
   /** Pin their moment as the only candidate when deciding a Ripple received. */
   useEffect(() => {
-    if (!inboxOffer) return;
-    const theirSource = inboxOfferTheirThumbSource(inboxOffer);
+    if (!inboxOfferForUi) return;
+    const theirSource = inboxOfferTheirThumbSource(inboxOfferForUi);
     let theirUri =
-      inboxOffer.theirUri ??
+      inboxOfferForUi.theirUri ??
       (theirSource && typeof theirSource === "object" && "uri" in theirSource
         ? (theirSource.uri as string)
         : null);
     // Preview web shots: catalog URI can be empty before Metro resolves.
     if (
       !theirUri &&
-      isPreviewOfferId(inboxOffer.id) &&
+      isPreviewOfferId(inboxOfferForUi.id) &&
       typeof window !== "undefined"
     ) {
       theirUri = new URL(
@@ -376,18 +388,18 @@ export default function MatchScreen() {
       ).href;
     }
     const pinned: Candidate = {
-      id: inboxOffer.theirPhotoId,
+      id: inboxOfferForUi.theirPhotoId,
       score: 1,
       uri: theirUri ?? "",
-      createdAt: inboxOffer.createdAt,
-      theme: inboxOffer.theirTopic ?? null,
-      emotion: inboxOffer.theirEmotion ?? null,
+      createdAt: inboxOfferForUi.createdAt,
+      theme: inboxOfferForUi.theirTopic ?? null,
+      emotion: inboxOfferForUi.theirEmotion ?? null,
       wavedAtYou: true,
     };
     setDeck([pinned]);
     setIndex(0);
     setLoad("ready");
-  }, [inboxOffer]);
+  }, [inboxOfferForUi]);
 
   const loadDeck = useCallback(async () => {
     // Make-a-wave / Offer-a-Wave route: never fetch the capture→Match deck —
@@ -708,7 +720,7 @@ export default function MatchScreen() {
       // Mark finished before the offer row disappears so loadDeck cannot paint
       // the capture empty-state over this inbox session.
       finishedRef.current = true;
-      const theirPhotoId = inboxOffer?.theirPhotoId ?? current.id;
+      const theirPhotoId = inboxOfferForUi?.theirPhotoId ?? current.id;
       try {
         await respondToOffer(offerId, "same");
       } catch (error) {
@@ -876,7 +888,7 @@ export default function MatchScreen() {
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
   const showActions = load === "ready" && !empty && !passOutgoing;
   // Prefer on-device photo first — Ripples received top must not flash black.
-  const myThumb = inboxOffer ? inboxOfferMyThumbSource(inboxOffer) : null;
+  const myThumb = inboxOfferForUi ? inboxOfferMyThumbSource(inboxOfferForUi) : null;
   const myThumbUri =
     myThumb && typeof myThumb === "object" && myThumb !== null && "uri" in myThumb
       ? String((myThumb as { uri: string }).uri)
@@ -891,20 +903,21 @@ export default function MatchScreen() {
       offerId
         ? resolveInboxTopPhoto({
             offerId,
-            offer: inboxOffer,
+            offer: inboxOfferForUi,
             routePhotoId: typeof photoId === "string" ? photoId : null,
             ripples,
+            ownPhotoIds,
             thumbUri: myThumbUri,
           })
         : null,
-    [offerId, inboxOffer, photoId, ripples, myThumbUri],
+    [offerId, inboxOfferForUi, photoId, ripples, ownPhotoIds, myThumbUri],
   );
 
   const myUri = offerId
     ? (inboxTop?.withhold ? null : (inboxTop?.uri ?? null))
     : (ripples.find((r) => r.photoId === myPhotoId)?.localUri ??
       ripple?.localUri ??
-      inboxOffer?.myUri ??
+      inboxOfferForUi?.myUri ??
       myThumbUri ??
       null);
 
@@ -927,10 +940,10 @@ export default function MatchScreen() {
 
   // Prefetch top + bottom together so the top is not slower than the bottom.
   useEffect(() => {
-    if (!offerId || !inboxOffer) return;
-    const their = inboxOfferTheirThumbSource(inboxOffer);
+    if (!offerId || !inboxOfferForUi) return;
+    const their = inboxOfferTheirThumbSource(inboxOfferForUi);
     const theirUri =
-      inboxOffer.theirUri ??
+      inboxOfferForUi.theirUri ??
       (their && typeof their === "object" && "uri" in their ? String(their.uri) : null);
     if (myUri && /^(https?:|data:)/i.test(myUri)) void Image.prefetch(myUri);
     if (theirUri && /^(https?:|data:)/i.test(theirUri)) void Image.prefetch(theirUri);
@@ -939,12 +952,12 @@ export default function MatchScreen() {
         if (src.uri) void Image.prefetch(src.uri);
       });
     }
-    if (!theirUri && inboxOffer.theirPhotoId) {
-      void backend.photoSource(inboxOffer.theirPhotoId).then((src) => {
+    if (!theirUri && inboxOfferForUi.theirPhotoId) {
+      void backend.photoSource(inboxOfferForUi.theirPhotoId).then((src) => {
         if (src.uri) void Image.prefetch(src.uri);
       });
     }
-  }, [offerId, inboxOffer, myUri, myPhotoId, backend]);
+  }, [offerId, inboxOfferForUi, myUri, myPhotoId, backend]);
 
   // Warm deck-preview + HD for the next one or two bottom candidates while you decide.
   useEffect(() => {
@@ -965,8 +978,8 @@ export default function MatchScreen() {
     const sampleRow = isSample(row.id);
     const sampleOrInbox = sampleRow || inboxDecision;
     // Bundled JPEG for sample/inbox their side — mirror top `myBundled` when no uri.
-    const theirBundled = inboxDecision && inboxOffer
-      ? asBundledImageSource(inboxOfferTheirThumbSource(inboxOffer))
+    const theirBundled = inboxDecision && inboxOfferForUi
+      ? asBundledImageSource(inboxOfferTheirThumbSource(inboxOfferForUi))
       : sampleRow
         ? asBundledImageSource(bundledSamplePhotoSource(row.id))
         : null;

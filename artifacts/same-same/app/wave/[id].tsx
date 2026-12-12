@@ -62,7 +62,11 @@ import {
   waveKinship,
 } from "@/core/waveKinship";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
-import { orientWaveForViewer, waveOpenClearsNewBadge } from "@/core/waves";
+import {
+  orientWaveForViewer,
+  viewerPhotoIds,
+  waveOpenClearsNewBadge,
+} from "@/core/waves";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { waveSplashCountryPair } from "@/core/waveSplashCountry";
@@ -154,10 +158,7 @@ export default function WaveScreen() {
     return isSampleWaveId(waveId);
   };
 
-  const ownPhotoIds = useMemo(
-    () => new Set(ripples.map((r) => r.photoId)),
-    [ripples],
-  );
+  const ownPhotoIds = useMemo(() => viewerPhotoIds(ripples), [ripples]);
 
   const wave = useMemo(() => {
     const orient = (row: (typeof waves)[number] | null) =>

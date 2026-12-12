@@ -3,6 +3,21 @@
  */
 import type { Offer, Wave, WaveSide } from "./types";
 
+/** Preview/demo inbox fixtures always use `myPhotoId` as the viewer's side. */
+function offerSidesAreViewerFramed(offerId: string): boolean {
+  const id = offerId.replace(/__pad\d+$/, "");
+  return (
+    id.startsWith("preview-inbox-offer-") || id.startsWith("demo-inbox-offer-")
+  );
+}
+
+/** Ripple ledger ids owned by the signed-in user on this device. */
+export function viewerPhotoIds(
+  ripples: readonly { photoId: string }[],
+): ReadonlySet<string> {
+  return new Set(ripples.map((r) => r.photoId));
+}
+
 /** Ensure `mine` is always the viewer's photo for pair UI. */
 export function orientWaveForViewer(wave: Wave, ownPhotoIds: ReadonlySet<string>): Wave {
   if (ownPhotoIds.has(wave.mine.photoId)) return wave;
@@ -19,6 +34,7 @@ export function orientWaveForViewer(wave: Wave, ownPhotoIds: ReadonlySet<string>
 }
 
 export function orientOfferForViewer(offer: Offer, ownPhotoIds: ReadonlySet<string>): Offer {
+  if (offerSidesAreViewerFramed(offer.id)) return offer;
   if (ownPhotoIds.has(offer.myPhotoId)) return offer;
   if (ownPhotoIds.has(offer.theirPhotoId)) {
     return {
@@ -30,6 +46,17 @@ export function orientOfferForViewer(offer: Offer, ownPhotoIds: ReadonlySet<stri
     };
   }
   return offer;
+}
+
+/** Stack-order helper: viewer on top, other on bottom (Waves pair tiles). */
+export function orderPairForViewer<T extends { photoId: string }>(
+  mine: T,
+  theirs: T,
+  ownPhotoIds: ReadonlySet<string>,
+): [viewer: T, other: T] {
+  if (ownPhotoIds.has(mine.photoId)) return [mine, theirs];
+  if (ownPhotoIds.has(theirs.photoId)) return [theirs, mine];
+  return [mine, theirs];
 }
 
 function time(value: string | null | undefined): number | null {

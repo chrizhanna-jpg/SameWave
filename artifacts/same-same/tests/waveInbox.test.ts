@@ -171,7 +171,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /inboxOfferMyThumbSource/);
   // You on top: viewer photo first on every pair tile (not chrono order).
   assert.match(waves, /You on top|viewer photo first/);
-  assert.match(waves, /ownPhotoIds\.has\(mine\.photoId\)/);
+  assert.match(waves, /orderPairForViewer/);
   assert.match(waves, /orientOfferForViewer/);
   assert.match(waves, /orientWaveForViewer/);
   assert.match(waves, /label="Your photo"/);

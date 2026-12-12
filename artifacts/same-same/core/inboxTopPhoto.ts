@@ -8,6 +8,7 @@
  * card) and that id's server/local owner.
  */
 import type { Offer, Ripple } from "./types";
+import { orientOfferForViewer } from "./waves";
 import { traceWavePhoto } from "./wavePhotoTrace";
 
 export type InboxTopRipple = Pick<Ripple, "photoId" | "localUri">;
@@ -43,18 +44,23 @@ export function isSafeInboxNetworkUri(uri: string | null | undefined): boolean {
  */
 export function resolveInboxTopPhoto(input: {
   offerId: string | null | undefined;
-  offer: Pick<Offer, "id" | "myPhotoId" | "myUri"> | null | undefined;
-  /** Route `photoId` from Make a wave → Match (the offer's myPhotoId). */
+  offer: Pick<Offer, "id" | "myPhotoId" | "myUri" | "theirPhotoId" | "theirUri"> | null | undefined;
+  /** Route `photoId` from Make a wave → Match (the viewer's photo on this offer). */
   routePhotoId: string | null | undefined;
   ripples: readonly InboxTopRipple[];
+  ownPhotoIds: ReadonlySet<string>;
   /** Bundled / thumb uri helper result (may be file for preview fixtures). */
   thumbUri?: string | null;
 }): InboxTopResolved {
   const offerId = input.offerId?.trim() || "";
   const routePhotoId = input.routePhotoId?.trim() || "";
-  const offer = input.offer ?? null;
+  const raw = input.offer ?? null;
+  const offer =
+    raw && raw.id
+      ? orientOfferForViewer(raw as Offer, input.ownPhotoIds)
+      : null;
 
-  // Intended id: offer card → route param. NEVER ripples[0] / latest capture.
+  // Viewer photo id: oriented offer → route param. NEVER ripples[0] / latest capture.
   const photoId = offer?.myPhotoId || routePhotoId || null;
 
   if (offerId && !photoId) {
@@ -131,7 +137,11 @@ function traceInboxTop(
 
 /** Strip local capture URIs from Make a wave list thumbs — server id/url only. */
 export function inboxListTopUri(
-  offer: Pick<Offer, "myPhotoId" | "myUri">,
+  offer: Pick<Offer, "id" | "myPhotoId" | "myUri" | "theirPhotoId" | "theirUri">,
+  ownPhotoIds: ReadonlySet<string>,
 ): string | null {
-  return isSafeInboxNetworkUri(offer.myUri) ? (offer.myUri ?? null) : null;
+  const oriented = offer.id
+    ? orientOfferForViewer(offer as Offer, ownPhotoIds)
+    : (offer as Offer);
+  return isSafeInboxNetworkUri(oriented.myUri) ? (oriented.myUri ?? null) : null;
 }
