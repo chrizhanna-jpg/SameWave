@@ -12,20 +12,20 @@ import { signedInGatePath, signedInOnCorrectGate } from "../core/authGate";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
 
-test("signedInGatePath sends fresh accounts to country once boot is ready", () => {
+test("signedInGatePath sends fresh accounts to home once boot is ready", () => {
   assert.equal(signedInGatePath({ ready: false, country: "needed" }), "/starting");
   assert.equal(signedInGatePath({ ready: false, country: "checking" }), "/starting");
-  assert.equal(signedInGatePath({ ready: true, country: "needed" }), "/country");
+  assert.equal(signedInGatePath({ ready: true, country: "needed" }), "/home");
   assert.equal(signedInGatePath({ ready: true, country: "known" }), "/home");
 });
 
-test("signedInOnCorrectGate rejects /country while profile country is still checking", () => {
+test("signedInOnCorrectGate expects starting while profile country is still checking", () => {
   assert.equal(
     signedInOnCorrectGate({
       ready: true,
       country: "checking",
-      pathname: "/country",
-      leaf: "country",
+      pathname: "/home",
+      leaf: "home",
     }),
     false,
   );
@@ -35,15 +35,6 @@ test("signedInOnCorrectGate rejects /country while profile country is still chec
       country: "checking",
       pathname: "/starting",
       leaf: "starting",
-    }),
-    true,
-  );
-  assert.equal(
-    signedInOnCorrectGate({
-      ready: true,
-      country: "needed",
-      pathname: "/country",
-      leaf: "country",
     }),
     true,
   );
@@ -62,10 +53,10 @@ test("boot stays on checking until /users/me when local profile has no country",
     /const bootCountry: CountryStatus = profile\.countryCode \? "known" : "checking"/,
   );
   assert.match(appState, /backend\.getCountry\(\)/);
-  assert.match(appState, /country: "needed"/);
+  assert.match(appState, /country: "known"/);
 });
 
-test("boot defers country needed when Clerk has no API token yet", () => {
+test("boot defers country fetch when Clerk has no API token yet", () => {
   const appState = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
   assert.match(appState, /waitForBootToken/);
   assert.match(appState, /countryErrorKind === "signed-out"/);
@@ -84,9 +75,9 @@ test("email code sign-in lands on the signed-in gate instead of blocked /home", 
   assert.match(signIn, /navigateToSignedInGate/);
 });
 
-test("GateRedirect sends signed-in users without country to the country gate from any route", () => {
+test("GateRedirect lets signed-in users into tabs once boot is ready", () => {
   const gate = readFileSync(path.join(root, "components/GateRedirect.tsx"), "utf8");
-  assert.match(gate, /const inApp = ready && country === "known"/);
+  assert.match(gate, /const inApp = ready/);
   assert.match(gate, /signedInOnCorrectGate/);
   assert.match(gate, /SIGNED_IN_PUBLIC/);
   assert.match(gate, /onBlockedInApp/);

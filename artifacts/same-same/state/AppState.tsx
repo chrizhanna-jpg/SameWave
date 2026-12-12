@@ -742,12 +742,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       commit((current) =>
         current.ready
           ? current.country === "checking"
-            ? { ...current, country: "needed" }
+            ? { ...current, country: "known" }
             : current
           : {
               ...current,
               ready: true,
-              country: "needed",
+              country: "known",
             },
       );
     }, BOOT_FAIL_MS);
@@ -926,11 +926,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               deferCountryNeeded = true;
               if (stillCurrent()) setBootAttempt((n) => n + 1);
             } else {
-              commit((current) =>
-                current.country === "checking" ? { ...current, country: "needed" } : current,
-              );
+              commit((current) => ({
+                ...current,
+                country: "known",
+                profile: {
+                  ...current.profile,
+                  countryCode: fromServer ?? null,
+                  countrySaved: fromServer ? true : current.profile.countrySaved,
+                },
+              }));
+              if (!fromServer) save("profile");
               if (countryError && __DEV__) {
-                console.warn("[boot] continuing to country picker after", countryError);
+                console.warn("[boot] entering app without home country after", countryError);
               }
             }
           }
@@ -971,7 +978,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         commit((current) => ({
           ...current,
           ready: true,
-          country: current.country === "known" ? "known" : "needed",
+          country: "known",
         }));
       } finally {
         clearTimeout(slowTimer);
@@ -983,7 +990,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           dataRef.current.country === "checking"
         ) {
           commit((current) =>
-            current.country === "checking" ? { ...current, country: "needed" } : current,
+            current.country === "checking" ? { ...current, country: "known" } : current,
           );
           setBoot((current) => (current === "loading" || current === "slow" ? "idle" : current));
         }

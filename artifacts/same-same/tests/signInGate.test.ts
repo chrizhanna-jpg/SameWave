@@ -34,14 +34,14 @@ test("Waiting renders optional sign-out control", () => {
 test("boot failure paths do not leave country on checking", () => {
   const appState = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
   assert.match(appState, /const stillCurrent = \(\) => !cancelled && dataRef\.current\.accountId === accountId/);
-  assert.match(appState, /country: "needed"/);
+  assert.match(appState, /country: "known"/);
   assert.doesNotMatch(
     appState,
     /country: current\.country === "known" \? "known" : "checking"/,
   );
   assert.match(
     appState,
-    /current\.country === "checking" \? \{ \.\.\.current, country: "needed" \}/,
+    /current\.country === "checking" \? \{ \.\.\.current, country: "known" \}/,
   );
 });
 

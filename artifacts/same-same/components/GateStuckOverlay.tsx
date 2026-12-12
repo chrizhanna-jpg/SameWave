@@ -70,11 +70,7 @@ export function GateStuckOverlay() {
 
   const target = signedInGatePath({ ready, country });
   const message =
-    country === "checking" || !ready
-      ? "Loading your account…"
-      : country === "needed"
-        ? "Choose your country…"
-        : "Finishing setup…";
+    country === "checking" || !ready ? "Loading your account…" : "Finishing setup…";
 
   const goSignIn = () => {
     void session.signOut().finally(() => {

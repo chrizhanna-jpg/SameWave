@@ -55,11 +55,11 @@ export function GateRedirect() {
       return;
     }
 
-    const inApp = ready && country === "known";
+    const inApp = ready;
     const target = signedInGatePath({ ready, country });
 
     if (inApp) {
-      if (leafStr === "starting" || leafStr === "country" || leafStr === "sign-in") {
+      if (leafStr === "starting" || leafStr === "sign-in") {
         const home = "/home" as const;
         if (lastTarget.current === home) return;
         lastTarget.current = home;

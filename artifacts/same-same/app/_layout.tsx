@@ -131,9 +131,7 @@ function Routes() {
   const signedIn = session.status === "signedIn";
   const starting = !uiShots && signedIn && (!app.ready || app.country === "checking");
   // UI shot builds treat the preview account as fully in-app so shot routes render.
-  const inApp =
-    uiShots || (signedIn && !starting && app.country === "known");
-  const choosingCountry = !uiShots && signedIn && !starting && !inApp;
+  const inApp = uiShots || (signedIn && !starting);
   return (
     <>
       <LaunchAuthResolve />
@@ -163,9 +161,6 @@ function Routes() {
         </Stack.Protected>
         <Stack.Protected guard={starting}>
           <Stack.Screen name="starting" />
-        </Stack.Protected>
-        <Stack.Protected guard={choosingCountry}>
-          <Stack.Screen name="country" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
