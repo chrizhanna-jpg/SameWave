@@ -10,11 +10,10 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
 
-test("callback finishes loading and avoids repeat redirects", () => {
+test("callback avoids repeat redirects and routes signed-in users through the gate", () => {
   const callback = readFileSync(path.join(root, "app/callback.tsx"), "utf8");
-  assert.match(callback, /OAUTH_CALLBACK_FALLBACK_MS\s*=\s*4_000/);
-  assert.match(callback, /session\.status === "loading"/);
-  assert.match(callback, /callbackNavigationDone/);
+  assert.match(callback, /OAUTH_CALLBACK_FALLBACK_MS/);
+  assert.match(callback, /claimCallbackSignInRedirect/);
   assert.match(callback, /signedInGatePath/);
 });
 

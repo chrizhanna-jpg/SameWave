@@ -15,15 +15,18 @@ import React, { useEffect, useRef } from "react";
 
 import { Waiting } from "@/components/Waiting";
 import { signedInGatePath } from "@/core/authGate";
+import {
+  claimCallbackSignInRedirect,
+  isOAuthFlowInFlight,
+  OAUTH_CALLBACK_FALLBACK_MS,
+  resetCallbackNavigationLock,
+} from "@/core/oauthSignIn";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 
 WebBrowser.maybeCompleteAuthSession();
 
-export const OAUTH_CALLBACK_FALLBACK_MS = 4_000;
-
-/** Survives remounts so callback ↔ sign-in ↔ starting cannot flash in a loop. */
-let callbackNavigationDone = false;
+export { OAUTH_CALLBACK_FALLBACK_MS };
 
 export default function OAuthCallbackScreen() {
   const router = useRouter();
@@ -38,39 +41,29 @@ export default function OAuthCallbackScreen() {
 
   useEffect(() => {
     if (session.status === "signedOut") {
-      callbackNavigationDone = false;
+      resetCallbackNavigationLock();
       sent.current = false;
     }
   }, [session.status]);
 
   useEffect(() => {
-    if (sent.current || callbackNavigationDone) return;
+    if (sent.current) return;
 
     if (session.status === "signedIn") {
+      if (sent.current) return;
       sent.current = true;
-      callbackNavigationDone = true;
+      resetCallbackNavigationLock();
       router.replace(signedInDestination());
       return;
     }
 
-    if (session.status === "loading") {
-      const timer = setTimeout(() => {
-        if (sent.current || callbackNavigationDone) return;
-        sent.current = true;
-        callbackNavigationDone = true;
-        // Clerk may still be finishing setActive — land on a gate route that exists in the stack.
-        router.replace(signedInDestination());
-      }, OAUTH_CALLBACK_FALLBACK_MS);
-      return () => clearTimeout(timer);
-    }
-
     if (session.status === "signedOut" || session.status === "unavailable") {
-      // Brief grace for setActive to land after the browser closes.
+      // Brief grace for setActive / sign-in.tsx to finish the Clerk reload after the browser closes.
       const timer = setTimeout(() => {
-        if (sent.current || callbackNavigationDone) return;
+        if (sent.current || !claimCallbackSignInRedirect()) return;
         if (statusRef.current === "signedIn") return;
+        if (isOAuthFlowInFlight()) return;
         sent.current = true;
-        callbackNavigationDone = true;
         router.replace("/sign-in");
       }, OAUTH_CALLBACK_FALLBACK_MS);
       return () => clearTimeout(timer);
