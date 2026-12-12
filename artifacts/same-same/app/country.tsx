@@ -6,7 +6,6 @@ import { CountryPicker } from "@/components/CountryPicker";
 import { Frost } from "@/components/Frost";
 import { Screen } from "@/components/Screen";
 import { Waiting } from "@/components/Waiting";
-import { previewDiagEnabled } from "@/core/previewBuild";
 import { sceneFor } from "@/data/scenes";
 import { countryFromLocale } from "@/device/location";
 import { useAppState } from "@/state/AppState";
@@ -28,7 +27,6 @@ export default function CountryScreen() {
       <Waiting
         message="Loading your account…"
         detail="Fetching your profile from SameWave."
-        showPreviewDiag={previewDiagEnabled()}
       />
     );
   }

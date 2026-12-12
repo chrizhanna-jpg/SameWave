@@ -21,10 +21,9 @@ import { LaunchSplash } from "@/components/LaunchSplash";
 import { PhotoLocationRationaleHost } from "@/components/PhotoLocationRationaleHost";
 import { PushDeniedNudgeModal } from "@/components/PushDeniedNudgeModal";
 import { RippleRemovedNoticeBanner } from "@/components/RippleRemovedNoticeBanner";
+import { SwDiagReporter } from "@/components/SwDiagReporter";
 import { UpdateBanner } from "@/components/UpdateBanner";
-import { PreviewGateDiagCaption } from "@/components/PreviewGateDiag";
 import { Waiting } from "@/components/Waiting";
-import { previewDiagEnabled } from "@/core/previewBuild";
 import { bootFeatures } from "@/core/features";
 import {
   fetchPresetCatalog,
@@ -112,7 +111,6 @@ function Routes() {
         message="Can't reach SameWave"
         detail="Check your connection and try again."
         onRetry={session.retry}
-        showPreviewDiag={previewDiagEnabled()}
       />
     );
   }
@@ -124,7 +122,6 @@ function Routes() {
         message="Waking SameWave's server…"
         detail="The hosted API can take up to a minute to start after it has been idle. Hang on, or tap Try again."
         onRetry={session.retry}
-        showPreviewDiag={previewDiagEnabled()}
       />
     );
   }
@@ -194,7 +191,6 @@ function Routes() {
         </>
       ) : null}
       <GateStuckOverlay />
-      {previewDiagEnabled() ? <PreviewGateDiagCaption bottom /> : null}
     </>
   );
 }
@@ -269,6 +265,7 @@ export default function RootLayout() {
           {fontsReady ? (
             <SessionProvider>
               <AppStateProvider>
+                <SwDiagReporter />
                 <View style={{ flex: 1 }}>
                   <Routes />
                   {/* Non-blocking; can show before sign-in. Above Stack. */}

@@ -1,7 +1,7 @@
 /**
  * The SameWave HTTP API client.
  */
-import { notePreviewApiResult } from "../core/previewDiag";
+import { noteSwDiagApiResult, swDiagRequestHeaders } from "../core/swDiag";
 import { parseCaptureCountrySource } from "../core/captureCountry";
 import { pastMomentsFromPayload } from "../core/pastMoments";
 import { normalizeCountryCode } from "../data/countries";
@@ -246,6 +246,7 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     const out: Record<string, string> = { Authorization: `Bearer ${token}` };
     const deviceId = await options.getDeviceId?.().catch(() => null);
     if (deviceId) out["X-Device-Id"] = deviceId;
+    Object.assign(out, swDiagRequestHeaders());
     return out;
   }
 
@@ -284,7 +285,7 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       clearTimeout(timer);
     }
 
-    notePreviewApiResult(method, path, response.status);
+    noteSwDiagApiResult(method, path, response.status);
 
     if (response.status === 304) {
       const cached = getJsonCache.get(cacheKey);

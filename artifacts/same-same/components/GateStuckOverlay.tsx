@@ -5,7 +5,6 @@ import { StyleSheet, View } from "react-native";
 import { Waiting } from "@/components/Waiting";
 import { signedInGatePath, signedInOnCorrectGate } from "@/core/authGate";
 import { isAuthPublicPath, isBlockedInAppPath, isInAppSegmentLeaf } from "@/core/gateRoutes";
-import { previewDiagEnabled } from "@/core/previewBuild";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
@@ -92,12 +91,7 @@ export function GateStuckOverlay() {
     <View style={styles.layer} accessibilityViewIsModal>
       <Waiting
         message={message}
-        detail={
-          previewDiagEnabled()
-            ? `Stuck on ${pathname || "/"}; gate wants ${target}. Tap Try again or Go to sign in.`
-            : "If this lingers, try again or go to sign in."
-        }
-        showPreviewDiag
+        detail="If this lingers, try again or go to sign in."
         onRetry={tryGate}
         gateEscapeAfterMs={GATE_ESCAPE_MS}
         gateEscapeReady={escape}
