@@ -21,7 +21,7 @@ async function waitForBundle(page) {
 }
 
 const GATE_COPY =
-  /Sign in to continue|Still connecting|Getting your account ready|Can't reach SameWave|Couldn't finish signing in/i;
+  /Sign in to continue|Still connecting|Getting your account ready|Loading your account|Where do you live|Choose your country|Can't reach SameWave|Couldn't finish signing in|Go to sign in/i;
 
 /** Empty-shell regression: blocked /home must show a gate screen, not a bare scene. */
 async function assertNotEmptyShell(page, deepPath) {
@@ -47,6 +47,8 @@ try {
   await waitForBundle(page);
   await assertNotEmptyShell(page, "/home");
   await assertNotEmptyShell(page, "/(tabs)/home");
+  await assertNotEmptyShell(page, "/country");
+  await assertNotEmptyShell(page, "/starting");
   await page.screenshot({
     path: "/opt/cursor/artifacts/playwright-launch-gate-home.png",
     fullPage: true,

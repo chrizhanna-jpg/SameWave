@@ -1,7 +1,7 @@
 import { usePathname, useRouter, useSegments } from "expo-router";
 import React, { useEffect, useRef } from "react";
 
-import { signedInGatePath } from "@/core/authGate";
+import { signedInGatePath, signedInOnCorrectGate } from "@/core/authGate";
 import { isAuthPublicPath, isBlockedInAppPath, isInAppSegmentLeaf } from "@/core/gateRoutes";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useAppState } from "@/state/AppState";
@@ -12,8 +12,8 @@ const SIGNED_IN_PUBLIC = new Set(["callback", "how-it-works", "+not-found"]);
 
 /**
  * After OAuth, email code, or guard flips, keep the focused route on the active
- * gate. Without this, expo-router can sit on `/home` behind Stack.Protected
- * `inApp` and render an empty waiting shell (mountain + empty Frost pill).
+ * gate. Without this, expo-router can sit on `/home` or `/country` behind a
+ * false Stack.Protected guard and render an empty shell (lake + blank Frost).
  */
 export function GateRedirect() {
   const router = useRouter();
@@ -31,15 +31,17 @@ export function GateRedirect() {
     const onBlockedInApp =
       isBlockedInAppPath(pathname) || isInAppSegmentLeaf(leafStr);
 
-    if (isAuthPublicPath(pathname) || (leafStr && SIGNED_IN_PUBLIC.has(leafStr))) {
-      lastTarget.current = null;
-      return;
-    }
-
     if (session.status !== "signedIn") {
       const onSignIn = pathname === "/sign-in" || leafStr === "sign-in";
       if (onSignIn) {
         lastTarget.current = "/sign-in";
+        return;
+      }
+      if (
+        isAuthPublicPath(pathname) ||
+        (leafStr && SIGNED_IN_PUBLIC.has(leafStr))
+      ) {
+        lastTarget.current = null;
         return;
       }
       if (!onBlockedInApp && pathname !== "/" && leafStr) {
@@ -55,7 +57,6 @@ export function GateRedirect() {
 
     const inApp = ready && country === "known";
     const target = signedInGatePath({ ready, country });
-    const targetLeaf = target === "/home" ? "home" : target.slice(1);
 
     if (inApp) {
       if (leafStr === "starting" || leafStr === "country" || leafStr === "sign-in") {
@@ -69,13 +70,25 @@ export function GateRedirect() {
 
     if (leafStr && SIGNED_IN_PUBLIC.has(leafStr)) return;
 
-    const onCorrectLeaf = leafStr === targetLeaf;
-    const onCorrectPath = pathname === target || (target === "/home" && pathname === "/");
-    if (onCorrectLeaf || onCorrectPath) {
+    if (
+      signedInOnCorrectGate({
+        ready,
+        country,
+        pathname: pathname ?? "",
+        leaf: leafStr,
+      })
+    ) {
       lastTarget.current = target;
       return;
     }
-    if (onBlockedInApp || !leafStr) {
+
+    const mustReroute =
+      onBlockedInApp ||
+      !leafStr ||
+      isAuthPublicPath(pathname ?? "") ||
+      isInAppSegmentLeaf(leafStr);
+
+    if (mustReroute) {
       if (lastTarget.current === target) return;
       lastTarget.current = target;
       router.replace(target);

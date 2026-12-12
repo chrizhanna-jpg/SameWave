@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { signedInGatePath } from "../core/authGate";
+import { signedInGatePath, signedInOnCorrectGate } from "../core/authGate";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -19,19 +19,50 @@ test("signedInGatePath sends fresh accounts to country once boot is ready", () =
   assert.equal(signedInGatePath({ ready: true, country: "known" }), "/home");
 });
 
+test("signedInOnCorrectGate rejects /country while profile country is still checking", () => {
+  assert.equal(
+    signedInOnCorrectGate({
+      ready: true,
+      country: "checking",
+      pathname: "/country",
+      leaf: "country",
+    }),
+    false,
+  );
+  assert.equal(
+    signedInOnCorrectGate({
+      ready: true,
+      country: "checking",
+      pathname: "/starting",
+      leaf: "starting",
+    }),
+    true,
+  );
+  assert.equal(
+    signedInOnCorrectGate({
+      ready: true,
+      country: "needed",
+      pathname: "/country",
+      leaf: "country",
+    }),
+    true,
+  );
+});
+
 test("OAuth callback navigates to a gate route instead of /home behind inApp", () => {
   const callback = readFileSync(path.join(root, "app/callback.tsx"), "utf8");
   assert.match(callback, /signedInGatePath/);
   assert.doesNotMatch(callback, /router\.replace\("\/"\)/);
 });
 
-test("boot commits needed (not checking) when local profile has no country", () => {
+test("boot stays on checking until /users/me when local profile has no country", () => {
   const appState = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
-  assert.match(appState, /const bootCountry: CountryStatus = profile\.countryCode \? "known" : "needed"/);
-  assert.doesNotMatch(
+  assert.match(
     appState,
-    /country: profile\.countryCode \? "known" : "checking"/,
+    /const bootCountry: CountryStatus = profile\.countryCode \? "known" : "checking"/,
   );
+  assert.match(appState, /backend\.getCountry\(\)/);
+  assert.match(appState, /country: "needed"/);
 });
 
 test("boot effect does not restart when syncNow identity changes", () => {
@@ -49,8 +80,7 @@ test("email code sign-in lands on the signed-in gate instead of blocked /home", 
 test("GateRedirect sends signed-in users without country to the country gate from any route", () => {
   const gate = readFileSync(path.join(root, "components/GateRedirect.tsx"), "utf8");
   assert.match(gate, /const inApp = ready && country === "known"/);
-  assert.doesNotMatch(gate, /GATE_SEGMENTS\.has\(leaf\)\) return/);
-  assert.match(gate, /leafStr === targetLeaf/);
+  assert.match(gate, /signedInOnCorrectGate/);
   assert.match(gate, /SIGNED_IN_PUBLIC/);
   assert.match(gate, /onBlockedInApp/);
 });

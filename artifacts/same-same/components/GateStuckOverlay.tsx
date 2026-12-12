@@ -3,7 +3,8 @@ import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Waiting } from "@/components/Waiting";
-import { isBlockedInAppPath } from "@/core/gateRoutes";
+import { signedInGatePath, signedInOnCorrectGate } from "@/core/authGate";
+import { isAuthPublicPath, isBlockedInAppPath, isInAppSegmentLeaf } from "@/core/gateRoutes";
 import { previewDiagEnabled } from "@/core/previewBuild";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useAppState } from "@/state/AppState";
@@ -14,12 +15,12 @@ const GATE_ESCAPE_MS = 10_000;
 
 /**
  * Stack.Protected can paint the lake scene with an empty Frost card when the
- * restored route is /home but guards block every screen. Cover that shell with
- * a labeled wait + preview diagnostics + a hard jump to sign-in.
+ * restored route does not match the active gate (e.g. `/country` while country
+ * is still `checking`, or `/home` behind `inApp`).
  */
 export function GateStuckOverlay() {
   const session = useSession();
-  const { ready, country } = useAppState();
+  const { ready, country, retryBoot } = useAppState();
   const pathname = usePathname();
   const segments = useSegments();
   const router = useRouter();
@@ -27,15 +28,28 @@ export function GateStuckOverlay() {
   const [escape, setEscape] = useState(false);
 
   const signedIn = session.status === "signedIn";
-  const inApp = signedIn && ready && country === "known";
-  const onBlocked = isBlockedInAppPath(pathname);
   const leaf = segments[segments.length - 1];
   const leafStr = typeof leaf === "string" ? leaf : "";
+  const onBlocked = isBlockedInAppPath(pathname ?? "");
+  const onGateish =
+    onBlocked ||
+    isAuthPublicPath(pathname ?? "") ||
+    isInAppSegmentLeaf(leafStr || null);
+
+  const onCorrectGate =
+    signedIn &&
+    signedInOnCorrectGate({
+      ready,
+      country,
+      pathname: pathname ?? "",
+      leaf: leafStr || null,
+    });
 
   const shouldCover =
     !uiShotsBuildEnabled() &&
-    onBlocked &&
-    !inApp &&
+    signedIn &&
+    onGateish &&
+    !onCorrectGate &&
     session.status !== "unavailable" &&
     !(session.status === "loading" && session.wakingServer);
 
@@ -55,17 +69,23 @@ export function GateStuckOverlay() {
 
   if (!visible) return null;
 
+  const target = signedInGatePath({ ready, country });
   const message =
-    session.status === "loading"
-      ? "Connecting sign-in…"
-      : signedIn
-        ? "Finishing setup…"
-        : "Opening sign-in…";
+    country === "checking" || !ready
+      ? "Loading your account…"
+      : country === "needed"
+        ? "Choose your country…"
+        : "Finishing setup…";
 
   const goSignIn = () => {
     void session.signOut().finally(() => {
       router.replace("/sign-in");
     });
+  };
+
+  const tryGate = () => {
+    retryBoot();
+    router.replace(target);
   };
 
   return (
@@ -74,10 +94,11 @@ export function GateStuckOverlay() {
         message={message}
         detail={
           previewDiagEnabled()
-            ? `Route ${pathname || "/"} is behind a gate (${leafStr || "?"}) — use Go to sign in if this lingers.`
-            : "If this lingers, use Go to sign in below."
+            ? `Stuck on ${pathname || "/"}; gate wants ${target}. Tap Try again or Go to sign in.`
+            : "If this lingers, try again or go to sign in."
         }
         showPreviewDiag
+        onRetry={tryGate}
         gateEscapeAfterMs={GATE_ESCAPE_MS}
         gateEscapeReady={escape}
         onGateEscape={goSignIn}

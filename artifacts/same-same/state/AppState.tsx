@@ -836,7 +836,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             pairKeys: [...rememberedPairKeysRef.current],
           });
         }
-        const bootCountry: CountryStatus = profile.countryCode ? "known" : "needed";
+        // Stay on `checking` until /users/me returns when local storage has no country.
+        const bootCountry: CountryStatus = profile.countryCode ? "known" : "checking";
         commit((current) => ({
           ...current,
           ready: true,
@@ -892,8 +893,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               profile: { ...current.profile, countryCode: fromServer, countrySaved: true },
             }));
             save("profile");
-          } else if (countryError && __DEV__) {
-            console.warn("[boot] continuing to country picker after", countryError);
+          } else {
+            commit((current) =>
+              current.country === "checking" ? { ...current, country: "needed" } : current,
+            );
+            if (countryError && __DEV__) {
+              console.warn("[boot] continuing to country picker after", countryError);
+            }
           }
           if (stillCurrent()) {
             setBoot("idle");
