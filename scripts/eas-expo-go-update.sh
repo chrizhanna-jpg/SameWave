@@ -26,4 +26,24 @@ esac
 npx --yes expo export --platform android --output-dir dist
 node "$APP/scripts/android-bundle-smoke.mjs" "$APP/dist" android
 
-npx --yes eas-cli@latest update --branch expo-go --environment preview --message "$MSG" --non-interactive
+PROJECT_ID="435d5953-8fbe-48a4-9b0c-85096db24c53"
+STABLE_QUERY="channel-name=expo-go&runtime-version=exposdk:58.0.0"
+STABLE_EXP="exp://u.expo.dev/${PROJECT_ID}?${STABLE_QUERY}"
+STABLE_HTTPS="https://u.expo.dev/${PROJECT_ID}"
+
+UPDATE_JSON="$(npx --yes eas-cli@latest update --branch expo-go --environment preview --message "$MSG" --non-interactive --json)"
+GROUP_ID="$(node -e "const j=JSON.parse(process.argv[1]); const g=j[0]?.group??j.group; console.log(g??'')" "$UPDATE_JSON")"
+
+echo ""
+echo "STABLE_EXPO_GO_URL (save once — always latest on expo-go branch):"
+echo "  ${STABLE_EXP}"
+echo ""
+echo "HTTPS manifest base (curl with expo-channel-name: expo-go, expo-runtime-version: exposdk:58.0.0):"
+echo "  ${STABLE_HTTPS}"
+echo ""
+if [ -n "$GROUP_ID" ]; then
+  echo "BACKUP_GROUP_URL (immutable snapshot):"
+  echo "  exp://u.expo.dev/${PROJECT_ID}/group/${GROUP_ID}"
+  echo "  group=${GROUP_ID}"
+fi
+echo "commit=$(git -C "$ROOT" rev-parse HEAD)"

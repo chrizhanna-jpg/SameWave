@@ -2,6 +2,14 @@
 
 ## Expo Go previews
 
+### Stable EAS update link (Expo Go, SDK 58)
+
+Publish with `scripts/eas-expo-go-update.sh` (branch `expo-go`, runtime `exposdk:58.0.0`). Chris saves **one** URL; it always resolves to the newest publish on that branch (unlike immutable group links):
+
+`exp://u.expo.dev/435d5953-8fbe-48a4-9b0c-85096db24c53?channel-name=expo-go&runtime-version=exposdk:58.0.0`
+
+Open in **Expo Go** → **Enter URL manually**. Verify a publish with `artifacts/same-same/scripts/fetch-live-eas-manifest.mjs expo-go exposdk:58.0.0` (checks `updateGroup` + launch bundle hash).
+
 When the user asks to see, preview, or try the app on their phone, do this and nothing ad hoc:
 
 1. Check out the branch the user wants to see.
