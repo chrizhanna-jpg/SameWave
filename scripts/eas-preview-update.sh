@@ -5,4 +5,4 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/artifacts/same-same"
 cd "$APP"
 MSG="${1:-Preview update $(git -C "$ROOT" rev-parse --short HEAD)}"
-pnpm exec eas update --branch preview --message "$MSG" --non-interactive
+npx --yes eas-cli@latest update --branch preview --environment preview --message "$MSG" --non-interactive
