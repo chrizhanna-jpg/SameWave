@@ -65,6 +65,13 @@ test("boot stays on checking until /users/me when local profile has no country",
   assert.match(appState, /country: "needed"/);
 });
 
+test("boot defers country needed when Clerk has no API token yet", () => {
+  const appState = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
+  assert.match(appState, /waitForBootToken/);
+  assert.match(appState, /countryErrorKind === "signed-out"/);
+  assert.match(appState, /deferCountryNeeded/);
+});
+
 test("boot effect does not restart when syncNow identity changes", () => {
   const appState = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
   assert.match(appState, /syncNowRef\.current/);

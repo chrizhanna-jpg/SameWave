@@ -15,7 +15,7 @@ export EXPO_PUBLIC_CLERK_PROXY_URL="${EXPO_PUBLIC_CLERK_PROXY_URL:-none}"
 export EXPO_PUBLIC_MONETIZATION_ENABLED="${EXPO_PUBLIC_MONETIZATION_ENABLED:-false}"
 export EXPO_PUBLIC_STOCK_PHOTOS_ENABLED="${EXPO_PUBLIC_STOCK_PHOTOS_ENABLED:-false}"
 export EXPO_PUBLIC_PREVIEW_DIAG="${EXPO_PUBLIC_PREVIEW_DIAG:-1}"
-export EXPO_PUBLIC_GIT_COMMIT="${EXPO_PUBLIC_GIT_COMMIT:-$(git -C "$ROOT" rev-parse HEAD)}"
+export EXPO_PUBLIC_GIT_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 
 RUNTIME="$(EAS_EXPO_GO_UPDATE=1 npx --yes expo-updates runtimeversion:resolve --platform android 2>/dev/null | node -e "
 let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>console.log(JSON.parse(s).runtimeVersion));")"

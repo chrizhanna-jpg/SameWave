@@ -15,7 +15,7 @@ import React, {
 import { AppState as NativeAppState, Platform } from "react-native";
 
 import { createHttpBackend } from "@/backend/http";
-import { errorKind, type Backend } from "@/backend/types";
+import { errorKind, type Backend, type BackendErrorKind } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
 import { requireGpsCaptureCountry } from "@/core/captureCountry";
 import {
@@ -328,6 +328,23 @@ const BOOT_SLOW_MS = 20_000;
  */
 const BOOT_FAIL_MS = 35_000;
 const BOOT_COUNTRY_TIMEOUT_MS = 28_000;
+/** Clerk can report signedIn before getToken() returns a bearer token after OAuth. */
+const BOOT_TOKEN_POLL_MS = 300;
+const BOOT_TOKEN_WAIT_MS = 10_000;
+
+async function waitForBootToken(
+  getToken: (options?: { fresh?: boolean }) => Promise<string | null>,
+): Promise<boolean> {
+  const deadline = Date.now() + BOOT_TOKEN_WAIT_MS;
+  let fresh = false;
+  while (Date.now() < deadline) {
+    const token = await getToken({ fresh }).catch(() => null);
+    if (token) return true;
+    fresh = true;
+    await new Promise((resolve) => setTimeout(resolve, BOOT_TOKEN_POLL_MS));
+  }
+  return false;
+}
 
 function freshProfile(): Profile {
   return {
@@ -693,6 +710,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     let cancelled = false;
+    let deferCountryNeeded = false;
     setBoot("loading");
     setBootDetail(null);
     commit(() => ({ ...emptyData(), accountId }));
@@ -866,44 +884,62 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             setBootDetail(null);
           }
         } else {
-          diagnostics.mark("country_fetch_start");
-          let fromServer: string | null = null;
-          let countryError: string | null = null;
-          try {
-            fromServer = normalizeCountryCode(
-              await withTimeout(
-                backend.getCountry(),
-                BOOT_COUNTRY_TIMEOUT_MS,
-                "Profile request timed out",
-              ),
-            );
-          } catch (error) {
-            countryError =
-              error instanceof Error && error.message
-                ? error.message
-                : "Couldn't reach SameWave";
-            if (__DEV__) console.warn("[boot] getCountry failed", error);
-          }
-          diagnostics.mark("country_fetch_done");
-          if (!stillCurrent()) return;
-          if (fromServer) {
-            commit((current) => ({
-              ...current,
-              country: "known",
-              profile: { ...current.profile, countryCode: fromServer, countrySaved: true },
-            }));
-            save("profile");
+          let leaveCountryChecking = false;
+          const hasToken = await waitForBootToken(getToken);
+          if (!hasToken) {
+            diagnostics.mark("country_fetch_wait_token");
+            leaveCountryChecking = true;
+            deferCountryNeeded = true;
+            if (stillCurrent()) setBootAttempt((n) => n + 1);
           } else {
-            commit((current) =>
-              current.country === "checking" ? { ...current, country: "needed" } : current,
-            );
-            if (countryError && __DEV__) {
-              console.warn("[boot] continuing to country picker after", countryError);
+            diagnostics.mark("country_fetch_start");
+            let fromServer: string | null = null;
+            let countryError: string | null = null;
+            let countryErrorKind: BackendErrorKind | null = null;
+            try {
+              fromServer = normalizeCountryCode(
+                await withTimeout(
+                  backend.getCountry(),
+                  BOOT_COUNTRY_TIMEOUT_MS,
+                  "Profile request timed out",
+                ),
+              );
+            } catch (error) {
+              countryErrorKind = errorKind(error);
+              countryError =
+                error instanceof Error && error.message
+                  ? error.message
+                  : "Couldn't reach SameWave";
+              if (__DEV__) console.warn("[boot] getCountry failed", error);
+            }
+            diagnostics.mark("country_fetch_done");
+            if (!stillCurrent()) return;
+            if (fromServer) {
+              commit((current) => ({
+                ...current,
+                country: "known",
+                profile: { ...current.profile, countryCode: fromServer, countrySaved: true },
+              }));
+              save("profile");
+            } else if (countryErrorKind === "signed-out") {
+              leaveCountryChecking = true;
+              deferCountryNeeded = true;
+              if (stillCurrent()) setBootAttempt((n) => n + 1);
+            } else {
+              commit((current) =>
+                current.country === "checking" ? { ...current, country: "needed" } : current,
+              );
+              if (countryError && __DEV__) {
+                console.warn("[boot] continuing to country picker after", countryError);
+              }
             }
           }
           if (stillCurrent()) {
             setBoot("idle");
             setBootDetail(null);
+          }
+          if (leaveCountryChecking) {
+            diagnostics.mark("country_fetch_deferred");
           }
         }
 
@@ -941,6 +977,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         clearTimeout(slowTimer);
         clearTimeout(failTimer);
         if (
+          !deferCountryNeeded &&
           stillCurrent() &&
           dataRef.current.ready &&
           dataRef.current.country === "checking"
