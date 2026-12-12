@@ -1,8 +1,8 @@
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 
-import { CLERK_LOADING_RESOLVE_MS } from "@/core/gateRoutes";
-import { resetCallbackNavigationLock } from "@/core/oauthSignIn";
+import { CLERK_LOADING_RESOLVE_MS, isAuthPublicPath } from "@/core/gateRoutes";
+import { isOAuthFlowInFlight, resetCallbackNavigationLock } from "@/core/oauthSignIn";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useSession } from "@/state/session";
 
@@ -13,12 +13,16 @@ import { useSession } from "@/state/session";
 export function LaunchAuthResolve() {
   const session = useSession();
   const router = useRouter();
+  const pathname = usePathname();
   const loadingStarted = useRef<number | null>(null);
   const statusRef = useRef(session.status);
   statusRef.current = session.status;
 
   useEffect(() => {
     if (uiShotsBuildEnabled()) return;
+    if (session.wakingServer) return;
+    if (isAuthPublicPath(pathname) && pathname !== "/sign-in") return;
+    if (isOAuthFlowInFlight()) return;
 
     if (session.status !== "loading") {
       loadingStarted.current = null;
@@ -31,6 +35,7 @@ export function LaunchAuthResolve() {
 
     const timer = setTimeout(() => {
       if (statusRef.current !== "loading") return;
+      if (isOAuthFlowInFlight()) return;
       resetCallbackNavigationLock();
       void session.signOut().finally(() => {
         router.replace("/sign-in");
@@ -38,7 +43,7 @@ export function LaunchAuthResolve() {
     }, CLERK_LOADING_RESOLVE_MS);
 
     return () => clearTimeout(timer);
-  }, [session.status, session.signOut, router]);
+  }, [session.status, session.wakingServer, session.signOut, router, pathname]);
 
   return null;
 }

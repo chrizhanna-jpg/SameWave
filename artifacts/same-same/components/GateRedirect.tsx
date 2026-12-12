@@ -2,7 +2,7 @@ import { usePathname, useRouter, useSegments } from "expo-router";
 import React, { useEffect, useRef } from "react";
 
 import { signedInGatePath } from "@/core/authGate";
-import { isBlockedInAppPath, isInAppSegmentLeaf } from "@/core/gateRoutes";
+import { isAuthPublicPath, isBlockedInAppPath, isInAppSegmentLeaf } from "@/core/gateRoutes";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
@@ -30,6 +30,11 @@ export function GateRedirect() {
     const leafStr = typeof leaf === "string" ? leaf : null;
     const onBlockedInApp =
       isBlockedInAppPath(pathname) || isInAppSegmentLeaf(leafStr);
+
+    if (isAuthPublicPath(pathname) || (leafStr && SIGNED_IN_PUBLIC.has(leafStr))) {
+      lastTarget.current = null;
+      return;
+    }
 
     if (session.status !== "signedIn") {
       if (!onBlockedInApp) {

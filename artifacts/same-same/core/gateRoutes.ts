@@ -27,9 +27,19 @@ export function isInAppSegmentLeaf(leaf: string | null | undefined): boolean {
   return IN_APP_SEGMENT_LEAVES.has(leaf);
 }
 
+/** OAuth and sign-in routes — must never be replaced by GateRedirect during loading. */
+export function isAuthPublicPath(pathname: string): boolean {
+  if (!pathname) return false;
+  if (pathname === "/sign-in" || pathname === "/starting" || pathname === "/country") return true;
+  if (pathname === "/callback" || pathname.startsWith("/callback")) return true;
+  if (pathname.includes("sso-callback")) return true;
+  if (pathname === "/how-it-works") return true;
+  return false;
+}
+
 /** Path prefixes that require a signed-in, booted session (not callback / sign-in). */
 export function isBlockedInAppPath(pathname: string): boolean {
-  if (!pathname || pathname === "/sign-in" || pathname === "/starting" || pathname === "/country") {
+  if (!pathname || isAuthPublicPath(pathname)) {
     return false;
   }
   if (pathname === "/" || pathname === "/home") return true;
@@ -43,5 +53,5 @@ export function isBlockedInAppPath(pathname: string): boolean {
   return false;
 }
 
-/** Clerk `isLoaded` false for longer than this → clear session and show sign-in. */
-export const CLERK_LOADING_RESOLVE_MS = 12_000;
+/** Clerk `isLoaded` false — after server wake + OAuth, not during clerk-config. */
+export const CLERK_LOADING_RESOLVE_MS = 45_000;

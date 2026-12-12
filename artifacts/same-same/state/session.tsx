@@ -17,6 +17,7 @@ import React, {
 } from "react";
 
 import { apiOrigin, clerkProxyUrl, clerkPublishableKey } from "@/config/env";
+import { fetchClerkPublishableKeyFromApi } from "@/core/clerkBootstrap";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { withTimeout } from "@/lib/timeout";
 
@@ -31,6 +32,8 @@ export interface Session {
   signOut(): Promise<void>;
   /** True when sign-in is taking unusually long to become ready. */
   slow: boolean;
+  /** True while waiting on Render / clerk-config before Clerk mounts. */
+  wakingServer: boolean;
   /** Starts the sign-in service again after it failed to become ready. */
   retry(): void;
 }
@@ -44,34 +47,9 @@ export function useSession(): Session {
 }
 
 const SLOW_AFTER_MS = 8000;
-const SERVER_KEY_TIMEOUT_MS = 15000;
+const WAKING_SLOW_AFTER_MS = 6_000;
 /** Clerk's getToken can hang after setActive in Expo Go; never block the boot gate on it. */
 const TOKEN_TIMEOUT_MS = 12_000;
-
-/**
- * In a store build the server is the authority on which Clerk key is live.
- * The key built into the app is used straight away, and replaced only if the
- * server reports a different one.
- */
-async function serverPublishableKey(): Promise<string | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SERVER_KEY_TIMEOUT_MS);
-  try {
-    const response = await fetch(`${apiOrigin()}/api/public/clerk-config`, {
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    if (!response.ok) return null;
-    const body = (await response.json()) as { publishableKey?: unknown };
-    return typeof body.publishableKey === "string" && body.publishableKey.trim()
-      ? body.publishableKey.trim()
-      : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 function ClerkBridge({
   children,
@@ -127,7 +105,7 @@ function ClerkBridge({
   const accountId = auth.isLoaded && auth.isSignedIn ? (auth.userId ?? null) : null;
 
   const session = useMemo<Session>(
-    () => ({ status, accountId, getToken, signOut, slow, retry }),
+    () => ({ status, accountId, getToken, signOut, slow, wakingServer: false, retry }),
     [status, accountId, getToken, signOut, slow, retry],
   );
 
@@ -135,41 +113,96 @@ function ClerkBridge({
 }
 
 function ClerkSessionProvider({ children }: { children: React.ReactNode }) {
-  const [publishableKey, setPublishableKey] = useState(clerkPublishableKey);
+  const bakedKey = clerkPublishableKey();
+  const [publishableKey, setPublishableKey] = useState(bakedKey);
   const [attempt, setAttempt] = useState(0);
-  const [lookedUp, setLookedUp] = useState(__DEV__);
+  const [keyLookupDone, setKeyLookupDone] = useState(__DEV__ || Boolean(bakedKey));
+  const [wakingServer, setWakingServer] = useState(false);
+  const wakingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (__DEV__) return;
     let cancelled = false;
-    void serverPublishableKey().then((key) => {
+
+    const clearWakingTimer = () => {
+      if (wakingTimer.current) {
+        clearTimeout(wakingTimer.current);
+        wakingTimer.current = null;
+      }
+    };
+
+    // Baked key: mount Clerk immediately; refresh from API in the background.
+    if (bakedKey) {
+      setKeyLookupDone(true);
+      void fetchClerkPublishableKeyFromApi({
+        onAttempt: () => {
+          if (!cancelled) setWakingServer(false);
+        },
+      }).then((key) => {
+        if (cancelled || !key) return;
+        setPublishableKey((current) => (current === key ? current : key));
+      });
+      return () => {
+        cancelled = true;
+        clearWakingTimer();
+      };
+    }
+
+    setKeyLookupDone(false);
+    setWakingServer(false);
+    clearWakingTimer();
+    wakingTimer.current = setTimeout(() => {
+      if (!cancelled) setWakingServer(true);
+    }, WAKING_SLOW_AFTER_MS);
+
+    void fetchClerkPublishableKeyFromApi({
+      onAttempt: (n) => {
+        if (!cancelled && n > 1) setWakingServer(true);
+      },
+    }).then((key) => {
       if (cancelled) return;
-      if (key) setPublishableKey((current) => (current === key ? current : key));
-      setLookedUp(true);
+      clearWakingTimer();
+      setWakingServer(false);
+      if (key) {
+        setPublishableKey(key);
+        setKeyLookupDone(true);
+        return;
+      }
+      setKeyLookupDone(true);
     });
+
     return () => {
       cancelled = true;
+      clearWakingTimer();
     };
-  }, [attempt]);
+  }, [attempt, bakedKey]);
 
   const retry = useCallback(() => {
-    setLookedUp(__DEV__);
+    setWakingServer(false);
+    setKeyLookupDone(__DEV__ || Boolean(bakedKey));
     setAttempt((n) => n + 1);
-  }, []);
+  }, [bakedKey]);
 
   const missing = useMemo<Session>(
     () => ({
-      status: lookedUp ? "unavailable" : "loading",
+      status: keyLookupDone ? "unavailable" : "loading",
       accountId: null,
       getToken: async () => null,
       signOut: async () => undefined,
-      slow: false,
+      slow: wakingServer,
+      wakingServer,
       retry,
     }),
-    [lookedUp, retry],
+    [keyLookupDone, wakingServer, retry],
   );
 
   if (!publishableKey) {
+    if (__DEV__) {
+      console.warn(
+        "[session] no Clerk publishable key — set EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY or check",
+        `${apiOrigin()}/api/public/clerk-config`,
+      );
+    }
     return <SessionContext.Provider value={missing}>{children}</SessionContext.Provider>;
   }
 
@@ -194,6 +227,7 @@ function UiShotSessionProvider({ children }: { children: React.ReactNode }) {
       getToken: async () => null,
       signOut: async () => undefined,
       slow: false,
+      wakingServer: false,
       retry: () => undefined,
     }),
     [],

@@ -32,6 +32,7 @@ test("GateRedirect sends loading/signed-out users off blocked in-app paths", () 
   const gate = readFileSync(path.join(root, "components/GateRedirect.tsx"), "utf8");
   assert.match(gate, /usePathname/);
   assert.match(gate, /isBlockedInAppPath/);
+  assert.match(gate, /isAuthPublicPath/);
   assert.match(gate, /session\.status !== "signedIn"/);
   assert.match(gate, /router\.replace\(signIn\)/);
 });
@@ -39,6 +40,7 @@ test("GateRedirect sends loading/signed-out users off blocked in-app paths", () 
 test("LaunchAuthResolve bounds Clerk loading and clears OAuth lock", () => {
   const resolve = readFileSync(path.join(root, "components/LaunchAuthResolve.tsx"), "utf8");
   assert.match(resolve, /CLERK_LOADING_RESOLVE_MS/);
+  assert.match(resolve, /session\.wakingServer/);
   assert.match(resolve, /resetCallbackNavigationLock/);
   assert.match(resolve, /session\.signOut/);
   assert.match(resolve, /router\.replace\("\/sign-in"\)/);

@@ -112,21 +112,22 @@ function Routes() {
       />
     );
   }
-  if (session.status === "loading") {
-    return session.slow ? (
+  // Only block the whole navigator while clerk-config retries without a baked key.
+  // Clerk `loading` must still mount sign-in / callback for OAuth and email code.
+  if (session.status === "loading" && session.wakingServer) {
+    return (
       <Waiting
-        message="Still connecting…"
-        detail="This can take a moment on a slow connection."
+        message="Waking SameWave's server…"
+        detail="The hosted API can take up to a minute to start after it has been idle. Hang on, or tap Try again."
         onRetry={session.retry}
       />
-    ) : (
-      <Waiting />
     );
   }
 
   // Compile-time gated (__DEV__ && EXPO_PUBLIC_UI_SHOTS) — never hot in production.
   const uiShots = uiShotsBuildEnabled();
   const signedIn = session.status === "signedIn";
+  const clerkHandshake = session.status === "loading";
   const starting = !uiShots && signedIn && (!app.ready || app.country === "checking");
   // UI shot builds treat the preview account as fully in-app so shot routes render.
   const inApp =
@@ -165,7 +166,7 @@ function Routes() {
         <Stack.Protected guard={choosingCountry}>
           <Stack.Screen name="country" />
         </Stack.Protected>
-        <Stack.Protected guard={!signedIn}>
+        <Stack.Protected guard={!signedIn || clerkHandshake}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
         {/* OAuth return path — must stay outside Protected so deep links resolve. */}
