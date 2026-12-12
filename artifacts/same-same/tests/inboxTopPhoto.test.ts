@@ -122,7 +122,7 @@ test("Match prefers route photoId over ripples[0] when offerId is set", () => {
 test("Make a wave list never passes local capture uri to top thumb", () => {
   const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   assert.match(waves, /inboxListTopUri/);
-  assert.match(waves, /orderPairForViewer/);
+  assert.match(waves, /stackOrientedInboxPair/);
   assert.match(waves, /holdTopUntilLoad/);
   assert.match(waves, /waves\.makeAWave\.top/);
 });

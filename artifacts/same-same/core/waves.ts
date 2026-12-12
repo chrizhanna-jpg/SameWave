@@ -48,14 +48,30 @@ export function orientOfferForViewer(offer: Offer, ownPhotoIds: ReadonlySet<stri
   return offer;
 }
 
-/** Stack-order helper: viewer on top, other on bottom (Waves pair tiles). */
+/** Stack-order helper: viewer on top for rows not pre-oriented (e.g. they_waved). */
 export function orderPairForViewer<T extends { photoId: string }>(
   mine: T,
   theirs: T,
   ownPhotoIds: ReadonlySet<string>,
+  offerId?: string,
 ): [viewer: T, other: T] {
+  const id = offerId?.replace(/__pad\d+$/, "") ?? "";
+  if (
+    id.startsWith("preview-inbox-offer-") ||
+    id.startsWith("demo-inbox-offer-")
+  ) {
+    return [mine, theirs];
+  }
   if (ownPhotoIds.has(mine.photoId)) return [mine, theirs];
   if (ownPhotoIds.has(theirs.photoId)) return [theirs, mine];
+  return [mine, theirs];
+}
+
+/** Inbox list tiles after `orientOfferForViewer` — do not ledger-re-sort. */
+export function stackOrientedInboxPair<T extends { photoId: string }>(
+  mine: T,
+  theirs: T,
+): [viewer: T, other: T] {
   return [mine, theirs];
 }
 

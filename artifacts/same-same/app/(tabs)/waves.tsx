@@ -69,6 +69,7 @@ import {
   orientOfferForViewer,
   orientWaveForViewer,
   orderPairForViewer,
+  stackOrientedInboxPair,
   viewerPhotoIds,
   sortOffers,
   sortWaves,
@@ -498,7 +499,7 @@ export default function WavesScreen() {
                 bundled: theirBundled,
                 at: offer.createdAt,
               };
-              const [top, bottom] = orderPairForViewer(mine, theirs, ownPhotoIds);
+              const [top, bottom] = stackOrientedInboxPair(mine, theirs);
               if (myUri) void Image.prefetch(myUri);
               if (theirUri) void Image.prefetch(theirUri);
               if (isPreviewSinglePhotoOffer(offer.id)) {
@@ -596,7 +597,15 @@ export default function WavesScreen() {
                   : null,
                 at: item.at,
               };
-              const [top, bottom] = orderPairForViewer(mine, theirs, ownPhotoIds);
+              const [top, bottom] =
+                item.kind === "they_waved"
+                  ? orderPairForViewer(
+                      mine,
+                      theirs,
+                      ownPhotoIds,
+                      item.offerId ?? item.id,
+                    )
+                  : stackOrientedInboxPair(mine, theirs);
               const showNewBadge =
                 item.kind === "mutual" &&
                 Boolean(item.waveId && unopenedWaveIds.has(item.waveId));
