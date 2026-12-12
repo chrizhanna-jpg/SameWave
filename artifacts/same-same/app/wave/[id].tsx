@@ -64,7 +64,6 @@ import {
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
 import {
   orientWaveForViewer,
-  viewerPhotoIds,
   waveOpenClearsNewBadge,
 } from "@/core/waves";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
@@ -140,6 +139,7 @@ export default function WaveScreen() {
     reportWave,
     undoWave,
     backend,
+    ownedPhotoIds,
   } = useAppState();
   const [undoing, setUndoing] = useState(false);
 
@@ -158,7 +158,7 @@ export default function WaveScreen() {
     return isSampleWaveId(waveId);
   };
 
-  const ownPhotoIds = useMemo(() => viewerPhotoIds(ripples), [ripples]);
+  const ownPhotoIds = ownedPhotoIds;
 
   const wave = useMemo(() => {
     const orient = (row: (typeof waves)[number] | null) =>

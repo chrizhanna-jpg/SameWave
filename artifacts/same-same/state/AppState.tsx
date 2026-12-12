@@ -69,6 +69,7 @@ import {
   unseenWaves,
   unrevealedWaves,
   upsertWave,
+  viewerOwnedPhotoIds,
   wavePhotoPairKey,
   withRevealedWaveId,
 } from "@/core/waves";
@@ -170,6 +171,8 @@ interface Data {
   /** Outgoing Ripples this user sent — waiting on the other person. */
   sentRipples: SentRipple[];
   sentRipplesKnown: boolean;
+  /** Photo ids from GET /photos/mine — ownership source for inbox pair framing. */
+  serverOwnedPhotoIds: string[];
   seenWaveIds: string[];
   /** Wave ids that already played the rings+swoosh reveal (persisted). */
   revealedWaveIds: string[];
@@ -199,6 +202,8 @@ export interface AppStateValue {
   /** Same-votes the user sent that are still waiting on a response. */
   sentRipples: SentRipple[];
   sentRipplesKnown: boolean;
+  /** Viewer-owned photo ids (ripples ∪ GET /photos/mine) for inbox/Match framing. */
+  ownedPhotoIds: ReadonlySet<string>;
   /** Wave tab: accept (verdict same) or dismiss (verdict different). */
   respondToOffer(offerId: string, verdict: "same" | "different"): Promise<void>;
   /**
@@ -369,6 +374,7 @@ function emptyData(): Data {
     offersKnown: false,
     sentRipples: [],
     sentRipplesKnown: false,
+    serverOwnedPhotoIds: [],
     seenWaveIds: [],
     revealedWaveIds: [],
     hidden: { photoIds: [], waveIds: [] },
@@ -633,10 +639,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       // Inbox stays pending until the user Waves back or Dismisses on the Wave tab.
       // Do not auto-accept here (offersToAccept / acceptOffer loop removed).
-      const [offers, waves, sentRipples] = await Promise.all([
+      const [offers, waves, sentRipples, pastMoments] = await Promise.all([
         backend.listOffers(),
         backend.listWaves(),
         backend.listSentRipples(),
+        backend.listPastMoments().catch(() => []),
       ]);
       if (!stillCurrent()) return;
       commit((current) => ({
@@ -646,6 +653,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         offersKnown: true,
         sentRipples,
         sentRipplesKnown: true,
+        serverOwnedPhotoIds: pastMoments.map((p) => p.id),
       }));
 
       const store = async (list: Wave[]) => {
@@ -1856,6 +1864,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const clearPushTarget = useCallback(() => setPushTarget(null), []);
 
+  const ownedPhotoIds = useMemo(
+    () => viewerOwnedPhotoIds(data.ripples, data.serverOwnedPhotoIds),
+    [data.ripples, data.serverOwnedPhotoIds],
+  );
+
   const value = useMemo<AppStateValue>(
     () => ({
       ready: data.ready,
@@ -1870,6 +1883,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       offersKnown: data.offersKnown,
       sentRipples: data.sentRipples,
       sentRipplesKnown: data.sentRipplesKnown,
+      ownedPhotoIds,
       respondToOffer,
       undoWave,
       rememberWave,
@@ -1932,6 +1946,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       data.offersKnown,
       data.sentRipples,
       data.sentRipplesKnown,
+      ownedPhotoIds,
       data.sync,
       respondToOffer,
       undoWave,

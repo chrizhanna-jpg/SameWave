@@ -11,11 +11,27 @@ function offerSidesAreViewerFramed(offerId: string): boolean {
   );
 }
 
-/** Ripple ledger ids owned by the signed-in user on this device. */
+/** @deprecated prefer viewerOwnedPhotoIds — ripples alone can lag server inbox photos. */
 export function viewerPhotoIds(
   ripples: readonly { photoId: string }[],
 ): ReadonlySet<string> {
-  return new Set(ripples.map((r) => r.photoId));
+  return viewerOwnedPhotoIds(ripples);
+}
+
+/**
+ * Photo ids owned by the signed-in user (photos.user_id), merged from device
+ * ripples and server GET /photos/mine. Used to frame inbox/Wave pairs when the
+ * API's mine/theirs follows user_low/user_high slots instead of photo ownership.
+ */
+export function viewerOwnedPhotoIds(
+  ripples: readonly { photoId: string }[],
+  serverOwnedPhotoIds?: readonly string[],
+): ReadonlySet<string> {
+  const ids = new Set(ripples.map((r) => r.photoId).filter(Boolean));
+  for (const id of serverOwnedPhotoIds ?? []) {
+    if (id) ids.add(id);
+  }
+  return ids;
 }
 
 /** Ensure `mine` is always the viewer's photo for pair UI. */
@@ -33,10 +49,13 @@ export function orientWaveForViewer(wave: Wave, ownPhotoIds: ReadonlySet<string>
   return wave;
 }
 
-export function orientOfferForViewer(offer: Offer, ownPhotoIds: ReadonlySet<string>): Offer {
+/** Put the viewer-owned photo on mine/myUri (top) using ownership, not API slot labels. */
+export function orientOfferForViewer(offer: Offer, ownedPhotoIds: ReadonlySet<string>): Offer {
   if (offerSidesAreViewerFramed(offer.id)) return offer;
-  if (ownPhotoIds.has(offer.myPhotoId)) return offer;
-  if (ownPhotoIds.has(offer.theirPhotoId)) {
+  const myOwned = ownedPhotoIds.has(offer.myPhotoId);
+  const theirOwned = ownedPhotoIds.has(offer.theirPhotoId);
+  if (myOwned && !theirOwned) return offer;
+  if (theirOwned && !myOwned) {
     return {
       ...offer,
       myPhotoId: offer.theirPhotoId,

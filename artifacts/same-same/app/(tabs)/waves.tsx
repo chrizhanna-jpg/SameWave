@@ -70,7 +70,6 @@ import {
   orientWaveForViewer,
   orderPairForViewer,
   stackOrientedInboxPair,
-  viewerPhotoIds,
   sortOffers,
   sortWaves,
 } from "@/core/waves";
@@ -212,8 +211,9 @@ export default function WavesScreen() {
     purgePreviewOnlyWaves,
     newWaves,
     considerPushPrompt,
+    ownedPhotoIds,
   } = useAppState();
-  const ownPhotoIds = useMemo(() => viewerPhotoIds(ripples), [ripples]);
+  const ownPhotoIds = ownedPhotoIds;
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,

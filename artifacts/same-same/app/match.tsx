@@ -79,7 +79,6 @@ import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import {
   findWaveByPhotos,
   orientOfferForViewer,
-  viewerPhotoIds,
 } from "@/core/waves";
 import { NATIVE_DRIVER } from "@/device/motion";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
@@ -162,6 +161,7 @@ export default function MatchScreen() {
     respondToOffer,
     rememberWave,
     countryCode,
+    ownedPhotoIds,
   } = useAppState();
   /** After upload or offer, Match close/empty returns to Ripple — never Home. */
   const preferRippleOverHome =
@@ -194,7 +194,7 @@ export default function MatchScreen() {
       }),
     [offerId, liveInboxOffer, inboxOfferSnapshot],
   );
-  const ownPhotoIds = useMemo(() => viewerPhotoIds(ripples), [ripples]);
+  const ownPhotoIds = ownedPhotoIds;
   /** Viewer-oriented sides — your photo always maps to top / mine fields. */
   const inboxOfferForUi = useMemo(
     () => (inboxOffer ? orientOfferForViewer(inboxOffer, ownPhotoIds) : null),
@@ -356,7 +356,7 @@ export default function MatchScreen() {
     return () => clearPassFindingTimer();
   }, [clearPassFindingTimer]);
 
-  const ownIds = useMemo(() => ripples.map((r) => r.photoId), [ripples]);
+  const ownIds = useMemo(() => [...ownedPhotoIds], [ownedPhotoIds]);
   const offeredIds = ripple?.reach.offeredIds;
   const excludeBase = useMemo(
     () => [
