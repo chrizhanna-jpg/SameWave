@@ -1,4 +1,3 @@
-import * as Updates from "expo-updates";
 import { usePathname } from "expo-router";
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
@@ -11,6 +10,20 @@ import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 import { colors, space } from "@/theme";
 
+function easUpdateSnapshot(): { updateId: string; channel: string } {
+  try {
+    // Lazy load — a top-level import can break OTA startup if the native module
+    // is not ready yet when Hermes evaluates the route tree.
+    const Updates = require("expo-updates") as typeof import("expo-updates");
+    return {
+      updateId: Updates.updateId ? String(Updates.updateId).slice(0, 8) : "embedded",
+      channel: Updates.channel ? String(Updates.channel) : "?",
+    };
+  } catch {
+    return { updateId: "embedded", channel: "?" };
+  }
+}
+
 /** One-line preview snapshot for Chris when launch is stuck on the lake scene. */
 export function usePreviewGateDiagLine(): string | null {
   const session = useSession();
@@ -21,8 +34,7 @@ export function usePreviewGateDiagLine(): string | null {
     if (!previewDiagEnabled()) return null;
     const api = peekPreviewApiDiag();
     const apiBit = api ? `${api.method} ${api.path} → ${api.status}` : "api: (none yet)";
-    const updateId = Updates.updateId ? Updates.updateId.slice(0, 8) : "embedded";
-    const channel = Updates.channel ?? "?";
+    const { updateId, channel } = easUpdateSnapshot();
     return [
       `commit ${previewBundleCommitLabel()}`,
       `upd ${updateId} ${channel}`,

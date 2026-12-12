@@ -40,7 +40,7 @@ export function Waiting({
   onGateEscape,
 }: Props) {
   const diagLine = usePreviewGateDiagLine();
-  const showDiag = showPreviewDiag && diagLine;
+  const showDiag = Boolean(showPreviewDiag && diagLine);
 
   return (
     <Screen center scene={sceneFor.starting}>

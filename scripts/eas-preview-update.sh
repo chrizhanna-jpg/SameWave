@@ -17,4 +17,7 @@ export EXPO_PUBLIC_STOCK_PHOTOS_ENABLED="${EXPO_PUBLIC_STOCK_PHOTOS_ENABLED:-fal
 export EXPO_PUBLIC_PREVIEW_DIAG="${EXPO_PUBLIC_PREVIEW_DIAG:-1}"
 export EXPO_PUBLIC_GIT_COMMIT="${EXPO_PUBLIC_GIT_COMMIT:-$(git -C "$ROOT" rev-parse HEAD)}"
 
+npx --yes expo export --platform android --output-dir dist
+node "$APP/scripts/android-bundle-smoke.mjs" "$APP/dist" android
+
 npx --yes eas-cli@latest update --branch preview --environment preview --message "$MSG" --non-interactive
