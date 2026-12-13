@@ -7,6 +7,8 @@ import {
   resolveChallengeThemeId,
   themeAdjacentIds,
 } from "./challengeTheme";
+import { isKnownTopicId } from "../data/topicCatalog";
+import { resolveTopicThemeId } from "./topicThemeMatch";
 import { enrichSubjects } from "./subjectMatch";
 import { ALLOWED_TAGS, SHAPE_TAGS } from "./photoAnalysis";
 
@@ -80,6 +82,16 @@ const THEME_EXPECTED_TAGS: Record<string, string[]> = {
   cafe: ["cafe", "coffee", "tea", "drink"],
   objects: ["vintage", "art", "home"],
   chores: ["chores", "cleaning", "home"],
+  christmas_holidays: [
+    "christmas",
+    "holiday",
+    "festive",
+    "winter",
+    "home",
+    "family",
+    "lights",
+    "celebration",
+  ],
 };
 
 const TAG_SUBJECT_HINTS: Record<string, string[]> = {
@@ -250,8 +262,14 @@ export function suggestThemeFromTags(tags: string[]): string | null {
  * suggestedTheme/suggestedTags appear when tags imply a different theme.
  */
 export function resolveUploadLabels(input: UserLabelInput): ResolvedUploadLabels {
+  const rawThemeInput =
+    typeof input.theme === "string" ? input.theme.trim() : "";
   const rawTheme =
-    typeof input.theme === "string" ? resolveChallengeThemeId(input.theme) || input.theme.trim() : "";
+    rawThemeInput.length === 0
+      ? ""
+      : isKnownTopicId(rawThemeInput.toLowerCase())
+        ? rawThemeInput.toLowerCase()
+        : resolveTopicThemeId(rawThemeInput) || rawThemeInput;
   let tags = filterTags(Array.isArray(input.tags) ? input.tags : []);
 
   let theme = rawTheme;
