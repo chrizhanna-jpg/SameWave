@@ -5,11 +5,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
   MATCH_PASS_FINDING_AFTER_MS,
   MATCH_PASS_FINDING_COPY,
   MATCH_PASS_MORPH_MS,
   MATCH_PASS_SHARPEN_MS,
+  MATCH_PREVIEW_CROSSFADE_MS,
   shouldShowPassFindingCopy,
 } from "../core/matchPassTransition";
 import { PHOTO_BLUR_IN_RADIUS } from "../core/photoBlurIn";
@@ -26,7 +28,7 @@ test("pass finding copy only after the long-wait threshold", () => {
   assert.equal(shouldShowPassFindingCopy(MATCH_PASS_FINDING_AFTER_MS), true);
   assert.equal(MATCH_PASS_FINDING_COPY, "Finding another moment…");
   assert.ok(MATCH_PASS_MORPH_MS < 500);
-  assert.ok(MATCH_PASS_SHARPEN_MS < 500);
+  assert.equal(MATCH_PASS_SHARPEN_MS, MATCH_CANDIDATE_RESOLVE_MS);
   assert.equal(MATCH_PASS_BLUR_RADIUS, PHOTO_BLUR_IN_RADIUS);
 });
 
@@ -88,7 +90,8 @@ test("MatchBlurShot after-pass uses blurPreview (no opacity-0 gap)", () => {
 
 test("Match Pass incoming shows deck-preview immediately; preview hold is zero", () => {
   assert.equal(PHOTO_BLUR_PREVIEW_HOLD_MS, 0);
-  assert.ok(PHOTO_PREVIEW_CROSSFADE_MS >= 200 && PHOTO_PREVIEW_CROSSFADE_MS <= 250);
+  assert.equal(MATCH_CANDIDATE_RESOLVE_MS, 1500);
+  assert.ok(MATCH_PREVIEW_CROSSFADE_MS >= 200 && MATCH_PREVIEW_CROSSFADE_MS <= 500);
 
   const photo = readFileSync(path.join(here, "../components/Photo.tsx"), "utf8");
   // HD may stay at opacity 0 until load, but deck-preview layer stays visible.
@@ -97,8 +100,16 @@ test("Match Pass incoming shows deck-preview immediately; preview hold is zero",
 
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
   const incomingAt = match.indexOf("if (opts.incoming)");
-  const steadyAt = match.indexOf("return { ...base, blurIn: true, blurPreview: true }");
-  assert.ok(incomingAt >= 0 && steadyAt > incomingAt);
-  assert.match(match.slice(incomingAt, steadyAt), /blurPreview: true/);
+  assert.ok(incomingAt >= 0);
+  assert.match(match.slice(incomingAt, incomingAt + 400), /blurPreview: true/);
+  assert.match(match, /MATCH_CANDIDATE_RESOLVE_MS/);
   assert.match(match, /prefetchMatchCandidateImages/);
+  assert.match(match, /matchCandidatePhotoSide/);
+  assert.match(match, /startIndex: index/);
+  assert.match(match, /count: 3/);
+});
+
+test("MATCH_CANDIDATE_RESOLVE_MS is the single tune knob (~1.5s default)", () => {
+  assert.equal(MATCH_CANDIDATE_RESOLVE_MS, 1500);
+  assert.equal(MATCH_PASS_SHARPEN_MS, MATCH_CANDIDATE_RESOLVE_MS);
 });

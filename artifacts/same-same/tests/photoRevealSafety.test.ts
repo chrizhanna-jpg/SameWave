@@ -67,7 +67,8 @@ test("Photo wires onLoadEnd + hold reveal timeout; Match bottom drops holdUntilL
   assert.match(waveJoinCall, /canvas:\s*"dark"/);
   // Bottom still uses blurIn via bottomSideFor — not holdUntilLoad.
   // Steady first candidate also opts into the overlapping preview clock.
-  assert.match(match, /return \{ \.\.\.base, blurIn: true, blurPreview: true \}/);
+  assert.match(match, /blurIn: true, blurPreview: true/);
+  assert.match(match, /MATCH_CANDIDATE_RESOLVE_MS/);
 });
 
 test("08edc50 top flash fix and dark canvas remain", () => {

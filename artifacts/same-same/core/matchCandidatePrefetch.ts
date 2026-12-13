@@ -5,6 +5,7 @@ import {
   needsAuthPhotoImageUrl,
   resolvePrefetchImageUrl,
 } from "@/core/authenticatedImagePrefetch";
+import { cachedPhotoSource } from "@/core/cachedPhotoSource";
 
 type PreviewUrlFn = (
   uri: string | null | undefined,
@@ -39,7 +40,7 @@ function prefetchDisplayForRow(input: {
     return;
   }
 
-  void backend.photoSource(row.id).then((source) => {
+  void cachedPhotoSource(backend, row.id).then((source) => {
     warmAuthedSource(source);
     const derived = previewUrl(source.uri, row.id);
     if (derived) warmPublicUrl(derived);

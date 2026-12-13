@@ -285,7 +285,13 @@ test("looking for matches sends emotion separately from musicGenre", async () =>
     status: 200,
     body: {
       photos: [
-        { id: "a", uri: "/api/photos/a/image", score: 23, createdAt: "2026-10-01T00:00:00Z" },
+        {
+          id: "a",
+          uri: "/api/photos/a/image",
+          score: 23,
+          createdAt: "2026-10-01T00:00:00Z",
+          previewUri: "data:image/jpeg;base64,prev",
+        },
         { id: "s", uri: "https://images.unsplash.com/photo-1?w=960", score: "31" },
         { uri: "/api/photos/missing-id/image" },
       ],
@@ -301,6 +307,7 @@ test("looking for matches sends emotion separately from musicGenre", async () =>
     excludeIds: ["x1", "x2"],
   });
   assert.deepEqual(found.map((c) => [c.id, c.score]), [["a", 23], ["s", 31]]);
+  assert.equal(found[0]?.previewUri, "data:image/jpeg;base64,prev");
   const url = new URL(calls[0]!.url);
   assert.equal(url.pathname, "/api/photos/candidates");
   assert.equal(url.searchParams.get("theme"), "coffee");

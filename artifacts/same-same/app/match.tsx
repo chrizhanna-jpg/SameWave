@@ -26,10 +26,12 @@ import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
 import {
+  MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
   MATCH_PASS_FINDING_AFTER_MS,
   MATCH_PASS_FINDING_COPY,
   MATCH_PASS_MORPH_MS,
+  MATCH_PREVIEW_CROSSFADE_MS,
 } from "@/core/matchPassTransition";
 import { deckPreviewUrlFromDisplay } from "@/core/photoBlurPreview";
 import {
@@ -41,6 +43,8 @@ import {
   prefetchImageSource,
 } from "@/device/expoImagePrefetch";
 import { prefetchMatchCandidateImages } from "@/core/matchCandidatePrefetch";
+import { matchCandidatePhotoSide } from "@/core/matchCandidatePhotoSide";
+import { cachedPhotoSource } from "@/core/cachedPhotoSource";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
@@ -956,7 +960,7 @@ export default function MatchScreen() {
       if (!uri?.trim()) return;
       if (needsAuthPhotoImageUrl(resolvePrefetchImageUrl(uri))) {
         if (photoId) {
-          void backend.photoSource(photoId).then((src) => prefetchImageSource(src));
+          void cachedPhotoSource(backend, photoId).then((src) => prefetchImageSource(src));
         }
         return;
       }
@@ -965,10 +969,10 @@ export default function MatchScreen() {
     warmUri(myUri, myPhotoId || undefined);
     warmUri(theirUri, inboxOfferForUi.theirPhotoId || undefined);
     if (!myUri && myPhotoId) {
-      void backend.photoSource(myPhotoId).then((src) => prefetchImageSource(src));
+      void cachedPhotoSource(backend, myPhotoId).then((src) => prefetchImageSource(src));
     }
     if (!theirUri && inboxOfferForUi.theirPhotoId) {
-      void backend.photoSource(inboxOfferForUi.theirPhotoId).then((src) =>
+      void cachedPhotoSource(backend, inboxOfferForUi.theirPhotoId).then((src) =>
         prefetchImageSource(src),
       );
     }
@@ -980,8 +984,8 @@ export default function MatchScreen() {
     prefetchMatchCandidateImages({
       backend,
       deck,
-      startIndex: index + 1,
-      count: 2,
+      startIndex: index,
+      count: 3,
       previewUrl: deckPreviewUrlFromDisplay,
       warmPublicUrl: prefetchExpoImageUrl,
       warmAuthedSource: prefetchImageSource,
@@ -1009,11 +1013,14 @@ export default function MatchScreen() {
           accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
         }
       : {
-          uri: null as string | null,
-          ownPhotoId: row.id,
+          ...matchCandidatePhotoSide(row),
           quiet: true as const,
           accessibilityLabel: "Their photo",
         };
+    const calmReveal = {
+      blurInHoldMs: MATCH_CANDIDATE_RESOLVE_MS,
+      previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
+    };
     if (opts.holdBlur) {
       // Pass hold: static blur of the current photo. No preview, no overlap clock.
       return { ...base, blurRadius: MATCH_PASS_BLUR_RADIUS, blurIn: false, blurPreview: false };
@@ -1024,10 +1031,11 @@ export default function MatchScreen() {
         ...base,
         blurIn: true,
         blurPreview: true,
+        ...calmReveal,
         onSoftReady: onIncomingSoftReady,
       };
     }
-    return { ...base, blurIn: true, blurPreview: true };
+    return { ...base, blurIn: true, blurPreview: true, ...calmReveal };
   };
 
   // Pass hold: show blurred current until a *new* candidate is soft-ready, then morph.
