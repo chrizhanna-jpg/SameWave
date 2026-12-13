@@ -1,4 +1,5 @@
 import { CameraView, useCameraPermissions, type CameraType } from "expo-camera";
+import * as FileSystem from "expo-file-system/legacy";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
@@ -45,6 +46,13 @@ import {
   zoomFromPinchScale,
 } from "@/core/cameraZoom";
 import {
+  CAMERA_BLANK_CAPTURE_MAX_ATTEMPTS,
+  CAMERA_BLANK_CAPTURE_RETRY_DELAY_MS,
+  CAMERA_READY_NEVER_FIRES_FALLBACK_MS,
+  isCameraShutterEnabled,
+  shouldRetryBlankCapture,
+} from "@/core/cameraCaptureGuard";
+import {
   CAPTURE_FIX_TIMEOUT_MS,
   GETTING_LOCATION_MESSAGE,
 } from "@/core/locationFix";
@@ -62,8 +70,6 @@ import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { colors, layout, radius, space } from "@/theme";
 
-/** Some phones never report that the camera is ready; after this long it is treated as ready. */
-const READY_FALLBACK_MS = 1200;
 const MAX_RESTARTS = 2;
 /** Matches the camera chrome — keeps Android edge-to-edge nav from flashing light. */
 const CAMERA_CHROME = "#1A2425";
@@ -79,6 +85,8 @@ export default function CaptureScreen() {
   // The camera is only held while this screen is in front.
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
+  const cameraReadyAtMs = useRef<number | null>(null);
+  const fallbackReadyAtMs = useRef<number | null>(null);
   const [restarts, setRestarts] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -104,6 +112,9 @@ export default function CaptureScreen() {
     useCallback(() => {
       setLive(true);
       setRestarts(0);
+      cameraReadyAtMs.current = null;
+      fallbackReadyAtMs.current = null;
+      setReady(false);
       setProblem(null);
       setLocationAction(null);
       setStatus(null);
@@ -116,6 +127,8 @@ export default function CaptureScreen() {
       return () => {
         setLive(false);
         setReady(false);
+        cameraReadyAtMs.current = null;
+        fallbackReadyAtMs.current = null;
         stopLocationWarmup();
         void SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
       };
@@ -125,8 +138,24 @@ export default function CaptureScreen() {
   useEffect(() => {
     if (!live || !permission?.granted) return;
     setReady(false);
-    const timer = setTimeout(() => setReady(true), READY_FALLBACK_MS);
-    return () => clearTimeout(timer);
+    cameraReadyAtMs.current = null;
+    fallbackReadyAtMs.current = null;
+    const fallbackTimer = setTimeout(() => {
+      fallbackReadyAtMs.current = Date.now();
+    }, CAMERA_READY_NEVER_FIRES_FALLBACK_MS);
+    const tick = setInterval(() => {
+      setReady(
+        isCameraShutterEnabled({
+          nowMs: Date.now(),
+          cameraReadyAtMs: cameraReadyAtMs.current,
+          fallbackReadyAtMs: fallbackReadyAtMs.current,
+        }),
+      );
+    }, 100);
+    return () => {
+      clearTimeout(fallbackTimer);
+      clearInterval(tick);
+    };
   }, [live, permission?.granted, facing, restarts]);
 
   useEffect(() => {
@@ -163,6 +192,27 @@ export default function CaptureScreen() {
     }
   };
 
+  const captureShotUri = async (): Promise<string> => {
+    if (!camera.current) throw new Error("Camera unavailable");
+    for (let attempt = 1; attempt <= CAMERA_BLANK_CAPTURE_MAX_ATTEMPTS; attempt += 1) {
+      const shot = await camera.current.takePictureAsync({
+        quality: 0.9,
+        base64: false,
+        skipProcessing: false,
+        exif: false,
+      });
+      if (!shot?.uri) throw new Error("No photo was returned");
+      const cropped = await cropToWaveSlot(shot.uri, slot.aspectRatio).catch(() => shot.uri);
+      const info = await FileSystem.getInfoAsync(cropped, { size: true });
+      const size = info.exists && "size" in info ? info.size : null;
+      if (!shouldRetryBlankCapture(attempt, size)) {
+        return cropped;
+      }
+      await new Promise((resolve) => setTimeout(resolve, CAMERA_BLANK_CAPTURE_RETRY_DELAY_MS));
+    }
+    throw new Error("No photo was returned");
+  };
+
   const takePhoto = async () => {
     if (!camera.current || busy || !ready) return;
     setBusy(true);
@@ -180,14 +230,7 @@ export default function CaptureScreen() {
         setBusy(false);
         return;
       }
-      const shot = await camera.current.takePictureAsync({
-        quality: 0.9,
-        base64: false,
-        skipProcessing: false,
-        exif: false,
-      });
-      if (!shot?.uri) throw new Error("No photo was returned");
-      const cropped = await cropToWaveSlot(shot.uri, slot.aspectRatio).catch(() => shot.uri);
+      const cropped = await captureShotUri();
       setDraftPhoto({
         uri: cropped,
         takenAt: new Date().toISOString(),
@@ -297,7 +340,9 @@ export default function CaptureScreen() {
                   style={StyleSheet.absoluteFill}
                   facing={facing}
                   zoom={zoom}
-                  onCameraReady={() => setReady(true)}
+                  onCameraReady={() => {
+                    cameraReadyAtMs.current = Date.now();
+                  }}
                   onMountError={() => {
                     if (restarts < MAX_RESTARTS) setRestarts((n) => n + 1);
                     else setProblem("The camera wouldn't start. You can choose a photo instead.");
