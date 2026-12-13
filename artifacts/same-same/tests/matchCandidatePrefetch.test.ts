@@ -27,14 +27,15 @@ test("collectMatchCandidatePrefetchUrls derives display and preview", () => {
   );
 });
 
-test("prefetchMatchCandidateImages warms preview and HD for next rows", async () => {
-  const prefetched: string[] = [];
+test("prefetchMatchCandidateImages warms preview for R2 display without photoSource", () => {
+  let photoSourceCalls = 0;
   const backend = {
-    photoSource: async () => ({
-      uri: DISPLAY,
-      headers: undefined,
-    }),
+    photoSource: async () => {
+      photoSourceCalls += 1;
+      return { uri: DISPLAY, headers: { Authorization: "Bearer t" } };
+    },
   };
+  const warmed: string[] = [];
   prefetchMatchCandidateImages({
     backend: backend as never,
     deck: [
@@ -48,10 +49,42 @@ test("prefetchMatchCandidateImages warms preview and HD for next rows", async ()
       },
     ],
     startIndex: 0,
-    count: 2,
-    prefetch: (url) => prefetched.push(url),
+    count: 1,
     previewUrl: deckPreviewUrlFromDisplay,
+    warmPublicUrl: (url) => warmed.push(url),
   });
-  assert.ok(prefetched.includes(PREVIEW));
-  assert.ok(prefetched.includes(DISPLAY));
+  assert.equal(photoSourceCalls, 0);
+  assert.ok(warmed.includes(PREVIEW));
+  assert.ok(warmed.includes(DISPLAY));
+});
+
+test("prefetchMatchCandidateImages uses photoSource for authed api image uris", async () => {
+  let photoSourceCalls = 0;
+  const apiDisplay =
+    "https://samewave.onrender.com/api/photos/11111111-1111-4111-8111-111111111111/image";
+  const backend = {
+    photoSource: async () => {
+      photoSourceCalls += 1;
+      return { uri: apiDisplay, headers: { Authorization: "Bearer t" } };
+    },
+  };
+  prefetchMatchCandidateImages({
+    backend: backend as never,
+    deck: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        score: 1,
+        uri: apiDisplay,
+        createdAt: null,
+        theme: null,
+        emotion: null,
+      },
+    ],
+    startIndex: 0,
+    count: 1,
+    previewUrl: deckPreviewUrlFromDisplay,
+    warmAuthedSource: () => undefined,
+  });
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  assert.equal(photoSourceCalls, 1);
 });

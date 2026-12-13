@@ -1,5 +1,4 @@
 import * as Haptics from "expo-haptics";
-import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -33,6 +32,14 @@ import {
   MATCH_PASS_MORPH_MS,
 } from "@/core/matchPassTransition";
 import { deckPreviewUrlFromDisplay } from "@/core/photoBlurPreview";
+import {
+  needsAuthPhotoImageUrl,
+  resolvePrefetchImageUrl,
+} from "@/core/authenticatedImagePrefetch";
+import {
+  prefetchExpoImageUrl,
+  prefetchImageSource,
+} from "@/device/expoImagePrefetch";
 import { prefetchMatchCandidateImages } from "@/core/matchCandidatePrefetch";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
@@ -945,17 +952,25 @@ export default function MatchScreen() {
     const theirUri =
       inboxOfferForUi.theirUri ??
       (their && typeof their === "object" && "uri" in their ? String(their.uri) : null);
-    if (myUri && /^(https?:|data:)/i.test(myUri)) void Image.prefetch(myUri);
-    if (theirUri && /^(https?:|data:)/i.test(theirUri)) void Image.prefetch(theirUri);
+    const warmUri = (uri: string | null | undefined, photoId?: string | null) => {
+      if (!uri?.trim()) return;
+      if (needsAuthPhotoImageUrl(resolvePrefetchImageUrl(uri))) {
+        if (photoId) {
+          void backend.photoSource(photoId).then((src) => prefetchImageSource(src));
+        }
+        return;
+      }
+      prefetchExpoImageUrl(uri);
+    };
+    warmUri(myUri, myPhotoId || undefined);
+    warmUri(theirUri, inboxOfferForUi.theirPhotoId || undefined);
     if (!myUri && myPhotoId) {
-      void backend.photoSource(myPhotoId).then((src) => {
-        if (src.uri) void Image.prefetch(src.uri);
-      });
+      void backend.photoSource(myPhotoId).then((src) => prefetchImageSource(src));
     }
     if (!theirUri && inboxOfferForUi.theirPhotoId) {
-      void backend.photoSource(inboxOfferForUi.theirPhotoId).then((src) => {
-        if (src.uri) void Image.prefetch(src.uri);
-      });
+      void backend.photoSource(inboxOfferForUi.theirPhotoId).then((src) =>
+        prefetchImageSource(src),
+      );
     }
   }, [offerId, inboxOfferForUi, myUri, myPhotoId, backend]);
 
@@ -967,10 +982,9 @@ export default function MatchScreen() {
       deck,
       startIndex: index + 1,
       count: 2,
-      prefetch: (url) => {
-        if (/^(https?:|data:)/i.test(url)) void Image.prefetch(url);
-      },
       previewUrl: deckPreviewUrlFromDisplay,
+      warmPublicUrl: prefetchExpoImageUrl,
+      warmAuthedSource: prefetchImageSource,
     });
   }, [backend, deck, index, load]);
 

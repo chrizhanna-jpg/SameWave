@@ -1,3 +1,4 @@
+import { useUser } from "@clerk/expo";
 import * as ExpoLinking from "expo-linking";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
@@ -43,6 +44,7 @@ import {
 } from "@/device/notificationPrefs";
 import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
+import { uiShotsBuildEnabled } from "@/core/uiShots";
 import {
   ACCOUNT_WAVES_CREATED_MENU_SUBTITLE,
   ACCOUNT_WAVES_OTHERS_SENT_TITLE,
@@ -75,6 +77,13 @@ function LocationDiagAccountRow() {
 export default function AccountScreen() {
   const router = useRouter();
   const session = useSession();
+  const { user, isLoaded: clerkUserLoaded } = useUser();
+  const signedInEmail =
+    !uiShotsBuildEnabled() && clerkUserLoaded
+      ? (user?.primaryEmailAddress?.emailAddress ??
+          user?.emailAddresses?.[0]?.emailAddress ??
+          null)
+      : null;
   const {
     countryCode,
     deleteAccount,
@@ -398,6 +407,11 @@ export default function AccountScreen() {
           © 2026 SameWave Studios. All rights reserved.
         </Txt>
 
+        {signedInEmail ? (
+          <Txt variant="quiet" tone="secondary" center style={styles.signedInAs}>
+            {`Signed in as ${signedInEmail}`}
+          </Txt>
+        ) : null}
         <Button
           kind="soft"
           label="Sign out"
@@ -437,6 +451,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   copyright: { marginTop: space.sm },
-  signOut: { marginTop: space.xl, marginBottom: space.sm },
+  signedInAs: { marginTop: space.lg },
+  signOut: { marginTop: space.md, marginBottom: space.sm },
   deleteAccount: { marginBottom: space.lg },
 });
