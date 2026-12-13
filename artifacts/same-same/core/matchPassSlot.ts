@@ -28,6 +28,47 @@ export function matchPassSlotHasCoverage(slot: MatchPassSlotState): boolean {
   return false;
 }
 
+export type MatchBottomPaintLayer =
+  | "none"
+  | "deck_preview"
+  | "public_preview_uri"
+  | "inline_preview"
+  | "hd"
+  | "outgoing_preview";
+
+export type MatchBottomCoverageState = {
+  /** Bottom slot has visible pixels (never bare match canvas). */
+  covered: boolean;
+  layers: MatchBottomPaintLayer[];
+};
+
+/** Pure coverage for first open + Pass without React. */
+export function matchBottomCoverage(input: {
+  candidateKnown: boolean;
+  blurPreview: boolean;
+  previewPainted: boolean;
+  hdPainted: boolean;
+  passOutgoing: boolean;
+  outgoingPreviewPainted: boolean;
+  outgoingAuthedHd: boolean;
+}): MatchBottomCoverageState {
+  const layers: MatchBottomPaintLayer[] = [];
+  if (input.passOutgoing && input.outgoingPreviewPainted) {
+    layers.push("outgoing_preview");
+  }
+  if (input.candidateKnown && input.blurPreview && input.previewPainted) {
+    layers.push(input.hdPainted ? "hd" : "deck_preview");
+  } else if (input.candidateKnown && input.hdPainted) {
+    layers.push("hd");
+  }
+  return { covered: layers.length > 0, layers };
+}
+
+/** Outgoing hold must never depend on authed HD after the voter passed. */
+export function passOutgoingMayFetchAuthedHd(outgoingUsesBlurHoldSide: boolean): boolean {
+  return !outgoingUsesBlurHoldSide;
+}
+
 export type MatchPassTapSimEvent =
   | { atMs: number; kind: "tap" }
   | { atMs: number; kind: "advance_index" }
@@ -148,4 +189,74 @@ export function optimisticPassAdvanceIndex(
 ): number | null {
   const next = currentIndex + 1;
   return next < deck.length ? next : null;
+}
+
+/** First open on a slow link: preview must paint before HD. */
+export function simulateMatchFirstOpen(input: {
+  deckArrivesMs: number;
+  /** Inline `data:` preview ships with the candidates response. */
+  inlinePreviewAtDeck: boolean;
+  previewLoadMs: number;
+  hdLoadMs: number;
+}): { atMs: number; covered: boolean }[] {
+  const steps: { atMs: number; covered: boolean }[] = [];
+  const emit = (atMs: number, previewPainted: boolean, hdPainted: boolean) => {
+    const cov = matchBottomCoverage({
+      candidateKnown: atMs >= input.deckArrivesMs,
+      blurPreview: true,
+      previewPainted,
+      hdPainted,
+      passOutgoing: false,
+      outgoingPreviewPainted: false,
+      outgoingAuthedHd: false,
+    });
+    steps.push({ atMs, covered: cov.covered });
+  };
+  emit(0, false, false);
+  emit(
+    input.deckArrivesMs,
+    input.inlinePreviewAtDeck,
+    false,
+  );
+  emit(
+    Math.max(input.deckArrivesMs, input.previewLoadMs),
+    input.inlinePreviewAtDeck || input.previewLoadMs >= input.deckArrivesMs,
+    false,
+  );
+  emit(
+    Math.max(input.deckArrivesMs, input.hdLoadMs),
+    true,
+    true,
+  );
+  return steps;
+}
+
+/** Pass tap while incoming preview is slow; outgoing must stay on public preview. */
+export function simulatePassAuthDeniedOutgoing(input: {
+  tapMs: number;
+  incomingPreviewMs: number;
+}): { atMs: number; covered: boolean; fetchesAuthedOutgoing: boolean }[] {
+  const steps: { atMs: number; covered: boolean; fetchesAuthedOutgoing: boolean }[] = [];
+  const emit = (atMs: number, previewPainted: boolean, incomingPreview: boolean) => {
+    const pass = atMs >= input.tapMs;
+    const cov = matchBottomCoverage({
+      candidateKnown: true,
+      blurPreview: true,
+      previewPainted: incomingPreview,
+      hdPainted: false,
+      passOutgoing: pass,
+      outgoingPreviewPainted: pass,
+      outgoingAuthedHd: false,
+    });
+    steps.push({
+      atMs,
+      covered: cov.covered,
+      fetchesAuthedOutgoing: pass ? passOutgoingMayFetchAuthedHd(true) : false,
+    });
+  };
+  emit(0, true, true);
+  emit(input.tapMs, true, true);
+  emit(input.tapMs + 1, true, false);
+  emit(input.incomingPreviewMs, true, true);
+  return steps;
 }

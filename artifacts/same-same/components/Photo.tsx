@@ -15,6 +15,7 @@ import {
   PHOTO_BLUR_PREVIEW_HOLD_MS,
   PHOTO_PREVIEW_CROSSFADE_MS,
   deckPreviewUrlFromDisplay,
+  isDeckPreviewUri,
   remainingHoldAfterLoadMs,
 } from "@/core/photoBlurPreview";
 import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
@@ -392,6 +393,12 @@ export function Photo({
   }, [blurIn, blurPreview, notifySoftReady]);
 
   const markFailed = () => {
+    // Public deck-preview only — do not escalate to authed `/image` (Pass hold).
+    if (displayUri && isDeckPreviewUri(displayUri)) {
+      setFailed(true);
+      setRevealed(true);
+      return;
+    }
     // Local / uri gone → try the server once when we have an id.
     if (displayUri && !useRemoteFallback && ownPhotoId) {
       setUseRemoteFallback(true);

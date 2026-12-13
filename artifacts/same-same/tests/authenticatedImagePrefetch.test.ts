@@ -31,9 +31,10 @@ test("resolvePrefetchImageUrl absolutizes relative api image paths", () => {
   );
 });
 
-test("match candidate prefetch uses authed photoSource for api display urls", () => {
+test("match candidate prefetch stays public-only; on-screen Photo still warms authed tops", () => {
   const prefetch = readFileSync(path.join(root, "core/matchCandidatePrefetch.ts"), "utf8");
-  assert.match(prefetch, /warmAuthedSource/);
+  assert.doesNotMatch(prefetch, /photoSource/);
+  assert.doesNotMatch(prefetch, /warmAuthedSource/);
   assert.match(prefetch, /needsAuthPhotoImageUrl/);
 
   const device = readFileSync(path.join(root, "device/expoImagePrefetch.ts"), "utf8");
@@ -43,6 +44,6 @@ test("match candidate prefetch uses authed photoSource for api display urls", ()
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
   assert.match(match, /prefetchMatchCandidateImages/);
   assert.match(match, /prefetchImageSource/);
-  assert.match(match, /warmAuthedSource: prefetchImageSource/);
+  assert.doesNotMatch(match, /warmAuthedSource: prefetchImageSource/);
   assert.doesNotMatch(match, /Image\.prefetch/);
 });

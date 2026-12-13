@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 import {
   matchPassSlotHasCoverage,
   optimisticPassAdvanceIndex,
+  simulateMatchFirstOpen,
   simulateMatchPassTap,
+  simulatePassAuthDeniedOutgoing,
 } from "../core/matchPassSlot";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,13 +26,46 @@ test("optimistic Pass advances index without waiting on pass API", () => {
   assert.doesNotMatch(onPass.slice(advanceAt, advanceAt + 400), /await backend\.pass/);
 });
 
-test("Pass hold keeps blurPreview on the outgoing stack", () => {
+test("Pass hold routes outgoing through blur-hold side (no authed refetch)", () => {
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
   const holdAt = match.indexOf("if (opts.holdBlur)");
   assert.ok(holdAt >= 0);
-  const block = match.slice(holdAt, holdAt + 420);
-  assert.match(block, /blurPreview: true/);
-  assert.doesNotMatch(block, /blurPreview: false/);
+  assert.match(match, /opts\.holdBlur[\s\S]*matchCandidateBlurHoldSide/);
+  assert.doesNotMatch(match, /Finding another moment/);
+});
+
+test("first open stays covered once inline or deck-preview paints", () => {
+  const withInline = simulateMatchFirstOpen({
+    deckArrivesMs: 3100,
+    inlinePreviewAtDeck: true,
+    previewLoadMs: 3100,
+    hdLoadMs: 12000,
+  });
+  assert.equal(
+    withInline.find((s) => s.atMs === 3100)?.covered,
+    true,
+    "inline preview covers at deck arrival",
+  );
+  const networkPreview = simulateMatchFirstOpen({
+    deckArrivesMs: 3100,
+    inlinePreviewAtDeck: false,
+    previewLoadMs: 3500,
+    hdLoadMs: 12000,
+  });
+  const uncovered = networkPreview.filter((s) => !s.covered);
+  assert.ok(
+    uncovered.every((s) => s.atMs < 3500),
+    `uncovered after preview: ${JSON.stringify(uncovered)}`,
+  );
+});
+
+test("pass with 401 on outgoing never fetches authed HD for the passed card", () => {
+  const timeline = simulatePassAuthDeniedOutgoing({
+    tapMs: 100,
+    incomingPreviewMs: 600,
+  });
+  assert.ok(timeline.every((s) => s.covered), JSON.stringify(timeline));
+  assert.ok(timeline.every((s) => !s.fetchesAuthedOutgoing));
 });
 
 test("Photo does not fire Pass morph before deck-preview actually loads", () => {
