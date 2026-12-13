@@ -15,6 +15,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { GateRedirect } from "@/components/GateRedirect";
 import { GateStuckOverlay } from "@/components/GateStuckOverlay";
+import { PostSignInBootstrapOverlay } from "@/components/PostSignInBootstrapOverlay";
 import { LaunchAuthResolve } from "@/components/LaunchAuthResolve";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
@@ -186,6 +187,7 @@ function Routes() {
         </>
       ) : null}
       <GateStuckOverlay />
+      <PostSignInBootstrapOverlay />
     </>
   );
 }

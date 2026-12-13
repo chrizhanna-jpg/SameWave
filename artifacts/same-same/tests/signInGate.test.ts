@@ -17,12 +17,14 @@ test("callback avoids repeat redirects and routes signed-in users through the ga
   assert.match(callback, /signedInGatePath/);
 });
 
-test("starting offers retry and sign-out when country stays checking", () => {
-  const starting = readFileSync(path.join(root, "app/starting.tsx"), "utf8");
-  assert.match(starting, /COUNTRY_CHECK_STUCK_MS\s*=\s*30_000/);
-  assert.match(starting, /country === "checking"/);
-  assert.match(starting, /onSignOut=\{signOut\}/);
-  assert.match(starting, /session\.signOut\(\)/);
+test("post-sign-in bootstrap overlay retries quietly without on-screen copy", () => {
+  const overlay = readFileSync(
+    path.join(root, "components/PostSignInBootstrapOverlay.tsx"),
+    "utf8",
+  );
+  assert.match(overlay, /postSignInBootstrapRetryDelayMs/);
+  assert.match(overlay, /retryBoot\(\)/);
+  assert.match(overlay, /quiet retry/);
 });
 
 test("Waiting renders optional sign-out control", () => {
