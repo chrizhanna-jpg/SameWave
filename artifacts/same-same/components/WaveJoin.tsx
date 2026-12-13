@@ -47,6 +47,8 @@ interface PhotoSide {
    * Off on the Pass outgoing layer.
    */
   blurPreview?: boolean;
+  inlinePreviewUri?: string | null;
+  previewCrossfadeMs?: number;
   /** Static soft focus for this side only (overrides blurIn once set). */
   blurRadius?: number;
   /** Suppress "Unavailable" — Match uses quiet dark placeholders. */
@@ -237,6 +239,8 @@ export function WaveJoin({
             blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
             blurInHoldMs={bottom.blurInHoldMs}
             blurPreview={bottom.blurPreview}
+            inlinePreviewUri={bottom.inlinePreviewUri}
+            previewCrossfadeMs={bottom.previewCrossfadeMs}
             holdUntilLoad={bottom.holdUntilLoad}
             priority={bottom.priority}
             quiet={bottom.quiet}
@@ -256,6 +260,8 @@ export function WaveJoin({
               blurIn={(bottom.blurRadius ?? blurRadius ?? 0) > 0 ? false : bottom.blurIn}
               blurInHoldMs={bottom.blurInHoldMs}
               blurPreview={bottom.blurPreview}
+              inlinePreviewUri={bottom.inlinePreviewUri}
+              previewCrossfadeMs={bottom.previewCrossfadeMs}
               holdUntilLoad={bottom.holdUntilLoad}
               priority={bottom.priority}
               quiet={bottom.quiet}
@@ -288,6 +294,7 @@ export function WaveJoin({
             blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
             blurInHoldMs={top.blurInHoldMs}
             blurPreview={top.blurPreview}
+            inlinePreviewUri={top.inlinePreviewUri}
             holdUntilLoad={top.holdUntilLoad}
             priority={top.priority}
             quiet={top.quiet}
@@ -306,6 +313,7 @@ export function WaveJoin({
               blurIn={(top.blurRadius ?? blurRadius ?? 0) > 0 ? false : top.blurIn}
               blurInHoldMs={top.blurInHoldMs}
               blurPreview={top.blurPreview}
+              inlinePreviewUri={top.inlinePreviewUri}
               holdUntilLoad={top.holdUntilLoad}
               priority={top.priority}
               quiet={top.quiet}

@@ -218,6 +218,10 @@ export function candidateFromRow(raw: unknown): Candidate | null {
           : null,
     takenAt: isoOrNull(row.capturedAt) ?? isoOrNull(row.createdAt),
     wavedAtYou: row.wavedAtYou === true || row.wavedAtYou === "t" || row.wavedAtYou === 1,
+    previewUri:
+      typeof row.previewUri === "string" && row.previewUri.trim()
+        ? row.previewUri.trim()
+        : null,
   };
 }
 

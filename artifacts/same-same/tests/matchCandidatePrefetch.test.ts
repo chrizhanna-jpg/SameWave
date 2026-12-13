@@ -88,3 +88,45 @@ test("prefetchMatchCandidateImages uses photoSource for authed api image uris", 
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
   assert.equal(photoSourceCalls, 1);
 });
+
+test("prefetchMatchCandidateImages warms next three rows with authed photoSource", async () => {
+  const authed: Array<{ uri: string; headers: Record<string, string> }> = [];
+  let photoSourceCalls = 0;
+  const apiDisplay =
+    "https://samewave.onrender.com/api/photos/11111111-1111-4111-8111-111111111111/image";
+  const backend = {
+    photoSource: async (id: string) => {
+      photoSourceCalls += 1;
+      return {
+        uri: `${apiDisplay.replace("11111111-1111-4111-8111-111111111111", id)}`,
+        headers: { Authorization: `Bearer ${id}` },
+      };
+    },
+  };
+  const ids = [
+    "11111111-1111-4111-8111-111111111111",
+    "22222222-2222-4222-8222-222222222222",
+    "33333333-3333-4333-8333-333333333333",
+    "44444444-4444-4444-8444-444444444444",
+  ];
+  const deck = ids.map((id) => ({
+    id,
+    score: 1,
+    uri: `/api/photos/${id}/image`,
+    createdAt: null,
+    theme: null,
+    emotion: null,
+  }));
+  prefetchMatchCandidateImages({
+    backend: backend as never,
+    deck,
+    startIndex: 1,
+    count: 3,
+    previewUrl: deckPreviewUrlFromDisplay,
+    warmAuthedSource: (source) => authed.push(source),
+  });
+  await new Promise<void>((resolve) => setTimeout(resolve, 5));
+  assert.equal(photoSourceCalls, 3);
+  assert.equal(authed.length, 3);
+  assert.ok(authed.every((s) => Boolean(s.headers.Authorization?.startsWith("Bearer "))));
+});
