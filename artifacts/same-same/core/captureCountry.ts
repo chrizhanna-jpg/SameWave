@@ -17,7 +17,7 @@ export const PHOTO_GPS_REQUIRED_MESSAGE =
  * Explains media-location permission and Camera "Save location".
  */
 export const LIBRARY_GPS_REQUIRED_MESSAGE =
-  "This photo has no usable location. On Android, allow SameWave access to photo location (media location), and make sure Camera → Save location was on when it was taken. Screenshots and shared copies often have no GPS.";
+  "This photo has no location embedded. On Android, allow photo location (media location) and choose a picture taken with Camera → Save location on. Screenshots and shared copies often have no GPS.";
 
 export class PhotoGpsRequiredError extends Error {
   constructor(message = PHOTO_GPS_REQUIRED_MESSAGE) {

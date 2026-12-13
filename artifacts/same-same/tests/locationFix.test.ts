@@ -101,8 +101,8 @@ test("capture waits with Getting location… and warms GPS on mount", () => {
   assert.match(capture, /stopLocationWarmup\(\)/);
   assert.match(capture, /GETTING_LOCATION_MESSAGE/);
   assert.match(capture, /setStatus\(GETTING_LOCATION_MESSAGE\)/);
-  assert.match(capture, /countryHere\(\{\s*timeoutMs:\s*CAPTURE_FIX_TIMEOUT_MS\s*\}\)/);
-  assert.match(capture, /PHOTO_GPS_REQUIRED_MESSAGE/);
+  assert.match(capture, /resolveCountryForCameraCapture/);
+  assert.match(capture, /CAPTURE_FIX_TIMEOUT_MS/);
   // Library path still gated separately — not weakened.
   assert.match(capture, /libraryMissingGps|chooseFromLibrary/);
 });

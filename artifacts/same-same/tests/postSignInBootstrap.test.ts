@@ -5,6 +5,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  POST_SIGNIN_SLOW_HINT_DELAY_MS,
+  POST_SIGNIN_SLOW_HINT_MESSAGE,
   postSignInBootstrapPending,
   postSignInBootstrapRetryDelayMs,
 } from "../core/postSignInBootstrap";
@@ -65,15 +67,27 @@ test("postSignInBootstrapRetryDelayMs grows with bounded backoff", () => {
   assert.equal(postSignInBootstrapRetryDelayMs(10), 30_000);
 });
 
-test("post-sign-in bootstrap overlay is silent branded splash only", () => {
+test("slow hint appears only after eight seconds with a single friendly line", () => {
+  assert.equal(POST_SIGNIN_SLOW_HINT_DELAY_MS, 8_000);
+  assert.equal(POST_SIGNIN_SLOW_HINT_MESSAGE, "Taking a little longer than usual…");
+
+  const waiting = readFileSync(
+    path.join(root, "components/PostSignInWaitingScreen.tsx"),
+    "utf8",
+  );
+  assert.match(waiting, /POST_SIGNIN_SLOW_HINT_DELAY_MS/);
+  assert.match(waiting, /POST_SIGNIN_SLOW_HINT_MESSAGE/);
+  assert.match(waiting, /Animated\.timing/);
+  assert.doesNotMatch(waiting, /from "@\/components\/Waiting"/);
+});
+
+test("post-sign-in bootstrap overlay uses branded waiting screen only", () => {
   const overlay = readFileSync(
     path.join(root, "components/PostSignInBootstrapOverlay.tsx"),
     "utf8",
   );
-  assert.match(overlay, /LaunchSplash/);
-  assert.match(overlay, /playSound=\{false\}/);
-  assert.doesNotMatch(overlay, /Waiting/);
-  assert.doesNotMatch(overlay, /<Txt/);
+  assert.match(overlay, /PostSignInWaitingScreen/);
+  assert.doesNotMatch(overlay, /from "@\/components\/Waiting"/);
 
   const layout = readFileSync(path.join(root, "app/_layout.tsx"), "utf8");
   assert.match(layout, /PostSignInBootstrapOverlay/);

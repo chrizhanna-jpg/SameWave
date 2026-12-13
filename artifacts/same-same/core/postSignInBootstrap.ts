@@ -1,5 +1,19 @@
 import type { BootStatus, CountryStatus } from "@/state/AppState";
 
+/** Friendly copy fades in only after the post-sign-in wait exceeds this (ms). */
+export const POST_SIGNIN_SLOW_HINT_DELAY_MS = 8_000;
+
+export const POST_SIGNIN_SLOW_HINT_MESSAGE = "Taking a little longer than usual…";
+
+/** Playwright / local screenshots only — skips Clerk shell in Routes. */
+export function postSignInCaptureDevEnabled(): boolean {
+  return (
+    typeof __DEV__ !== "undefined" &&
+    __DEV__ === true &&
+    process.env.EXPO_PUBLIC_POST_SIGNIN_CAPTURE === "1"
+  );
+}
+
 /**
  * True while the signed-in session is still loading profile / country from a cold
  * API. Keeps one branded overlay up instead of routing between gates.

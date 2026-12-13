@@ -2,7 +2,7 @@ import { usePathname } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { AppState as NativeAppState, StyleSheet, View } from "react-native";
 
-import { LaunchSplash } from "@/components/LaunchSplash";
+import { PostSignInWaitingScreen } from "@/components/PostSignInWaitingScreen";
 import {
   postSignInBootstrapPending,
   postSignInBootstrapRetryDelayMs,
@@ -17,7 +17,7 @@ const SLOW_BOOT_RETRY_AFTER_MS = 45_000;
 
 /**
  * One steady launch-style screen after Clerk sign-in until AppState boot finishes.
- * No on-screen status copy; retries and resume are handled here in logs only.
+ * One optional slow-hint line after 8s; otherwise no on-screen status copy.
  */
 export function PostSignInBootstrapOverlay() {
   const session = useSession();
@@ -85,7 +85,7 @@ export function PostSignInBootstrapOverlay() {
 
   return (
     <View style={styles.layer} pointerEvents="box-none" accessibilityLabel="SameWave">
-      <LaunchSplash playSound={false} />
+      <PostSignInWaitingScreen showSlowHint={visible} />
     </View>
   );
 }

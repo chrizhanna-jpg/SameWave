@@ -3,7 +3,14 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  AppState as NativeAppState,
+  Linking,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   GestureHandlerRootView,
   PinchGestureHandler,
@@ -25,11 +32,12 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
+import { LIBRARY_GPS_REQUIRED_MESSAGE, libraryMissingGps } from "@/core/captureCountry";
 import {
-  LIBRARY_GPS_REQUIRED_MESSAGE,
-  PHOTO_GPS_REQUIRED_MESSAGE,
-  libraryMissingGps,
-} from "@/core/captureCountry";
+  captureLocationFailureAction,
+  captureLocationFailureMessage,
+  type CaptureLocationProblemAction,
+} from "@/core/captureLocationMessages";
 import {
   ZOOM_1X,
   ZOOM_2X,
@@ -42,7 +50,10 @@ import {
 } from "@/core/locationFix";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import {
-  countryHere,
+  foregroundLocationGranted,
+  locationServicesEnabled,
+  openDeviceLocationSettings,
+  resolveCountryForCameraCapture,
   stopLocationWarmup,
   warmLocation,
 } from "@/device/location";
@@ -71,6 +82,7 @@ export default function CaptureScreen() {
   const [restarts, setRestarts] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [locationAction, setLocationAction] = useState<CaptureLocationProblemAction>(null);
   /** Non-error status while waiting on a cold GPS fix. */
   const [status, setStatus] = useState<string | null>(null);
   const [room, setRoom] = useState<number | null>(null);
@@ -93,6 +105,7 @@ export default function CaptureScreen() {
       setLive(true);
       setRestarts(0);
       setProblem(null);
+      setLocationAction(null);
       setStatus(null);
       setZoom(ZOOM_1X);
       // Warm GPS as soon as Capture is up — cold open has no last-known fix yet.
@@ -116,11 +129,26 @@ export default function CaptureScreen() {
     return () => clearTimeout(timer);
   }, [live, permission?.granted, facing, restarts]);
 
+  useEffect(() => {
+    if (!locationAction) return;
+    const sub = NativeAppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void (async () => {
+        if (!(await foregroundLocationGranted())) return;
+        if (!(await locationServicesEnabled())) return;
+        setProblem(null);
+        setLocationAction(null);
+      })();
+    });
+    return () => sub.remove();
+  }, [locationAction]);
+
   const useLibrary = async () => {
     try {
       const photo = await chooseFromLibrary();
       if (!photo) return;
       if (libraryMissingGps(photo.coords)) {
+        setLocationAction(null);
         setProblem(LIBRARY_GPS_REQUIRED_MESSAGE);
         return;
       }
@@ -139,14 +167,16 @@ export default function CaptureScreen() {
     if (!camera.current || busy || !ready) return;
     setBusy(true);
     setProblem(null);
+    setLocationAction(null);
     setStatus(GETTING_LOCATION_MESSAGE);
     try {
-      // GPS required — wait for a real fix (warm cache / last-known / current).
-      // Status copy avoids treating a still-warming provider as "no GPS".
-      const located = await countryHere({ timeoutMs: CAPTURE_FIX_TIMEOUT_MS });
+      const located = await resolveCountryForCameraCapture({
+        timeoutMs: CAPTURE_FIX_TIMEOUT_MS,
+      });
       setStatus(null);
-      if (!located) {
-        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
+      if (!located.ok) {
+        setProblem(captureLocationFailureMessage(located.kind));
+        setLocationAction(captureLocationFailureAction(located.kind));
         setBusy(false);
         return;
       }
@@ -278,9 +308,27 @@ export default function CaptureScreen() {
           </PinchGestureHandler>
         </View>
         {problem ? (
-          <Txt variant="quiet" tone="ember" center style={styles.problem}>
-            {problem}
-          </Txt>
+          <View style={styles.problem}>
+            <Txt variant="quiet" tone="ember" center>
+              {problem}
+            </Txt>
+            {locationAction === "open_app_settings" ? (
+              <Button
+                kind="soft"
+                label="Open Settings"
+                onPress={() => void Linking.openSettings().catch(() => undefined)}
+                style={styles.problemAction}
+              />
+            ) : null}
+            {locationAction === "open_location_settings" ? (
+              <Button
+                kind="soft"
+                label="Turn on location"
+                onPress={() => void openDeviceLocationSettings().catch(() => undefined)}
+                style={styles.problemAction}
+              />
+            ) : null}
+          </View>
         ) : status ? (
           <Txt variant="quiet" tone="haze" center style={styles.problem}>
             {status}
@@ -399,7 +447,14 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.28)",
     borderColor: "rgba(255, 255, 255, 0.7)",
   },
-  problem: { position: "absolute", bottom: space.md, left: space.lg, right: space.lg },
+  problem: {
+    position: "absolute",
+    bottom: space.md,
+    left: space.lg,
+    right: space.lg,
+    alignItems: "center",
+  },
+  problemAction: { marginTop: space.sm, alignSelf: "center", minWidth: 200 },
   controls: {
     alignItems: "center",
     paddingTop: space.md,
