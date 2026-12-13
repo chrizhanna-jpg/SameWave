@@ -71,11 +71,13 @@ import {
 } from "../lib/photoLimits";
 import {
   exploreThemeNeedles,
-  normalizeChallengeTheme,
   rippleArcTheme,
-  themeAdjacentIds,
-  themeExactMatchVariants,
 } from "../lib/challengeTheme";
+import {
+  resolveTopicThemeId,
+  topicAdjacentIds,
+  topicExactMatchVariants,
+} from "../lib/topicThemeMatch";
 import { expandSubjectsForQuery } from "../lib/subjectMatch";
 import { parseCaptureCountrySource } from "../lib/captureCountrySource";
 
@@ -754,11 +756,11 @@ router.get("/photos/candidates", async (req, res) => {
       typeof req.query.theme === "string" ? req.query.theme.trim() : "";
     const theme = rawThemeQuery.toLowerCase().startsWith("s:")
       ? ""
-      : normalizeChallengeTheme(rawThemeQuery);
+      : resolveTopicThemeId(rawThemeQuery);
     const themeExactVariants =
-      theme.length > 0 ? themeExactMatchVariants(theme) : [];
+      theme.length > 0 ? topicExactMatchVariants(theme) : [];
     const themeAdjacent =
-      theme.length > 0 ? themeAdjacentIds(theme) : [];
+      theme.length > 0 ? topicAdjacentIds(theme) : [];
     const themeExactExpr =
       themeExactVariants.length > 0
         ? sql`ARRAY[${sql.join(
