@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { TOPICS, filterTopics, topicFor } from "../data/topics";
+import {
+  TOPICS,
+  filterTopics,
+  topicAffinity,
+  topicFor,
+  TOPIC_ADJACENCY,
+} from "../data/topics";
 
 test("Christmas & holidays topic is in the catalog", () => {
   const topic = topicFor("christmas_holidays");
@@ -26,6 +32,13 @@ test("typing christmas ranks Christmas & holidays before vacation Holiday", () =
   if (holidayIdx >= 0) {
     assert.ok(christmasIdx < holidayIdx, "christmas_holidays should rank above vacation holiday");
   }
+});
+
+test("christmas_holidays is adjacent to celebration but not vacation holiday", () => {
+  assert.ok(TOPIC_ADJACENCY.christmas_holidays?.includes("celebration"));
+  assert.equal(topicAffinity("christmas_holidays", "celebration"), 0.45);
+  assert.equal(topicAffinity("christmas_holidays", "holiday"), 0);
+  assert.equal(topicAffinity("christmas_holidays", "christmas_holidays"), 1);
 });
 
 test("server topic catalog stays aligned with app TOPICS", async () => {

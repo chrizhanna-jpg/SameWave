@@ -345,6 +345,11 @@ export const TOPIC_ADJACENCY: Readonly<Record<string, readonly string[]>> = Obje
   horses: ["pets", "dogs", "nature"],
   birds: ["nature", "pets", "plants"],
   nature: ["birds", "plants", "pets", "beach", "mountains"],
+  christmas_holidays: ["celebration", "party", "birthday", "festival", "treat"],
+  celebration: ["christmas_holidays", "party", "birthday", "festival"],
+  party: ["celebration", "christmas_holidays", "birthday"],
+  birthday: ["celebration", "party", "christmas_holidays"],
+  festival: ["celebration", "christmas_holidays", "concert"],
 });
 
 /** Default partial score when two Topics are adjacent (mirrors related emotions). */
