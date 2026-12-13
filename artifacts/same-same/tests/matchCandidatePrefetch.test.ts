@@ -27,6 +27,23 @@ test("collectMatchCandidatePrefetchUrls derives display and preview", () => {
   );
 });
 
+test("collectMatchCandidatePrefetchUrls prefers API inline preview over derived deck-preview", () => {
+  const inline = "data:image/jpeg;base64,aGVsbG8=";
+  const row = {
+    id: "11111111-1111-4111-8111-111111111111",
+    score: 1,
+    uri: DISPLAY,
+    previewUri: inline,
+    createdAt: null,
+    theme: null,
+    emotion: null,
+  };
+  assert.deepEqual(
+    collectMatchCandidatePrefetchUrls({ row, previewUrl: deckPreviewUrlFromDisplay }),
+    { display: DISPLAY, preview: inline },
+  );
+});
+
 test("prefetchMatchCandidateImages warms preview for R2 display without photoSource", () => {
   let photoSourceCalls = 0;
   const backend = {

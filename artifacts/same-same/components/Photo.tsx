@@ -391,11 +391,6 @@ export function Photo({
     notifySoftReady();
   }, [blurIn, blurPreview, notifySoftReady]);
 
-  useEffect(() => {
-    if (!inlinePreview || !showPreviewLayer) return;
-    onPreviewLoaded();
-  }, [inlinePreview, showPreviewLayer, onPreviewLoaded, sourceIdentity]);
-
   const markFailed = () => {
     // Local / uri gone → try the server once when we have an id.
     if (displayUri && !useRemoteFallback && ownPhotoId) {
