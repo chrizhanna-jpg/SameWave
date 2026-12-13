@@ -704,16 +704,12 @@ export default function MatchScreen() {
 
     // Blur current bottom immediately — never flash the black Match chrome.
     beginPassHold(current);
-
+    // Advance on the local deck first; pass API must not block the next preview.
+    advance(current.id);
     if (!isSample(current.id)) {
-      try {
-        await backend.pass(current.id, myPhotoId || undefined);
-      } catch {
-        // Still move on — local exclude keeps it out of this session.
-      }
+      void backend.pass(current.id, myPhotoId || undefined).catch(() => undefined);
     }
     setBusy(false);
-    advance(current.id);
   };
 
   const onMatch = async () => {
@@ -1022,8 +1018,15 @@ export default function MatchScreen() {
       previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
     };
     if (opts.holdBlur) {
-      // Pass hold: static blur of the current photo. No preview, no overlap clock.
-      return { ...base, blurRadius: MATCH_PASS_BLUR_RADIUS, blurIn: false, blurPreview: false };
+      // Pass hold: static blur over the same preview/HD stack (never drop blurPreview
+      // while HD may still be opacity-0 — that was the ~1.5s black gap on build 65).
+      return {
+        ...base,
+        blurRadius: MATCH_PASS_BLUR_RADIUS,
+        blurIn: false,
+        blurPreview: true,
+        ...calmReveal,
+      };
     }
     if (opts.incoming) {
       // Pass morph: deck-preview immediately (no opacity-0 gap), then HD crossfade.

@@ -62,7 +62,7 @@ test("Pass morph, sharpen, and finding copy are unchanged", () => {
   assert.match(match, /MATCH_CANDIDATE_RESOLVE_MS/);
   const holdAt = match.indexOf("if (opts.holdBlur)");
   const hold = match.slice(holdAt, incomingAt);
-  assert.match(hold, /blurPreview: false/);
+  assert.match(hold, /blurPreview: true/);
   assert.match(hold, /MATCH_PASS_BLUR_RADIUS/);
 });
 

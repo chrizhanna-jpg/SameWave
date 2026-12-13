@@ -18,7 +18,12 @@ export function collectMatchCandidatePrefetchUrls(input: {
 }): { display: string | null; preview: string | null } {
   const display =
     input.row.uri && input.row.uri.length > 0 ? input.row.uri : null;
-  const preview = input.previewUrl(display, input.row.id);
+  const inline =
+    typeof input.row.previewUri === "string" &&
+    input.row.previewUri.trim().startsWith("data:")
+      ? input.row.previewUri.trim()
+      : null;
+  const preview = inline ?? input.previewUrl(display, input.row.id);
   return { display, preview };
 }
 
