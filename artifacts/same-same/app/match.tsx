@@ -42,6 +42,10 @@ import {
 } from "@/device/expoImagePrefetch";
 import { prefetchMatchCandidateImages } from "@/core/matchCandidatePrefetch";
 import {
+  matchAwaitingDeckBottomSide,
+  shouldPaintMatchBottomPlaceholder,
+} from "@/core/matchBottomPlaceholder";
+import {
   matchCandidateBlurHoldSide,
   matchCandidatePhotoSide,
 } from "@/core/matchCandidatePhotoSide";
@@ -412,13 +416,14 @@ export default function MatchScreen() {
     setProblem(null);
     const samplesOn = useSamples;
     try {
-      // Same Daily topic as Home / Compose (moderator override or UTC).
-      await fetchDailyTopicOverride();
       const emotion = ripple.emotion ?? null;
       const musicGenre = ripple.vibe ?? null;
       const rawTopic = ripple.topic ?? ripple.theme ?? null;
       const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
-      const matching = await fetchMatchingConfig();
+      const [, matching] = await Promise.all([
+        fetchDailyTopicOverride(),
+        fetchMatchingConfig(),
+      ]);
       const looked: string[] = [];
       let ranked: Candidate[] = [];
       for (let page = 0; page < MATCH.maxPages && ranked.length === 0; page++) {
@@ -566,7 +571,6 @@ export default function MatchScreen() {
             setDeck([]);
             setIndex(0);
             setLoad("empty");
-            finishPassMorph();
             return;
           }
           setDeck(more);
@@ -1045,23 +1049,33 @@ export default function MatchScreen() {
   // Pass hold: show blurred current until a *new* candidate is soft-ready, then morph.
   const holdingSame =
     passOutgoing != null && (!candidate || candidate.id === passOutgoing.id);
+  const paintBottomPlaceholder = shouldPaintMatchBottomPlaceholder({
+    inboxDecision,
+    candidate,
+    deckLoading: load === "loading",
+    deckEmpty: deck.length === 0,
+    passOutgoing,
+    load,
+  });
   const bottomPhoto = holdingSame
     ? bottomSideFor(passOutgoing, { holdBlur: true })
     : candidate
       ? bottomSideFor(candidate, { incoming: passOutgoing != null })
       : passOutgoing
         ? bottomSideFor(passOutgoing, { holdBlur: true })
-        : load === "loading" && deck.length === 0
+        : paintBottomPlaceholder
           ? {
-              uri: null,
-              quiet: true,
-              canvas: "dark" as const,
-              blurPreview: false,
-              accessibilityLabel: "Loading match",
+              ...matchAwaitingDeckBottomSide({
+                myUri,
+                myBundled,
+                myPhotoId: myPhotoId || "",
+              }),
+              previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
             }
           : {
               uri: null,
               quiet: true,
+              canvas: "dark" as const,
               accessibilityLabel: "No photo to match",
             };
   const bottomOutgoingPhoto =
@@ -1076,10 +1090,10 @@ export default function MatchScreen() {
     return () => clearTimeout(timer);
   }, [passOutgoing, candidate, finishPassMorph]);
 
-  // Empty / error after Pass: release hold when there is no incoming candidate.
+  // Hard failure only — empty deck keeps passOutgoing blur under the empty scrim.
   useEffect(() => {
     if (!passOutgoing) return;
-    if (load === "empty" || load === "error") finishPassMorph();
+    if (load === "error") finishPassMorph();
   }, [passOutgoing, load, finishPassMorph]);
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
