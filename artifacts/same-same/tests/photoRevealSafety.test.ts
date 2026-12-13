@@ -69,7 +69,7 @@ test("Photo wires onLoadEnd + hold reveal timeout; Match bottom drops holdUntilL
   // Steady first candidate also opts into the overlapping preview clock.
   assert.match(match, /blurIn: true/);
   assert.match(match, /blurPreview: true/);
-  assert.match(match, /previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS/);
+  assert.match(match, /blurInHoldMs: MATCH_CANDIDATE_RESOLVE_MS/);
 });
 
 test("08edc50 top flash fix and dark canvas remain", () => {

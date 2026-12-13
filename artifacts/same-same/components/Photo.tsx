@@ -388,7 +388,10 @@ export function Photo({
   }, [blurIn]);
 
   const onPreviewLoaded = useCallback(() => {
-    if (!blurPreview || !blurIn) return;
+    if (!blurPreview) return;
+    // Match blur-to-clear: overlap timer starts when blur pixels paint, not at mount.
+    if (blurIn) openedAtRef.current = Date.now();
+    if (!blurIn) return;
     notifySoftReady();
   }, [blurIn, blurPreview, notifySoftReady]);
 

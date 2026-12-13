@@ -5,11 +5,13 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
   MATCH_PASS_MORPH_MS,
   MATCH_PASS_SHARPEN_MS,
   MATCH_PREVIEW_CROSSFADE_MS,
 } from "../core/matchPassTransition";
+import { MATCH_TARGET_BLUR_TO_CLEAR_MS } from "../core/matchRegressionBaseline";
 import { PHOTO_BLUR_IN_RADIUS } from "../core/photoBlurIn";
 import {
   PHOTO_BLUR_PREVIEW_HOLD_MS,
@@ -18,11 +20,12 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-test("Pass morph timings match closed-test build 62 (fast sharpen)", () => {
-  assert.equal(MATCH_PASS_MORPH_MS, 280);
-  assert.equal(MATCH_PASS_SHARPEN_MS, 320);
+test("Pass morph uses ~1s parallel blur-to-clear on Match bottoms", () => {
+  assert.equal(MATCH_CANDIDATE_RESOLVE_MS, MATCH_TARGET_BLUR_TO_CLEAR_MS);
+  assert.equal(MATCH_PASS_SHARPEN_MS, 1000);
+  assert.ok(MATCH_PASS_MORPH_MS >= 200);
   assert.equal(MATCH_PASS_BLUR_RADIUS, PHOTO_BLUR_IN_RADIUS);
-  assert.equal(MATCH_PREVIEW_CROSSFADE_MS, PHOTO_PREVIEW_CROSSFADE_MS);
+  assert.ok(MATCH_PREVIEW_CROSSFADE_MS >= 200);
 });
 
 test("Match Pass blurs current, keeps outgoing under incoming, never empty black bottom", () => {

@@ -8,15 +8,22 @@ import {
   CLOSED_RELEASE_COMMIT,
   CLOSED_RELEASE_VERSION_CODE,
   MATCH_REGRESSION_COMMITS,
+  MATCH_TARGET_BLUR_TO_CLEAR_MS,
   closedReleasePassSwitchPlan,
   estimatedSharpWaitMs,
+  isParallelBlurHold,
   regressingPassSwitchPlan,
   targetPassSwitchPlan,
 } from "../core/matchRegressionBaseline";
 import {
-  MATCH_PASS_MORPH_MS,
+  MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_SHARPEN_MS,
 } from "../core/matchPassTransition";
+import {
+  matchBottomCoverage,
+  simulateMatchFirstOpen,
+  simulatePassAuthDeniedOutgoing,
+} from "../core/matchPassSlot";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -27,34 +34,73 @@ test("closed-release baseline is build 62 (1.3.24) before versionCode 63", () =>
   assert.ok(MATCH_REGRESSION_COMMITS.includes("1b4e5b9"));
 });
 
-test("target plan restores closed-release sharp wait, not 78d5e3b 1500ms resolve", () => {
-  const closed = closedReleasePassSwitchPlan();
-  const regressed = regressingPassSwitchPlan();
-  const target = targetPassSwitchPlan();
+test("target plan: blur at t=0, sharp at max(HD, 1000ms), zero authed prefetch", () => {
+  assert.equal(MATCH_CANDIDATE_RESOLVE_MS, MATCH_TARGET_BLUR_TO_CLEAR_MS);
+  assert.equal(MATCH_PASS_SHARPEN_MS, 1000);
 
-  assert.equal(closed.artificialSharpWaitMs, 320);
-  assert.equal(regressed.artificialSharpWaitMs, 1500);
-  assert.equal(target.artificialSharpWaitMs, MATCH_PASS_SHARPEN_MS);
+  const target = targetPassSwitchPlan();
+  const regressed = regressingPassSwitchPlan();
+
+  assert.equal(target.artificialSharpWaitMs, 1000);
   assert.equal(target.prefetchAuthSourceRoundTrips, 0);
+  assert.equal(target.blurVisibleFromStart, true);
   assert.equal(regressed.prefetchAuthSourceRoundTrips, 3);
 
-  const downloadMs = 800;
-  assert.equal(estimatedSharpWaitMs(regressed, { downloadMs }), 1500);
-  assert.equal(estimatedSharpWaitMs(target, { downloadMs }), 800);
-  assert.equal(estimatedSharpWaitMs(closed, { downloadMs }), 800);
+  assert.equal(estimatedSharpWaitMs(target, { downloadMs: 400 }), 1000);
+  assert.equal(estimatedSharpWaitMs(target, { downloadMs: 2500 }), 2500);
+  assert.notEqual(estimatedSharpWaitMs(target, { downloadMs: 2500 }), 3500);
+  assert.ok(isParallelBlurHold({ downloadMs: 800, holdMs: 1000 }));
 });
 
-test("Match UI uses build-62 morph/sharpen timings and no MATCH_CANDIDATE_RESOLVE_MS hold", () => {
-  assert.equal(MATCH_PASS_MORPH_MS, 280);
-  assert.equal(MATCH_PASS_SHARPEN_MS, 320);
+test("regressed 1500ms plan is not the target; authed prefetch is the extra cost", () => {
+  const closed = closedReleasePassSwitchPlan();
+  const target = targetPassSwitchPlan();
+  assert.equal(closed.artificialSharpWaitMs, 320);
+  assert.equal(regressingPassSwitchPlan().artificialSharpWaitMs, 1500);
+  assert.equal(target.artificialSharpWaitMs, 1000);
+});
 
+test("no-black: first open covered once preview paints; pass outgoing uses public preview", () => {
+  const withInline = simulateMatchFirstOpen({
+    deckArrivesMs: 100,
+    inlinePreviewAtDeck: true,
+    previewLoadMs: 100,
+    hdLoadMs: 4000,
+  });
+  assert.equal(
+    withInline.find((s) => s.atMs === 100)?.covered,
+    true,
+    "inline blur visible as soon as deck arrives",
+  );
+  const beforePreview = withInline.filter((s) => s.atMs < 100);
+  assert.ok(beforePreview.every((s) => !s.covered) || beforePreview.length === 0);
+
+  const pass = simulatePassAuthDeniedOutgoing({ tapMs: 100, incomingPreviewMs: 120 });
+  assert.ok(pass.every((s) => s.covered));
+  assert.ok(pass.every((s) => !s.fetchesAuthedOutgoing));
+
+  const cov = matchBottomCoverage({
+    candidateKnown: true,
+    blurPreview: true,
+    previewPainted: true,
+    hdPainted: false,
+    passOutgoing: false,
+    outgoingPreviewPainted: false,
+    outgoingAuthedHd: false,
+  });
+  assert.equal(cov.covered, true);
+});
+
+test("Match UI wires 1000ms parallel blur hold and keeps Pass actions visible", () => {
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
-  assert.doesNotMatch(match, /MATCH_CANDIDATE_RESOLVE_MS/);
-  assert.doesNotMatch(match, /blurInHoldMs:\s*1500/);
+  assert.match(match, /blurInHoldMs: MATCH_CANDIDATE_RESOLVE_MS/);
+  const showActionsLine = match.match(/const showActions =[^\n]+/)?.[0] ?? "";
+  assert.match(showActionsLine, /load === "ready" && !empty/);
+  assert.doesNotMatch(showActionsLine, /passOutgoing/);
   assert.match(match, /matchCandidateBlurHoldSide/);
 });
 
-test("prefetch regression from 1b4e5b9 is reverted in matchCandidatePrefetch", () => {
+test("prefetch stays public-only (no authed warm-up for upcoming cards)", () => {
   const prefetch = readFileSync(path.join(root, "core/matchCandidatePrefetch.ts"), "utf8");
   assert.doesNotMatch(prefetch, /photoSource/);
   assert.match(prefetch, /public deck-preview only/);

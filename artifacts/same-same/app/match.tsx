@@ -26,6 +26,7 @@ import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
 import {
+  MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
   MATCH_PASS_MORPH_MS,
   MATCH_PREVIEW_CROSSFADE_MS,
@@ -881,7 +882,7 @@ export default function MatchScreen() {
   const candidate = deck[index] ?? null;
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
-  const showActions = load === "ready" && !empty && !passOutgoing;
+  const showActions = load === "ready" && !empty;
   // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOfferForUi ? inboxOfferMyThumbSource(inboxOfferForUi) : null;
   const myThumbUri =
@@ -1019,13 +1020,17 @@ export default function MatchScreen() {
         previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
       };
     }
+    const blurResolve = {
+      blurInHoldMs: MATCH_CANDIDATE_RESOLVE_MS,
+      previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
+    };
     if (opts.incoming) {
       // Pass morph: deck-preview immediately (no opacity-0 gap), then HD crossfade.
       return {
         ...base,
         blurIn: true,
         blurPreview: true,
-        previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
+        ...blurResolve,
         onSoftReady: onIncomingSoftReady,
       };
     }
@@ -1033,7 +1038,7 @@ export default function MatchScreen() {
       ...base,
       blurIn: true,
       blurPreview: true,
-      previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
+      ...blurResolve,
     };
   };
 
