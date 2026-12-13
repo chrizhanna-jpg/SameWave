@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { Waiting } from "@/components/Waiting";
 import { signedInGatePath, signedInOnCorrectGate } from "@/core/authGate";
 import { isAuthPublicPath, isBlockedInAppPath, isInAppSegmentLeaf } from "@/core/gateRoutes";
+import { postSignInBootstrapPending } from "@/core/postSignInBootstrap";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
@@ -19,7 +20,7 @@ const GATE_ESCAPE_MS = 10_000;
  */
 export function GateStuckOverlay() {
   const session = useSession();
-  const { ready, country, retryBoot } = useAppState();
+  const { ready, country, boot, retryBoot } = useAppState();
   const pathname = usePathname();
   const segments = useSegments();
   const router = useRouter();
@@ -44,8 +45,16 @@ export function GateStuckOverlay() {
       leaf: leafStr || null,
     });
 
+  const bootstrapPending = postSignInBootstrapPending({
+    signedIn,
+    ready,
+    country,
+    boot,
+  });
+
   const shouldCover =
     !uiShotsBuildEnabled() &&
+    !bootstrapPending &&
     signedIn &&
     onGateish &&
     !onCorrectGate &&

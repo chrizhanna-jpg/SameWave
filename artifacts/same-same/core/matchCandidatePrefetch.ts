@@ -1,5 +1,10 @@
-import type { Backend } from "@/backend/types";
+import type { Backend, ImageSource } from "@/backend/types";
 import type { Candidate } from "@/core/types";
+
+import {
+  needsAuthPhotoImageUrl,
+  resolvePrefetchImageUrl,
+} from "@/core/authenticatedImagePrefetch";
 
 type PreviewUrlFn = (
   uri: string | null | undefined,
@@ -16,16 +21,44 @@ export function collectMatchCandidatePrefetchUrls(input: {
   return { display, preview };
 }
 
-/** Prefetch deck-preview and HD for upcoming Match bottom candidates. */
+function prefetchDisplayForRow(input: {
+  backend: Backend;
+  row: Candidate;
+  display: string | null;
+  previewUrl: PreviewUrlFn;
+  warmPublicUrl: (url: string) => void;
+  warmAuthedSource: (source: ImageSource) => void;
+}): void {
+  const { backend, row, display, previewUrl, warmPublicUrl, warmAuthedSource } =
+    input;
+  const displayAbs = display ? resolvePrefetchImageUrl(display) : null;
+  const displayNeedsAuth = Boolean(displayAbs && needsAuthPhotoImageUrl(displayAbs));
+
+  if (display && displayAbs && !displayNeedsAuth) {
+    warmPublicUrl(display);
+    return;
+  }
+
+  void backend.photoSource(row.id).then((source) => {
+    warmAuthedSource(source);
+    const derived = previewUrl(source.uri, row.id);
+    if (derived) warmPublicUrl(derived);
+  });
+}
+
+/** Prefetch deck-preview (public) and authed HD for upcoming Match bottom candidates. */
 export function prefetchMatchCandidateImages(input: {
   backend: Backend;
   deck: Candidate[];
   startIndex: number;
   count: number;
-  prefetch: (url: string) => void;
   previewUrl: PreviewUrlFn;
+  warmPublicUrl?: (url: string) => void;
+  warmAuthedSource?: (source: ImageSource) => void;
 }): void {
-  const { backend, deck, startIndex, count, prefetch, previewUrl } = input;
+  const warmPublicUrl = input.warmPublicUrl ?? (() => {});
+  const warmAuthedSource = input.warmAuthedSource ?? (() => {});
+  const { backend, deck, startIndex, count, previewUrl } = input;
   for (let offset = 0; offset < count; offset++) {
     const row = deck[startIndex + offset];
     if (!row) continue;
@@ -33,17 +66,14 @@ export function prefetchMatchCandidateImages(input: {
       row,
       previewUrl,
     });
-    if (preview) prefetch(preview);
-    if (display && /^(https?:|data:)/i.test(display)) {
-      prefetch(display);
-      continue;
-    }
-    void backend.photoSource(row.id).then((source) => {
-      if (source.uri && /^(https?:|data:)/i.test(source.uri)) {
-        prefetch(source.uri);
-      }
-      const derived = previewUrl(source.uri, row.id);
-      if (derived) prefetch(derived);
+    if (preview) warmPublicUrl(preview);
+    prefetchDisplayForRow({
+      backend,
+      row,
+      display,
+      previewUrl,
+      warmPublicUrl,
+      warmAuthedSource,
     });
   }
 }

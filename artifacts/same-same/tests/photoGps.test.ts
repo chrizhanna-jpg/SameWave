@@ -132,6 +132,6 @@ test("library UI surfaces LIBRARY_GPS_REQUIRED_MESSAGE, not bare no-GPS", () => 
     assert.match(src, /LIBRARY_GPS_REQUIRED_MESSAGE/);
     assert.match(src, /libraryMissingGps/);
   }
-  // Camera path keeps the generic GPS message.
-  assert.match(capture, /PHOTO_GPS_REQUIRED_MESSAGE/);
+  assert.match(capture, /captureLocationFailureMessage/);
+  assert.match(capture, /resolveCountryForCameraCapture/);
 });

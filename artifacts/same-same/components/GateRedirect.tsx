@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from "react";
 
 import { signedInGatePath, signedInOnCorrectGate } from "@/core/authGate";
 import { isAuthPublicPath, isBlockedInAppPath, isInAppSegmentLeaf } from "@/core/gateRoutes";
+import { postSignInBootstrapPending } from "@/core/postSignInBootstrap";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
@@ -20,7 +21,7 @@ export function GateRedirect() {
   const segments = useSegments();
   const pathname = usePathname();
   const session = useSession();
-  const { ready, country } = useAppState();
+  const { ready, country, boot } = useAppState();
   const lastTarget = useRef<string | null>(null);
 
   useEffect(() => {
@@ -52,6 +53,25 @@ export function GateRedirect() {
       if (lastTarget.current === signIn) return;
       lastTarget.current = signIn;
       router.replace(signIn);
+      return;
+    }
+
+    const bootstrapPending = postSignInBootstrapPending({
+      signedIn: true,
+      ready,
+      country,
+      boot,
+    });
+    if (bootstrapPending) {
+      if (leafStr && SIGNED_IN_PUBLIC.has(leafStr)) return;
+      const pin = "/starting" as const;
+      if (pathname === pin || leafStr === "starting") {
+        lastTarget.current = pin;
+        return;
+      }
+      if (lastTarget.current === pin) return;
+      lastTarget.current = pin;
+      router.replace(pin);
       return;
     }
 
@@ -93,7 +113,7 @@ export function GateRedirect() {
       lastTarget.current = target;
       router.replace(target);
     }
-  }, [session.status, ready, country, segments, pathname, router]);
+  }, [session.status, ready, country, boot, segments, pathname, router]);
 
   return null;
 }
