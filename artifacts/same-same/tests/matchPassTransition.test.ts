@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS,
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
   MATCH_PASS_MORPH_MS,
@@ -26,6 +27,7 @@ test("Pass morph uses ~1s parallel blur-to-clear on Match bottoms", () => {
   assert.ok(MATCH_PASS_MORPH_MS >= 200);
   assert.equal(MATCH_PASS_BLUR_RADIUS, PHOTO_BLUR_IN_RADIUS);
   assert.ok(MATCH_PREVIEW_CROSSFADE_MS >= 200);
+  assert.equal(MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS, Math.round(MATCH_PASS_MORPH_MS / 2));
 });
 
 test("Match Pass blurs current, keeps outgoing under incoming, never empty black bottom", () => {
@@ -93,6 +95,7 @@ test("Match Pass incoming shows deck-preview immediately; preview hold is zero",
   assert.ok(incomingAt >= 0);
   assert.match(match.slice(incomingAt, incomingAt + 400), /blurPreview: true/);
   assert.match(match, /prefetchMatchCandidateImages/);
+  assert.match(match, /prefetchMatchDeckLead/);
   assert.match(match, /matchCandidatePhotoSide/);
   assert.match(match, /startIndex: index/);
   assert.match(match, /count: 3/);

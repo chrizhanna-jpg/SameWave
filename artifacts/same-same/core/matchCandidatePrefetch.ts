@@ -46,6 +46,25 @@ function prefetchDisplayForRow(input: {
   if (derived) warmPublicUrl(derived);
 }
 
+/** Deck-preview slots to warm as soon as the candidate list arrives (cold open). */
+export const MATCH_DECK_LEAD_PREFETCH_COUNT = 5;
+
+/** Warm the first N public deck-previews the moment a deck is known (before first Pass). */
+export function prefetchMatchDeckLead(input: {
+  deck: Candidate[];
+  previewUrl: PreviewUrlFn;
+  warmPublicUrl?: (url: string) => void;
+  count?: number;
+}): void {
+  prefetchMatchCandidateImages({
+    deck: input.deck,
+    startIndex: 0,
+    count: input.count ?? MATCH_DECK_LEAD_PREFETCH_COUNT,
+    previewUrl: input.previewUrl,
+    warmPublicUrl: input.warmPublicUrl,
+  });
+}
+
 /** Prefetch deck-preview (public) for upcoming Match bottom candidates. */
 export function prefetchMatchCandidateImages(input: {
   deck: Candidate[];

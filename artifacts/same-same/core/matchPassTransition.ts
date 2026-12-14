@@ -21,6 +21,15 @@ export const MATCH_PASS_BLUR_RADIUS = PHOTO_BLUR_IN_RADIUS;
 /** Crossfade blurred outgoing off the incoming layer. */
 export const MATCH_PASS_MORPH_MS = matchPhaseMs(0.28, 280);
 
+/**
+ * After incoming bottom preview is soft-ready, reveal Pass/Ripple at half the
+ * outgoing morph duration (was: hidden until morph finished — full MATCH_PASS_MORPH_MS).
+ */
+export const MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS = Math.max(
+  100,
+  Math.round(MATCH_PASS_MORPH_MS / 2),
+);
+
 /** Overlapping soft blur before snap-sharp (equals MATCH_CANDIDATE_RESOLVE_MS). */
 export const MATCH_PASS_SHARPEN_MS = MATCH_CANDIDATE_RESOLVE_MS;
 

@@ -14,7 +14,10 @@ import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
-import { MATCH_PASS_MORPH_MS } from "@/core/matchPassTransition";
+import {
+  MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS,
+  MATCH_PASS_MORPH_MS,
+} from "@/core/matchPassTransition";
 import { PHOTO_BLUR_IN_RADIUS } from "@/core/photoBlurIn";
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { colors, layout, space } from "@/theme";
@@ -113,7 +116,7 @@ export function MatchBlurShotInner() {
                   blurIn: true,
                   blurPreview: true,
                   onSoftReady: () => {
-                    setTimeout(() => setPassSettled(true), MATCH_PASS_MORPH_MS);
+                    setTimeout(() => setPassSettled(true), MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS);
                   },
                   accessibilityLabel: "Their photo",
                 }

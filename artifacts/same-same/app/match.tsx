@@ -26,6 +26,7 @@ import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
 import {
+  MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS,
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
   MATCH_PASS_MORPH_MS,
@@ -40,7 +41,10 @@ import {
   prefetchExpoImageUrl,
   prefetchImageSource,
 } from "@/device/expoImagePrefetch";
-import { prefetchMatchCandidateImages } from "@/core/matchCandidatePrefetch";
+import {
+  prefetchMatchCandidateImages,
+  prefetchMatchDeckLead,
+} from "@/core/matchCandidatePrefetch";
 import {
   matchAwaitingDeckBottomSide,
   shouldPaintMatchBottomPlaceholder,
@@ -301,6 +305,9 @@ export default function MatchScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   /** Pass (X): keep this bottom photo blurred until the next one morphs in. */
   const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
+  /** Pass morph: hide actions until half the outgoing crossfade after preview soft-ready. */
+  const [matchActionsRevealed, setMatchActionsRevealed] = useState(true);
+  const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
   const loadGen = useRef(0);
@@ -317,24 +324,40 @@ export default function MatchScreen() {
     }).start();
   }, [bottomPulse]);
 
+  const clearMatchActionsRevealTimer = useCallback(() => {
+    if (matchActionsRevealTimer.current) {
+      clearTimeout(matchActionsRevealTimer.current);
+      matchActionsRevealTimer.current = null;
+    }
+  }, []);
+
   const beginPassHold = useCallback(
     (current: Candidate) => {
+      clearMatchActionsRevealTimer();
+      setMatchActionsRevealed(false);
       passMorphing.current = false;
       passOutgoingOpacity.setValue(1);
       setPassOutgoing(current);
     },
-    [passOutgoingOpacity],
+    [clearMatchActionsRevealTimer, passOutgoingOpacity],
   );
 
   const finishPassMorph = useCallback(() => {
+    clearMatchActionsRevealTimer();
+    setMatchActionsRevealed(true);
     setPassOutgoing(null);
     passMorphing.current = false;
     passOutgoingOpacity.setValue(1);
-  }, [passOutgoingOpacity]);
+  }, [clearMatchActionsRevealTimer, passOutgoingOpacity]);
 
   const onIncomingSoftReady = useCallback(() => {
     if (!passOutgoing || passMorphing.current) return;
     passMorphing.current = true;
+    clearMatchActionsRevealTimer();
+    matchActionsRevealTimer.current = setTimeout(() => {
+      matchActionsRevealTimer.current = null;
+      setMatchActionsRevealed(true);
+    }, MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS);
     // Always clear the Pass hold — Remove animations can stop with finished=false.
     startAnimatedWithSettle(
       Animated.timing(passOutgoingOpacity, {
@@ -347,7 +370,14 @@ export default function MatchScreen() {
         finishPassMorph();
       },
     );
-  }, [finishPassMorph, passOutgoing, passOutgoingOpacity]);
+  }, [
+    clearMatchActionsRevealTimer,
+    finishPassMorph,
+    passOutgoing,
+    passOutgoingOpacity,
+  ]);
+
+  useEffect(() => () => clearMatchActionsRevealTimer(), [clearMatchActionsRevealTimer]);
 
   const ownIds = useMemo(() => [...ownedPhotoIds], [ownedPhotoIds]);
   const offeredIds = ripple?.reach.offeredIds;
@@ -455,18 +485,16 @@ export default function MatchScreen() {
         preferTopic,
         avoidPhotoId: lastSeen,
       });
-      setDeck(withSamples);
-      setIndex(0);
-      setLoad(withSamples.length === 0 ? "empty" : "ready");
       if (withSamples.length > 0) {
-        prefetchMatchCandidateImages({
+        prefetchMatchDeckLead({
           deck: withSamples,
-          startIndex: 0,
-          count: 3,
           previewUrl: deckPreviewUrlFromDisplay,
           warmPublicUrl: prefetchExpoImageUrl,
         });
       }
+      setDeck(withSamples);
+      setIndex(0);
+      setLoad(withSamples.length === 0 ? "empty" : "ready");
     } catch (error) {
       if (gen !== loadGen.current) return;
       // Even when the API fails, sample fixtures can still fill the deck.
@@ -886,7 +914,7 @@ export default function MatchScreen() {
   const candidate = deck[index] ?? null;
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
-  const showActions = load === "ready" && !empty;
+  const showActions = load === "ready" && !empty && matchActionsRevealed;
   // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOfferForUi ? inboxOfferMyThumbSource(inboxOfferForUi) : null;
   const myThumbUri =
