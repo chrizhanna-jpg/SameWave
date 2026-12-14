@@ -93,6 +93,7 @@ test("Match Pass incoming shows deck-preview immediately; preview hold is zero",
   assert.ok(incomingAt >= 0);
   assert.match(match.slice(incomingAt, incomingAt + 400), /blurPreview: true/);
   assert.match(match, /prefetchMatchCandidateImages/);
+  assert.match(match, /prefetchMatchDeckLead/);
   assert.match(match, /matchCandidatePhotoSide/);
   assert.match(match, /startIndex: index/);
   assert.match(match, /count: 3/);
