@@ -1,11 +1,9 @@
-import type { Backend, ImageSource } from "@/backend/types";
 import type { Candidate } from "@/core/types";
 
 import {
   needsAuthPhotoImageUrl,
   resolvePrefetchImageUrl,
 } from "@/core/authenticatedImagePrefetch";
-import { cachedPhotoSource } from "@/core/cachedPhotoSource";
 
 type PreviewUrlFn = (
   uri: string | null | undefined,
@@ -28,15 +26,12 @@ export function collectMatchCandidatePrefetchUrls(input: {
 }
 
 function prefetchDisplayForRow(input: {
-  backend: Backend;
   row: Candidate;
   display: string | null;
   previewUrl: PreviewUrlFn;
   warmPublicUrl: (url: string) => void;
-  warmAuthedSource: (source: ImageSource) => void;
 }): void {
-  const { backend, row, display, previewUrl, warmPublicUrl, warmAuthedSource } =
-    input;
+  const { row, display, previewUrl, warmPublicUrl } = input;
   const displayAbs = display ? resolvePrefetchImageUrl(display) : null;
   const displayNeedsAuth = Boolean(displayAbs && needsAuthPhotoImageUrl(displayAbs));
 
@@ -45,26 +40,22 @@ function prefetchDisplayForRow(input: {
     return;
   }
 
-  void cachedPhotoSource(backend, row.id).then((source) => {
-    warmAuthedSource(source);
-    const derived = previewUrl(source.uri, row.id);
-    if (derived) warmPublicUrl(derived);
-  });
+  // Closed-release speed: warm public deck-preview only. Authed HD loads when
+  // Photo mounts (no per-card authed warm-up — regression 1b4e5b9).
+  const derived = previewUrl(display, row.id);
+  if (derived) warmPublicUrl(derived);
 }
 
-/** Prefetch deck-preview (public) and authed HD for upcoming Match bottom candidates. */
+/** Prefetch deck-preview (public) for upcoming Match bottom candidates. */
 export function prefetchMatchCandidateImages(input: {
-  backend: Backend;
   deck: Candidate[];
   startIndex: number;
   count: number;
   previewUrl: PreviewUrlFn;
   warmPublicUrl?: (url: string) => void;
-  warmAuthedSource?: (source: ImageSource) => void;
 }): void {
   const warmPublicUrl = input.warmPublicUrl ?? (() => {});
-  const warmAuthedSource = input.warmAuthedSource ?? (() => {});
-  const { backend, deck, startIndex, count, previewUrl } = input;
+  const { deck, startIndex, count, previewUrl } = input;
   for (let offset = 0; offset < count; offset++) {
     const row = deck[startIndex + offset];
     if (!row) continue;
@@ -74,12 +65,10 @@ export function prefetchMatchCandidateImages(input: {
     });
     if (preview) warmPublicUrl(preview);
     prefetchDisplayForRow({
-      backend,
       row,
       display,
       previewUrl,
       warmPublicUrl,
-      warmAuthedSource,
     });
   }
 }

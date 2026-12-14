@@ -196,6 +196,9 @@ export function WaveJoin({
                 recyclingKey={sideRecyclingKey(bottomOutgoing)}
                 blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
                 blurIn={false}
+                blurPreview={bottomOutgoing.blurPreview}
+                inlinePreviewUri={bottomOutgoing.inlinePreviewUri}
+                previewCrossfadeMs={bottomOutgoing.previewCrossfadeMs}
                 quiet={bottomOutgoing.quiet}
                 canvas={bottomOutgoing.canvas ?? bottomCanvas}
                 style={styles.photo}
@@ -210,6 +213,9 @@ export function WaveJoin({
                   recyclingKey={sideRecyclingKey(bottomOutgoing)}
                   blurRadius={bottomOutgoing.blurRadius ?? blurRadius}
                   blurIn={false}
+                  blurPreview={bottomOutgoing.blurPreview}
+                  inlinePreviewUri={bottomOutgoing.inlinePreviewUri}
+                  previewCrossfadeMs={bottomOutgoing.previewCrossfadeMs}
                   quiet={bottomOutgoing.quiet}
                   canvas={bottomOutgoing.canvas ?? bottomCanvas}
                   style={styles.photo}

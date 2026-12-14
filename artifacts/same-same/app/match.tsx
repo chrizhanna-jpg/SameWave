@@ -28,8 +28,6 @@ import { parseMatchStage } from "@/core/matchAdvance";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
-  MATCH_PASS_FINDING_AFTER_MS,
-  MATCH_PASS_FINDING_COPY,
   MATCH_PASS_MORPH_MS,
   MATCH_PREVIEW_CROSSFADE_MS,
 } from "@/core/matchPassTransition";
@@ -43,7 +41,14 @@ import {
   prefetchImageSource,
 } from "@/device/expoImagePrefetch";
 import { prefetchMatchCandidateImages } from "@/core/matchCandidatePrefetch";
-import { matchCandidatePhotoSide } from "@/core/matchCandidatePhotoSide";
+import {
+  matchAwaitingDeckBottomSide,
+  shouldPaintMatchBottomPlaceholder,
+} from "@/core/matchBottomPlaceholder";
+import {
+  matchCandidateBlurHoldSide,
+  matchCandidatePhotoSide,
+} from "@/core/matchCandidatePhotoSide";
 import { cachedPhotoSource } from "@/core/cachedPhotoSource";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
@@ -296,14 +301,12 @@ export default function MatchScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   /** Pass (X): keep this bottom photo blurred until the next one morphs in. */
   const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
-  const [passFinding, setPassFinding] = useState(false);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
   const loadGen = useRef(0);
   const bottomPulse = useRef(new Animated.Value(1)).current;
   const passOutgoingOpacity = useRef(new Animated.Value(1)).current;
   const passMorphing = useRef(false);
-  const passFindingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const pulseBottom = useCallback(() => {
     bottomPulse.setValue(0.92);
@@ -314,41 +317,24 @@ export default function MatchScreen() {
     }).start();
   }, [bottomPulse]);
 
-  const clearPassFindingTimer = useCallback(() => {
-    if (passFindingTimer.current) {
-      clearTimeout(passFindingTimer.current);
-      passFindingTimer.current = null;
-    }
-  }, []);
-
   const beginPassHold = useCallback(
     (current: Candidate) => {
       passMorphing.current = false;
       passOutgoingOpacity.setValue(1);
       setPassOutgoing(current);
-      setPassFinding(false);
-      clearPassFindingTimer();
-      passFindingTimer.current = setTimeout(() => {
-        setPassFinding(true);
-        passFindingTimer.current = null;
-      }, MATCH_PASS_FINDING_AFTER_MS);
     },
-    [clearPassFindingTimer, passOutgoingOpacity],
+    [passOutgoingOpacity],
   );
 
   const finishPassMorph = useCallback(() => {
-    clearPassFindingTimer();
-    setPassFinding(false);
     setPassOutgoing(null);
     passMorphing.current = false;
     passOutgoingOpacity.setValue(1);
-  }, [clearPassFindingTimer, passOutgoingOpacity]);
+  }, [passOutgoingOpacity]);
 
   const onIncomingSoftReady = useCallback(() => {
     if (!passOutgoing || passMorphing.current) return;
     passMorphing.current = true;
-    clearPassFindingTimer();
-    setPassFinding(false);
     // Always clear the Pass hold — Remove animations can stop with finished=false.
     startAnimatedWithSettle(
       Animated.timing(passOutgoingOpacity, {
@@ -361,11 +347,7 @@ export default function MatchScreen() {
         finishPassMorph();
       },
     );
-  }, [clearPassFindingTimer, finishPassMorph, passOutgoing, passOutgoingOpacity]);
-
-  useEffect(() => {
-    return () => clearPassFindingTimer();
-  }, [clearPassFindingTimer]);
+  }, [finishPassMorph, passOutgoing, passOutgoingOpacity]);
 
   const ownIds = useMemo(() => [...ownedPhotoIds], [ownedPhotoIds]);
   const offeredIds = ripple?.reach.offeredIds;
@@ -434,13 +416,14 @@ export default function MatchScreen() {
     setProblem(null);
     const samplesOn = useSamples;
     try {
-      // Same Daily topic as Home / Compose (moderator override or UTC).
-      await fetchDailyTopicOverride();
       const emotion = ripple.emotion ?? null;
       const musicGenre = ripple.vibe ?? null;
       const rawTopic = ripple.topic ?? ripple.theme ?? null;
       const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
-      const matching = await fetchMatchingConfig();
+      const [, matching] = await Promise.all([
+        fetchDailyTopicOverride(),
+        fetchMatchingConfig(),
+      ]);
       const looked: string[] = [];
       let ranked: Candidate[] = [];
       for (let page = 0; page < MATCH.maxPages && ranked.length === 0; page++) {
@@ -475,6 +458,15 @@ export default function MatchScreen() {
       setDeck(withSamples);
       setIndex(0);
       setLoad(withSamples.length === 0 ? "empty" : "ready");
+      if (withSamples.length > 0) {
+        prefetchMatchCandidateImages({
+          deck: withSamples,
+          startIndex: 0,
+          count: 3,
+          previewUrl: deckPreviewUrlFromDisplay,
+          warmPublicUrl: prefetchExpoImageUrl,
+        });
+      }
     } catch (error) {
       if (gen !== loadGen.current) return;
       // Even when the API fails, sample fixtures can still fill the deck.
@@ -579,7 +571,6 @@ export default function MatchScreen() {
             setDeck([]);
             setIndex(0);
             setLoad("empty");
-            finishPassMorph();
             return;
           }
           setDeck(more);
@@ -890,10 +881,12 @@ export default function MatchScreen() {
     router.replace("/ripple");
   };
 
-  const candidate = load === "ready" ? deck[index] ?? null : null;
+  // Keep painting the deck row while a refresh sets load=loading — never blank
+  // the bottom to the dark placeholder if we already know the next id.
+  const candidate = deck[index] ?? null;
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
-  const showActions = load === "ready" && !empty && !passOutgoing;
+  const showActions = load === "ready" && !empty;
   // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOfferForUi ? inboxOfferMyThumbSource(inboxOfferForUi) : null;
   const myThumbUri =
@@ -976,17 +969,15 @@ export default function MatchScreen() {
 
   // Warm deck-preview + HD for the next one or two bottom candidates while you decide.
   useEffect(() => {
-    if (load !== "ready" || deck.length === 0) return;
+    if (deck.length === 0) return;
     prefetchMatchCandidateImages({
-      backend,
       deck,
       startIndex: index,
       count: 3,
       previewUrl: deckPreviewUrlFromDisplay,
       warmPublicUrl: prefetchExpoImageUrl,
-      warmAuthedSource: prefetchImageSource,
     });
-  }, [backend, deck, index, load]);
+  }, [deck, index, load]);
 
   const bottomSideFor = (row: Candidate, opts: { holdBlur?: boolean; incoming?: boolean }) => {
     const sampleRow = isSample(row.id);
@@ -1008,53 +999,85 @@ export default function MatchScreen() {
           quiet: true as const,
           accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
         }
-      : {
-          ...matchCandidatePhotoSide(row),
-          quiet: true as const,
-          accessibilityLabel: "Their photo",
-        };
-    const calmReveal = {
-      blurInHoldMs: MATCH_CANDIDATE_RESOLVE_MS,
-      previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
-    };
+      : opts.holdBlur
+        ? {
+            ...matchCandidateBlurHoldSide(row),
+            quiet: true as const,
+            accessibilityLabel: "Their photo",
+          }
+        : {
+            ...matchCandidatePhotoSide(row),
+            quiet: true as const,
+            accessibilityLabel: "Their photo",
+          };
     if (opts.holdBlur) {
-      // Pass hold: static blur over the same preview/HD stack (never drop blurPreview
-      // while HD may still be opacity-0 — that was the ~1.5s black gap on build 65).
+      // Pass hold: public deck-preview or data:inline only — never refetch authed
+      // HD for a card we already passed (401 leaves a black quiet layer).
+      const holdNeedsPreviewLayer = Boolean(
+        base.inlinePreviewUri && !base.uri && !("localSource" in base && base.localSource),
+      );
       return {
         ...base,
         blurRadius: MATCH_PASS_BLUR_RADIUS,
         blurIn: false,
-        blurPreview: true,
-        ...calmReveal,
+        blurPreview: holdNeedsPreviewLayer,
+        previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
       };
     }
+    const blurResolve = {
+      blurInHoldMs: MATCH_CANDIDATE_RESOLVE_MS,
+      previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
+    };
     if (opts.incoming) {
       // Pass morph: deck-preview immediately (no opacity-0 gap), then HD crossfade.
       return {
         ...base,
         blurIn: true,
         blurPreview: true,
-        ...calmReveal,
+        ...blurResolve,
         onSoftReady: onIncomingSoftReady,
       };
     }
-    return { ...base, blurIn: true, blurPreview: true, ...calmReveal };
+    return {
+      ...base,
+      blurIn: true,
+      blurPreview: true,
+      ...blurResolve,
+    };
   };
 
   // Pass hold: show blurred current until a *new* candidate is soft-ready, then morph.
   const holdingSame =
     passOutgoing != null && (!candidate || candidate.id === passOutgoing.id);
+  const paintBottomPlaceholder = shouldPaintMatchBottomPlaceholder({
+    inboxDecision,
+    candidate,
+    deckLoading: load === "loading",
+    deckEmpty: deck.length === 0,
+    passOutgoing,
+    load,
+  });
   const bottomPhoto = holdingSame
     ? bottomSideFor(passOutgoing, { holdBlur: true })
     : candidate
       ? bottomSideFor(candidate, { incoming: passOutgoing != null })
       : passOutgoing
         ? bottomSideFor(passOutgoing, { holdBlur: true })
-        : {
-            uri: null,
-            quiet: true,
-            accessibilityLabel: "No photo to match",
-          };
+        : paintBottomPlaceholder
+          ? {
+              ...matchAwaitingDeckBottomSide({
+                myUri,
+                myBundled,
+                myPhotoId: myPhotoId || "",
+              }),
+              previewCrossfadeMs: MATCH_PREVIEW_CROSSFADE_MS,
+            }
+          : {
+              uri: null,
+              quiet: true,
+              canvas: "dark" as const,
+              accessibilityLabel: "No photo to match",
+            };
   const bottomOutgoingPhoto =
     passOutgoing && !holdingSame && candidate && candidate.id !== passOutgoing.id
       ? bottomSideFor(passOutgoing, { holdBlur: true })
@@ -1067,11 +1090,10 @@ export default function MatchScreen() {
     return () => clearTimeout(timer);
   }, [passOutgoing, candidate, finishPassMorph]);
 
-  // Empty / error after Pass must clear “Finding another moment…” — holdingSame
-  // with a null candidate never fires the soft-ready path above.
+  // Hard failure only — empty deck keeps passOutgoing blur under the empty scrim.
   useEffect(() => {
     if (!passOutgoing) return;
-    if (load === "empty" || load === "error") finishPassMorph();
+    if (load === "error") finishPassMorph();
   }, [passOutgoing, load, finishPassMorph]);
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
@@ -1176,23 +1198,6 @@ export default function MatchScreen() {
           bottomOutgoingOpacity={passOutgoingOpacity}
         />
       </View>
-
-      {passFinding && passOutgoing ? (
-        <View
-          style={[
-            styles.findingWrap,
-            {
-              top: height / 2 + space.lg,
-            },
-          ]}
-          pointerEvents="none"
-          accessibilityLabel={MATCH_PASS_FINDING_COPY}
-        >
-          <Txt center tone="secondary" style={styles.findingCopy}>
-            {MATCH_PASS_FINDING_COPY}
-          </Txt>
-        </View>
-      ) : null}
 
       <LinearGradient
         pointerEvents="none"
@@ -1342,19 +1347,6 @@ const styles = StyleSheet.create({
   },
   bleed: {
     ...StyleSheet.absoluteFill,
-  },
-  findingWrap: {
-    position: "absolute",
-    left: space.lg,
-    right: space.lg,
-    zIndex: 4,
-    alignItems: "center",
-  },
-  findingCopy: {
-    color: colors.moon,
-    textShadowColor: "rgba(25, 34, 36, 0.55)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
   },
   bottomWash: {
     position: "absolute",

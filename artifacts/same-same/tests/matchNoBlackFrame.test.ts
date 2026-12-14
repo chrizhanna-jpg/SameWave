@@ -21,12 +21,14 @@ test("Photo never paints an empty bottom layer while blur or preview can cover t
 
 test("Match bottom candidates always get blurPreview and inline or derived preview", () => {
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  assert.match(match, /const candidate = deck\[index\]/);
+  assert.match(match, /matchAwaitingDeckBottomSide/);
   assert.match(match, /matchCandidatePhotoSide/);
   assert.match(match, /blurPreview: true/);
   assert.match(match, /canvas: "dark"/);
   const bottomSide = match.slice(match.indexOf("const bottomSideFor"));
   assert.match(bottomSide, /\.\.\.matchCandidatePhotoSide\(row\)/);
-  assert.match(bottomSide, /MATCH_CANDIDATE_RESOLVE_MS/);
+  assert.match(bottomSide, /previewCrossfadeMs/);
   assert.match(bottomSide, /blurPreview: true/);
 });
 

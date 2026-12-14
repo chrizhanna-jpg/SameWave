@@ -15,6 +15,7 @@ import {
   PHOTO_BLUR_PREVIEW_HOLD_MS,
   PHOTO_PREVIEW_CROSSFADE_MS,
   deckPreviewUrlFromDisplay,
+  isDeckPreviewUri,
   remainingHoldAfterLoadMs,
 } from "@/core/photoBlurPreview";
 import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
@@ -387,11 +388,20 @@ export function Photo({
   }, [blurIn]);
 
   const onPreviewLoaded = useCallback(() => {
-    if (!blurPreview || !blurIn) return;
+    if (!blurPreview) return;
+    // Match blur-to-clear: overlap timer starts when blur pixels paint, not at mount.
+    if (blurIn) openedAtRef.current = Date.now();
+    if (!blurIn) return;
     notifySoftReady();
   }, [blurIn, blurPreview, notifySoftReady]);
 
   const markFailed = () => {
+    // Public deck-preview only — do not escalate to authed `/image` (Pass hold).
+    if (displayUri && isDeckPreviewUri(displayUri)) {
+      setFailed(true);
+      setRevealed(true);
+      return;
+    }
     // Local / uri gone → try the server once when we have an id.
     if (displayUri && !useRemoteFallback && ownPhotoId) {
       setUseRemoteFallback(true);

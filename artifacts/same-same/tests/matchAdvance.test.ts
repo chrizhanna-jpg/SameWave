@@ -80,13 +80,18 @@ test("preferTopic leads with coffee then keeps the rest (never exclusive)", () =
   assert.equal(mountains.length, TEST_PHOTO_META.length);
 });
 
-test("Match Pass end-of-deck clears finding hold on empty or same-id recycle", () => {
+test("Match Pass end-of-deck keeps outgoing blur until empty scrim; morph on same-id recycle", () => {
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
   assert.match(match, /avoidPhotoId:\s*fromId|avoidPhotoId:\s*lastSeen/);
   assert.match(match, /finishPassMorph\(\)/);
   assert.match(match, /find-timeout/);
-  assert.match(match, /load === "empty" \|\| load === "error"/);
+  assert.match(match, /load === "error"\) finishPassMorph/);
   assert.match(match, /more\[0\]\?\.id === fromId/);
+  const emptyDeckBlock = match.slice(
+    match.indexOf("if (more.length === 0)"),
+    match.indexOf("setDeck(more)"),
+  );
+  assert.doesNotMatch(emptyDeckBlock, /finishPassMorph/);
 });
 
 test("orderSamplePool keeps unused order unless shuffle\+avoid", () => {
