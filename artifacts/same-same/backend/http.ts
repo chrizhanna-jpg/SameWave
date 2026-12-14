@@ -30,6 +30,8 @@ export interface HttpBackendOptions {
   /** The hosted API sleeps when idle and can take most of a minute to wake. */
   timeoutMs?: number;
   uploadTimeoutMs?: number;
+  /** Scopes in-memory GET cache entries per signed-in account. */
+  getAccountId?: () => string | null | Promise<string | null>;
 }
 
 interface RequestOptions {
@@ -44,8 +46,23 @@ type Json = Record<string, unknown>;
 /** Last successful GET JSON per path — Express default ETags can yield 304 with no body. */
 const getJsonCache = new Map<string, Json>();
 
-function getCacheKey(method: string, path: string): string {
-  return `${method} ${path}`;
+/** Clears cached GET bodies (e.g. on sign-out). */
+export function clearGetJsonCache(): void {
+  getJsonCache.clear();
+}
+
+function getCacheScope(accountId: string | null): string {
+  return accountId?.trim() ? accountId.trim() : "";
+}
+
+/** User-owned lists must never replay another account's 304 body. */
+function skipGetJsonCache(path: string): boolean {
+  const base = path.split("?")[0] ?? path;
+  return base === "/photos/mine";
+}
+
+function getCacheKey(method: string, path: string, accountScope: string): string {
+  return accountScope ? `${accountScope}\t${method} ${path}` : `${method} ${path}`;
 }
 
 /**
@@ -262,10 +279,14 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     revalidated = false,
   ): Promise<Json> {
     const auth = await headers(freshToken);
+    const accountScope = getCacheScope(
+      (await options.getAccountId?.().catch(() => null)) ?? null,
+    );
+    const useGetCache = method === "GET" && !skipGetJsonCache(path);
+    const cacheKey = useGetCache ? getCacheKey(method, path, accountScope) : "";
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), request.timeoutMs ?? timeoutMs);
     let response: Response;
-    const cacheKey = getCacheKey(method, path);
     try {
       response = await doFetch(`${origin}/api${path}`, {
         method,
@@ -292,8 +313,10 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     noteSwDiagApiResult(method, path, response.status);
 
     if (response.status === 304) {
-      const cached = getJsonCache.get(cacheKey);
-      if (cached) return cached;
+      if (cacheKey) {
+        const cached = getJsonCache.get(cacheKey);
+        if (cached) return cached;
+      }
       if (method === "GET" && !revalidated) {
         const bust = `${path}${path.includes("?") ? "&" : "?"}_=${Date.now()}`;
         return once(method, bust, request, freshToken, true);
@@ -312,7 +335,7 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       }
     }
     if (response.ok) {
-      if (method === "GET") getJsonCache.set(cacheKey, payload);
+      if (cacheKey) getJsonCache.set(cacheKey, payload);
       return payload;
     }
 

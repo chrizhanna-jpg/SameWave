@@ -14,7 +14,7 @@ import React, {
 } from "react";
 import { AppState as NativeAppState, Platform } from "react-native";
 
-import { createHttpBackend } from "@/backend/http";
+import { clearGetJsonCache, createHttpBackend } from "@/backend/http";
 import { errorKind, type Backend, type BackendErrorKind } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
 import { requireGpsCaptureCountry } from "@/core/captureCountry";
@@ -441,9 +441,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const session = useSession();
   const accountId = session.status === "signedIn" ? session.accountId : null;
   const getToken = session.getToken;
+  const accountIdRef = useRef(accountId);
+  accountIdRef.current = accountId;
 
   const backend = useMemo<Backend>(
-    () => createHttpBackend({ origin: apiOrigin(), getToken, getDeviceId: legacyDeviceId }),
+    () =>
+      createHttpBackend({
+        origin: apiOrigin(),
+        getToken,
+        getDeviceId: legacyDeviceId,
+        getAccountId: () => accountIdRef.current,
+      }),
     [getToken],
   );
 
@@ -712,6 +720,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     lastSyncAt.current = 0;
     if (!accountId) {
+      clearGetJsonCache();
       commit(() => emptyData());
       setBoot("idle");
       setBootDetail(null);
