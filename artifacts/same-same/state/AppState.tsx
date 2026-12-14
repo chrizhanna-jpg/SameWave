@@ -117,6 +117,10 @@ import {
   topicSuggestionLabel,
 } from "@/data/topics";
 import { enqueueTopicSuggestion, loadPromotedTopics } from "@/core/topicSuggestions";
+import {
+  reportUploadRippleStep,
+  type UploadRippleDiagStep,
+} from "@/core/uploadRippleDiagnostics";
 import { withTimeout } from "@/lib/timeout";
 import { useSession } from "@/state/session";
 
@@ -1153,20 +1157,51 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         ? topicSuggestionLabel(draft.topic)
         : null;
       if (!emotion || (!officialTopic && !suggestionLabel)) {
-        throw new Error("Choose a Feeling and a Topic from the list before uploading.");
+        const validationError = new Error(
+          "Choose a Feeling and a Topic from the list before uploading.",
+        );
+        await reportUploadRippleStep({
+          step: "validation",
+          pass: false,
+          error: validationError,
+        });
+        throw validationError;
       }
+      void reportUploadRippleStep({ step: "validation", pass: true });
       if (suggestionLabel) {
         await enqueueTopicSuggestion(suggestionLabel).catch(() => undefined);
       }
       const forAccount = dataRef.current.accountId;
       const countryCode = dataRef.current.profile.countryCode;
-      const [encoded, locatedCountryCode, recording] = await Promise.all([
-        encodeForUpload(draft.photo.uri),
+      const countryStep: UploadRippleDiagStep =
+        draft.photo.source === "camera" ? "countryHere" : "countryAt";
+      const encodeTask = encodeForUpload(draft.photo.uri)
+        .then((encoded) => {
+          void reportUploadRippleStep({ step: "encodeForUpload", pass: true });
+          return encoded;
+        })
+        .catch(async (error) => {
+          await reportUploadRippleStep({ step: "encodeForUpload", pass: false, error });
+          throw error;
+        });
+      const locatedTask = (
         draft.photo.source === "camera"
           ? countryHere()
           : draft.photo.coords
             ? countryAt(draft.photo.coords)
-            : Promise.resolve(null),
+            : Promise.resolve(null)
+      )
+        .then((located) => {
+          void reportUploadRippleStep({ step: countryStep, pass: true });
+          return located;
+        })
+        .catch(async (error) => {
+          await reportUploadRippleStep({ step: countryStep, pass: false, error });
+          throw error;
+        });
+      const [encoded, locatedCountryCode, recording] = await Promise.all([
+        encodeTask,
+        locatedTask,
         draft.recording
           ? readFileBase64(draft.recording.uri)
               .then((base64) => ({ base64, mime: draft.recording?.mime ?? "audio/mp4" }))
@@ -1174,12 +1209,31 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : Promise.resolve(null),
       ]);
       // GPS required — never fall back to profile home for capture country.
-      const { captureCountryCode, captureCountrySource } = requireGpsCaptureCountry({
-        photoSource: draft.photo.source,
-        hasCoords: Boolean(draft.photo.coords),
-        locatedCountryCode,
-      });
-      const localUri = await keepRipplePhoto(encoded);
+      let captureCountryCode: string;
+      let captureCountrySource: "gps" | "photo";
+      try {
+        ({ captureCountryCode, captureCountrySource } = requireGpsCaptureCountry({
+          photoSource: draft.photo.source,
+          hasCoords: Boolean(draft.photo.coords),
+          locatedCountryCode,
+        }));
+        void reportUploadRippleStep({ step: "requireGpsCaptureCountry", pass: true });
+      } catch (error) {
+        await reportUploadRippleStep({
+          step: "requireGpsCaptureCountry",
+          pass: false,
+          error,
+        });
+        throw error;
+      }
+      let localUri: string | null;
+      try {
+        localUri = await keepRipplePhoto(encoded);
+        void reportUploadRippleStep({ step: "keepRipplePhoto", pass: true });
+      } catch (error) {
+        await reportUploadRippleStep({ step: "keepRipplePhoto", pass: false, error });
+        throw error;
+      }
       let sent;
       try {
         sent = await backend.sendRipple({
@@ -1198,7 +1252,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           recording,
           localUri: localUri ?? draft.photo.uri,
         });
+        void reportUploadRippleStep({ step: "backend.sendRipple", pass: true });
       } catch (error) {
+        await reportUploadRippleStep({ step: "backend.sendRipple", pass: false, error });
         await removeRipplePhoto(localUri);
         throw error;
       }
