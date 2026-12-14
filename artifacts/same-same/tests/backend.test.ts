@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { matchBonuses } from "../core/bonuses";
-import { createHttpBackend } from "../backend/http";
+import { clearGetJsonCache, createHttpBackend } from "../backend/http";
 import { createSampleBackend, SAMPLE_TRAVEL_MS } from "../backend/sample";
 import { BackendError, type RippleUpload } from "../backend/types";
 
@@ -17,6 +17,20 @@ interface Call {
   url: string;
   headers: Record<string, string>;
   body: unknown;
+}
+
+function mockResponse(status: number, body?: unknown): Response {
+  if (status === 204) {
+    return new Response(null, { status: 204 });
+  }
+  if (body === undefined) {
+    return {
+      status,
+      ok: status >= 200 && status < 300,
+      json: async () => ({}),
+    } as Response;
+  }
+  return new Response(JSON.stringify(body), { status });
 }
 
 function fakeServer(
@@ -34,9 +48,7 @@ function fakeServer(
     calls.push(call);
     const result = respond(call, calls.length);
     if (result instanceof Error) throw result;
-    return new Response(result.body === undefined ? "" : JSON.stringify(result.body), {
-      status: result.status,
-    });
+    return mockResponse(result.status, result.body);
   }) as typeof fetch;
   const backend = createHttpBackend({
     origin: "https://api.example/",
@@ -146,6 +158,87 @@ test("GET responses use cache-bypass headers and 304 handling", () => {
   assert.match(http, /getJsonCache/);
   assert.match(http, /response\.status === 304/);
   assert.match(http, /cache: "no-store"/);
+  assert.match(http, /getAccountId/);
+  assert.match(http, /skipGetJsonCache/);
+  assert.match(http, /\/photos\/mine/);
+});
+
+test("GET JSON cache is scoped per account and /photos/mine never replays 304 bodies", async () => {
+  clearGetJsonCache();
+  let accountId: string | null = "user-a";
+  const calls: Call[] = [];
+  let mineHits = 0;
+
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({
+      method: init?.method ?? "GET",
+      url,
+      headers: (init?.headers ?? {}) as Record<string, string>,
+      body: undefined,
+    });
+    if (url.includes("/photos/mine")) {
+      mineHits += 1;
+      if (url.includes("_=") || mineHits === 1) {
+        return mockResponse(200, { photos: [] });
+      }
+      return mockResponse(304);
+    }
+    if (url.includes("/users/me")) {
+      if (accountId === "user-a" && !url.includes("_=")) {
+        return mockResponse(200, { countryCode: "gb" });
+      }
+      if (accountId === "user-b") {
+        return mockResponse(200, { countryCode: "us" });
+      }
+      return mockResponse(304);
+    }
+    return mockResponse(404, { error: "missing" });
+  }) as typeof fetch;
+
+  const http = createHttpBackend({
+    origin: "https://api.example/",
+    fetchImpl,
+    getToken: async () => "token",
+    getAccountId: async () => accountId,
+  });
+
+  await http.listPastMoments();
+  await http.listPastMoments();
+  assert.ok(
+    calls.some((c) => c.url.includes("/photos/mine") && c.url.includes("_=")),
+    "second /photos/mine after 304 must cache-bust",
+  );
+
+  clearGetJsonCache();
+  accountId = "user-a";
+  assert.equal(await http.getCountry(), "GB");
+
+  accountId = "user-b";
+  assert.equal(await http.getCountry(), "US");
+});
+
+test("clearGetJsonCache drops cached GET bodies", async () => {
+  clearGetJsonCache();
+  let hits = 0;
+  const fetchImpl = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    hits += 1;
+    if (url.includes("_=") || hits === 1) {
+      return mockResponse(200, { countryCode: "de" });
+    }
+    return mockResponse(304);
+  }) as typeof fetch;
+  const http = createHttpBackend({
+    origin: "https://api.example/",
+    fetchImpl,
+    getToken: async () => "token",
+    getAccountId: async () => "user-a",
+  });
+  assert.equal(await http.getCountry(), "DE");
+  clearGetJsonCache();
+  assert.equal(await http.getCountry(), "DE");
+  assert.ok(hits >= 3);
 });
 
 test("an expired session token is refreshed once and the request repeated", async () => {
