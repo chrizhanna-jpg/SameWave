@@ -77,6 +77,47 @@ const upload: RippleUpload = {
   localUri: "file:///photo.jpg",
 };
 
+test("sync getAccountId (AppState ref) does not break once() — fetch runs for POST and GET", async () => {
+  clearGetJsonCache();
+  const calls: Call[] = [];
+  const accountIdRef = { current: "user_abc" as string | null };
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({
+      method: init?.method ?? "GET",
+      url: String(input),
+      headers: (init?.headers ?? {}) as Record<string, string>,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+    });
+    const url = String(input);
+    if (init?.method === "POST" && url.endsWith("/api/photos")) {
+      return mockResponse(201, {
+        id: "p-sync",
+        theme: "nature",
+        tags: [],
+        subjects: [],
+      });
+    }
+    if (url.includes("/users/me")) {
+      return mockResponse(200, { countryCode: "gb" });
+    }
+    return mockResponse(404, { error: "unexpected" });
+  }) as typeof fetch;
+
+  const http = createHttpBackend({
+    origin: "https://api.example/",
+    fetchImpl,
+    getToken: async () => "cached-token",
+    /** Same shape as AppState: synchronous read from a ref. */
+    getAccountId: () => accountIdRef.current,
+  });
+
+  const sent = await http.sendRipple(upload);
+  assert.equal(sent.photoId, "p-sync");
+  assert.equal(await http.getCountry(), "GB");
+  assert.ok(calls.some((c) => c.method === "POST" && c.url.endsWith("/api/photos")));
+  assert.ok(calls.some((c) => c.method === "GET" && c.url.includes("/users/me")));
+});
+
 test("sending a Ripple posts the photo in the shape the server stores", async () => {
   const { backend, calls } = fakeServer(() => ({
     status: 201,

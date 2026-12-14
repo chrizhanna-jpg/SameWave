@@ -279,9 +279,13 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     revalidated = false,
   ): Promise<Json> {
     const auth = await headers(freshToken);
-    const accountScope = getCacheScope(
-      (await options.getAccountId?.().catch(() => null)) ?? null,
-    );
+    let accountId: string | null = null;
+    try {
+      accountId = (await options.getAccountId?.()) ?? null;
+    } catch {
+      accountId = null;
+    }
+    const accountScope = getCacheScope(accountId);
     const useGetCache = method === "GET" && !skipGetJsonCache(path);
     const cacheKey = useGetCache ? getCacheKey(method, path, accountScope) : "";
     const controller = new AbortController();
