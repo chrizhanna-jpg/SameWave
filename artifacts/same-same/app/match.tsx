@@ -25,8 +25,8 @@ import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
+import { MATCH_PASS_ACTIONS_HIDE_MS } from "@/core/matchPassActions";
 import {
-  MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS,
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
   MATCH_PASS_MORPH_MS,
@@ -331,15 +331,23 @@ export default function MatchScreen() {
     }
   }, []);
 
+  const scheduleMatchActionsReveal = useCallback(() => {
+    clearMatchActionsRevealTimer();
+    matchActionsRevealTimer.current = setTimeout(() => {
+      matchActionsRevealTimer.current = null;
+      setMatchActionsRevealed(true);
+    }, MATCH_PASS_ACTIONS_HIDE_MS);
+  }, [clearMatchActionsRevealTimer]);
+
   const beginPassHold = useCallback(
     (current: Candidate) => {
-      clearMatchActionsRevealTimer();
       setMatchActionsRevealed(false);
+      scheduleMatchActionsReveal();
       passMorphing.current = false;
       passOutgoingOpacity.setValue(1);
       setPassOutgoing(current);
     },
-    [clearMatchActionsRevealTimer, passOutgoingOpacity],
+    [passOutgoingOpacity, scheduleMatchActionsReveal],
   );
 
   const finishPassMorph = useCallback(() => {
@@ -353,11 +361,6 @@ export default function MatchScreen() {
   const onIncomingSoftReady = useCallback(() => {
     if (!passOutgoing || passMorphing.current) return;
     passMorphing.current = true;
-    clearMatchActionsRevealTimer();
-    matchActionsRevealTimer.current = setTimeout(() => {
-      matchActionsRevealTimer.current = null;
-      setMatchActionsRevealed(true);
-    }, MATCH_ACTIONS_REVEAL_AFTER_SOFT_MS);
     // Always clear the Pass hold — Remove animations can stop with finished=false.
     startAnimatedWithSettle(
       Animated.timing(passOutgoingOpacity, {
@@ -370,12 +373,7 @@ export default function MatchScreen() {
         finishPassMorph();
       },
     );
-  }, [
-    clearMatchActionsRevealTimer,
-    finishPassMorph,
-    passOutgoing,
-    passOutgoingOpacity,
-  ]);
+  }, [finishPassMorph, passOutgoing, passOutgoingOpacity]);
 
   useEffect(() => () => clearMatchActionsRevealTimer(), [clearMatchActionsRevealTimer]);
 
