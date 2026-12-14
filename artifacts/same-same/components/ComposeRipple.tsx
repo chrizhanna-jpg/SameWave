@@ -41,6 +41,7 @@ import {
   isPhotoGpsRequiredError,
   libraryMissingGps,
 } from "@/core/captureCountry";
+import { isRippleUploadPrepError } from "@/core/rippleUploadPrep";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
@@ -283,7 +284,11 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       setTimeout(() => clearDraft({ keepTodaysTopicFlow: true }), 0);
     } catch (error) {
       setSending(false);
-      if (isPhotoGpsRequiredError(error) || isAiPhotoRejectedError(error)) {
+      if (
+        isPhotoGpsRequiredError(error) ||
+        isAiPhotoRejectedError(error) ||
+        isRippleUploadPrepError(error)
+      ) {
         setProblem(error.message);
         return;
       }
