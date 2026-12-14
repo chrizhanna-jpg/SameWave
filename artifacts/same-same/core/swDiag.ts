@@ -69,6 +69,13 @@ export function setSwDiagContext(next: SwDiagContext): void {
   emitSwDiagIfChanged();
 }
 
+/** Upload prep failed before any POST /api/photos (step is a short snake_case id). */
+export function logSwDiagUploadPrepFail(step: string, message: string): void {
+  const safeStep = step.trim() || "unknown";
+  const snippet = message.trim().slice(0, 120);
+  console.log(`${LOG_PREFIX} upload_prep_fail step=${safeStep} ${snippet}`);
+}
+
 export function noteSwDiagApiResult(method: string, path: string, status: number): void {
   const pathOnly = swDiagApiPathOnly(path);
   const methodUp = method.toUpperCase();

@@ -5,6 +5,7 @@
  */
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
+import type { ImageResult } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { Platform } from "react-native";
@@ -38,8 +39,45 @@ export interface ChosenPhoto {
 const DISPLAY = { width: 960, quality: 0.82 };
 const PREVIEW = { width: 480, quality: 0.8 };
 
+const UPLOAD_STAGING_DIR = "upload-prep/";
+
 function stripPrefix(base64: string): string {
   return base64.replace(/^data:[^;]+;base64,/, "").trim();
+}
+
+/**
+ * Camera crops live in cache/temp paths that Android can evict or lock when two
+ * native manipulations run at once. Copy once into document storage before encode.
+ */
+export async function ensureStableUploadUri(uri: string): Promise<string> {
+  if (!canUseFiles || !uri.startsWith("file:")) return uri;
+  const root = FileSystem.documentDirectory;
+  if (!root) return uri;
+  const dest = `${root}${UPLOAD_STAGING_DIR}ripple-${Date.now()}.jpg`;
+  try {
+    await ensureDir(`${root}${UPLOAD_STAGING_DIR}`);
+    await FileSystem.copyAsync({ from: uri, to: dest });
+    return dest;
+  } catch {
+    return uri;
+  }
+}
+
+async function base64FromManipulatorResult(result: ImageResult): Promise<string> {
+  const inline = stripPrefix(result.base64 ?? "");
+  if (inline) return inline;
+  if (canUseFiles && result.uri?.startsWith("file:")) {
+    try {
+      return stripPrefix(
+        await FileSystem.readAsStringAsync(result.uri, {
+          encoding: FileSystem.EncodingType.Base64,
+        }),
+      );
+    } catch {
+      // Fall through to error below.
+    }
+  }
+  throw new Error("The photo could not be prepared");
 }
 
 async function resize(uri: string, width: number, quality: number): Promise<string> {
@@ -48,9 +86,7 @@ async function resize(uri: string, width: number, quality: number): Promise<stri
     format: ImageManipulator.SaveFormat.JPEG,
     base64: true,
   });
-  const base64 = stripPrefix(result.base64 ?? "");
-  if (!base64) throw new Error("The photo could not be prepared");
-  return base64;
+  return base64FromManipulatorResult(result);
 }
 
 export interface EncodedPhoto {
@@ -60,10 +96,11 @@ export interface EncodedPhoto {
 
 /** Throws when the photo cannot be read or resized. */
 export async function encodeForUpload(uri: string): Promise<EncodedPhoto> {
-  const [displayBase64, previewBase64] = await Promise.all([
-    resize(uri, DISPLAY.width, DISPLAY.quality),
-    resize(uri, PREVIEW.width, PREVIEW.quality),
-  ]);
+  const stableUri = await ensureStableUploadUri(uri);
+  // Serialize manipulations — parallel manipulateAsync on the same Android release URI
+  // can fail in native image loading even when expo-image still shows the preview.
+  const displayBase64 = await resize(stableUri, DISPLAY.width, DISPLAY.quality);
+  const previewBase64 = await resize(stableUri, PREVIEW.width, PREVIEW.quality);
   return { displayBase64, previewBase64 };
 }
 

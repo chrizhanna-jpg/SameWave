@@ -17,7 +17,11 @@ import { AppState as NativeAppState, Platform } from "react-native";
 import { clearGetJsonCache, createHttpBackend } from "@/backend/http";
 import { errorKind, type Backend, type BackendErrorKind } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
-import { requireGpsCaptureCountry } from "@/core/captureCountry";
+import {
+  localTopicIdAfterUpload,
+  prepareRippleUpload,
+  removePrepLocalCopy,
+} from "@/core/rippleUploadPrep";
 import {
   emptyReach,
   mergeRipples,
@@ -78,10 +82,6 @@ import { normalizeCountryCode } from "@/data/countries";
 import { countryAt, countryHere } from "@/device/location";
 import {
   cacheWavePhoto,
-  encodeForUpload,
-  keepRipplePhoto,
-  readFileBase64,
-  removeRipplePhoto,
   type ChosenPhoto,
 } from "@/device/photos";
 import {
@@ -109,13 +109,6 @@ import {
   readText,
   writeJson,
 } from "@/device/storage";
-import { emotionFor } from "@/data/emotions";
-import {
-  encodeTopicSuggestion,
-  isTopicSuggestion,
-  topicFor,
-  topicSuggestionLabel,
-} from "@/data/topics";
 import { enqueueTopicSuggestion, loadPromotedTopics } from "@/core/topicSuggestions";
 import { withTimeout } from "@/lib/timeout";
 import { useSession } from "@/state/session";
@@ -1146,75 +1139,45 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const sendRipple = useCallback(
     async (draft: RippleDraft): Promise<Ripple> => {
-      // Feeling is preset-only. Topic may be official or a Something else suggestion.
-      const emotion = emotionFor(draft.emotion)?.id ?? null;
-      const officialTopic = topicFor(draft.topic)?.id ?? null;
-      const suggestionLabel = isTopicSuggestion(draft.topic)
-        ? topicSuggestionLabel(draft.topic)
-        : null;
-      if (!emotion || (!officialTopic && !suggestionLabel)) {
-        throw new Error("Choose a Feeling and a Topic from the list before uploading.");
-      }
-      if (suggestionLabel) {
-        await enqueueTopicSuggestion(suggestionLabel).catch(() => undefined);
-      }
       const forAccount = dataRef.current.accountId;
       const countryCode = dataRef.current.profile.countryCode;
-      const [encoded, locatedCountryCode, recording] = await Promise.all([
-        encodeForUpload(draft.photo.uri),
-        draft.photo.source === "camera"
-          ? countryHere()
-          : draft.photo.coords
-            ? countryAt(draft.photo.coords)
-            : Promise.resolve(null),
-        draft.recording
-          ? readFileBase64(draft.recording.uri)
-              .then((base64) => ({ base64, mime: draft.recording?.mime ?? "audio/mp4" }))
-              .catch(() => null)
-          : Promise.resolve(null),
-      ]);
-      // GPS required — never fall back to profile home for capture country.
-      const { captureCountryCode, captureCountrySource } = requireGpsCaptureCountry({
-        photoSource: draft.photo.source,
-        hasCoords: Boolean(draft.photo.coords),
-        locatedCountryCode,
+      const prepared = await prepareRippleUpload({
+        photo: draft.photo,
+        emotion: draft.emotion,
+        topic: draft.topic,
+        song: draft.song,
+        recording: draft.recording,
+        countryCode,
+        locateCountryCode: () =>
+          draft.photo.source === "camera"
+            ? countryHere()
+            : draft.photo.coords
+              ? countryAt(draft.photo.coords)
+              : Promise.resolve(null),
       });
-      const localUri = await keepRipplePhoto(encoded);
+      if (prepared.suggestionLabel) {
+        await enqueueTopicSuggestion(prepared.suggestionLabel).catch(() => undefined);
+      }
+      const { upload, emotionId: emotion, officialTopicId: officialTopic, suggestionLabel } =
+        prepared;
       let sent;
       try {
-        sent = await backend.sendRipple({
-          displayBase64: encoded.displayBase64,
-          previewBase64: encoded.previewBase64,
-          countryCode,
-          captureCountryCode,
-          captureCountrySource,
-          capturedAt: draft.photo.takenAt,
-          emotion,
-          song: draft.song,
-          // Official theme only — suggestions travel as topicSuggestion so they
-          // never score in candidate matching.
-          topic: officialTopic,
-          topicSuggestion: suggestionLabel,
-          recording,
-          localUri: localUri ?? draft.photo.uri,
-        });
+        sent = await backend.sendRipple(upload);
       } catch (error) {
-        await removeRipplePhoto(localUri);
+        await removePrepLocalCopy(upload.localUri);
         throw error;
       }
-      const localTopic =
-        officialTopic ??
-        (suggestionLabel ? encodeTopicSuggestion(suggestionLabel) : null);
+      const localTopic = localTopicIdAfterUpload(officialTopic, suggestionLabel);
       const ripple = newRipple({
         photoId: sent.photoId,
         sentAt: new Date().toISOString(),
-        localUri,
-        countryCode: captureCountryCode ?? countryCode,
-        captureCountrySource,
+        localUri: upload.localUri,
+        countryCode: upload.captureCountryCode ?? countryCode,
+        captureCountrySource: upload.captureCountrySource ?? null,
         emotion,
         topic: localTopic,
         vibe: draft.song ?? emotion,
-        hasRecording: recording !== null,
+        hasRecording: upload.recording !== null,
         // Matching theme is official only; suggestions keep empty server theme.
         theme: officialTopic ?? "",
         tags: sent.tags,
