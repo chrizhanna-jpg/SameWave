@@ -58,7 +58,9 @@ import {
   isR2Enabled,
   loadOriginalBase64,
   newPhotoId,
+  preferredImageKey,
   resolveServedAudioUrl,
+  resolveServedImageUri,
   storeUploadedPhotoObjects,
 } from "../lib/r2PhotoStore";
 import {
@@ -987,6 +989,8 @@ router.get("/photos/candidates", async (req, res) => {
           p.custom_audio_mime AS "customAudioMime",
           p.audio_key AS "audioKey",
           p.mime_type AS "mimeType",
+          p.display_key AS "displayKey",
+          p.original_key AS "originalKey",
           p.created_at AS "createdAt",
           -- Real capture instant (EXIF / camera shutter); null when the photo
           -- carried no capture metadata. The client uses this as the temporal
@@ -1217,6 +1221,21 @@ router.get("/photos/candidates", async (req, res) => {
       });
       const id = String(r.id);
       const cdnUri = stockPhotoCdnUrl(id, 960);
+      const mimeType =
+        typeof r.mimeType === "string" && r.mimeType.trim().length > 0
+          ? r.mimeType.trim()
+          : null;
+      const publicDisplayUri = resolveServedImageUri({
+        objectKey: preferredImageKey(
+          (r.displayKey as string | null) ?? null,
+          (r.originalKey as string | null) ?? null,
+        ),
+        mimeType,
+      });
+      const imageUri =
+        cdnUri ||
+        publicDisplayUri ||
+        `/api/photos/${encodeURIComponent(id)}/image`;
       return {
         id,
         theme: String(r.theme ?? ""),
@@ -1229,8 +1248,9 @@ router.get("/photos/candidates", async (req, res) => {
         musicGenre: (r.musicGenre as string | null) ?? null,
         wavedAtYou: Boolean(r.wavedAtYou),
         customAudioUrl,
-        // Stock pool: Unsplash CDN (instant on mobile). User uploads: authed stream.
-        uri: cdnUri ?? `/api/photos/${encodeURIComponent(id)}/image`,
+        // Stock: Unsplash CDN. User uploads with R2: public display URL (cold-proxy skip).
+        // Legacy rows without keys still fall back to authed GET /photos/:id/image.
+        uri: imageUri,
         createdAt: r.createdAt as string | Date,
         // Real capture time when known; null → client falls back to createdAt
         // (share time) for the temporal tier and shows the soft note.
