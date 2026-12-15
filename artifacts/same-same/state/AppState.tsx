@@ -1026,6 +1026,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const subscription = NativeAppState.addEventListener("change", (state) => {
       if (state !== "active") return;
       setNow(Date.now());
+      void import("@/core/dailyTopicOverrideClient").then(({ refreshDailyTopicOverrideOnForeground }) => {
+        refreshDailyTopicOverrideOnForeground();
+      });
       void syncNow();
       void (async () => {
         try {

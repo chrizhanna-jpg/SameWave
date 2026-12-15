@@ -20,7 +20,10 @@ import {
   libraryMissingGps,
 } from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
-import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
+import {
+  fetchDailyTopicOverride,
+  subscribeDailyTopicOverride,
+} from "@/core/dailyTopicOverrideClient";
 import { shouldShowInviteFriendOnHome } from "@/core/inviteFriend";
 import { fetchInviteUrl } from "@/core/inviteUrlClient";
 import { sceneFor } from "@/data/scenes";
@@ -71,16 +74,12 @@ export default function HomeScreen() {
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
   const tabClearance = useTabBarClearance(space.lg);
 
-  // Moderator Daily topic override (null → UTC rotation). Refresh on mount.
+  // Moderator Daily topic override (null → UTC rotation). Retries while Render wakes.
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      await fetchDailyTopicOverride();
-      if (!cancelled) setToday(dailyTopicFor());
-    })();
-    return () => {
-      cancelled = true;
-    };
+    const bumpToday = () => setToday(dailyTopicFor());
+    const unsub = subscribeDailyTopicOverride(bumpToday);
+    void fetchDailyTopicOverride().then(bumpToday);
+    return unsub;
   }, []);
 
   // Two-button splash lives on Ripple — never keep post-send chrome on Home.
