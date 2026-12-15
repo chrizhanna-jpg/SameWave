@@ -27,10 +27,6 @@ export const TOPIC_ADJACENCY: Readonly<Record<string, readonly string[]>> =
     party: ["celebration", "christmas_holidays", "birthday"],
     birthday: ["celebration", "party", "christmas_holidays"],
     festival: ["celebration", "christmas_holidays", "concert"],
-    moonstars: ["sky", "sunset", "night", "nature", "mountains"],
-    sky: ["moonstars", "sunset", "weather", "nature"],
-    sunset: ["moonstars", "sky", "sunrise", "weather"],
-    night: ["moonstars", "eveninglamp", "bedtime"],
   });
 
 /** Query/upload strings → canonical topic id (catalog ids not in CHALLENGES). */
@@ -42,11 +38,6 @@ const TOPIC_THEME_ALIASES: Readonly<Record<string, string>> = Object.freeze({
   eid: "christmas_holidays",
   "christmas tree": "christmas_holidays",
   "festive season": "christmas_holidays",
-  moon: "moonstars",
-  stars: "moonstars",
-  "night sky": "moonstars",
-  "starry sky": "moonstars",
-  stargazing: "moonstars",
 });
 
 const LABEL_TO_ID = new Map<string, string>(
