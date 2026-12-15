@@ -47,7 +47,7 @@ function prefetchDisplayForRow(input: {
 }
 
 /** Deck-preview slots to warm as soon as the candidate list arrives (cold open). */
-export const MATCH_DECK_LEAD_PREFETCH_COUNT = 5;
+export const MATCH_DECK_LEAD_PREFETCH_COUNT = 8;
 
 /** Warm the first N public deck-previews the moment a deck is known (before first Pass). */
 export function prefetchMatchDeckLead(input: {
@@ -82,7 +82,9 @@ export function prefetchMatchCandidateImages(input: {
       row,
       previewUrl,
     });
-    if (preview) warmPublicUrl(preview);
+    const previewIsInlineData =
+      typeof preview === "string" && preview.trim().startsWith("data:");
+    if (preview && !previewIsInlineData) warmPublicUrl(preview);
     prefetchDisplayForRow({
       row,
       display,
