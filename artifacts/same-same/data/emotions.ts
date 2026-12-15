@@ -75,7 +75,7 @@ export const EMOTIONS: readonly Emotion[] = [
     label: "Fun",
     description: "Playful, light, and enjoying it",
     related: ["joy", "funny", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating"],
-    aliases: ["playful", "amusing", "entertaining", "lighthearted", "enjoying", "a laugh"],
+    aliases: ["playful", "entertaining", "lighthearted", "enjoying", "a laugh"],
   },
   {
     id: "funny",
@@ -84,6 +84,7 @@ export const EMOTIONS: readonly Emotion[] = [
     related: ["fun", "joy", "overjoyed", "weird", "celebrating"],
     aliases: [
       "hilarious",
+      "amusing",
       "comedy",
       "comedic",
       "joke",

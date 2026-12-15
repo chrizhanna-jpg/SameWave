@@ -20,6 +20,8 @@ test("Fun exists as a Feeling with Chris capitalisation", () => {
 test("type-ahead surfaces Fun", () => {
   assert.ok(filterEmotions("fun").some((e) => e.id === "fun"));
   assert.ok(filterEmotions("playful").some((e) => e.id === "fun"));
+  assert.ok(filterEmotions("a laugh").some((e) => e.id === "fun"));
+  assert.ok(!filterEmotions("amusing").some((e) => e.id === "fun"));
 });
 
 test("Fun defaults to joy music vibe", () => {
