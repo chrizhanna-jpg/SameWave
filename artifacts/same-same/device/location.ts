@@ -20,6 +20,7 @@ import {
   WARM_FIX_TIMEOUT_MS,
   isUsableCoords,
   pickBestFix,
+  warmFixReadyForShutter,
   type FixCoords,
   type TimedFix,
 } from "@/core/locationFix";
@@ -81,7 +82,10 @@ function timedFromPosition(position: Location.LocationObject | null): TimedFix |
     typeof position.timestamp === "number" && Number.isFinite(position.timestamp)
       ? position.timestamp
       : Date.now();
-  return { coords, atMs };
+  const accuracy = position.coords.accuracy;
+  const accuracyM =
+    typeof accuracy === "number" && Number.isFinite(accuracy) ? accuracy : null;
+  return { coords, atMs, accuracyM };
 }
 
 function remember(fix: TimedFix | null): TimedFix | null {
@@ -189,17 +193,7 @@ async function runWarmAcquisition(): Promise<TimedFix | null> {
         // watch is best-effort; getCurrentPosition below still runs.
       }
     }
-    const fix = await acquireFix(WARM_FIX_TIMEOUT_MS);
-    if (fix && warm.watch) {
-      // First good fix is enough — stop the watch to save battery.
-      try {
-        warm.watch.remove();
-      } catch {
-        // ignore
-      }
-      warm.watch = null;
-    }
-    return fix;
+    return await acquireFix(WARM_FIX_TIMEOUT_MS);
   } catch {
     return null;
   }
@@ -229,11 +223,23 @@ export function stopLocationWarmup(): void {
   }
 }
 
+/** Clears in-memory warm state between unit tests (no-op in production). */
+export function resetLocationWarmStateForTests(): void {
+  stopLocationWarmup();
+  warm.cache = null;
+  warm.inflight = null;
+}
+
 /**
  * Device lat/lng for Map opening and camera capture. Reuses warm cache /
  * last-known / current fix. Web, deny, and true timeout return null.
  */
 async function coordsWithWarmCache(timeoutMs: number): Promise<DeviceCoords | null> {
+  const nowMs = Date.now();
+  if (warmFixReadyForShutter(warm.cache, nowMs)) {
+    return warm.cache.coords;
+  }
+
   // Join an in-flight warm-up instead of starting a competing cold request.
   if (warm.inflight) {
     const warmed = await within(warm.inflight, timeoutMs);

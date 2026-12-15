@@ -119,8 +119,6 @@ export default function CaptureScreen() {
       setLocationAction(null);
       setStatus(null);
       setZoom(ZOOM_1X);
-      // Warm GPS as soon as Capture is up — cold open has no last-known fix yet.
-      warmLocation();
       // Root layout paints the system background baby-blue; while the camera is
       // open keep Android's edge-to-edge nav/status chrome dark so no light bar shows.
       void SystemUI.setBackgroundColorAsync(CAMERA_CHROME).catch(() => undefined);
@@ -158,6 +156,12 @@ export default function CaptureScreen() {
     };
   }, [live, permission?.granted, facing, restarts]);
 
+  // Start location warm-up once the live camera is showing (permission granted).
+  useEffect(() => {
+    if (!live || !permission?.granted) return;
+    warmLocation();
+  }, [live, permission?.granted]);
+
   useEffect(() => {
     if (!locationAction) return;
     const sub = NativeAppState.addEventListener("change", (state) => {
@@ -167,6 +171,7 @@ export default function CaptureScreen() {
         if (!(await locationServicesEnabled())) return;
         setProblem(null);
         setLocationAction(null);
+        warmLocation();
       })();
     });
     return () => sub.remove();
