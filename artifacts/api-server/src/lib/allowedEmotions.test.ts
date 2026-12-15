@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { normalizeEmotion } from "./allowedEmotions";
+import { relatedEmotionIds } from "./relatedEmotions";
 
 test("normalizeEmotion accepts canonical feeling ids", () => {
   assert.equal(normalizeEmotion("calm"), "calm");
@@ -21,6 +22,20 @@ test("normalizeEmotion accepts canonical feeling ids", () => {
   assert.equal(normalizeEmotion("BEAUTIFUL"), "beautiful");
   assert.equal(normalizeEmotion("celebrating"), "celebrating");
   assert.equal(normalizeEmotion("CELEBRATING"), "celebrating");
+  assert.equal(normalizeEmotion("funny"), "funny");
+  assert.equal(normalizeEmotion("FUNNY"), "funny");
+});
+
+test("funny and fun are related for candidate scoring", () => {
+  assert.ok(relatedEmotionIds("fun").includes("funny"));
+  assert.ok(relatedEmotionIds("funny").includes("fun"));
+  assert.ok(relatedEmotionIds("funny").includes("joy"));
+  assert.ok(relatedEmotionIds("joy").includes("funny"));
+});
+
+test("POST /photos accepts funny — unknown feelings still rejected", () => {
+  assert.equal(normalizeEmotion("funny"), "funny");
+  assert.equal(normalizeEmotion("hilarious"), null);
 });
 
 test("normalizeEmotion returns null for unknown or missing", () => {

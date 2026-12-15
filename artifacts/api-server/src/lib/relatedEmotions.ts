@@ -3,8 +3,9 @@
  * Used by /photos/candidates when relatedEmotionFactor is customized.
  */
 const RELATED: Readonly<Record<string, readonly string[]>> = {
-  joy: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe"],
-  fun: ["joy", "overjoyed", "passion", "hope", "wonder"],
+  joy: ["fun", "funny", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe"],
+  fun: ["joy", "funny", "overjoyed", "passion", "hope", "wonder"],
+  funny: ["fun", "joy", "overjoyed", "weird", "celebrating"],
   overjoyed: ["joy", "fun", "passion", "wonder", "hope", "awe"],
   love: ["caring", "romance", "passion", "gratitude"],
   caring: ["love", "romance", "gratitude", "hope"],
