@@ -10,6 +10,35 @@ Plain-language guide to what the mobile app does and how it talks to hosted serv
 
 ## 1. Core user flow (end to end)
 
+```mermaid
+flowchart TD
+  open[Open SameWave] --> signedIn{Clerk session?}
+  signedIn -->|No| signIn[Sign in — Google or email code]
+  signIn --> starting[Starting — profile, sync]
+  signedIn -->|Yes| starting
+  starting --> home[Home — daily topic, capture]
+
+  home --> capture[Camera — live GPS]
+  home --> gallery[Gallery — EXIF GPS]
+  capture --> gpsOk{Location on photo?}
+  gallery --> gpsOk
+  gpsOk -->|No| gpsBlock[Block upload + fix guidance]
+  gpsOk -->|Yes| ripple[Ripple — feeling, topic, send]
+  ripple --> upload["POST /api/photos"]
+  upload --> match[Match — your photo on top]
+
+  match --> decision{Pass or Ripple?}
+  decision -->|Pass| match
+  decision -->|Ripple| echo{Mutual wave?}
+  echo -->|Pending| outbox[Ripples sent — waiting]
+  echo -->|Mutual| wave[Wave detail / ceremony]
+
+  home --> wavesTab[Waves — inbox and caught]
+  home --> past[Past moments — mine, reactivate]
+  wavesTab --> match
+  past --> match
+```
+
 ### 1.1 Sign up and sign in (Clerk)
 
 - **What triggers it:** Opening the app without a valid Clerk session, or after sign-out. `GateRedirect` sends most routes to `/sign-in`.
@@ -102,11 +131,121 @@ Plain-language guide to what the mobile app does and how it talks to hosted serv
   - Remove upload affects **other people’s** pending ripples on that photo — confirm copy states this clearly.
   - Expired photos may still appear in echoes the user already joined; reactivate extends life.
 
+### 1.7 How match suggestions are shown to the user
+
+This section describes the **Match** deck (`/match`): how the server builds `GET /api/photos/candidates`, how the app re-orders and paints cards, and what **Pass** vs **Ripple** do. It is based on `artifacts/api-server` and `artifacts/same-same` as of this branch.
+
+#### 1.7.1 Which photos can appear as suggestions
+
+**Server pool (`GET /api/photos/candidates`)** — a row must satisfy all of the following:
+
+- **Status** `active` (not owner-removed, not otherwise inactive).
+- **Not yours** — `user_id` ≠ signed-in user.
+- **Not expired** — `expires_at` is null or in the future.
+- **Not over-reported** — `report_count` strictly below **3** (`REPORT_HIDE_THRESHOLD` in server code). At or above that threshold the photo is hidden from matching (and similar lists).
+- **Not a duplicate you already decided on** — excludes photos (and duplicate **content hashes**) where you already cast a permanent **`same`** vote; **`different`** (pass) votes tied to the **current voter photo session**; and rows in **`seen_photos`** for your account. Pass/session rules use `voterPhotoId` when the app sends it, else votes after the voter photo’s upload time. **Unclear without product review:** whether every code path writes `seen_photos`; the mobile app today relies mainly on **`excludeIds`** on the candidates query, not `POST/GET /api/photos/seen`.
+- **Not in the client exclude list** — `excludeIds` query param (up to **200** ids per request): photos already shown or passed in this Match session, persisted locally per voter photo.
+- **Content hash** not on an internal banned-prefix list (moderation).
+
+**There is no hard server filter on capture country or continent** — location influences **scoring and client tie-breaks**, not membership in the pool.
+
+**Topic and feeling:**
+
+- The app sends the voter’s **topic** (resolved theme id), **feeling** (`emotion`), optional **tags**, **shapes**, **subjects**, and **musicGenre** from the active Ripple.
+- **`s:…` (“Something else”) free-text themes** are stored on upload but **do not participate** in matching (server treats theme as empty for candidates).
+- Server ranks using overlap on subjects, vibe tags, theme (exact / adjacent / contains), shapes, emotion (exact; **related** feelings only when dashboard **related-feeling factor** is changed from default), same music genre, same-day topic boost (when that slider is customized), exposure penalty for over-shown photos, and a tiny random jitter. **Off-topic** rows with no subject/tag rescue get a large negative score so they sink.
+
+**App-side filters (after the API returns):**
+
+- Drops **stock / demo** rows (`stock_…`, `atlas_global_seed_…`, or `https://images.unsplash.com/…` URIs).
+- Drops ids in **`excludeIds`** / **own photo ids** again (belt-and-braces).
+- When **`showAll`** is false (see §1.7.5), drops cards that share **neither** feeling nor topic with yours (“neither” bucket).
+
+#### 1.7.2 Order suggestions appear in
+
+**Server (SQL):** Computes `rank_score`, dedupes by content hash, then orders **`wavedAtYou` DESC** (someone rippled you on this voter photo first), **`rank_score` DESC**, **`createdAt` DESC**, limit default **24** (max **50**).
+
+**App (`rankMatchCandidates` in `core/matchDeck.ts`):** Re-sorts the live list:
+
+1. **`wavedAtYou`** inbound offers first.
+2. **Feeling-first closeness tiers** (highest first):
+   - Tier 4 — same feeling **and** same topic  
+   - Tier 3 — same feeling  
+   - Tier 2 — related feeling **and** same topic  
+   - Tier 1 — related feeling  
+   - Tier 0 — topic only  
+   - Tier −1 — neither (only when **showAll** is true; sorted **last**)
+3. Within a tier: **Today’s daily topic** match → **same country** tie-break (voter **home country** from profile vs candidate **capture country** when known) → server **`score`** → **recency** (`takenAt` / `createdAt`).
+
+**Time / place “closeness” windows** used elsewhere (e.g. Wave detail copy, share card) live in `core/bonuses.ts` and `core/waveKinship.ts` — **fixed in code** (e.g. same hour / day / week / month gaps; country / continent). **They are not configurable from the moderation dashboard**, and the main Match screen does **not** show the Wave kinship headline line — Match chips show **feeling and topic** (`PhotoMetaChip`).
+
+```mermaid
+flowchart LR
+  api["GET /photos/candidates"]
+  api --> filter[Drop stock + own + excluded]
+  filter --> tiers[Feeling-first tiers]
+  tiers --> tie[Daily topic / country / score / recency]
+  tie --> deck[Bottom card queue]
+```
+
+#### 1.7.3 What the user sees on Match
+
+- **Layout:** **Your Ripple photo is always the top** half; the **suggestion is the bottom** half (`WaveJoin`).
+- **Bottom card load:** **Blurred deck-preview** paints first (public R2 `…/deck-preview`, inline `previewUri` from API, or client-derived preview URL) — **not** a black empty frame (`blurPreview` + dark canvas).
+- **Sharpen:** HD loads via public display URL and/or authed **`GET /api/photos/:id/image`**, then **crossfades** (~**220 ms**). Reveal timing uses **parallel** hold + download: sharp at **`max(download, hold)`**. Steady-state soft hold for blur-in is **~1.5 s** (`PHOTO_BLUR_IN_MS`); safety **force-reveal** if load never fires is also **1.5 s** (`PHOTO_HOLD_REVEAL_MS`). Deck-preview path uses **zero** extra preview hold (`PHOTO_BLUR_PREVIEW_HOLD_MS = 0`).
+- **Prefetch:** While you view one bottom card, the app prefetches **deck-preview and HD for the next two** candidates (`prefetchMatchCandidateImages`, count **2**).
+- **Pass transition:** Current bottom stays **blurred** during the morph; incoming card uses **blurPreview** so there is no black gap; optional “Finding another moment…” copy while loading.
+
+#### 1.7.4 Pass (skip) vs Ripple
+
+| Action | API | Effect on future deck |
+|--------|-----|------------------------|
+| **Pass** | `POST /api/photos/:id/vote` with `verdict: different` and optional `voterPhotoId` | Excluded for **this voter-photo session** on server; permanent exclusion also via **`excludeIds`** / local seen ledger. App advances to next card with pass animation. Network failure: app **still advances** (local exclude). |
+| **Ripple** | `POST /api/photos/:id/vote` with `verdict: same` and `voterPhotoId` | Creates or updates **echo** — **`pending`** if they have not rippled back, **`mutual`** if both sides rippled → **Wave**. **`same` votes are permanent** exclusions from future candidate pools (by photo id and content hash). After Ripple from normal Match, app typically leaves for **Ripple tab** (“your Ripple is out there”). |
+
+**Waves inbox path:** Pass / Ripple may call **`POST /api/echoes/:id/respond`** instead when deciding an inbox offer; mutual accept routes to **Wave ceremony**, not an empty Match deck.
+
+#### 1.7.5 What moderators can change vs fixed in code
+
+**Moderation dashboard** (`/moderation`, staff login) — **Match ranking** panel (persisted in Postgres `matching_settings`, exposed publicly as `GET /api/config/matching`):
+
+| Setting | Meaning |
+|---------|---------|
+| **Show all real candidates** (`showAll`) | When off, app hides “neither” feeling/topic cards (legacy strong-only deck). When on (default), they appear last. |
+| **Feeling weight** | Scales server emotion exact-match points and related-emotion bonus when factor ≠ default. |
+| **Topic weight** | Scales server theme exact / adjacent / contains points. |
+| **Same-day topic boost** | When changed from default, enables server same-calendar-day topic bonus vs voter capture time. |
+| **Related-feeling factor** | When changed from default, enables related feeling matches on server and adjusts client tier buckets. |
+
+Env fallbacks if no DB row: `MATCHING_SHOW_ALL`, `MATCHING_WEIGHT_EMOTION`, `MATCHING_WEIGHT_TOPIC`, `MATCHING_WEIGHT_SAME_DAY_TOPIC`, `MATCHING_RELATED_EMOTION_FACTOR` (names only — set on Render, not documented here).
+
+**Also on dashboard (not the Match ranking sliders):** daily topic override, Android update banner, catalog extra **topics** and **feelings**, reported-photo keep/remove, etc. Those affect pickers and labeling, not the SQL exclusion rules above.
+
+**Fixed in code (no “match sensitivity” knob found):**
+
+- Subject / vibe / shape overlap caps and weights in candidates SQL (e.g. subject up to **15** pts, vibe **10**, shapes **10**, music **5**, exposure penalty up to **12**, off-topic **−16**).
+- Report hide threshold (**3** reports).
+- Feeling-first **tier order** and tie-break sequence in `rankMatchCandidates`.
+- Time/place bonus windows (`bonuses.ts`) and Wave kinship tiers (`waveKinship.ts`).
+- Blur, crossfade, prefetch counts, and reveal timeouts on the Match UI.
+- Stock/demo filtering rules in the app.
+
+**Unclear:** Whether a future “match sensitivity” product term was meant to map only to the dashboard weights above — the codebase uses **weights** and **showAll**, not a single `matchSensitivity` field.
+
 ---
 
 ## 2. Sub-flows and screens
 
 ### 2.1 App launch, splash, and navigation gate
+
+```mermaid
+flowchart TD
+  splash[Splash — fonts, app-config] --> clerk{Session?}
+  clerk -->|No| signIn["/sign-in"]
+  clerk -->|Yes, booting| start["/starting"]
+  clerk -->|Ready| tabs["Tabs — Home · Ripple · Waves · Planet"]
+  start --> tabs
+```
 
 - **Triggers:** Cold start or resume.
 - **Steps:** Splash (fonts, sounds, feature flags from `app-config`), `LaunchAuthResolve`, `bootFeatures()`, preset catalog hydrate, session load. Signed-out → sign-in. Signed-in but booting → `/starting`. Ready → Home. Tabs: **Home · Ripple · Waves · Planet**.
@@ -199,6 +338,15 @@ Plain-language guide to what the mobile app does and how it talks to hosted serv
 
 ### 2.14 Daily topic selection
 
+```mermaid
+flowchart LR
+  fetch["GET /api/config/daily-topic"] --> override{Moderator override?}
+  override -->|Yes| appOverride[App shows override id]
+  override -->|No| auto{Server automation?}
+  auto -->|Yes| appAuto[automatedTopicId / feeling]
+  auto -->|No| utc[UTC calendar rotation in app]
+```
+
 - **Automatic client rotation:** If server sends no override, topic rotates daily from a built-in pool by **UTC calendar day** (house/garden topics first in rotation).
 - **Server manual override:** Moderator sets `overrideTopicId` (e.g. `christmas_holidays` for “Christmas & holidays”) — app replaces Today’s label everywhere after fetch.
 - **Server automation:** When enabled, server picks topic/feeling from upload counts over a window; API exposes `automatedTopicId` / `automatedFeelingId` when override is null.
@@ -207,6 +355,21 @@ Plain-language guide to what the mobile app does and how it talks to hosted serv
 - **Things to watch:** UTC midnight changes topic even if local evening; offline users see cached override or UTC fallback.
 
 ### 2.15 Matching speed behaviour (blur, prefetch, links)
+
+```mermaid
+sequenceDiagram
+  participant M as Match UI
+  participant R2 as Public deck-preview
+  participant API as Authed HD image
+  participant N as Next candidates
+  M->>R2: Paint blur immediately
+  par Load HD
+    M->>API: Bearer GET /photos/:id/image
+  and Prefetch
+    M->>N: Warm next 2 previews + HD
+  end
+  M->>M: Crossfade sharp max download ~1.5s hold
+```
 
 - **Blur first:** Bottom candidate uses **deck-preview** URL (`…/photos/{uuid}/deck-preview` on R2) or tiny inline `data:` preview from candidates JSON — intentionally **not** waiting on authed HD first.
 - **Sharp crossfade:** HD from `/api/photos/:id/image` with bearer token, crossfaded ~220 ms.
@@ -452,6 +615,7 @@ Public hostnames and paths are listed here. **Secret values are never documented
 
 ## 5. Flow index (quick list)
 
+0. Core flow diagram (§1 — Mermaid)  
 1. Sign up / sign in (Clerk, email + Google)  
 2. Post-sign-in bootstrap (`/starting`, country, sync)  
 3. Home — daily topic, capture entry  
@@ -460,6 +624,7 @@ Public hostnames and paths are listed here. **Secret values are never documented
 6. Ripple compose + upload (`POST /photos`)  
 7. Today’s topic wait for server (~60 s retries)  
 8. Match — candidates, blur→sharp, skip, ripple  
+8b. **How match suggestions are shown** (§1.7 — pool, tiers, Pass vs Ripple, dashboard weights)  
 9. Matching prefetch + public deck-preview URLs  
 10. Ripples sent (outbox)  
 11. Ripples received (inbox) / Make a wave  
