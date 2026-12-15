@@ -179,6 +179,10 @@ export const TOPIC_CATALOG: readonly TopicCatalogEntry[] = [
     "label": "Sky"
   },
   {
+    "id": "moonstars",
+    "label": "Moon and stars"
+  },
+  {
     "id": "rain",
     "label": "Rain"
   },

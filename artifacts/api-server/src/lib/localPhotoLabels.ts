@@ -92,6 +92,7 @@ const THEME_EXPECTED_TAGS: Record<string, string[]> = {
     "lights",
     "celebration",
   ],
+  moonstars: ["stars", "night", "moonlight", "outdoors"],
 };
 
 const TAG_SUBJECT_HINTS: Record<string, string[]> = {
@@ -159,6 +160,7 @@ const THEME_SUBJECT_HINTS: Record<string, string[]> = {
   sky: ["sky", "clouds"],
   work: ["desk", "laptop"],
   selfie: ["selfie", "portrait"],
+  moonstars: ["moon", "stars", "night sky"],
 };
 
 const TAG_SHAPE_HINTS: Record<string, string[]> = {
