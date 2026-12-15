@@ -91,7 +91,7 @@ test("prefetchMatchCandidateImages warms deck-preview only for authed api image 
   assert.deepEqual(warmed, [PREVIEW, PREVIEW]);
 });
 
-test("prefetchMatchDeckLead warms the first five deck-previews on deck arrival", () => {
+test("prefetchMatchDeckLead warms lead deck-previews and public display uris on deck arrival", () => {
   const warmed: string[] = [];
   const ids = [
     "11111111-1111-4111-8111-111111111111",
@@ -114,8 +114,32 @@ test("prefetchMatchDeckLead warms the first five deck-previews on deck arrival",
     previewUrl: deckPreviewUrlFromDisplay,
     warmPublicUrl: (url) => warmed.push(url),
   });
-  assert.equal(warmed.length, MATCH_DECK_LEAD_PREFETCH_COUNT * 2);
+  const lead = Math.min(ids.length, MATCH_DECK_LEAD_PREFETCH_COUNT);
+  assert.equal(warmed.length, lead * 2);
   assert.ok(warmed.every((url) => url.includes("deck-preview")));
+});
+
+test("prefetchMatchCandidateImages skips deck-preview warm when previewUri is inline data", () => {
+  const warmed: string[] = [];
+  const inline = "data:image/jpeg;base64,aGVsbG8=";
+  prefetchMatchCandidateImages({
+    deck: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        score: 1,
+        uri: DISPLAY,
+        previewUri: inline,
+        createdAt: null,
+        theme: null,
+        emotion: null,
+      },
+    ],
+    startIndex: 0,
+    count: 1,
+    previewUrl: deckPreviewUrlFromDisplay,
+    warmPublicUrl: (url) => warmed.push(url),
+  });
+  assert.deepEqual(warmed, [DISPLAY]);
 });
 
 test("prefetchMatchCandidateImages never calls photoSource for upcoming authed rows", () => {
