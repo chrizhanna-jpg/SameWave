@@ -96,24 +96,31 @@ test("moderator override beats UTC rotation; unknown/null fall back", () => {
   resetDailyTopicOverrideForTests();
 });
 
-test("Home / Match / Compose fetch daily-topic override with short timeout", () => {
+test("Home / Match / Compose fetch daily-topic override with cold-start retries", () => {
   const client = readFileSync(
     path.join(root, "core/dailyTopicOverrideClient.ts"),
     "utf8",
   );
   assert.match(client, /\/api\/config\/daily-topic/);
-  assert.match(client, /FETCH_MS\s*=\s*2500/);
+  assert.match(client, /DAILY_TOPIC_TOTAL_BUDGET_MS = 60_000/);
+  assert.match(client, /DAILY_TOPIC_RETRY_GAP_MS/);
+  assert.match(client, /subscribeDailyTopicOverride/);
+  assert.match(client, /waitForDailyTopicOverrideForUpload/);
+  assert.match(client, /refreshDailyTopicOverrideOnForeground/);
   assert.match(client, /applyDailyTopicOverride/);
   assert.match(client, /applyAutomatedDailyTopic/);
   assert.match(client, /automatedTopicId/);
 
   const home = readFileSync(path.join(root, "app/(tabs)/home.tsx"), "utf8");
+  assert.match(home, /subscribeDailyTopicOverride/);
+
   assert.match(home, /fetchDailyTopicOverride/);
   assert.match(home, /label="Capture today's topic"/);
   assert.doesNotMatch(home, /label="Topical moment"/);
 
   const compose = readFileSync(path.join(root, "components/ComposeRipple.tsx"), "utf8");
-  assert.match(compose, /fetchDailyTopicOverride/);
+  assert.match(compose, /waitForDailyTopicOverrideForUpload/);
+  assert.match(compose, /subscribeDailyTopicOverride/);
 
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
   assert.match(match, /fetchDailyTopicOverride/);
