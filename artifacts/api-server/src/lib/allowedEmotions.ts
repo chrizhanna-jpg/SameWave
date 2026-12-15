@@ -8,6 +8,7 @@ import { peekActiveExtraEmotionIds } from "./presetCatalogActive";
 export const ALLOWED_EMOTIONS = new Set([
   "joy",
   "fun",
+  "funny",
   "overjoyed",
   "love",
   "caring",
