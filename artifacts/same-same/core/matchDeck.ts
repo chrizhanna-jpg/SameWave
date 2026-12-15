@@ -9,21 +9,16 @@ import {
   DEFAULT_MATCHING_CONFIG,
   type MatchingConfig,
 } from "./matchingConfig";
+import { isStockOrDemoPhoto } from "./stockPhotoSource";
 import type { Candidate } from "./types";
 
-const STOCK_ID = /^(stock_|atlas_global_seed_)/i;
-
 /**
- * Curated Unsplash / seed rows. Server still returns them from the stock pool
- * (CDN https URIs and/or stock_% / atlas_global_seed_% ids). Filter here only.
+ * Curated Unsplash / seed rows. Server may still return them from the stock pool
+ * (images.unsplash.com and/or stock_% / atlas_global_seed_% ids). Real member
+ * uploads use R2 https display URLs or /api/photos/…/image — keep those.
  */
 export function isStockOrDemoCandidate(candidate: Pick<Candidate, "id" | "uri">): boolean {
-  const id = candidate.id.trim();
-  if (STOCK_ID.test(id)) return true;
-  // Stock pool is served as public https://images.unsplash.com/…; real uploads
-  // use /api/photos/…/image (relative or same-origin).
-  if (/^https?:\/\//i.test(candidate.uri.trim())) return true;
-  return false;
+  return isStockOrDemoPhoto({ id: candidate.id, uri: candidate.uri });
 }
 
 export function isMatchableCandidate(candidate: Pick<Candidate, "id" | "uri">): boolean {

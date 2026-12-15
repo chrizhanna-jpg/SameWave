@@ -6,6 +6,7 @@ import { peekActiveExtraEmotionIds } from "./presetCatalogActive";
 const EMOTION_LABELS: Record<string, string> = {
   joy: "Happy",
   fun: "Fun",
+  funny: "Funny",
   overjoyed: "Overjoyed",
   celebrating: "Celebrating",
   love: "Love",

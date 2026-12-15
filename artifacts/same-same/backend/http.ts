@@ -34,11 +34,16 @@ export interface HttpBackendOptions {
   getAccountId?: () => string | null | Promise<string | null>;
 }
 
+/** Build 72+: server returns public R2 display URLs when this header is sent. */
+export const DIRECT_IMAGES_CAPABILITY_HEADER = "X-SameWave-Direct-Images";
+export const DIRECT_IMAGES_CAPABILITY_VALUE = "1";
+
 interface RequestOptions {
   body?: unknown;
   timeoutMs?: number;
   /** Safe to send twice. Retried once if the server is unreachable or fails. */
   repeatable?: boolean;
+  extraHeaders?: Record<string, string>;
 }
 
 type Json = Record<string, unknown>;
@@ -300,6 +305,7 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
           Accept: "application/json",
           "Cache-Control": "no-cache",
           Pragma: "no-cache",
+          ...(request.extraHeaders ?? {}),
           ...(request.body === undefined ? {} : { "Content-Type": "application/json" }),
         },
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
@@ -453,6 +459,9 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       if (query.excludeIds.length) params.set("excludeIds", query.excludeIds.slice(-200).join(","));
       const body = await call("GET", `/photos/candidates?${params.toString()}`, {
         repeatable: true,
+        extraHeaders: {
+          [DIRECT_IMAGES_CAPABILITY_HEADER]: DIRECT_IMAGES_CAPABILITY_VALUE,
+        },
       });
       const rows = Array.isArray(body.photos) ? body.photos : [];
       return rows.map(candidateFromRow).filter((c): c is Candidate => c !== null);

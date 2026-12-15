@@ -42,7 +42,10 @@ const mixedDeck = () => [
   } as Candidate,
 ];
 
-test("stock CDN and stock_/atlas_global_seed_ ids are filtered out", () => {
+const R2_DISPLAY =
+  "https://pub-3a1b018107ce45e59f0b7de33b8f4f04.r2.dev/photos/11111111-1111-4111-8111-111111111111/display";
+
+test("stock ids, Unsplash hosts, and R2/api uploads are classified correctly", () => {
   assert.equal(
     isStockOrDemoCandidate({
       id: "stock_pool_v1_abc",
@@ -50,7 +53,44 @@ test("stock CDN and stock_/atlas_global_seed_ ids are filtered out", () => {
     }),
     true,
   );
+  assert.equal(
+    isStockOrDemoCandidate({
+      id: "live-a",
+      uri: "https://images.unsplash.com/photo-1?w=960",
+    }),
+    true,
+  );
+  assert.equal(
+    isStockOrDemoCandidate({ id: "live-b", uri: R2_DISPLAY }),
+    false,
+  );
+  assert.equal(
+    isMatchableCandidate({ id: "live-c", uri: "/api/photos/live-c/image" }),
+    true,
+  );
   assert.equal(isMatchableCandidate(real("live-1", 12, "pets", "joy")), true);
+});
+
+test("rankMatchCandidates keeps R2 https members and drops Unsplash stock rows", () => {
+  const r2: Candidate = {
+    ...real("member-r2", 88, "pets", "joy"),
+    uri: R2_DISPLAY,
+  };
+  const ranked = rankMatchCandidates(
+    [
+      r2,
+      {
+        id: "stock_row",
+        score: 99,
+        uri: "https://images.unsplash.com/photo-x",
+        createdAt: null,
+        theme: "pets",
+        emotion: "joy",
+      } as Candidate,
+    ],
+    mine,
+  );
+  assert.deepEqual(ranked.map((c) => c.id), ["member-r2"]);
 });
 
 test("defaults (showAll true): neither goes last; matching order unchanged", () => {

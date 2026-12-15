@@ -450,6 +450,7 @@ test("looking for matches sends emotion separately from musicGenre", async () =>
   assert.equal(url.searchParams.get("excludeIds"), "x1,x2");
   assert.equal(url.searchParams.get("emotion"), "calm");
   assert.equal(url.searchParams.get("musicGenre"), "chilling");
+  assert.equal(calls[0]!.headers?.["X-SameWave-Direct-Images"], "1");
 });
 
 test("an offer is a 'same' vote made on behalf of my photo", async () => {
