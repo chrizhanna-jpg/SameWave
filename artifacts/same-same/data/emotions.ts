@@ -15,6 +15,7 @@
  *   • Curious — wanting to look closer or understand more
  *   • Beautiful — moved by something lovely you noticed
  *   • Celebrating — festive joy at an occasion or milestone
+ *   • Funny — laugh-out-loud, silly, comedy (near Fun · Happy)
  *
  * Feeling ids are persisted as `photos.emotion` (see
  * artifacts/api-server/src/lib/allowedEmotions.ts). Keep those lists in sync.
@@ -40,7 +41,7 @@ export interface Emotion {
 }
 
 /**
- * Happy · Fun† · Overjoyed · Love · Caring · Connected · Passionate · Intense† ·
+ * Happy · Fun† · Funny† · Overjoyed · Love · Caring · Connected · Passionate · Intense† ·
  * Hopeful · Grateful† · Strength · Surprised · Wonder† · Weird† · Calm† ·
  * Relaxing† · Rest† · Tired† · Sad · Lonely · Loss · Hurt · Shame · Scared ·
  * Anger · Frustrated · Stressful† · Disgust
@@ -53,6 +54,7 @@ export interface Emotion {
  *   Strength → pride, Surprised → wonder, Wonder → awe,
  *   Curious → curious (song → fascinated),
  *   Beautiful → beautiful (song → beautiful),
+ *   Funny → funny (song → amusement),
  *   Weird → weird (song → weird),
  *   Relaxing → relaxing (song → relaxed), Rest → rest (song → content),
  *   Loss → grief, Hurt → heartbroken,
@@ -72,8 +74,28 @@ export const EMOTIONS: readonly Emotion[] = [
     id: "fun",
     label: "Fun",
     description: "Playful, light, and enjoying it",
-    related: ["joy", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating"],
+    related: ["joy", "funny", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating"],
     aliases: ["playful", "amusing", "entertaining", "lighthearted", "enjoying", "a laugh"],
+  },
+  {
+    id: "funny",
+    label: "Funny",
+    description: "Laugh-out-loud, silly, comedy",
+    related: ["fun", "joy", "overjoyed", "weird", "celebrating"],
+    aliases: [
+      "hilarious",
+      "comedy",
+      "comedic",
+      "joke",
+      "jokes",
+      "lol",
+      "laughing",
+      "laugh",
+      "giggle",
+      "silly",
+      "humour",
+      "humor",
+    ],
   },
   {
     id: "overjoyed",

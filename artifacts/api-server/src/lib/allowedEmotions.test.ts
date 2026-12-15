@@ -21,6 +21,8 @@ test("normalizeEmotion accepts canonical feeling ids", () => {
   assert.equal(normalizeEmotion("BEAUTIFUL"), "beautiful");
   assert.equal(normalizeEmotion("celebrating"), "celebrating");
   assert.equal(normalizeEmotion("CELEBRATING"), "celebrating");
+  assert.equal(normalizeEmotion("funny"), "funny");
+  assert.equal(normalizeEmotion("FUNNY"), "funny");
 });
 
 test("normalizeEmotion returns null for unknown or missing", () => {

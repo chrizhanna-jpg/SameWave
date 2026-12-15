@@ -13,7 +13,8 @@ test("Fun exists as a Feeling with Chris capitalisation", () => {
   assert.equal(fun!.label, "Fun");
   assert.ok(EMOTIONS.some((e) => e.id === "fun" && e.label === "Fun"));
   // Keep the existing set; Fun is an addition.
-  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 31);
+  assert.ok(fun!.related.includes("funny"));
+  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 32);
 });
 
 test("type-ahead surfaces Fun", () => {

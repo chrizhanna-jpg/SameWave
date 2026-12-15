@@ -69,6 +69,7 @@ const SERVER_MUSIC_GENRES = new Set([
 const SERVER_EMOTIONS = new Set([
   "joy",
   "fun",
+  "funny",
   "overjoyed",
   "love",
   "caring",
@@ -108,7 +109,7 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.equal(new Set(EMOTION_IDS).size, EMOTION_IDS.length);
   // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired + Relaxing + Rest
   // + Stressful + Intense + Weird + Fun + Celebrating
-  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 31);
+  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 32);
   assert.ok(EMOTIONS.some((e) => e.label === "Calm" && e.id === "calm"));
   assert.ok(EMOTIONS.some((e) => e.label === "Grateful" && e.id === "gratitude"));
   assert.ok(EMOTIONS.some((e) => e.label === "Surprised" && e.id === "wonder"));
@@ -117,6 +118,7 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.ok(EMOTIONS.some((e) => e.label === "Curious" && e.id === "curious"));
   assert.ok(EMOTIONS.some((e) => e.label === "Beautiful" && e.id === "beautiful"));
   assert.ok(EMOTIONS.some((e) => e.label === "Celebrating" && e.id === "celebrating"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Funny" && e.id === "funny"));
   assert.ok(EMOTIONS.some((e) => e.label === "Tired" && e.id === "tired"));
   assert.ok(EMOTIONS.some((e) => e.label === "Relaxing" && e.id === "relaxing"));
   assert.ok(EMOTIONS.some((e) => e.label === "Rest" && e.id === "rest"));
@@ -174,6 +176,7 @@ test("every emotion maps to a library mood that exists in vibes", () => {
   assert.equal(EMOTION_TO_MUSIC.curious, "fascinated");
   assert.equal(defaultMusicForEmotion("beautiful"), "beautiful");
   assert.equal(EMOTION_TO_MUSIC.beautiful, "beautiful");
+  assert.equal(EMOTION_TO_MUSIC.funny, "amusement");
 });
 
 test("related emotions score partially, exact emotions score fully", () => {
