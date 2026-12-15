@@ -1,8 +1,8 @@
 # SameWave — functional specification (concept level)
 
-Plain-language guide to what the mobile app does and how it talks to hosted services. Written for teammates who are not developers. Based on the current code in `artifacts/same-same` (Expo app) and `artifacts/api-server` (HTTP API on Render), as on the repository default branch unless noted.
+Plain-language guide to what the mobile app does and how it talks to hosted services. Written for teammates who are not developers. Based on the current code in `artifacts/same-same` (Expo app) and `artifacts/api-server` (HTTP API on Render) on the repository **`main`** branch. Feature branches (for example match prefetch work) may ship a higher `versionCode` in `app.json` before `main` catches up — always check that file on the branch you are testing.
 
-**App identity (from `app.json`):** SameWave · Android package `echo.samewaveripple.app` · version name and `versionCode` are defined in that file and change with each release.
+**App identity (from `app.json` on `main`):** SameWave · Android package `echo.samewaveripple.app` · version name and `versionCode` change with each release.
 
 **Hosted production API hostname:** `https://samewave.onrender.com` (also the default when the app has no override).
 
@@ -68,7 +68,8 @@ Plain-language guide to what the mobile app does and how it talks to hosted serv
   - **Skip (pass):** `POST /api/photos/:id/vote` with `verdict: different` → next candidate with pass animation (preview-first, no black gap).
   - **Ripple (same):** `verdict: same` with `voterPhotoId` → either **pending** (waiting for them) or **mutual** → Wave formed.
   - While deciding, app **prefetches** deck-preview (and may warm HD) for the next one or two candidates.
-- **Data movement:** Candidate lists and votes: phone ↔ API ↔ Postgres. Images: public R2 URLs need no auth; HD stream requires Clerk session.
+  - **Seen candidates:** the app remembers which bottom photos were already shown for this voter photo (local state + `excludeIds` on the candidates request). The API also exposes `POST/GET /api/photos/seen` for server-side seen tracking; the mobile client today relies mainly on `excludeIds`, not those seen endpoints.
+- **Data movement:** Candidate lists and votes: phone ↔ API ↔ Postgres. Images: public R2 URLs need no auth; HD stream requires Clerk session. Stock placeholder rows may use **Unsplash CDN** URLs as `uri` instead of user photos.
 - **Things to watch:**
   - Anyone with a **public display/deck-preview URL** can open it in a browser (long random photo ids; URLs normally only appear to signed-in clients in API responses).
   - Authed image route returns 401 without a valid session.
@@ -91,6 +92,7 @@ Plain-language guide to what the mobile app does and how it talks to hosted serv
 - **What triggers it:** Account → **Past moments** (`/account-past-moments`).
 - **Step by step:**
   - Loads `GET /api/photos/mine` — user’s uploads with status, expiry, links to waves/ripples.
+  - The API also has `GET /api/photos/my-journey` (journey/backup-shaped data); there is no separate “My journey” screen in the app today.
   - Rows combine API list with local **history** and pending inbox/wave linkage.
   - **Match again:** `POST /api/photos/:id/reactivate` creates a fresh active photo from an older moment.
   - **Remove upload:** `POST /api/photos/:id/remove-upload` after confirm — removes moment and linked ripples (waves already made stay).
@@ -156,7 +158,7 @@ Plain-language guide to what the mobile app does and how it talks to hosted serv
 ### 2.8 Account screen
 
 - **Triggers:** Home avatar or navigation to `/account`.
-- **Steps:** Shows signed-in email (from Clerk), **home country** scene, links to Past moments, Your ripples/waves lists, notifications toggle, photo location status row (Android/iOS), legal links (privacy/terms/deletion on API host), app version label, delete account, sign out.
+- **Steps:** Shows signed-in email (from Clerk), **home country** scene, links to **Past moments**, **Ripples you sent** (`/account-your-ripples` — outbox-style rows, hides pairs that already became Waves), **Waves you created** / **Waves from others** list entries (`/account-your-waves`), notifications toggle, photo location status row (Android/iOS), legal links (privacy/terms/deletion on API host), app version label, delete account, sign out.
 - **Data:** Clerk user object; country from API; notification pref in local storage; push permission from OS.
 - **Things to watch:** Delete account is permanent (`DELETE /api/users/me`) — confirm dialog is explicit.
 
@@ -334,6 +336,7 @@ Public hostnames and paths are listed here. **Secret values are never documented
 | `EXPO_PUBLIC_CLERK_PROXY_URL` | App: optional Clerk proxy | Production live keys only; `none` disables |
 | `EXPO_PUBLIC_CLERK_SSO_REDIRECT` | App: force OAuth return URL | Debugging / special clients |
 | Package scheme `echo.samewaveripple.app` | OAuth redirect on installed app | Must match Clerk allowlist |
+| `/api/__clerk` | API Clerk proxy path (when proxy enabled) | Live publishable keys only; off for test keys |
 
 **Security:** Only publishable keys belong in the mobile binary. Secret key compromise = full account impersonation risk on API.
 
@@ -351,6 +354,8 @@ Public hostnames and paths are listed here. **Secret values are never documented
 | `POST /photos/:id/reactivate` | Match again from archive |
 | `POST /photos/:id/report` | Report photo |
 | `GET /photos/candidates?...` | Match deck |
+| `POST /photos/seen` / `GET /photos/seen` | Server seen tracking (optional; app primarily uses `excludeIds`) |
+| `GET /photos/my-journey` | Journey backup payload (no dedicated app screen today) |
 | `POST /photos/:id/vote` | Skip or ripple (`same` / `different`) |
 | `GET /photos/:id/image` | **Authed** HD image stream |
 | `GET /echoes/inbox` | Ripples received |
@@ -422,6 +427,8 @@ Public hostnames and paths are listed here. **Secret values are never documented
 | `EXPO_PUBLIC_UPDATE_BANNER_TEST_LATEST` | Expo Go only: force banner for QA |
 | `EXPO_PUBLIC_UI_SHOTS` | Screenshot build mode |
 | `EXPO_PUBLIC_WAVE_PHOTO_TRACE` | Debug traces |
+| `EXPO_PUBLIC_POST_SIGNIN_CAPTURE` | Optional boot straight into capture after sign-in (preview/dev scripts) |
+| `EXPO_PUBLIC_APP_ORIGIN` | Optional web/app origin hints in `app.config.js` |
 | `EXPO_PUBLIC_GIT_COMMIT` | Optional diag fingerprint in preview scripts |
 
 ### 4.10 API server environment (Render) — names only
@@ -460,6 +467,7 @@ Public hostnames and paths are listed here. **Secret values are never documented
 13. Past moments — list, reactivate, remove upload, delete  
 14. Planet / map tab  
 15. Account — country, notifications, legal, version  
+15b. Account — Ripples you sent / Your waves list screens  
 16. Sign out / account switch  
 17. Push notifications + token registration  
 18. Update banner (app-config `android.latestVersionCode`)  
