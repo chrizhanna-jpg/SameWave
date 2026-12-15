@@ -41,7 +41,6 @@ import {
   resizePhotoForDisplay,
   withDisplayImageSlot,
 } from "../lib/photoImageResize";
-import { stockPhotoCdnUrl } from "../lib/stockPhotoCdn";
 import { fetchDeckPreviewsByIds } from "../lib/deckEncodeBackfill";
 import {
   DECK_DISPLAY_WIDTH,
@@ -58,11 +57,13 @@ import {
   isR2Enabled,
   loadOriginalBase64,
   newPhotoId,
-  preferredImageKey,
   resolveServedAudioUrl,
-  resolveServedImageUri,
   storeUploadedPhotoObjects,
 } from "../lib/r2PhotoStore";
+import {
+  resolveMatchCandidatePhotoUri,
+  wantsDirectCandidateImages,
+} from "../lib/matchCandidateImageUri";
 import {
   MAX_PHOTOS_PER_DAY,
   PHOTO_DAILY_CAP_ERROR,
@@ -1220,22 +1221,16 @@ router.get("/photos/candidates", async (req, res) => {
         mimeType: customAudioMime,
       });
       const id = String(r.id);
-      const cdnUri = stockPhotoCdnUrl(id, 960);
-      const mimeType =
-        typeof r.mimeType === "string" && r.mimeType.trim().length > 0
-          ? r.mimeType.trim()
-          : null;
-      const publicDisplayUri = resolveServedImageUri({
-        objectKey: preferredImageKey(
-          (r.displayKey as string | null) ?? null,
-          (r.originalKey as string | null) ?? null,
-        ),
-        mimeType,
+      const imageUri = resolveMatchCandidatePhotoUri({
+        photoId: id,
+        directImages: wantsDirectCandidateImages(req.headers),
+        displayKey: (r.displayKey as string | null) ?? null,
+        originalKey: (r.originalKey as string | null) ?? null,
+        mimeType:
+          typeof r.mimeType === "string" && r.mimeType.trim().length > 0
+            ? r.mimeType.trim()
+            : null,
       });
-      const imageUri =
-        cdnUri ||
-        publicDisplayUri ||
-        `/api/photos/${encodeURIComponent(id)}/image`;
       return {
         id,
         theme: String(r.theme ?? ""),
@@ -1248,8 +1243,7 @@ router.get("/photos/candidates", async (req, res) => {
         musicGenre: (r.musicGenre as string | null) ?? null,
         wavedAtYou: Boolean(r.wavedAtYou),
         customAudioUrl,
-        // Stock: Unsplash CDN. User uploads with R2: public display URL (cold-proxy skip).
-        // Legacy rows without keys still fall back to authed GET /photos/:id/image.
+        // Stock: Unsplash CDN. R2 uploads: public URL only with X-SameWave-Direct-Images: 1.
         uri: imageUri,
         createdAt: r.createdAt as string | Date,
         // Real capture time when known; null → client falls back to createdAt

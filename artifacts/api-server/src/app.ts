@@ -267,7 +267,18 @@ app.use(
 // don't go through the proxy).
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
-app.use(cors({ credentials: true, origin: true }));
+app.use(
+  cors({
+    credentials: true,
+    origin: true,
+    allowedHeaders: [
+      "Authorization",
+      "Content-Type",
+      "X-Device-Id",
+      "X-SameWave-Direct-Images",
+    ],
+  }),
+);
 app.use(cookieParser());
 // Upload route parses itself first (5 MB original, with base64 headroom) and
 // answers 413 in JSON. Other routes keep the 12 MB JSON limit.
