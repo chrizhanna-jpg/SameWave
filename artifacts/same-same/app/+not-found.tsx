@@ -7,6 +7,8 @@ import { Frost } from "@/components/Frost";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { sceneFor } from "@/data/scenes";
+import { signedInGatePath } from "@/core/authGate";
+import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 import { space } from "@/theme";
 
@@ -17,6 +19,7 @@ import { space } from "@/theme";
 export default function NotFoundScreen() {
   const router = useRouter();
   const session = useSession();
+  const app = useAppState();
   const sent = useRef(false);
 
   useEffect(() => {
@@ -24,16 +27,17 @@ export default function NotFoundScreen() {
     if (session.status === "loading") return;
     sent.current = true;
     if (session.status === "signedIn") {
-      router.replace("/");
+      router.replace(signedInGatePath({ ready: app.ready, country: app.country }));
       return;
     }
     router.replace("/sign-in");
-  }, [session.status, router]);
+  }, [app.country, app.ready, session.status, router]);
 
   const goHome = () => {
     sent.current = true;
-    if (session.status === "signedIn") router.replace("/");
-    else router.replace("/sign-in");
+    if (session.status === "signedIn") {
+      router.replace(signedInGatePath({ ready: app.ready, country: app.country }));
+    } else router.replace("/sign-in");
   };
 
   return (

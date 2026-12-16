@@ -15,12 +15,13 @@ interface Props {
   message?: string | null;
   detail?: string | null;
   onRetry?: () => void;
+  onSignOut?: () => void;
   /** Show the SameWave mark instead of (or above) the rings. */
   brand?: boolean;
 }
 
 /** Soft Style 3 scene with a frosted waiting card. */
-export function Waiting({ message, detail, onRetry, brand }: Props) {
+export function Waiting({ message, detail, onRetry, onSignOut, brand }: Props) {
   return (
     <Screen center scene={sceneFor.starting}>
       <Frost kind="card" style={styles.card} contentStyle={styles.pad}>
@@ -39,6 +40,9 @@ export function Waiting({ message, detail, onRetry, brand }: Props) {
           {onRetry ? (
             <Button kind="soft" label="Try again" onPress={onRetry} style={styles.retry} />
           ) : null}
+          {onSignOut ? (
+            <Button kind="quiet" label="Sign out" onPress={onSignOut} style={styles.signOut} />
+          ) : null}
         </View>
       </Frost>
     </Screen>
@@ -55,4 +59,5 @@ const styles = StyleSheet.create({
   words: { minHeight: 120, marginTop: space.lg, alignItems: "center", alignSelf: "stretch" },
   detail: { marginTop: space.sm },
   retry: { marginTop: space.lg, alignSelf: "center", minWidth: 200 },
+  signOut: { marginTop: space.sm, alignSelf: "center" },
 });
