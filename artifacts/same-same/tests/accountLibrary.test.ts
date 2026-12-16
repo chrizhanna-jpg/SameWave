@@ -102,7 +102,26 @@ test("splitAccountWavesByStarter sorts into created vs others-sent sections", ()
     },
   ]);
   assert.deepEqual(wavesOthersSentYou.map((w) => w.id), ["a"]);
-  assert.deepEqual(wavesYouCreated.map((w) => w.id), ["c", "b"]);
+  assert.deepEqual(wavesYouCreated.map((w) => w.id), ["b"]);
+  assert.deepEqual(
+    [wavesYouCreated, wavesOthersSentYou].flat().map((w) => w.id).includes("c"),
+    false,
+  );
+});
+
+test("splitAccountWavesByStarter uses youSentFirst when startedByMe is null", () => {
+  const { wavesYouCreated, wavesOthersSentYou } = splitAccountWavesByStarter([
+    {
+      id: "ripple-only",
+      formedAt: "2026-12-10T15:50:39.000Z",
+      startedByMe: null,
+      youSentFirst: true,
+      mine: { photoId: "elf", uri: null, countryCode: "GB", takenAt: null },
+      theirs: { photoId: "holly", uri: null, countryCode: "DE", takenAt: null },
+    },
+  ]);
+  assert.deepEqual(wavesOthersSentYou.map((w) => w.id), ["ripple-only"]);
+  assert.equal(wavesYouCreated.length, 0);
 });
 
 test("account Your Waves screen filters by starter route param", () => {

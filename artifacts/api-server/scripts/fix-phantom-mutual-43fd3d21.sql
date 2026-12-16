@@ -1,0 +1,23 @@
+-- Phantom mutual on echo 43fd3d21 (Chris elf ↔ holly). Preview only — DO NOT run from CI.
+-- Chris (ea2a7866) rippled at 15:50:20; holly owner vote at 15:50:39 completed mutual via
+-- POST /api/photos/9cb549f5-.../vote (see Render logs). Holly owner reports no intentional Wave.
+--
+-- Preview rows that would change:
+-- SELECT COUNT(*) FROM echoes WHERE id = '43fd3d21-4593-4709-a75a-989f249d4fda' AND state = 'mutual';
+-- SELECT COUNT(*) FROM votes
+--   WHERE id = '2eb31537-799b-44ec-a064-b773d4562413'
+--     AND voter_user_id = 'e1288e25-75c6-48ca-ad69-096d472e0d91';
+--
+-- After product/legal review, in one transaction:
+-- BEGIN;
+-- DELETE FROM votes
+--   WHERE voter_user_id = 'e1288e25-75c6-48ca-ad69-096d472e0d91'
+--     AND photo_id = '9cb549f5-52e7-419d-bf41-611c72f97cff'
+--     AND created_at >= '2026-12-10 15:50:39'::timestamptz
+--     AND created_at <  '2026-12-10 15:50:40'::timestamptz;
+-- UPDATE echoes
+--   SET state = 'pending',
+--       pending_from_user_id = 'ea2a7866-81ce-4177-9369-b7bf553a4b70',
+--       mutual_at = NULL
+--   WHERE id = '43fd3d21-4593-4709-a75a-989f249d4fda';
+-- COMMIT;
