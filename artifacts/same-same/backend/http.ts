@@ -1,6 +1,7 @@
 /**
  * The SameWave HTTP API client.
  */
+import { noteSwDiagApiResult, swDiagRequestHeaders } from "../core/swDiag";
 import { parseCaptureCountrySource } from "../core/captureCountry";
 import { pastMomentsFromPayload } from "../core/pastMoments";
 import { normalizeCountryCode } from "../data/countries";
@@ -39,6 +40,13 @@ interface RequestOptions {
 }
 
 type Json = Record<string, unknown>;
+
+/** Last successful GET JSON per path — Express default ETags can yield 304 with no body. */
+const getJsonCache = new Map<string, Json>();
+
+function getCacheKey(method: string, path: string): string {
+  return `${method} ${path}`;
+}
 
 /**
  * Full instant → ISO-8601 with millisecond precision (JS Date limit).
@@ -238,6 +246,7 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     const out: Record<string, string> = { Authorization: `Bearer ${token}` };
     const deviceId = await options.getDeviceId?.().catch(() => null);
     if (deviceId) out["X-Device-Id"] = deviceId;
+    Object.assign(out, swDiagRequestHeaders());
     return out;
   }
 
@@ -246,17 +255,22 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     path: string,
     request: RequestOptions,
     freshToken: boolean,
+    revalidated = false,
   ): Promise<Json> {
     const auth = await headers(freshToken);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), request.timeoutMs ?? timeoutMs);
     let response: Response;
+    const cacheKey = getCacheKey(method, path);
     try {
       response = await doFetch(`${origin}/api${path}`, {
         method,
+        cache: "no-store",
         headers: {
           ...auth,
           Accept: "application/json",
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
           ...(request.body === undefined ? {} : { "Content-Type": "application/json" }),
         },
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
@@ -271,14 +285,32 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       clearTimeout(timer);
     }
 
+    noteSwDiagApiResult(method, path, response.status);
+
+    if (response.status === 304) {
+      const cached = getJsonCache.get(cacheKey);
+      if (cached) return cached;
+      if (method === "GET" && !revalidated) {
+        const bust = `${path}${path.includes("?") ? "&" : "?"}_=${Date.now()}`;
+        return once(method, bust, request, freshToken, true);
+      }
+      throw new BackendError("server", "HTTP 304", 304);
+    }
+
     let payload: Json = {};
     try {
       const parsed: unknown = await response.json();
       if (parsed && typeof parsed === "object") payload = parsed as Json;
     } catch {
-      if (response.ok) throw new BackendError("server", "Unreadable response", response.status);
+      if (response.ok || response.status === 204) {
+        if (response.status === 204) return {};
+        throw new BackendError("server", "Unreadable response", response.status);
+      }
     }
-    if (response.ok) return payload;
+    if (response.ok) {
+      if (method === "GET") getJsonCache.set(cacheKey, payload);
+      return payload;
+    }
 
     const message = typeof payload.error === "string" ? payload.error : `HTTP ${response.status}`;
     if (response.status === 401) throw new BackendError("signed-out", message, 401);

@@ -66,6 +66,10 @@ import { wavesCaughtHeadingMeta } from "@/core/wavesCaughtHeading";
 import {
   dedupeWavesByPhotoPair,
   findWaveByPhotos,
+  orientOfferForViewer,
+  orientWaveForViewer,
+  orderPairForViewer,
+  stackOrientedInboxPair,
   sortOffers,
   sortWaves,
 } from "@/core/waves";
@@ -183,11 +187,6 @@ function fitHeadingSize(
   return Math.max(minSize, Math.min(maxSize, Math.floor(size * 10) / 10));
 }
 
-/** You on top: phone owner's photo first on every Waves pair tile. */
-function orderPair(mine: Thumb, theirs: Thumb): [Thumb, Thumb] {
-  return [mine, theirs];
-}
-
 /** Bundled require() thumbs — demo / preview fixtures never fetch demo_photo_* from API. */
 function bundledInboxThumb(
   offerSource: ImageSource | null | undefined,
@@ -206,12 +205,15 @@ export default function WavesScreen() {
     offersKnown,
     waves,
     wavesKnown,
+    ripples,
     sync,
     syncNow,
     purgePreviewOnlyWaves,
     newWaves,
     considerPushPrompt,
+    ownedPhotoIds,
   } = useAppState();
+  const ownPhotoIds = ownedPhotoIds;
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
     () => testPhotosBuildEnabled() && peekSamplePhotosToggle() !== false,
@@ -266,12 +268,14 @@ export default function WavesScreen() {
     // sample photo ids (refill recycles images; findWaveByPhotos would empty
     // Make a wave after earlier accepts).
     return sortOffers(
-      mergedOffers.filter((offer) => {
-        if (isPreviewOfferId(offer.id) || isDemoOfferId(offer.id)) return true;
-        return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
-      }),
+      mergedOffers
+        .map((offer) => orientOfferForViewer(offer, ownPhotoIds))
+        .filter((offer) => {
+          if (isPreviewOfferId(offer.id) || isDemoOfferId(offer.id)) return true;
+          return !findWaveByPhotos(waves, offer.myPhotoId, offer.theirPhotoId);
+        }),
     );
-  }, [offers, waves, useSampleData]);
+  }, [offers, waves, useSampleData, ownPhotoIds]);
 
   /** Make a wave = pending inbox Ripples. Waves caught = mutual Waves only. */
   const ripplesReceived = useMemo(() => {
@@ -288,10 +292,11 @@ export default function WavesScreen() {
     const merged = mergeDemoInboxWaves(
       withOptionalSampleWaves(waves, { useSamplePhotos: useSampleData }),
     );
-    return sortWaves(
+  const ordered = sortWaves(
       stripPreviewOnlyWaves(dedupeWavesByPhotoPair(merged), clientFixturesOn),
     );
-  }, [waves, useSampleData, clientFixturesOn]);
+    return ordered.map((w) => orientWaveForViewer(w, ownPhotoIds));
+  }, [waves, useSampleData, clientFixturesOn, ownPhotoIds]);
 
   const caughtItems = useMemo(() => {
     return buildWavesCaught({ waves: mutualWaves });
@@ -335,7 +340,7 @@ export default function WavesScreen() {
   // Never call traceWavePhoto during render — overlay setState warns (Chris 30 Nov).
   useEffect(() => {
     for (const offer of ripplesReceived) {
-      const myUri = inboxListTopUri(offer);
+      const myUri = inboxListTopUri(offer, ownPhotoIds);
       const mySource = inboxOfferMyThumbSource(offer);
       const myBundled =
         !myUri && mySource && !(typeof mySource === "object" && mySource && "uri" in mySource)
@@ -349,7 +354,7 @@ export default function WavesScreen() {
         rejected: Boolean(myUri && /^(file|content):/i.test(myUri)),
       });
     }
-  }, [ripplesReceived]);
+  }, [ripplesReceived, ownPhotoIds]);
 
   const openWave = (wave: Wave) => {
     router.push({ pathname: "/wave/[id]", params: { id: wave.id, from: "waves" } });
@@ -471,7 +476,7 @@ export default function WavesScreen() {
               const mySource = inboxOfferMyThumbSource(offer);
               const theirSource = inboxOfferTheirThumbSource(offer);
               // Server/network uri only for the top (yours) — never a local camera file.
-              const myUri = inboxListTopUri(offer);
+              const myUri = inboxListTopUri(offer, ownPhotoIds);
               const theirUri =
                 offer.theirUri ??
                 (theirSource && typeof theirSource === "object" && "uri" in theirSource
@@ -494,7 +499,7 @@ export default function WavesScreen() {
                 bundled: theirBundled,
                 at: offer.createdAt,
               };
-              const [top, bottom] = orderPair(mine, theirs);
+              const [top, bottom] = stackOrientedInboxPair(mine, theirs);
               if (myUri) void Image.prefetch(myUri);
               if (theirUri) void Image.prefetch(theirUri);
               if (isPreviewSinglePhotoOffer(offer.id)) {
@@ -592,7 +597,15 @@ export default function WavesScreen() {
                   : null,
                 at: item.at,
               };
-              const [top, bottom] = orderPair(mine, theirs);
+              const [top, bottom] =
+                item.kind === "they_waved"
+                  ? orderPairForViewer(
+                      mine,
+                      theirs,
+                      ownPhotoIds,
+                      item.offerId ?? item.id,
+                    )
+                  : stackOrientedInboxPair(mine, theirs);
               const showNewBadge =
                 item.kind === "mutual" &&
                 Boolean(item.waveId && unopenedWaveIds.has(item.waveId));

@@ -65,9 +65,23 @@ test("Ripples received top photo uses resolveInboxTopPhoto (never latest capture
     match.indexOf("const [deck, setDeck]"),
   );
   const inboxArm = myPhotoDecl.slice(0, myPhotoDecl.indexOf(":")).trim();
-  assert.match(inboxArm, /inboxOffer\?\.myPhotoId/);
+  assert.match(inboxArm, /inboxOfferForUi\?\.myPhotoId/);
   assert.doesNotMatch(inboxArm, /ripple\?\.photoId/);
   assert.match(match, /offerId \? null : ripples\[0\]/);
+});
+
+test("capture Match (no offerId) keeps the voter ripple on WaveJoin top", () => {
+  const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
+  assert.match(match, /key=\{offerId \? `inbox-top:\$\{offerId\}:\$\{myPhotoId\}` : `match-top:\$\{myPhotoId\}`\}/);
+  assert.match(match, /accessibilityLabel: "Your photo"/);
+  const myUriBlock = match.slice(
+    match.indexOf("const myUri = offerId"),
+    match.indexOf("// Preview Metro"),
+  );
+  assert.match(myUriBlock, /ripples\.find\(\(r\) => r\.photoId === myPhotoId\)/);
+  const waveJoin = match.slice(match.indexOf("<WaveJoin"), match.indexOf("bottomOutgoing="));
+  assert.match(waveJoin, /holdUntilLoad:\s*Boolean\(offerId\)/);
+  assert.match(waveJoin, /blurIn:\s*Boolean\(offerId\)/);
 });
 
 test("Match WaveJoin uses dark canvas so first paint is not pale-moss white", () => {

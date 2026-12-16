@@ -23,7 +23,10 @@ test("wavePhotoTrace notifies listeners via queueMicrotask", () => {
 test("WavesScreen and Match do not call traceWavePhoto during render", () => {
   const waves = readFileSync(path.join(root, "app/(tabs)/waves.tsx"), "utf8");
   assert.match(waves, /useEffect\(\(\) => \{\s*for \(const offer of ripplesReceived\)/);
-  assert.doesNotMatch(waves, /const \[top, bottom\] = orderPair[\s\S]{0,80}traceWavePhoto/);
+  assert.doesNotMatch(
+    waves,
+    /const \[top, bottom\] = orderPairForViewer[\s\S]{0,80}traceWavePhoto/,
+  );
 
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
   assert.match(match, /useEffect\(\(\) => \{\s*if \(!offerId\) return;\s*traceWavePhoto\("match\.inboxTopRender"/);

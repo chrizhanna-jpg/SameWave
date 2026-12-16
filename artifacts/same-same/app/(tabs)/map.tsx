@@ -1,19 +1,26 @@
 import { Image } from "expo-image";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Frost } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
-import { WorldMap } from "@/components/WorldMap";
+import { CountryPicker } from "@/components/CountryPicker";
+import { WorldMap, type WorldMapHandle } from "@/components/WorldMap";
+import {
+  markPlanetHomeFocusDone,
+  readPlanetHomeFocusDone,
+} from "@/core/planetCountryPrefs";
+import { countryFromLocale } from "@/device/location";
 import { testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
 import type { Wave } from "@/core/types";
 import { traceWaveMap } from "@/core/waveLoopTrace";
 import { COUNTRIES, normalizeCountryCode } from "@/data/countries";
 import { useAppState } from "@/state/AppState";
+import { useSession } from "@/state/session";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, layout, space } from "@/theme";
 
@@ -131,12 +138,18 @@ function countriesReachedFromWaves(waves: Wave[]): number {
 export default function MapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { waves, wavesKnown, countryCode, sync, syncNow } = useAppState();
+  const session = useSession();
+  const { waves, wavesKnown, countryCode, setCountry, sync, syncNow } = useAppState();
+  const accountId = session.status === "signedIn" ? session.accountId : "";
+  const { height: windowHeight } = useWindowDimensions();
   const [scope, setScope] = useState<WaveScope>("mine");
   const [drawingIds, setDrawingIds] = useState<string[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [countryPromptOpen, setCountryPromptOpen] = useState(false);
   const drawn = useRef(new Set<string>());
   const firstPass = useRef(true);
+  const mapRef = useRef<WorldMapHandle>(null);
+  const pickerHeight = Math.min(520, Math.round(windowHeight * 0.62));
 
   // Same as Waves tab: refresh on focus so newly caught Waves paint here
   // without requiring a trip through the Waves list first.
@@ -149,7 +162,23 @@ export default function MapScreen() {
         detail: `wavesKnown=${wavesKnown} sync=${sync}`,
       });
       void syncNow({ force: true });
-    }, [syncNow, waves, wavesKnown, sync]),
+      if (!countryCode) setCountryPromptOpen(true);
+    }, [syncNow, waves, wavesKnown, sync, countryCode]),
+  );
+
+  const confirmPlanetCountry = useCallback(
+    async (code: string) => {
+      const hadCountry = Boolean(countryCode);
+      await setCountry(code);
+      setCountryPromptOpen(false);
+      if (hadCountry) return;
+      if (!accountId) return;
+      const focusDone = await readPlanetHomeFocusDone(accountId);
+      if (focusDone) return;
+      await markPlanetHomeFocusDone(accountId);
+      mapRef.current?.focusCountry(code);
+    },
+    [accountId, countryCode, setCountry],
   );
 
   const mineWaves = useMemo(
@@ -263,6 +292,7 @@ export default function MapScreen() {
             SVG projection and gesture handlers are not torn down on tab leave.
           */}
           <WorldMap
+            ref={mapRef}
             waves={mapWaves}
             mineWaveIds={mineWaveIds}
             homeCountry={countryCode}
@@ -297,6 +327,26 @@ export default function MapScreen() {
           <View style={styles.wordsSpacer} />
         )}
       </View>
+
+      <Modal
+        visible={countryPromptOpen}
+        animationType="fade"
+        transparent
+        onRequestClose={() => undefined}
+      >
+        <View style={styles.countryScrim}>
+          <Frost kind="card" style={styles.countryCard} contentStyle={styles.countryPad}>
+            <View style={{ height: pickerHeight }}>
+              <CountryPicker
+                title="Where do you live?"
+                initial={countryFromLocale()}
+                confirmLabel="Continue"
+                onConfirm={confirmPlanetCountry}
+              />
+            </View>
+          </Frost>
+        </View>
+      </Modal>
 
       <Modal visible={Boolean(photoUri)} animationType="fade" onRequestClose={() => setPhotoUri(null)}>
         <View style={[styles.photoRoot, { paddingTop: insets.top + space.sm }]}>
@@ -417,4 +467,15 @@ const styles = StyleSheet.create({
     padding: space.sm,
   },
   photoFull: { width: "100%", height: "100%" },
+  countryScrim: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    justifyContent: "center",
+    paddingHorizontal: space.md,
+  },
+  countryCard: { alignSelf: "stretch" },
+  countryPad: {
+    paddingHorizontal: space.lg,
+    paddingVertical: space.lg,
+  },
 });

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { matchBonuses } from "../core/bonuses";
 import { createHttpBackend } from "../backend/http";
@@ -135,6 +138,14 @@ test("a failed upload is reported, never swallowed, and never sent twice", async
     return true;
   });
   assert.equal(calls.length, 1);
+});
+
+test("GET responses use cache-bypass headers and 304 handling", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const http = readFileSync(path.join(here, "../backend/http.ts"), "utf8");
+  assert.match(http, /getJsonCache/);
+  assert.match(http, /response\.status === 304/);
+  assert.match(http, /cache: "no-store"/);
 });
 
 test("an expired session token is refreshed once and the request repeated", async () => {
