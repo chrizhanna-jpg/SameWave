@@ -14,7 +14,7 @@ import {
 import {
   getMatchPresentationByUser,
   getMatchPresentationStats,
-  shortUserLabel,
+  viewerDisplayLabel,
 } from "../lib/matchPresentation";
 import {
   clearDailyTopicOverride,
@@ -163,6 +163,7 @@ router.get("/admin/activity", async (req, res) => {
       SELECT
         p.id AS photo_id,
         p.user_id AS user_id,
+        u.auth_id AS auth_id,
         p.theme AS theme,
         p.emotion AS emotion,
         p.created_at AS created_at,
@@ -185,6 +186,7 @@ router.get("/admin/activity", async (req, res) => {
       db.execute(sql`
       SELECT
         u.id AS user_id,
+        u.auth_id AS auth_id,
         u.country_code AS home_country,
         max(p.created_at) AS last_post_at,
         count(*)::int AS post_count
@@ -196,7 +198,7 @@ router.get("/admin/activity", async (req, res) => {
         AND p.id NOT LIKE 'atlas_global_seed_%'
         AND p.user_id NOT LIKE 'stock_%'
         AND p.user_id NOT LIKE 'atlas_global_seed_%'
-      GROUP BY u.id, u.country_code
+      GROUP BY u.id, u.auth_id, u.country_code
       ORDER BY last_post_at DESC
       LIMIT 40
     `),
@@ -208,7 +210,10 @@ router.get("/admin/activity", async (req, res) => {
       return {
         photoId: String(r.photo_id ?? ""),
         userId: String(r.user_id ?? ""),
-        userLabel: shortUserLabel(String(r.user_id ?? "")),
+        userLabel: viewerDisplayLabel(
+          String(r.user_id ?? ""),
+          r.auth_id != null ? String(r.auth_id) : null,
+        ),
         theme: String(r.theme ?? ""),
         emotion: r.emotion ? String(r.emotion) : null,
         createdAt:
@@ -225,7 +230,10 @@ router.get("/admin/activity", async (req, res) => {
     const users = userRows.rows.map((raw) => {
       const r = raw as Record<string, unknown>;
       return {
-        userLabel: shortUserLabel(String(r.user_id ?? "")),
+        userLabel: viewerDisplayLabel(
+          String(r.user_id ?? ""),
+          r.auth_id != null ? String(r.auth_id) : null,
+        ),
         homeCountry: r.home_country ? String(r.home_country) : null,
         lastPostAt:
           r.last_post_at instanceof Date

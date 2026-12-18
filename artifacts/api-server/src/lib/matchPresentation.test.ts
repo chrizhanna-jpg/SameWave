@@ -63,6 +63,19 @@ test("admin match-presentation returns byUser and stays moderator-gated", () => 
   assert.match(slice, /byUser/);
 });
 
+test("admin activity labels posts and users with viewerDisplayLabel", () => {
+  const admin = readFileSync(path.join(here, "../routes/admin.ts"), "utf8");
+  const start = admin.indexOf('router.get("/admin/activity"');
+  assert.ok(start >= 0);
+  const slice = admin.slice(start, start + 4000);
+  assert.match(slice, /rejectIfNotModerator/);
+  assert.match(slice, /u\.auth_id AS auth_id/);
+  assert.doesNotMatch(slice, /shortUserLabel/);
+  assert.match(slice, /viewerDisplayLabel\(/);
+  const labels = slice.match(/viewerDisplayLabel\(/g) ?? [];
+  assert.equal(labels.length, 2, "posts and users should each use viewerDisplayLabel");
+});
+
 test("moderation dashboard renders per-user Match + Ripples + Waves table", () => {
   const page = readFileSync(path.join(here, "../routes/moderationPage.ts"), "utf8");
   assert.match(page, /Per user · Match \+ Ripples \+ Waves/);
