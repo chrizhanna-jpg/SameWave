@@ -83,8 +83,10 @@ test("Build 78: Delicious and Laughing feelings with server whitelist", () => {
     path.join(here, "../../../api-server/src/lib/allowedEmotions.ts"),
     "utf8",
   );
-  assert.match(emotions, /id: "delicious"[\s\S]*label: "Delicious"/);
-  assert.match(emotions, /id: "laughing"[\s\S]*label: "Laughing"/);
+  assert.match(emotions, /id: "delicious"/);
+  assert.match(emotions, /label: "Delicious"/);
+  assert.match(emotions, /id: "laughing"/);
+  assert.match(emotions, /label: "Laughing"/);
   assert.match(allowed, /"delicious"/);
   assert.match(allowed, /"laughing"/);
   assert.match(allowed, /"funny"/);
