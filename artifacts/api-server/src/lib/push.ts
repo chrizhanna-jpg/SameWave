@@ -3,13 +3,17 @@ import { and, eq, inArray } from "drizzle-orm";
 import { logger } from "./logger";
 import {
   buildExpoPushMessages,
+  chunkExpoPushMessages,
   deadTokensFromTickets,
+  type ExpoMessage,
   type PushPayload,
 } from "./pushMessages";
 
 export {
   buildExpoPushMessages,
+  chunkExpoPushMessages,
   deadTokensFromTickets,
+  EXPO_PUSH_MAX_MESSAGES_PER_REQUEST,
   EXPO_WAVE_CHANNEL_ID,
   type PushPayload,
 } from "./pushMessages";
@@ -58,11 +62,7 @@ export async function sendPushToUser(
   );
 }
 
-export async function sendPushToTokens(
-  tokens: string[],
-  payload: PushPayload,
-): Promise<void> {
-  const messages = buildExpoPushMessages(tokens, payload);
+async function sendExpoPushMessageBatch(messages: ExpoMessage[]): Promise<void> {
   if (messages.length === 0) return;
   const valid = messages.map((m) => m.to);
 
@@ -106,4 +106,23 @@ export async function sendPushToTokens(
   } catch (err) {
     logger.error({ err }, "expo push response parse failed");
   }
+}
+
+export async function sendPushToTokens(
+  tokens: string[],
+  payload: PushPayload,
+): Promise<void> {
+  const messages = buildExpoPushMessages(tokens, payload);
+  if (messages.length === 0) return;
+  for (const batch of chunkExpoPushMessages(messages)) {
+    await sendExpoPushMessageBatch(batch);
+  }
+}
+
+/** Broadcast one payload to many Android Expo tokens (chunked, dead-token prune). */
+export async function broadcastAndroidPush(
+  tokens: string[],
+  payload: PushPayload,
+): Promise<void> {
+  await sendPushToTokens(tokens, payload);
 }
