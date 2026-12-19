@@ -47,11 +47,18 @@ import { colors, font, layout, space } from "@/theme";
 /** Home brand glyph — 30% above the prior 156pt; wordmark text removed. */
 export const HOME_BRAND_MARK_SIZE = Math.round(156 * 1.3);
 
-/** Shared frost translucency for both pinned Home cards (brand + actions). */
+/** Frost for the top brand card over darker mountains + light veil. */
 const HOME_CARD_FROST = {
   intensity: 43,
   fill: "rgba(243, 239, 228, 0.62)",
   cardHighlight: "rgba(255, 255, 255, 0.12)",
+} as const;
+
+/** Lighter frost for the bottom actions card over pale lake water + stronger veil. */
+const HOME_ACTIONS_CARD_FROST = {
+  intensity: 28,
+  fill: "rgba(243, 239, 228, 0.34)",
+  cardHighlight: "rgba(255, 255, 255, 0.04)",
 } as const;
 
 /**
@@ -298,7 +305,7 @@ export default function HomeScreen() {
           </Frost>
 
           <HomeIdeaChips onPick={beginFromChip} />
-          <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions} {...HOME_CARD_FROST}>
+          <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions} {...HOME_ACTIONS_CARD_FROST}>
             <Button
               label="Capture a moment"
               tone="white"
