@@ -34,7 +34,7 @@ const STEPS = [
   },
   {
     mark: "wave" as const,
-    text: "Wave back when they match",
+    text: "Agree & make a Wave",
   },
 ] as const;
 
