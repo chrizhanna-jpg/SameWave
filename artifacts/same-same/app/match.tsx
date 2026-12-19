@@ -26,6 +26,7 @@ import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
+import { POST_UPLOAD_MATCH_CUE } from "@/core/matchUploadCue";
 import {
   MATCH_PASS_BLUR_RADIUS,
   MATCH_PASS_FINDING_AFTER_MS,
@@ -1061,6 +1062,8 @@ export default function MatchScreen() {
   // Full-bleed pair: photos fill the root edge-to-edge; SoftIconDisc chrome floats over.
   const actionPadBottom = Math.max(insets.bottom, space.md) + space.sm;
 
+  const showUploadCue = sentThisSession && !inboxDecision && load === "ready" && !offerId;
+
   return (
     <View
       style={styles.root}
@@ -1071,6 +1074,16 @@ export default function MatchScreen() {
       }}
     >
       <StatusBar style="light" />
+      {showUploadCue ? (
+        <View
+          style={[styles.uploadCue, { top: insets.top + space.sm + 44 }]}
+          pointerEvents="none"
+        >
+          <Txt variant="quiet" tone="white" center>
+            {POST_UPLOAD_MATCH_CUE}
+          </Txt>
+        </View>
+      ) : null}
       <TodaysTopicHeading
         overDark
         insetTop
@@ -1301,6 +1314,13 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     zIndex: 5,
+  },
+  uploadCue: {
+    position: "absolute",
+    left: space.lg,
+    right: space.lg,
+    zIndex: 6,
+    paddingHorizontal: space.md,
   },
   bleed: {
     ...StyleSheet.absoluteFill,

@@ -2,10 +2,12 @@ import React, { useSyncExternalStore } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ClearTopicPill } from "@/components/ClearTopicPill";
 import { Frost } from "@/components/Frost";
 import { Txt } from "@/components/Txt";
 import { topicDisplayLabel } from "@/data/topics";
 import {
+  exitTodaysTopicFlow,
   getDraft,
   isTodaysTopicFlow,
   subscribeDraft,
@@ -38,7 +40,6 @@ export function TodaysTopicHeading({ insetTop = false, overDark = false, style }
         insetTop && { paddingTop: insets.top + space.xs },
         style,
       ]}
-      pointerEvents="none"
       accessibilityLabel={a11y}
     >
       <Frost
@@ -62,6 +63,7 @@ export function TodaysTopicHeading({ insetTop = false, overDark = false, style }
             {label}
           </Txt>
         </Txt>
+        <ClearTopicPill onPress={exitTodaysTopicFlow} overDark={overDark} />
       </Frost>
     </View>
   );
@@ -80,6 +82,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
     borderRadius: radius.pill,
+    alignItems: "center",
+    gap: 2,
   },
   padLight: { backgroundColor: colors.background },
   padDark: { backgroundColor: "rgba(26, 36, 37, 0.72)" },

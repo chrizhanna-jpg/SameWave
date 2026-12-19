@@ -18,7 +18,12 @@ import { AppState as NativeAppState, Platform } from "react-native";
 import { createHttpBackend } from "@/backend/http";
 import { errorKind, type Backend } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
-import { requireGpsCaptureCountry } from "@/core/captureCountry";
+import {
+  PhotoGpsRequiredError,
+  UPLOAD_LOCATION_NEEDED_MESSAGE,
+  requireGpsCaptureCountry,
+} from "@/core/captureCountry";
+import { CAPTURE_FIX_TIMEOUT_MS } from "@/core/locationFix";
 import {
   emptyReach,
   mergeRipples,
@@ -1151,10 +1156,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const countryCode = dataRef.current.profile.countryCode;
       const [encoded, locatedCountryCode, recording] = await Promise.all([
         encodeForUpload(draft.photo.uri),
-        draft.photo.source === "camera"
-          ? countryHere()
-          : draft.photo.coords
-            ? countryAt(draft.photo.coords)
+        draft.photo.coords != null
+          ? countryAt(draft.photo.coords)
+          : draft.photo.source === "camera"
+            ? countryHere({ timeoutMs: CAPTURE_FIX_TIMEOUT_MS })
             : Promise.resolve(null),
         draft.recording
           ? readFileBase64(draft.recording.uri)
@@ -1163,11 +1168,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : Promise.resolve(null),
       ]);
       // GPS required — never fall back to profile home for capture country.
-      const { captureCountryCode, captureCountrySource } = requireGpsCaptureCountry({
-        photoSource: draft.photo.source,
-        hasCoords: Boolean(draft.photo.coords),
-        locatedCountryCode,
-      });
+      let captureCountryCode: string;
+      let captureCountrySource: "gps" | "photo";
+      try {
+        ({ captureCountryCode, captureCountrySource } = requireGpsCaptureCountry({
+          photoSource: draft.photo.source,
+          hasCoords: Boolean(draft.photo.coords),
+          locatedCountryCode,
+        }));
+      } catch (error) {
+        if (draft.photo.source === "camera") {
+          throw new PhotoGpsRequiredError(UPLOAD_LOCATION_NEEDED_MESSAGE);
+        }
+        throw error;
+      }
       const localUri = await keepRipplePhoto(encoded);
       let sent;
       try {

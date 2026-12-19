@@ -28,7 +28,7 @@ test("Home brand mark is 30% larger with no SameWave wordmark text", () => {
   assert.match(brandMark, /accessibilityLabel="SameWave"/);
   // Brand card stays centred; minHeight leaves room without crowding actions.
   assert.match(home, /alignItems:\s*"center"/);
-  assert.match(home, /minHeight:\s*248/);
+  assert.match(home, /minHeight:\s*262/);
   assert.match(home, /overflow:\s*"visible"/);
 });
 
@@ -76,7 +76,8 @@ test("Home shows today's topic above the soft Capture today's topic CTA", () => 
 
 test("Home Help and Account clear the status bar with safe-area insets", () => {
   assert.match(home, /useSafeAreaInsets/);
-  assert.match(home, /accessibilityLabel="How it works"/);
+  assert.match(home, /accessibilityLabel="How SameWave works"/);
+  assert.match(home, /HomeWelcomePopup/);
   assert.match(home, /AccountAvatar/);
   assert.match(home, /accessibilityLabel="Home toolbar"/);
   assert.match(home, /paddingTop:\s*insets\.top\s*\+\s*space\.sm/);

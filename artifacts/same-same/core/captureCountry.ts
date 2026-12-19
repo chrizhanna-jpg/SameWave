@@ -12,6 +12,20 @@ export type CaptureCountrySource = "gps" | "photo" | "fallback";
 export const PHOTO_GPS_REQUIRED_MESSAGE =
   "This photo needs a location. Use a photo taken with GPS, or allow location when you take a photo in SameWave.";
 
+/** Shown while upload waits for a late GPS fix (camera snap-first path). */
+export const UPLOAD_FINDING_REGION_MESSAGE = "Finding your region…";
+
+/**
+ * Upload blocked: no fix yet and permission may be off.
+ * Location is used only for country/region on the Planet globe.
+ */
+export const UPLOAD_LOCATION_NEEDED_MESSAGE =
+  "We need your region to place this Ripple on the Planet globe — never your exact address. Allow location for SameWave, or try again in a moment.";
+
+/** First-upload reassurance beside the send button. */
+export const UPLOAD_COUNTRY_PRIVACY_LINE =
+  "Only your country is shown — never your exact location.";
+
 /**
  * Library path: EXIF GPS missing or Android-redacted (zeroed IFD).
  * Explains media-location permission and Camera "Save location".

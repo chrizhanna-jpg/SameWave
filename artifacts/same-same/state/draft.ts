@@ -109,6 +109,34 @@ export function setDraftPhoto(photo: ChosenPhoto | null): void {
   publish();
 }
 
+/** Merge GPS into the current draft photo (camera snap-first path). */
+export function patchDraftPhotoCoords(
+  coords: ChosenPhoto["coords"],
+): void {
+  if (!draft.photo || !coords) return;
+  if (
+    draft.photo.coords?.latitude === coords.latitude &&
+    draft.photo.coords?.longitude === coords.longitude
+  ) {
+    return;
+  }
+  draft = { ...draft, photo: { ...draft.photo, coords } };
+  publish();
+}
+
+/** Leave Today's topic flow — topic becomes editable again. */
+export function exitTodaysTopicFlow(): void {
+  if (!draft.todaysTopicFlow && !draft.topicLocked) return;
+  draft = {
+    ...draft,
+    topic: null,
+    topicLocked: false,
+    todaysTopicFlow: false,
+  };
+  writeFlowSession(null);
+  publish();
+}
+
 export function getDraftPhoto(): ChosenPhoto | null {
   return draft.photo;
 }

@@ -8,6 +8,7 @@ export type IconName =
   | "back"
   | "flip"
   | "photos"
+  | "camera"
   | "play"
   | "stop"
   | "mic"
@@ -55,6 +56,12 @@ export function Icon({ name, size = 24, color = colors.textPrimary }: Props) {
           <Rect x={3.5} y={5} width={17} height={14} rx={3} {...stroke} />
           <Circle cx={9} cy={10} r={1.6} {...stroke} />
           <Path d="M4.5 17l4.5-4 3.5 3 3-2.5 4 3.5" {...stroke} />
+        </>
+      )}
+      {name === "camera" && (
+        <>
+          <Path d="M5 8.5h3l1.5-2h5l1.5 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" {...stroke} />
+          <Circle cx={12} cy={13} r={3.2} {...stroke} />
         </>
       )}
       {name === "play" && <Path d="M8 5.5v13l11-6.5z" {...stroke} fill={color} />}

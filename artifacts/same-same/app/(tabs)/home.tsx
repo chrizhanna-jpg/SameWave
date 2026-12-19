@@ -7,7 +7,8 @@ import { AccountAvatar } from "@/components/AccountAvatar";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
 import { Frost, FrostIconWell } from "@/components/Frost";
-import { Icon } from "@/components/Icon";
+import { HomeIdeaChips } from "@/components/HomeIdeaChips";
+import { HomeWelcomePopup } from "@/components/HomeWelcomePopup";
 import { InviteFriendPrompt } from "@/components/InviteFriendPrompt";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
@@ -29,16 +30,36 @@ import {
   readInviteFriendPendingHome,
   readInviteFriendPrompted,
 } from "@/device/inviteFriendPrefs";
+import {
+  readHomeWelcomeHidden,
+  wasHomeWelcomeDismissedThisSession,
+} from "@/device/homeWelcomePrefs";
+import { warmLocation } from "@/device/location";
 import { chooseFromLibrary } from "@/device/photos";
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { SplashReadyContext } from "@/state/SplashReady";
-import { setDraftPhoto, setDraftTopic } from "@/state/draft";
+import type { IdeaChip } from "@/core/homeIdeaChips";
+import { setDraftEmotion, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, layout, space } from "@/theme";
 
 /** Home brand glyph — 30% above the prior 156pt; wordmark text removed. */
 export const HOME_BRAND_MARK_SIZE = Math.round(156 * 1.3);
+
+/** Frost for the top brand card over darker mountains + light veil. */
+const HOME_CARD_FROST = {
+  intensity: 43,
+  fill: "rgba(243, 239, 228, 0.62)",
+  cardHighlight: "rgba(255, 255, 255, 0.12)",
+} as const;
+
+/** Lighter frost for the bottom actions card over pale lake water + stronger veil. */
+const HOME_ACTIONS_CARD_FROST = {
+  intensity: 28,
+  fill: "rgba(243, 239, 228, 0.34)",
+  cardHighlight: "rgba(255, 255, 255, 0.04)",
+} as const;
 
 /**
  * Home tab: brand, topic, send actions, Account. Default launch tab.
@@ -68,6 +89,7 @@ export default function HomeScreen() {
   /** Deferred invite when Wave was left before the post-ceremony delay fired. */
   const [inviteVisible, setInviteVisible] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
   const tabClearance = useTabBarClearance(space.lg);
 
@@ -90,6 +112,26 @@ export default function HomeScreen() {
   }, [postSendWaiting, travelling, router]);
 
   // One-time invite deferred from Wave leave — still once-only via prompted flag.
+  useFocusEffect(
+    useCallback(() => {
+      warmLocation();
+    }, []),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void (async () => {
+        if (wasHomeWelcomeDismissedThisSession()) return;
+        const hidden = await readHomeWelcomeHidden();
+        if (!cancelled && !hidden) setWelcomeOpen(true);
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -165,6 +207,13 @@ export default function HomeScreen() {
     }, [splashReady, dismissHomePhotoWaiting]),
   );
 
+  const beginFromChip = (chip: IdeaChip) => {
+    setProblem(null);
+    setDraftEmotion(chip.emotionId);
+    setDraftTopic(chip.topicId);
+    router.push("/capture");
+  };
+
   const beginCompose = async (topicId: string | null, locked = false) => {
     setProblem(null);
     setDraftTopic(topicId, {
@@ -226,14 +275,16 @@ export default function HomeScreen() {
           accessibilityLabel="Home toolbar"
         >
           <Pressable
-            onPress={() => router.push("/how-it-works")}
+            onPress={() => setWelcomeOpen(true)}
             hitSlop={layout.hitSlop}
             accessibilityRole="button"
-            accessibilityLabel="How it works"
+            accessibilityLabel="How SameWave works"
             style={styles.toolbarHit}
           >
             <FrostIconWell>
-              <Icon name="help" size={22} color={colors.waterMuted} />
+              <Txt tone="moon" style={styles.welcomeGlyph}>
+                ?
+              </Txt>
             </FrostIconWell>
           </Pressable>
           <AccountAvatar onPress={() => router.push("/account")} />
@@ -243,7 +294,7 @@ export default function HomeScreen() {
           style={[styles.pinned, { paddingBottom: tabClearance }]}
           accessibilityLabel="Home cards"
         >
-          <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand}>
+          <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand} {...HOME_CARD_FROST}>
             <BrandMark size={HOME_BRAND_MARK_SIZE} />
             <Txt tone="secondary" center style={styles.tagline}>
               Someone, somewhere is{"\n"}having a similar moment.
@@ -253,7 +304,8 @@ export default function HomeScreen() {
             </Txt>
           </Frost>
 
-          <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions}>
+          <HomeIdeaChips onPick={beginFromChip} />
+          <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions} {...HOME_ACTIONS_CARD_FROST}>
             <Button
               label="Capture a moment"
               tone="white"
@@ -294,6 +346,7 @@ export default function HomeScreen() {
           </Frost>
         </View>
       </View>
+      <HomeWelcomePopup visible={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
       {inviteUrl ? (
         <InviteFriendPrompt
           visible={inviteVisible}
@@ -329,28 +382,38 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  welcomeGlyph: {
+    fontSize: 20,
+    fontFamily: font.bold,
+    lineHeight: 22,
+  },
   /** Non-scrolling footer: both cards sit just above the absolute tab bar. */
   pinned: {
     flex: 1,
     flexShrink: 1,
     width: "100%",
-    gap: space.md,
+    gap: space.xs,
     justifyContent: "flex-end",
+    /** Sit cards lower so more Home scene (mountain) shows above the brand card. */
+    marginTop: space.lg,
   },
   brandCard: {
     width: "100%",
     overflow: "visible",
+    /** Nudge brand block down so taglines sit below the mountain horizon. */
+    marginTop: space.lg,
   },
   brand: {
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
-    paddingVertical: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.md,
     paddingHorizontal: space.lg,
     gap: space.md,
     overflow: "visible",
     // Logo-only (no wordmark): room for ~203pt glyph + taglines on small phones.
-    minHeight: 248,
+    minHeight: 262,
   },
   tagline: { maxWidth: 300 },
   /** Same size/colour as the tagline above; Inter_700Bold. */
@@ -361,7 +424,7 @@ const styles = StyleSheet.create({
   actions: {
     width: "100%",
     paddingHorizontal: space.lg,
-    paddingVertical: space.lg,
+    paddingVertical: space.md,
     gap: space.sm,
   },
   actionGap: { alignSelf: "stretch" },
