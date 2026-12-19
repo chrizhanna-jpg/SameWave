@@ -79,5 +79,5 @@ export function pickBestFix(input: {
   return stale[0] ?? null;
 }
 
-/** Status while the shutter waits for GPS (UI copy). */
+/** Legacy status copy (gallery / older flows). */
 export const GETTING_LOCATION_MESSAGE = "Getting location…";

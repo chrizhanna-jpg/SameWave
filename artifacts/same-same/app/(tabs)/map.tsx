@@ -131,8 +131,10 @@ function countriesReachedFromWaves(waves: Wave[]): number {
 export default function MapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { waves, wavesKnown, countryCode, sync, syncNow } = useAppState();
-  const [scope, setScope] = useState<WaveScope>("mine");
+  const { waves, wavesKnown, countryCode, sync, syncNow, backend } = useAppState();
+  const [scope, setScope] = useState<WaveScope>("all");
+  const [planetWaves, setPlanetWaves] = useState<Wave[]>([]);
+  const [planetWavesKnown, setPlanetWavesKnown] = useState(false);
   const [drawingIds, setDrawingIds] = useState<string[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const drawn = useRef(new Set<string>());
@@ -149,7 +151,21 @@ export default function MapScreen() {
         detail: `wavesKnown=${wavesKnown} sync=${sync}`,
       });
       void syncNow({ force: true });
-    }, [syncNow, waves, wavesKnown, sync]),
+      let cancelled = false;
+      void (async () => {
+        try {
+          const remote = await backend.listPlanetWaves();
+          if (cancelled) return;
+          setPlanetWaves(remote);
+          setPlanetWavesKnown(true);
+        } catch {
+          if (!cancelled) setPlanetWavesKnown(true);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [syncNow, waves, wavesKnown, sync, backend]),
   );
 
   const mineWaves = useMemo(
@@ -168,16 +184,19 @@ export default function MapScreen() {
   }, [mineWaves]);
 
   const allWaves = useMemo(() => {
-    const out = [...scopedMineWaves];
-    if (!testPhotosBuildEnabled()) return out;
-    const seen = new Set(out.map((w) => w.id));
-    for (const wave of PREVIEW_GLOBAL_OTHER_WAVES) {
-      if (seen.has(wave.id)) continue;
-      seen.add(wave.id);
-      out.push(wave);
+    if (testPhotosBuildEnabled()) {
+      const out = [...scopedMineWaves];
+      const seen = new Set(out.map((w) => w.id));
+      for (const wave of PREVIEW_GLOBAL_OTHER_WAVES) {
+        if (seen.has(wave.id)) continue;
+        seen.add(wave.id);
+        out.push(wave);
+      }
+      return out;
     }
-    return out;
-  }, [scopedMineWaves]);
+    if (planetWavesKnown && planetWaves.length > 0) return planetWaves;
+    return scopedMineWaves;
+  }, [scopedMineWaves, planetWaves, planetWavesKnown]);
 
   const mapWaves = scope === "all" ? allWaves : scopedMineWaves;
   const waveCount = mapWaves.length;
@@ -203,8 +222,10 @@ export default function MapScreen() {
     return () => clearTimeout(timer);
   }, [mapWaves]);
 
-  const empty = wavesKnown && waveCount === 0;
-  const unreachable = !wavesKnown && (sync === "offline" || sync === "failed");
+  const wavesCatalogKnown = scope === "all" ? planetWavesKnown && wavesKnown : wavesKnown;
+  const empty = wavesCatalogKnown && waveCount === 0;
+  const unreachable =
+    !wavesCatalogKnown && (sync === "offline" || sync === "failed");
   const countLabel = waveCount === 1 ? "1 Wave" : `${waveCount} Waves`;
   const countriesLabel = `${countriesReached} of ${TOTAL_COUNTRIES} countries`;
 

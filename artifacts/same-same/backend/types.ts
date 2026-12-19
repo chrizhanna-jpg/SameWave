@@ -162,6 +162,8 @@ export interface Backend {
   undoWave(waveId: string): Promise<void>;
 
   listWaves(): Promise<Wave[]>;
+  /** Planet tab — GET /echoes/planet-waves (global mutual Waves). */
+  listPlanetWaves(): Promise<Wave[]>;
   /** The feeling and sound each side sent. */
   getWaveDetail(wave: Wave): Promise<WaveDetail>;
 
