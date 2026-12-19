@@ -16,6 +16,11 @@ import {
   moderatorUsernameFromRequest,
   recordModerationAudit,
 } from "../lib/moderationAuth";
+import {
+  dismissTopicSuggestion,
+  normalizePromoteAliasList,
+  promoteTopicSuggestion,
+} from "../lib/topicSuggestionPromote";
 
 function actorLabel(req: Request): string {
   return (
@@ -349,110 +354,73 @@ router.post("/catalog/dismiss", async (req, res) => {
  * Moderators only (MODERATOR_USER_IDS or X-Admin-Token).
  * Defaults emoji/musicRef so promote does not need the old admin form fields.
  */
-const TOPIC_PROMOTE_EMOJI = "✨";
-const TOPIC_PROMOTE_MUSIC = "calm";
-
 // ---- POST /api/catalog/topic-suggestions/promote --------------------------
-// MODERATOR. Body: { label, title?, mergeIntoWord? }.
-// Promote inserts/upserts a theme_catalog row; mergeIntoWord only dismisses.
+// MODERATOR. Body: { label, promotedLabel?, aliases?, title?, mergeIntoWord? }.
 router.post("/catalog/topic-suggestions/promote", async (req, res) => {
   if (await rejectIfNotModerator(req, res)) return;
   try {
     const actor = actorLabel(req);
     const body = (req.body ?? {}) as {
       label?: unknown;
+      promotedLabel?: unknown;
+      aliases?: unknown;
       title?: unknown;
       mergeIntoWord?: unknown;
     };
     const label =
       typeof body.label === "string" ? body.label.trim().replace(/\s+/g, " ") : "";
-    if (!label || label.length > 60) {
-      res.status(400).json({ error: "label required" });
-      return;
-    }
-    const word = normalizeWord(label);
-    if (!word || word.length > 64) {
-      res.status(400).json({ error: "label required" });
-      return;
-    }
-    const mergeInto =
-      typeof body.mergeIntoWord === "string"
-        ? normalizeWord(body.mergeIntoWord)
-        : "";
+    const promotedLabel =
+      typeof body.promotedLabel === "string"
+        ? body.promotedLabel.trim().replace(/\s+/g, " ")
+        : undefined;
+    const title =
+      typeof body.title === "string" ? body.title.trim() : undefined;
+    const mergeIntoWord =
+      typeof body.mergeIntoWord === "string" ? body.mergeIntoWord : undefined;
+    const aliases = normalizePromoteAliasList(body.aliases);
 
-    // Merge / leave-as-covered: hide from review without creating a new topic.
-    if (mergeInto) {
-      await db
-        .insert(submittedWordDismissedTable)
-        .values({ kind: "theme", word })
-        .onConflictDoNothing({
-          target: [
-            submittedWordDismissedTable.kind,
-            submittedWordDismissedTable.word,
-          ],
-        });
+    const result = await promoteTopicSuggestion({
+      label,
+      promotedLabel,
+      aliases,
+      title,
+      mergeIntoWord,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
+    if (result.action === "merged") {
       recordModerationAudit({
         username: actor,
         action: "merge",
         label,
-        detail: `mergeInto=${mergeInto}`,
+        detail: `mergeInto=${result.mergeInto}`,
       });
-      res.json({ ok: true, action: "merged", word, mergeInto });
+      res.json({
+        ok: true,
+        action: "merged",
+        word: result.word,
+        mergeInto: result.mergeInto,
+      });
       return;
     }
-
-    const title =
-      typeof body.title === "string" && body.title.trim().length > 0
-        ? body.title.trim().slice(0, 80)
-        : label.slice(0, 80);
-
-    const [row] = await db
-      .insert(themeCatalogTable)
-      .values({
-        word,
-        kind: "theme",
-        title,
-        emoji: TOPIC_PROMOTE_EMOJI,
-        musicRef: TOPIC_PROMOTE_MUSIC,
-      })
-      .onConflictDoUpdate({
-        target: [themeCatalogTable.kind, themeCatalogTable.word],
-        set: {
-          title,
-          emoji: TOPIC_PROMOTE_EMOJI,
-          musicRef: TOPIC_PROMOTE_MUSIC,
-          approvedAt: sql`now()`,
-        },
-      })
-      .returning({
-        id: themeCatalogTable.id,
-        word: themeCatalogTable.word,
-        kind: themeCatalogTable.kind,
-        title: themeCatalogTable.title,
-      });
-
-    await db
-      .delete(submittedWordDismissedTable)
-      .where(
-        and(
-          eq(submittedWordDismissedTable.kind, "theme"),
-          eq(submittedWordDismissedTable.word, word),
-        ),
-      );
 
     recordModerationAudit({
       username: actor,
       action: "promote",
-      label: title,
-      detail: `word=${word}`,
+      label: result.liveLabel,
+      detail: `word=${result.word};topicId=${result.topicId};photos=${result.photosRetagged}`,
     });
     res.json({
       ok: true,
       action: "promoted",
-      entry: row,
+      word: result.word,
+      photosRetagged: result.photosRetagged,
       topic: {
-        id: word.replace(/[^a-z0-9]+/g, "").slice(0, 32) || word.slice(0, 32),
-        label: title,
+        id: result.catalogTopicId,
+        label: result.liveLabel,
       },
     });
   } catch (err) {
@@ -470,27 +438,18 @@ router.post("/catalog/topic-suggestions/dismiss", async (req, res) => {
     const body = (req.body ?? {}) as { label?: unknown };
     const label =
       typeof body.label === "string" ? body.label.trim().replace(/\s+/g, " ") : "";
-    const word = normalizeWord(label);
-    if (!word || word.length > 64) {
-      res.status(400).json({ error: "label required" });
+    const result = await dismissTopicSuggestion(label);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
       return;
     }
-    await db
-      .insert(submittedWordDismissedTable)
-      .values({ kind: "theme", word })
-      .onConflictDoNothing({
-        target: [
-          submittedWordDismissedTable.kind,
-          submittedWordDismissedTable.word,
-        ],
-      });
     recordModerationAudit({
       username: actor,
       action: "dismiss",
       label,
-      detail: `word=${word}`,
+      detail: `word=${result.word}`,
     });
-    res.json({ ok: true, action: "dismissed", word });
+    res.json({ ok: true, action: "dismissed", word: result.word });
   } catch (err) {
     req.log.error({ err }, "topic suggestion dismiss failed");
     res.status(500).json({ error: "dismiss failed" });

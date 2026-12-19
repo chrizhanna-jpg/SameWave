@@ -73,6 +73,10 @@ const PAGE = `<!doctype html>
     .item.newish { border-color: #1d4f8c55; box-shadow: inset 3px 0 0 #1d4f8c; }
     .item strong { font-size: 16px; }
     .item .hint { color: var(--muted); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 12px; margin-top: 4px; }
+    .suggestion-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 4px; }
+    @media (max-width: 720px) { .suggestion-fields { grid-template-columns: 1fr; } }
+    .suggestion-edit { width: 100%; margin: 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 15px; background: #fff; color: var(--ink); }
+    .suggestion-status { flex: 1 1 100%; margin-top: 4px; }
     .hidden { display: none !important; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
     .panel.new-posts { border-color: #1d4f8c44; }
@@ -804,6 +808,19 @@ const PAGE = `<!doctype html>
         .map((s) => s.trim())
         .filter(Boolean);
     }
+    function dedupeAliases(list) {
+      const out = [];
+      const seen = new Set();
+      for (const raw of list || []) {
+        const t = String(raw || "").trim();
+        if (!t) continue;
+        const key = t.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(t);
+      }
+      return out;
+    }
 
     function fillCatalog(body) {
       const topics = body.topics || [];
@@ -1054,26 +1071,65 @@ const PAGE = `<!doctype html>
       timer = setInterval(() => { if (!busy) refresh().catch(() => {}); }, 8000);
     }
 
-    async function promote(label) {
+    async function promoteSuggestion(originalLabel, promotedLabel, aliasCsv, statusEl, buttons) {
       busy = true;
+      for (const b of buttons || []) b.disabled = true;
+      if (statusEl) {
+        statusEl.textContent = "Promoting…";
+        statusEl.className = "status suggestion-status";
+      }
       try {
-        await api("/api/catalog/topic-suggestions/promote", { method: "POST", body: JSON.stringify({ label }) });
+        const body = { label: originalLabel };
+        const edited = String(promotedLabel || "").trim();
+        if (edited) body.promotedLabel = edited;
+        const aliases = dedupeAliases(splitCsv(aliasCsv));
+        if (aliases.length) body.aliases = aliases;
+        await api("/api/catalog/topic-suggestions/promote", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        if (statusEl) {
+          statusEl.textContent = "Promoted";
+          statusEl.className = "status ok suggestion-status";
+        }
         await refresh();
       } catch (e) {
-        liveStatus.textContent = e.message || "Promote failed";
-        liveStatus.className = "status err";
-      } finally { busy = false; }
+        if (statusEl) {
+          statusEl.textContent = e.message || "Promote failed";
+          statusEl.className = "status err suggestion-status";
+        }
+      } finally {
+        busy = false;
+        for (const b of buttons || []) b.disabled = false;
+      }
     }
 
-    async function leave(label) {
+    async function leaveSuggestion(originalLabel, statusEl, buttons) {
       busy = true;
+      for (const b of buttons || []) b.disabled = true;
+      if (statusEl) {
+        statusEl.textContent = "Leaving…";
+        statusEl.className = "status suggestion-status";
+      }
       try {
-        await api("/api/catalog/topic-suggestions/dismiss", { method: "POST", body: JSON.stringify({ label }) });
+        await api("/api/catalog/topic-suggestions/dismiss", {
+          method: "POST",
+          body: JSON.stringify({ label: originalLabel }),
+        });
+        if (statusEl) {
+          statusEl.textContent = "Left in queue dismissed";
+          statusEl.className = "status ok suggestion-status";
+        }
         await refresh();
       } catch (e) {
-        liveStatus.textContent = e.message || "Leave failed";
-        liveStatus.className = "status err";
-      } finally { busy = false; }
+        if (statusEl) {
+          statusEl.textContent = e.message || "Leave failed";
+          statusEl.className = "status err suggestion-status";
+        }
+      } finally {
+        busy = false;
+        for (const b of buttons || []) b.disabled = false;
+      }
     }
 
     function renderSuggestions(rows) {
@@ -1082,24 +1138,55 @@ const PAGE = `<!doctype html>
         suggestMeta.textContent = "No pending suggestions.";
         return;
       }
-      suggestMeta.textContent = rows.length + " pending · newest activity first";
-      suggestionsEl.innerHTML = rows.map((r) => {
-        const label = esc(r.label || r.sample || r.word);
-        const raw = JSON.stringify(r.label || r.sample || r.word);
-        return '<div class="item"><strong>' + label + '</strong>'
+      suggestMeta.textContent = rows.length + " pending · newest activity first · edit label before promote";
+      suggestionsEl.innerHTML = rows.map((r, i) => {
+        const original = String(r.label || r.sample || r.word || "");
+        const display = esc(original);
+        const key = esc(original);
+        const fieldId = "sug-" + i;
+        return '<div class="item"><strong>Suggested:</strong> ' + display
+          + '<div class="suggestion-fields">'
+          + '<div><label class="hint" for="' + fieldId + '-label">Catalog label</label>'
+          + '<input id="' + fieldId + '-label" class="suggestion-edit" type="text" maxlength="80" value="' + display + '" autocomplete="off" /></div>'
+          + '<div><label class="hint" for="' + fieldId + '-aliases">Aliases / related words</label>'
+          + '<input id="' + fieldId + '-aliases" class="suggestion-edit suggestion-aliases" type="text" placeholder="Related words, comma-separated (e.g. TV, cartoon, animation)" autocomplete="off" /></div>'
+          + '</div>'
           + '<div class="hint">' + esc(r.count) + ' send' + (r.count === 1 ? '' : 's')
           + (r.lastAt ? ' · last ' + when(r.lastAt) : '')
           + (r.homeCountries && r.homeCountries.length ? ' · homes ' + esc(r.homeCountries.join(", ")) : '')
           + '</div><div class="row">'
-          + '<button type="button" data-promote=' + raw + '>Promote</button>'
-          + '<button type="button" class="soft" data-leave=' + raw + '>Leave</button>'
+          + '<button type="button" data-promote data-suggestion-label="' + key + '">Promote</button>'
+          + '<button type="button" class="soft" data-leave data-suggestion-label="' + key + '">Leave</button>'
+          + '<span class="suggestion-status status" role="status"></span>'
           + '</div></div>';
       }).join("");
       suggestionsEl.querySelectorAll("[data-promote]").forEach((btn) => {
-        btn.addEventListener("click", () => promote(JSON.parse(btn.getAttribute("data-promote"))));
+        btn.addEventListener("click", () => {
+          const item = btn.closest(".item");
+          if (!item) return;
+          const originalLabel = btn.getAttribute("data-suggestion-label") || "";
+          const labelInput = item.querySelector(".suggestion-edit:not(.suggestion-aliases)");
+          const aliasInput = item.querySelector(".suggestion-aliases");
+          const promotedLabel =
+            labelInput && "value" in labelInput
+              ? String(labelInput.value || "")
+              : originalLabel;
+          const aliasCsv =
+            aliasInput && "value" in aliasInput ? String(aliasInput.value || "") : "";
+          const statusEl = item.querySelector(".suggestion-status");
+          const buttons = item.querySelectorAll("button");
+          void promoteSuggestion(originalLabel, promotedLabel, aliasCsv, statusEl, buttons);
+        });
       });
       suggestionsEl.querySelectorAll("[data-leave]").forEach((btn) => {
-        btn.addEventListener("click", () => leave(JSON.parse(btn.getAttribute("data-leave"))));
+        btn.addEventListener("click", () => {
+          const item = btn.closest(".item");
+          if (!item) return;
+          const originalLabel = btn.getAttribute("data-suggestion-label") || "";
+          const statusEl = item.querySelector(".suggestion-status");
+          const buttons = item.querySelectorAll("button");
+          void leaveSuggestion(originalLabel, statusEl, buttons);
+        });
       });
     }
 
