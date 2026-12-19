@@ -100,8 +100,12 @@ test("Build 73 matching: direct images, prefetch, no black bottom placeholder", 
 test("Planet: scope toggle; teal vs gold; no draw-in for others", () => {
   const mapTab = read("app/(tabs)/map.tsx");
   const worldMap = read("components/WorldMap.tsx");
+  const waveDetail = read("app/wave/[id].tsx");
   assert.match(mapTab, /label="My waves"/);
   assert.match(mapTab, /label="All waves"/);
+  assert.match(mapTab, /replacePlanetWaveCatalog/);
+  assert.match(waveDetail, /getMutualWave/);
+  assert.match(waveDetail, /viewerInWave/);
   assert.match(worldMap, /waveMineLine/);
   assert.match(worldMap, /waveOtherLine/);
   assert.match(

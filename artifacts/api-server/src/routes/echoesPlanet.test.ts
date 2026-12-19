@@ -13,3 +13,9 @@ test("GET /echoes/planet-waves serves global mutual waves with viewer flags", ()
   assert.match(echoes, /buildEchoCard\(row, frameUser\)/);
   assert.match(echoes, /atlas_global_seed_%/);
 });
+
+test("GET /echoes/mutual/:echoId serves one global mutual wave for Planet detail opens", () => {
+  assert.match(echoes, /\/echoes\/mutual\/:echoId/);
+  assert.match(echoes, /WHERE e\.id = \$\{echoId\}/);
+  assert.match(echoes, /viewerInvolved/);
+});

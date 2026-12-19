@@ -92,6 +92,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Android Frost `kind="card"`:** `BlurView` with `blurMethod: "dimezisBlurView"` and translucent palette fill — **no** `solidCardOnAndroid` opaque override.
 - **Home welcome popup:** With **Don't show again** off, **Got it** only dismisses for now; popup returns on **Home tab focus** or **app resume** until the switch is on and **Got it** persists hide. Dismiss does not instantly re-open while still on Home.
 - **Capture shutter:** **Snap-first** — photo on tap without blocking on GPS; attach `peekWarmCoords()` when warm; region resolves on Ripple upload (`ComposeRipple`). Keep blank-capture retry, `CAMERA_READY_NEVER_FIRES_FALLBACK_MS`, `warmLocation()`, and strict library EXIF GPS.
+- **Planet All waves:** tapping another user's Wave (cluster or line) opens **Wave detail**; **Undo Wave** only when the signed-in user is in the pair (`GET /echoes/mutual/:echoId` + planet catalog).
 
 ---
 

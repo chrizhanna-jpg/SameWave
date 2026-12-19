@@ -536,6 +536,17 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
         .filter((w): w is Wave => w !== null);
     },
 
+    async getMutualWave(waveId) {
+      try {
+        const body = await call("GET", `/echoes/mutual/${id(waveId)}`, { repeatable: true });
+        const card = body.echo ?? body;
+        return waveFromCard(card);
+      } catch (err) {
+        if (err instanceof BackendError && err.kind === "not-found") return null;
+        throw err;
+      }
+    },
+
     async getWaveDetail(wave: Wave): Promise<WaveDetail> {
       const body = await call(
         "GET",
