@@ -80,7 +80,7 @@ test("Ripple: no top topic banner; ClearTopicPill; gated Open settings", () => {
 test("Build 78: Delicious and Laughing feelings with server whitelist", () => {
   const emotions = readFileSync(path.join(here, "../data/emotions.ts"), "utf8");
   const allowed = readFileSync(
-    path.join(here, "../../../api-server/src/lib/allowedEmotions.ts"),
+    path.join(here, "../../api-server/src/lib/allowedEmotions.ts"),
     "utf8",
   );
   assert.match(emotions, /id: "delicious"/);
