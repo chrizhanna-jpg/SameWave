@@ -42,6 +42,7 @@ test("activity API and moderation UI expose uploadSummary totals", () => {
   const admin = readFileSync(apiServerFile("routes", "admin.ts"), "utf8");
   assert.match(admin, /fetchModerationUploadSummary/);
   assert.match(admin, /uploadSummary/);
+  assert.match(admin, /activeUsersSummary/);
 
   const page = readFileSync(apiServerFile("routes", "moderationPage.ts"), "utf8");
   assert.match(page, /lastUploadSummary/);

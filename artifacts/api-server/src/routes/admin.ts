@@ -17,6 +17,10 @@ import {
   viewerDisplayLabel,
 } from "../lib/matchPresentation";
 import {
+  fetchActiveUsersSummary,
+  fetchModerationActiveUsers,
+} from "../lib/moderationActiveUsers";
+import {
   clearDailyTopicOverride,
   setDailyTopicOverride,
 } from "../lib/dailyTopicOverride";
@@ -182,26 +186,9 @@ router.get("/admin/activity", async (req, res) => {
       LIMIT 200
     `);
 
-    const [userRows, uploadSummary] = await Promise.all([
-      db.execute(sql`
-      SELECT
-        u.id AS user_id,
-        u.auth_id AS auth_id,
-        u.country_code AS home_country,
-        max(p.created_at) AS last_post_at,
-        count(*)::int AS post_count
-      FROM photos p
-      JOIN users u ON u.id = p.user_id
-      WHERE p.status = 'active'
-        AND p.created_at > now() - interval '7 days'
-        AND p.id NOT LIKE 'stock_%'
-        AND p.id NOT LIKE 'atlas_global_seed_%'
-        AND p.user_id NOT LIKE 'stock_%'
-        AND p.user_id NOT LIKE 'atlas_global_seed_%'
-      GROUP BY u.id, u.auth_id, u.country_code
-      ORDER BY last_post_at DESC
-      LIMIT 40
-    `),
+    const [users, activeUsersSummary, uploadSummary] = await Promise.all([
+      fetchModerationActiveUsers(60),
+      fetchActiveUsersSummary(),
       fetchModerationUploadSummary(),
     ]);
 
@@ -227,26 +214,11 @@ router.get("/admin/activity", async (req, res) => {
       };
     });
 
-    const users = userRows.rows.map((raw) => {
-      const r = raw as Record<string, unknown>;
-      return {
-        userLabel: viewerDisplayLabel(
-          String(r.user_id ?? ""),
-          r.auth_id != null ? String(r.auth_id) : null,
-        ),
-        homeCountry: r.home_country ? String(r.home_country) : null,
-        lastPostAt:
-          r.last_post_at instanceof Date
-            ? r.last_post_at.toISOString()
-            : String(r.last_post_at ?? ""),
-        postCount: Number(r.post_count ?? 0),
-      };
-    });
-
     res.set("Cache-Control", "private, no-store");
     res.json({
       posts,
       users,
+      activeUsersSummary,
       uploadSummary,
       fetchedAt: new Date().toISOString(),
     });
