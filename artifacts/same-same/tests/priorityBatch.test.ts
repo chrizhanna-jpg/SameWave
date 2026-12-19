@@ -29,7 +29,8 @@ test("Home welcome popup markers are present", () => {
   assert.match(popup, /Got it/);
   assert.match(popup, /Don&apos;t show again/);
   assert.doesNotMatch(popup, /Someone, somewhere may be having a similar moment/);
-  assert.match(popup, /SoftIconDisc/);
+  assert.match(popup, /RippleMark/);
+  assert.doesNotMatch(popup, /SoftIconDisc/);
   assert.match(popup, /colors\.brandBlue/);
 });
 

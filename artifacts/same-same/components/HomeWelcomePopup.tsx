@@ -9,7 +9,7 @@ import {
 } from "react-native";
 
 import { Button } from "@/components/Button";
-import { Frost, SoftIconDisc } from "@/components/Frost";
+import { Frost } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { Txt } from "@/components/Txt";
@@ -46,12 +46,9 @@ function StepIcon({ index, size }: { index: number; size: number }) {
     return <Icon name="camera" size={size} color={colors.brandBlue} />;
   }
   if (index === 1) {
-    const disc = 40;
-    const mark = Math.round(disc * 0.55);
+    const rippleSize = Math.round(size * 1.5);
     return (
-      <SoftIconDisc size={disc}>
-        <RippleMark size={mark} animated={false} color={MATCH_RIPPLE_INK} />
-      </SoftIconDisc>
+      <RippleMark size={rippleSize} animated={false} color={MATCH_RIPPLE_INK} />
     );
   }
   return <WaveMark width={size} />;
@@ -127,7 +124,7 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
                   key={step.text}
                   style={[styles.stepRow, { opacity: opacities[index] }]}
                 >
-                  <Txt variant="heading" tone="moon" style={styles.stepNum}>
+                  <Txt variant="heading" tone="primary" style={styles.stepNum}>
                     {index + 1}
                   </Txt>
                   <View style={styles.stepIcon}>
@@ -186,7 +183,7 @@ const styles = StyleSheet.create({
     fontFamily: font.bold,
   },
   stepIcon: {
-    width: 40,
+    width: 44,
     alignItems: "center",
     justifyContent: "center",
   },
