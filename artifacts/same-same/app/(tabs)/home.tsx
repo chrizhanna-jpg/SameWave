@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexShrink: 1,
     width: "100%",
-    gap: space.sm,
+    gap: space.xs,
     justifyContent: "flex-end",
     /** Sit cards lower so more Home scene (mountain) shows above the brand card. */
     marginTop: space.lg,
@@ -400,18 +400,20 @@ const styles = StyleSheet.create({
   brandCard: {
     width: "100%",
     overflow: "visible",
-    marginTop: space.sm,
+    /** Nudge brand block down so taglines sit below the mountain horizon. */
+    marginTop: space.lg,
   },
   brand: {
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
-    paddingVertical: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.md,
     paddingHorizontal: space.lg,
     gap: space.md,
     overflow: "visible",
     // Logo-only (no wordmark): room for ~203pt glyph + taglines on small phones.
-    minHeight: 248,
+    minHeight: 262,
   },
   tagline: { maxWidth: 300 },
   /** Same size/colour as the tagline above; Inter_700Bold. */
@@ -422,7 +424,7 @@ const styles = StyleSheet.create({
   actions: {
     width: "100%",
     paddingHorizontal: space.lg,
-    paddingVertical: space.lg,
+    paddingVertical: space.md,
     gap: space.sm,
   },
   actionGap: { alignSelf: "stretch" },

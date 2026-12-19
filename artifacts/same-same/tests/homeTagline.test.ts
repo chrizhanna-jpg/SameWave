@@ -28,7 +28,7 @@ test("Home brand mark is 30% larger with no SameWave wordmark text", () => {
   assert.match(brandMark, /accessibilityLabel="SameWave"/);
   // Brand card stays centred; minHeight leaves room without crowding actions.
   assert.match(home, /alignItems:\s*"center"/);
-  assert.match(home, /minHeight:\s*248/);
+  assert.match(home, /minHeight:\s*262/);
   assert.match(home, /overflow:\s*"visible"/);
 });
 

@@ -115,7 +115,13 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
           accessibilityLabel="Close welcome"
         />
         <View style={styles.cardWrap} accessibilityViewIsModal>
-          <Frost kind="card" intensity={82} contentStyle={styles.pad}>
+          <Frost
+            kind="card"
+            intensity={82}
+            fill="#F3EFE4"
+            cardHighlight="transparent"
+            contentStyle={styles.pad}
+          >
             <Txt variant="title" center style={styles.title}>
               Welcome to SameWave
             </Txt>
