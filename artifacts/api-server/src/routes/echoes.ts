@@ -1389,6 +1389,121 @@ router.get("/echoes/planet-waves", async (req, res) => {
   }
 });
 
+// ---- GET /api/echoes/mutual/:echoId ---------------------------------------
+// One mutual Wave for Planet / Discover opens. Same read model as planet-waves;
+// any signed-in user may view active mutual pairs (no GPS / email / tokens).
+router.get("/echoes/mutual/:echoId", async (req, res) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const echoId = typeof req.params.echoId === "string" ? req.params.echoId.trim() : "";
+    if (!echoId) {
+      res.status(400).json({ error: "echoId required" });
+      return;
+    }
+    const rows = await db.execute(sql`
+      SELECT
+        e.id,
+        e.state,
+        e.theme,
+        e.created_at AS "createdAt",
+        COALESCE(e.mutual_at, e.created_at) AS "mutualAt",
+        e.photo_low_id AS "photoLowId",
+        e.photo_high_id AS "photoHighId",
+        e.user_low_id AS "userLowId",
+        e.user_high_id AS "userHighId",
+        ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
+        pl.country_code AS "lowCountry",
+        pl.capture_country_code AS "lowCaptureCountry",
+        pl.capture_country_source AS "lowCaptureCountrySource",
+        pl.captured_at AS "lowCapturedAt",
+        pl.created_at AS "lowCreatedAt",
+        pl.theme AS "lowTheme",
+        pl.emotion AS "lowEmotion",
+        ${photoObjectKeySql("pl", "low")},
+        ${displayOrOriginalSql("ph", "highBytes", "highMime")},
+        ${photoObjectKeySql("ph", "high")},
+        ph.country_code AS "highCountry",
+        ph.capture_country_code AS "highCaptureCountry",
+        ph.capture_country_source AS "highCaptureCountrySource",
+        ph.captured_at AS "highCapturedAt",
+        ph.created_at AS "highCreatedAt",
+        ph.theme AS "highTheme",
+        ph.emotion AS "highEmotion",
+        (
+          SELECT v.voter_user_id
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.photo_id IN (e.photo_low_id, e.photo_high_id)
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "firstRippleUserId",
+        (
+          SELECT v.created_at
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.voter_user_id = ${user.id}
+            AND v.photo_id = CASE
+              WHEN e.user_low_id = ${user.id} THEN e.photo_high_id
+              ELSE e.photo_low_id
+            END
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "mySameVoteAt",
+        (
+          SELECT v.created_at
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.voter_user_id <> ${user.id}
+            AND v.voter_user_id IN (e.user_low_id, e.user_high_id)
+            AND v.photo_id = CASE
+              WHEN e.user_low_id = ${user.id} THEN e.photo_low_id
+              ELSE e.photo_high_id
+            END
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "theirSameVoteAt"
+      FROM echoes e
+      JOIN photos pl ON pl.id = e.photo_low_id
+      JOIN photos ph ON ph.id = e.photo_high_id
+      WHERE e.id = ${echoId}
+        AND e.state = 'mutual'
+        AND pl.status = 'active'
+        AND ph.status = 'active'
+        AND pl.id NOT LIKE 'stock_%'
+        AND ph.id NOT LIKE 'stock_%'
+        AND pl.id NOT LIKE 'atlas_global_seed_%'
+        AND ph.id NOT LIKE 'atlas_global_seed_%'
+      LIMIT 1
+    `);
+    const row = (rows.rows as Array<Record<string, unknown>>)[0];
+    if (!row) {
+      res.status(404).json({ error: "wave not found" });
+      return;
+    }
+    const lowUser = String(row.userLowId ?? "");
+    const highUser = String(row.userHighId ?? "");
+    const viewerInvolved = lowUser === user.id || highUser === user.id;
+    const frameUser = viewerInvolved ? user.id : lowUser;
+    const card = buildEchoCard(row, frameUser);
+    res.setHeader("Cache-Control", "private, no-store, max-age=0");
+    res.json({
+      echo: {
+        ...card,
+        viewerInvolved,
+        startedByMe: viewerInvolved ? card.startedByMe : undefined,
+        youSentFirst: viewerInvolved ? card.youSentFirst : undefined,
+      },
+    });
+  } catch (err) {
+    req.log.error({ err }, "echo mutual failed");
+    res.status(500).json({ error: "mutual failed" });
+  }
+});
+
 // ---- GET /api/echoes/pair?a=<id>&b=<id> -----------------------------------
 // Read-only fetch of a specific photo pair, for the deep-link pair view.
 // Confirms both photos exist and returns their imagery + countries. No
@@ -1406,10 +1521,7 @@ router.get("/echoes/pair", async (req, res) => {
       res.status(400).json({ error: "a and b required" });
       return;
     }
-    // Authorization: caller must be a participant in this mutual echo.
-    // We confirm a `mutual` echo row exists for the canonical pair AND
-    // that the caller owns one of the two photos. This prevents IDOR —
-    // anyone could otherwise fetch any two photos by guessing IDs.
+    // Mutual-state guard: pending offers and arbitrary photo pairs are rejected.
     const { lowId, highId } = orderPair(aId, bId, null, null);
     const echoRows = await db
       .select({

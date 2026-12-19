@@ -33,6 +33,7 @@ test("All waves can include extra sample/global waves while My waves remains acc
   assert.match(mapTab, /useState<WaveScope>\("all"\)/);
   assert.match(mapTab, /listPlanetWaves/);
   assert.match(mapTab, /planetWaves/);
+  assert.match(mapTab, /replacePlanetWaveCatalog/);
 });
 
 test("Map thread color distinguishes my Waves vs others", () => {

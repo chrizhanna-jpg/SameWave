@@ -718,3 +718,27 @@ test("sample tools can bring a Wave in at once and start again", async () => {
   await sample.reset();
   assert.equal((await sample.listWaves()).length, before);
 });
+
+test("getMutualWave fetches planet echo card and maps to Wave", async () => {
+  const { backend, calls } = fakeServer((call) => {
+    if (call.url.endsWith("/api/echoes/mutual/echo-42")) {
+      return {
+        status: 200,
+        body: {
+          echo: {
+            id: "echo-42",
+            state: "mutual",
+            mutualAt: "2026-01-01T00:00:00.000Z",
+            mine: { id: "p1", countryCode: "IE" },
+            theirs: { id: "p2", countryCode: "GB" },
+          },
+        },
+      };
+    }
+  return { status: 404, body: { error: "missing" } };
+  });
+  const wave = await backend.getMutualWave("echo-42");
+  assert.equal(calls[0]!.url, "https://api.example/api/echoes/mutual/echo-42");
+  assert.equal(wave?.id, "echo-42");
+  assert.equal(await backend.getMutualWave("ghost"), null);
+});

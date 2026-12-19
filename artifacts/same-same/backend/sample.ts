@@ -308,6 +308,13 @@ export function createSampleBackend(
       }))];
     },
 
+    async getMutualWave(waveId): Promise<Wave | null> {
+      const fromPlanet = (await this.listPlanetWaves()).find((w) => w.id === waveId);
+      if (fromPlanet) return fromPlanet;
+      const fromMine = (await this.listWaves()).find((w) => w.id === waveId);
+      return fromMine ?? null;
+    },
+
     async getWaveDetail(wave: Wave): Promise<WaveDetail> {
       const seed = SEEDS.find((s) => s.id === wave.id);
       if (seed) {

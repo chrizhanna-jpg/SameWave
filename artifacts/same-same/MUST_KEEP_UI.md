@@ -47,6 +47,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **My waves** / **All waves** segment control; wave + countries footer copy.
 - Map threads: **gold** (`ownedByMe`) vs **teal** (others) stroke colors.
 - Draw-in animation (`drawingIds`) **only for owned (gold) lines** — other users' teal lines render immediately.
+- Tapping another user's Wave on **All waves** opens Wave detail (not "This Wave isn't here"); **Undo Wave** in details only when the viewer is in the pair.
 
 ## Capture (`app/capture.tsx`)
 
