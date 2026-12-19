@@ -97,8 +97,9 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderColor: "rgba(69, 180, 252, 0.28)",
+    /** Calm sky tint — same family as Home scene veils (#E9F6FF / logo sky). */
+    backgroundColor: "rgba(199, 232, 254, 0.72)",
     maxWidth: 200,
   },
   chipPressed: { opacity: 0.88 },

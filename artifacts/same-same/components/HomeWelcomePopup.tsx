@@ -26,7 +26,7 @@ type Props = {
 const STEPS = [
   {
     icon: "camera" as const,
-    text: "Snap & upload",
+    text: "Capture & upload",
   },
   {
     mark: "ripple" as const,
