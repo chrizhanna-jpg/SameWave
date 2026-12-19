@@ -17,6 +17,7 @@ import {
 } from "react-native";
 
 import { Button } from "@/components/Button";
+import { ClearTopicPill } from "@/components/ClearTopicPill";
 import { EmotionPicker } from "@/components/EmotionPicker";
 import { Frost } from "@/components/Frost";
 import { Photo } from "@/components/Photo";
@@ -456,10 +457,9 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
                 Today&apos;s topic
               </Txt>
               <Txt>{lockedLabel}</Txt>
-              <Button
-                kind="quiet"
-                label="Clear"
+              <ClearTopicPill
                 onPress={exitTodaysTopicFlow}
+                accessibilityLabel="Clear"
                 style={styles.clearTopic}
               />
             </View>

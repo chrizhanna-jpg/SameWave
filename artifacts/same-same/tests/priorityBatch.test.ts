@@ -61,8 +61,13 @@ test("upload privacy and match cue copy", () => {
 test("Today's topic can be cleared on compose", () => {
   const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
   assert.match(compose, /exitTodaysTopicFlow/);
+  assert.match(compose, /ClearTopicPill/);
   const heading = readFileSync(path.join(here, "../components/TodaysTopicHeading.tsx"), "utf8");
-  assert.match(heading, /accessibilityLabel="Clear today's topic"/);
+  assert.match(heading, /ClearTopicPill/);
+  const pill = readFileSync(path.join(here, "../components/ClearTopicPill.tsx"), "utf8");
+  assert.match(pill, /accessibilityLabel = "Clear today's topic"/);
+  assert.match(pill, /radius\.pill/);
+  assert.match(pill, /borderWidth: 1/);
 });
 
 test("Home warms GPS on focus", () => {
