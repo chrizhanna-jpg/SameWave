@@ -14,7 +14,10 @@ import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
-import { setHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
+import {
+  markHomeWelcomeDismissedThisSession,
+  setHomeWelcomeHidden,
+} from "@/device/homeWelcomePrefs";
 import { useReducedMotion } from "@/device/motion";
 import { colors, font, space } from "@/theme";
 
@@ -34,7 +37,7 @@ const STEPS = [
   },
   {
     mark: "wave" as const,
-    text: "Catch a Wave if they match",
+    text: "Catch a Wave if they match back",
   },
 ] as const;
 
@@ -100,6 +103,7 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
   }, [visible, reduced, opacities]);
 
   const finish = () => {
+    markHomeWelcomeDismissedThisSession();
     void setHomeWelcomeHidden(dontShow).finally(onClose);
   };
 

@@ -25,7 +25,7 @@ test("Home welcome popup markers are present", () => {
   const popup = readFileSync(path.join(here, "../components/HomeWelcomePopup.tsx"), "utf8");
   assert.match(popup, /Capture & upload/);
   assert.match(popup, /Match & send a Ripple/);
-  assert.match(popup, /Catch a Wave if they match/);
+  assert.match(popup, /Catch a Wave if they match back/);
   assert.match(popup, /Got it/);
   assert.match(popup, /Don&apos;t show again/);
   assert.doesNotMatch(popup, /Someone, somewhere may be having a similar moment/);
@@ -66,4 +66,13 @@ test("Home warms GPS on focus", () => {
   assert.match(home, /warmLocation\(\)/);
   assert.match(home, /HomeIdeaChips/);
   assert.match(home, /HomeWelcomePopup/);
+});
+
+test("Home welcome does not re-open after dismiss until app restart", () => {
+  const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
+  const prefs = readFileSync(path.join(here, "../device/homeWelcomePrefs.ts"), "utf8");
+  const popup = readFileSync(path.join(here, "../components/HomeWelcomePopup.tsx"), "utf8");
+  assert.match(home, /wasHomeWelcomeDismissedThisSession/);
+  assert.match(prefs, /dismissedThisSession/);
+  assert.match(popup, /markHomeWelcomeDismissedThisSession/);
 });

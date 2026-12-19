@@ -30,7 +30,10 @@ import {
   readInviteFriendPendingHome,
   readInviteFriendPrompted,
 } from "@/device/inviteFriendPrefs";
-import { readHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
+import {
+  readHomeWelcomeHidden,
+  wasHomeWelcomeDismissedThisSession,
+} from "@/device/homeWelcomePrefs";
 import { warmLocation } from "@/device/location";
 import { chooseFromLibrary } from "@/device/photos";
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
@@ -105,6 +108,7 @@ export default function HomeScreen() {
     useCallback(() => {
       let cancelled = false;
       void (async () => {
+        if (wasHomeWelcomeDismissedThisSession()) return;
         const hidden = await readHomeWelcomeHidden();
         if (!cancelled && !hidden) setWelcomeOpen(true);
       })();
