@@ -98,6 +98,12 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Match action labels:** under the existing Pass / Ripple / Wave icon discs — **`Skip`**, **`Ripple`**, and **`Wave`** respectively (small single-line caption, `maxFontSizeMultiplier` capped); same `SoftIconDisc` touch targets.
 - **Android versionCode 77** / 1.3.38 (includes PR #156 Planet All waves tap fix).
 
+### Build 78 (1.3.39)
+- **GPS permission UX:** every gallery / library path that requires embedded photo GPS shows a short message plus **Open Settings** or **Turn on location** (`LibraryGpsProblem`); capture viewfinder keeps the banner **below** the preview (no overlap). Strict library EXIF GPS — never live phone location for gallery picks.
+- **Home toolbar clearance:** top **?** and Account controls stay above the brand frost card on S25-class Android (`sceneSpacer` / `mainColumn`).
+- **Feelings:** **Delicious** (`delicious`, joy music) and **Laughing** (`laughing`, joy music) with full type-ahead food/comedy aliases; legacy **Funny** (`funny`) unchanged for stored ripples.
+- **Android versionCode 78** / 1.3.39.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -113,4 +119,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 77 — Match action labels (Skip / Ripple / Wave) + Planet All waves detail fix.*
+*Last updated: Build 78 — library GPS settings UX + S25 Home spacing.*

@@ -124,14 +124,15 @@ test("app.json declares ACCESS_MEDIA_LOCATION and READ_MEDIA via media-library p
   assert.doesNotMatch(appJson, /blockedPermissions/);
 });
 
-test("library UI surfaces LIBRARY_GPS_REQUIRED_MESSAGE, not bare no-GPS", () => {
+test("library UI surfaces GPS copy with settings action, not bare no-GPS", () => {
   const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
   const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
   const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
   for (const src of [capture, compose, home]) {
-    assert.match(src, /LIBRARY_GPS_REQUIRED_MESSAGE/);
+    assert.match(src, /presentLibraryGpsFailure/);
     assert.match(src, /libraryMissingGps/);
   }
+  assert.match(capture, /label="Open Settings"/);
   assert.match(capture, /peekWarmCoords\(\)/);
   assert.doesNotMatch(capture, /resolveCountryForCameraCapture/);
   assert.match(compose, /UPLOAD_FINDING_REGION_MESSAGE/);

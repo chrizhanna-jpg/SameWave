@@ -32,7 +32,8 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
-import { LIBRARY_GPS_REQUIRED_MESSAGE, libraryMissingGps } from "@/core/captureCountry";
+import { BUILD_78_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { libraryMissingGps } from "@/core/captureCountry";
 import { type CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import {
   ZOOM_1X,
@@ -56,7 +57,10 @@ import {
   stopLocationWarmup,
   warmLocation,
 } from "@/device/location";
+import { presentLibraryGpsFailure } from "@/device/libraryGpsFailure";
 import { chooseFromLibrary, cropToWaveSlot } from "@/device/photos";
+
+void BUILD_78_SHIP_MARKER;
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { colors, layout, radius, space } from "@/theme";
@@ -173,8 +177,9 @@ export default function CaptureScreen() {
       const photo = await chooseFromLibrary();
       if (!photo) return;
       if (libraryMissingGps(photo.coords)) {
-        setLocationAction(null);
-        setProblem(LIBRARY_GPS_REQUIRED_MESSAGE);
+        const failure = await presentLibraryGpsFailure();
+        setProblem(failure.message);
+        setLocationAction(failure.action);
         return;
       }
       setDraftPhoto(photo);
@@ -337,7 +342,7 @@ export default function CaptureScreen() {
           </PinchGestureHandler>
         </View>
         {problem ? (
-          <View style={styles.problem}>
+          <View style={styles.problemBelow}>
             <Txt variant="quiet" tone="ember" center>
               {problem}
             </Txt>
@@ -358,8 +363,9 @@ export default function CaptureScreen() {
               />
             ) : null}
           </View>
-        ) : status ? (
-          <Txt variant="quiet" tone="haze" center style={styles.problem}>
+        ) : null}
+        {!problem && status ? (
+          <Txt variant="quiet" tone="haze" center style={styles.problemBelow}>
             {status}
           </Txt>
         ) : null}
@@ -442,7 +448,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: CAMERA_CHROME },
   header: { paddingHorizontal: space.lg },
   topicBanner: { marginTop: space.xs, marginBottom: 0 },
-  middle: { flex: 1, justifyContent: "center", alignItems: "center" },
+  middle: { flex: 1, width: "100%", alignItems: "center" },
   dim: {
     flex: 1,
     alignSelf: "stretch",
@@ -476,12 +482,12 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.28)",
     borderColor: "rgba(255, 255, 255, 0.7)",
   },
-  problem: {
-    position: "absolute",
-    bottom: space.md,
-    left: space.lg,
-    right: space.lg,
+  problemBelow: {
+    width: "100%",
     alignItems: "center",
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.xs,
   },
   problemAction: { marginTop: space.sm, alignSelf: "center", minWidth: 200 },
   controls: {
