@@ -131,22 +131,19 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       void tryOpenHomeWelcome();
+      const sub = NativeAppState.addEventListener("change", (state) => {
+        if (state === "background" || state === "inactive") {
+          welcomePausedWhileOnHomeRef.current = false;
+          return;
+        }
+        if (state === "active") void tryOpenHomeWelcome();
+      });
       return () => {
+        sub.remove();
         welcomePausedWhileOnHomeRef.current = false;
       };
     }, [tryOpenHomeWelcome]),
   );
-
-  useEffect(() => {
-    const sub = NativeAppState.addEventListener("change", (state) => {
-      if (state === "background" || state === "inactive") {
-        welcomePausedWhileOnHomeRef.current = false;
-        return;
-      }
-      if (state === "active") void tryOpenHomeWelcome();
-    });
-    return () => sub.remove();
-  }, [tryOpenHomeWelcome]);
 
   useFocusEffect(
     useCallback(() => {
