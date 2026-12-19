@@ -77,6 +77,19 @@ test("Ripple: no top topic banner; ClearTopicPill; gated Open settings", () => {
   );
 });
 
+test("Build 78: Delicious and Laughing feelings with server whitelist", () => {
+  const emotions = readFileSync(path.join(here, "../data/emotions.ts"), "utf8");
+  const allowed = readFileSync(
+    path.join(here, "../../../api-server/src/lib/allowedEmotions.ts"),
+    "utf8",
+  );
+  assert.match(emotions, /id: "delicious"[\s\S]*label: "Delicious"/);
+  assert.match(emotions, /id: "laughing"[\s\S]*label: "Laughing"/);
+  assert.match(allowed, /"delicious"/);
+  assert.match(allowed, /"laughing"/);
+  assert.match(allowed, /"funny"/);
+});
+
 test("Build 78: library GPS always shows Open Settings; S25 Home toolbar clearance", () => {
   const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
   const marker = readFileSync(path.join(here, "../core/libraryGpsUx.ts"), "utf8");

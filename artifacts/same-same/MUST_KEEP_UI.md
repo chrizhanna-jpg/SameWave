@@ -20,6 +20,10 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - `HomeIdeaChips`, optional `HomeWelcomePopup`, Account avatar in top toolbar.
 - Warm GPS on tab focus (`warmLocation()`).
 
+## Feelings (`data/emotions.ts`, `allowedEmotions.ts`)
+
+- **Funny** (`funny`) remains for stored ripples; **Laughing** and **Delicious** are separate ids with full type-ahead aliases (food/comedy everyday words).
+
 ## Ripple (`components/ComposeRipple.tsx`, tab route)
 
 - **Send a ripple** heading with `RippleMark` (not the wave glyph).

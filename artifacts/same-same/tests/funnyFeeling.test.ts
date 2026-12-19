@@ -21,23 +21,15 @@ test("Funny exists as a Feeling with Chris capitalisation", () => {
   assert.equal(funny!.description, "Laugh-out-loud, silly, comedy");
   assert.ok(funny!.related.includes("fun"));
   assert.ok(funny!.related.includes("joy"));
-  assert.ok(funny!.aliases.includes("hilarious"));
   assert.ok(funny!.aliases.includes("amusing"));
-  assert.ok(funny!.aliases.includes("comedy"));
-  assert.ok(funny!.aliases.includes("lol"));
+  assert.ok(!funny!.aliases.includes("hilarious"));
   assert.deepEqual([...funny!.aliases].sort(), [
     "amusing",
     "comedic",
-    "comedy",
-    "giggle",
-    "hilarious",
     "humor",
     "humour",
     "joke",
     "jokes",
-    "laugh",
-    "laughing",
-    "lol",
     "silly",
   ].sort());
   assert.ok(!funny!.aliases.some((a) => a === "a laugh"));
@@ -48,12 +40,13 @@ test("Funny exists as a Feeling with Chris capitalisation", () => {
   assert.ok(fun!.related.includes("funny"));
 });
 
-test("type-ahead surfaces Funny including amusing moved from Fun", () => {
+test("type-ahead surfaces Funny without stealing Laughing comedy words", () => {
   assert.ok(filterEmotions("funny").some((e) => e.id === "funny"));
-  assert.ok(filterEmotions("hilarious").some((e) => e.id === "funny"));
-  assert.ok(filterEmotions("comedy").some((e) => e.id === "funny"));
+  assert.equal(filterEmotions("funny")[0]?.id, "funny");
   assert.ok(filterEmotions("amusing").some((e) => e.id === "funny"));
   assert.equal(filterEmotions("amusing")[0]?.id, "funny");
+  assert.ok(filterEmotions("silly").some((e) => e.id === "funny"));
+  assert.equal(filterEmotions("hilarious")[0]?.id, "laughing");
 });
 
 test("Funny relates to Fun and Happy for matching", () => {

@@ -25,6 +25,8 @@ const EMOTION_MUSIC_OVERRIDES: Readonly<Record<string, string>> = Object.freeze(
   // Fun has no dedicated vibe — bright Happy/joy set is the closest default.
   fun: "joy",
   celebrating: "joy",
+  laughing: "joy",
+  delicious: "joy",
   funny: "amusement",
   // Curious defaults to the Fascinated music vibe.
   curious: "fascinated",
