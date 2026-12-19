@@ -90,7 +90,7 @@ const PAGE = `<!doctype html>
     .stat .n { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
     .stat .l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-top: 4px; }
     .reported-row { display: grid; grid-template-columns: 72px 1fr auto; gap: 12px; align-items: start; }
-    .reported-thumb { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; background: var(--soft); border: 1px solid var(--line); }
+    .reported-thumb { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; background: var(--soft); border: 1px solid var(--line); cursor: pointer; }
     .reported-thumb.missing { display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
     .pill.hide { background: #fde8e4; color: var(--danger, #a33); }
     .new-post-row { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: start; }
@@ -98,6 +98,7 @@ const PAGE = `<!doctype html>
     .mod-thumb {
       width: 56px; height: 56px; border-radius: 10px; object-fit: cover;
       background: var(--soft); border: 1px solid var(--line); display: block;
+      cursor: pointer;
     }
     .mod-thumb.missing {
       display: flex; align-items: center; justify-content: center;
@@ -134,7 +135,23 @@ const PAGE = `<!doctype html>
       padding: 16px; max-width: 280px; width: 100%;
       font-family: ui-sans-serif, system-ui, sans-serif;
     }
-    .mod-partner-card img { width: 100%; border-radius: 12px; display: block; margin-top: 10px; }
+    .mod-partner-card img { width: 100%; border-radius: 12px; display: block; margin-top: 10px; cursor: pointer; }
+    .mod-photo-lightbox {
+      position: fixed; inset: 0; z-index: 1100;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(20, 32, 26, 0.88); padding: 16px;
+    }
+    .mod-photo-lightbox-panel {
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      max-width: 100%; max-height: 100%; pointer-events: none;
+    }
+    .mod-photo-lightbox-panel button { pointer-events: auto; }
+    .mod-photo-lightbox-panel img {
+      pointer-events: auto; max-width: min(100%, calc(100vw - 32px));
+      max-height: calc(100vh - 88px); width: auto; height: auto;
+      object-fit: contain; border-radius: 12px; display: block;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
     .mod-partner-meta { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
     .dash-menu-row { margin-bottom: 12px; }
   </style>
@@ -371,6 +388,12 @@ const PAGE = `<!doctype html>
         </div>
       </div>
     </div>
+    <div id="modPhotoLightbox" class="mod-photo-lightbox hidden" role="dialog" aria-modal="true" aria-label="Photo preview">
+      <div class="mod-photo-lightbox-panel">
+        <img id="modPhotoLightboxImg" alt="" />
+        <button type="button" class="soft" id="modPhotoLightboxClose">Close</button>
+      </div>
+    </div>
   </main>
   <script>
     const gate = document.getElementById("gate");
@@ -512,6 +535,33 @@ const PAGE = `<!doctype html>
     function closeEchoPartnerModal() {
       const modal = document.getElementById("echoPartnerModal");
       if (modal) modal.classList.add("hidden");
+    }
+
+    function openModPhotoLightbox(src) {
+      const modal = document.getElementById("modPhotoLightbox");
+      const img = document.getElementById("modPhotoLightboxImg");
+      if (!modal || !img || !src) return;
+      img.src = src;
+      modal.classList.remove("hidden");
+    }
+
+    function closeModPhotoLightbox() {
+      const modal = document.getElementById("modPhotoLightbox");
+      const img = document.getElementById("modPhotoLightboxImg");
+      if (modal) modal.classList.add("hidden");
+      if (img) img.removeAttribute("src");
+    }
+
+    function onDashboardThumbClick(e) {
+      const t = e.target;
+      if (!t || t.tagName !== "IMG") return;
+      if (t.classList.contains("mod-thumb") || t.classList.contains("reported-thumb")) {
+        openModPhotoLightbox(t.getAttribute("src") || t.src);
+        return;
+      }
+      if (t.closest && t.closest("#echoPartnerThumb")) {
+        openModPhotoLightbox(t.getAttribute("src") || t.src);
+      }
     }
 
     function renderModThumb(photoId, thumbAvailable, labelHtml) {
@@ -1271,6 +1321,19 @@ const PAGE = `<!doctype html>
     document.getElementById("echoPartnerClose").addEventListener("click", () => closeEchoPartnerModal());
     document.getElementById("echoPartnerModal").addEventListener("click", (e) => {
       if (e.target && e.target.id === "echoPartnerModal") closeEchoPartnerModal();
+    });
+    document.getElementById("dash").addEventListener("click", onDashboardThumbClick);
+    document.getElementById("echoPartnerModal").addEventListener("click", onDashboardThumbClick);
+    document.getElementById("modPhotoLightboxClose").addEventListener("click", () => closeModPhotoLightbox());
+    document.getElementById("modPhotoLightbox").addEventListener("click", (e) => {
+      if (e.target && e.target.id === "modPhotoLightbox") closeModPhotoLightbox();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const lb = document.getElementById("modPhotoLightbox");
+      if (lb && !lb.classList.contains("hidden")) {
+        closeModPhotoLightbox();
+      }
     });
 
     document.getElementById("login").addEventListener("click", () => login());

@@ -82,4 +82,12 @@ test("admin routes and moderation UI wire photo thumbs and echo tags", () => {
   assert.match(page, /data-user-more/);
   assert.match(page, /mod-thumb/);
   assert.match(page, /lastUploadSummary/);
+  assert.match(page, /modPhotoLightbox/);
+  assert.match(page, /openModPhotoLightbox/);
+  assert.match(page, /closeModPhotoLightbox/);
+  assert.match(page, /onDashboardThumbClick/);
+  assert.match(page, /\.mod-thumb[\s\S]*cursor:\s*pointer/);
+  assert.match(page, /reported-thumb[\s\S]*cursor:\s*pointer/);
+  assert.match(page, /modPhotoLightboxClose/);
+  assert.match(page, /e\.key !== "Escape"/);
 });
