@@ -8,11 +8,9 @@ import catalogRouter from "./catalog";
 import adminRouter from "./admin";
 import telemetryRouter from "./telemetry";
 import noticesRouter from "./notices";
-import { appOpenTrackingMiddleware } from "../middlewares/appOpenTrackingMiddleware";
 
 const router: IRouter = Router();
 
-router.use(appOpenTrackingMiddleware);
 router.use(healthRouter);
 router.use(photosRouter);
 router.use(echoesRouter);

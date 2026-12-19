@@ -4,7 +4,7 @@ import { logger } from "./logger";
 
 let ensured = false;
 
-/** Idempotent DDL for app open tracking (safe on every boot). */
+/** Idempotent DDL for app-open session log. */
 export async function ensureAppOpensSchema(): Promise<void> {
   if (ensured) return;
   try {
@@ -17,16 +17,15 @@ export async function ensureAppOpensSchema(): Promise<void> {
     `);
     await db.execute(sql`
       CREATE INDEX IF NOT EXISTS app_opens_user_opened_at_idx
-        ON app_opens (user_id, opened_at)
+        ON app_opens (user_id, opened_at DESC)
     `);
     await db.execute(sql`
-      CREATE INDEX IF NOT EXISTS app_opens_opened_at_idx
-        ON app_opens (opened_at)
+      CREATE INDEX IF NOT EXISTS app_opens_opened_at_idx ON app_opens (opened_at)
     `);
     ensured = true;
-    logger.info("app_opens schema ensured");
+    logger.info("app opens schema ensured");
   } catch (err) {
-    logger.warn({ err }, "app_opens schema ensure failed");
+    logger.error({ err }, "app opens schema ensure failed");
   }
 }
 

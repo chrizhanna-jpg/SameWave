@@ -73,9 +73,9 @@ test("admin activity labels posts and users with viewerDisplayLabel", () => {
   assert.doesNotMatch(slice, /shortUserLabel/);
   assert.match(slice, /viewerDisplayLabel\(/);
   const labels = slice.match(/viewerDisplayLabel\(/g) ?? [];
-  assert.equal(labels.length, 2, "posts and users should each use viewerDisplayLabel");
-  assert.match(slice, /open_count/);
-  assert.match(slice, /activitySummary/);
+  assert.equal(labels.length, 1, "activity posts should use viewerDisplayLabel");
+  assert.match(slice, /fetchModerationActiveUsers/);
+  assert.match(slice, /activeUsersSummary/);
 });
 
 test("moderation dashboard renders per-user Match + Ripples + Waves table", () => {

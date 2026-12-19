@@ -368,10 +368,10 @@ const PAGE = `<!doctype html>
         </section>
         <section class="panel">
           <h2>Active users</h2>
-          <p class="sub" id="activeUsersMeta">App opens and uploads in the last 7 days (home country).</p>
+          <p class="sub" id="activeUsersMeta">Sign-ins, app opens, and uploads in the last 7 days.</p>
           <div style="overflow:auto">
             <table>
-              <thead><tr><th>User</th><th>Home</th><th>Last active</th><th>Opens</th><th>Uploads</th></tr></thead>
+              <thead><tr><th>User</th><th>Home</th><th>Signed in</th><th>Opens (7d)</th><th>Uploads (7d)</th><th>Last activity</th></tr></thead>
               <tbody id="users"></tbody>
             </table>
           </div>
@@ -405,6 +405,7 @@ const PAGE = `<!doctype html>
     const newPostsEl = document.getElementById("newPosts");
     const newPostsMeta = document.getElementById("newPostsMeta");
     const usersEl = document.getElementById("users");
+    const activeUsersMeta = document.getElementById("activeUsersMeta");
     const byUserEl = document.getElementById("byUser");
     const auditEl = document.getElementById("audit");
     const suggestMeta = document.getElementById("suggestMeta");
@@ -1200,20 +1201,35 @@ const PAGE = `<!doctype html>
       }
     }
 
-    function renderUsers(users, activitySummary) {
-      const meta = document.getElementById("activeUsersMeta");
-      const summary = activitySummary || {};
-      const openers = Math.max(0, Math.floor(Number(summary.distinctAppOpeners7d) || 0));
-      const uploaders = Math.max(0, Math.floor(Number(summary.distinctUploaders7d) || 0));
-      if (meta) {
-        meta.textContent = openers + " opened the app · " + uploaders + " uploaded (7 days) · home country";
+    function lastActivityIso(u) {
+      const candidates = [u.lastOpenAt, u.lastUploadAt, u.signedUpAt].filter(Boolean);
+      if (!candidates.length) return null;
+      let best = candidates[0];
+      for (const iso of candidates) {
+        if (new Date(iso).getTime() > new Date(best).getTime()) best = iso;
       }
+      return best;
+    }
+    function renderActiveUsersSummary(summary) {
+      const s = summary || {};
+      const total = Math.max(0, Math.floor(Number(s.signedInAccountsTotal) || 0));
+      const signIns = Math.max(0, Math.floor(Number(s.newSignInsLast7Days) || 0));
+      const opens = Math.max(0, Math.floor(Number(s.uniqueAppOpenersLast7Days) || 0));
+      const uploads = Math.max(0, Math.floor(Number(s.uniqueUploadersLast7Days) || 0));
+      activeUsersMeta.textContent =
+        total + " signed-in accounts total · "
+        + signIns + " new sign-ins (7d) · "
+        + opens + " opened app (7d) · "
+        + uploads + " uploaded (7d)";
+    }
+    function renderUsers(users, summary) {
+      renderActiveUsersSummary(summary);
       usersEl.innerHTML = (users || []).map((u) => {
-        const active = u.lastActiveAt || u.lastOpenAt || u.lastPostAt;
+        const last = lastActivityIso(u);
         return "<tr><td class='mono'>" + esc(u.userLabel) + "</td><td>" + country(u.homeCountry)
-          + "</td><td>" + (active ? when(active) : "—")
-          + "</td><td>" + esc(u.openCount ?? 0) + "</td><td>" + esc(u.postCount ?? 0) + "</td></tr>";
-      }).join("") || '<tr><td colspan="5">No app opens or uploads in window.</td></tr>';
+          + "</td><td>" + (u.signedUpAt ? when(u.signedUpAt) : "—") + "</td><td>" + esc(u.appOpenCount ?? 0)
+          + "</td><td>" + esc(u.uploadCount ?? 0) + "</td><td>" + (last ? when(last) : "—") + "</td></tr>";
+      }).join("") || '<tr><td colspan="6">No active users in window.</td></tr>';
     }
 
     function renderAudit(rows) {
@@ -1300,7 +1316,7 @@ const PAGE = `<!doctype html>
       ]);
       latestPosts = activity.posts || [];
       lastUploadSummary = activity.uploadSummary || null;
-      renderUsers(activity.users || [], activity.activitySummary || null);
+      renderUsers(activity.users || [], activity.activeUsersSummary || null);
       renderSuggestions(suggestions.suggestions || []);
       renderAudit(audit.entries || []);
       renderReported(reported.photos || [], reported.hideThreshold);

@@ -4,7 +4,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { usersTable } from "./users";
 
-/** One row per deduplicated app open (server-side, mobile-agnostic). */
+/** One row per app-open session (deduped server-side with a cooldown). */
 export const appOpensTable = pgTable(
   "app_opens",
   {

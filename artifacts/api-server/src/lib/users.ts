@@ -2,6 +2,7 @@ import { db, usersTable } from "@workspace/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { getAuth } from "@clerk/express";
 import type { Request } from "express";
+import { recordAppOpen } from "./recordAppOpen";
 
 // Identity model: every authenticated request carries a Clerk Bearer token.
 // We translate the Clerk authId → a row in `users`. On the FIRST signed-in
@@ -40,7 +41,10 @@ export async function resolveUserFromRequest(
 
   // Fast path: this Clerk user already has a row.
   const existing = await selectByAuthId(authId);
-  if (existing) return { id: existing, authId };
+  if (existing) {
+    recordAppOpen(existing);
+    return { id: existing, authId };
+  }
 
   // Slow path. Try to link the existing device-id row first, only if it
   // is currently unowned (auth_id IS NULL). The conditional UPDATE makes
@@ -59,6 +63,7 @@ export async function resolveUserFromRequest(
       )
       .returning({ id: usersTable.id });
     if (linked.length > 0) {
+      recordAppOpen(linked[0].id);
       return { id: linked[0].id, authId };
     }
   }
@@ -82,13 +87,17 @@ export async function resolveUserFromRequest(
     .returning({ id: usersTable.id });
 
   if (inserted.length > 0) {
+    recordAppOpen(inserted[0].id);
     return { id: inserted[0].id, authId };
   }
 
   // The insert was a no-op because a parallel request created the row
   // first. Re-select; if even that fails, surface a real error.
   const racedId = await selectByAuthId(authId);
-  if (racedId) return { id: racedId, authId };
+  if (racedId) {
+    recordAppOpen(racedId);
+    return { id: racedId, authId };
+  }
 
   throw new Error(
     `resolveUserFromRequest: failed to materialize user row for authId=${authId}`,
