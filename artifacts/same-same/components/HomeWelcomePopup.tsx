@@ -51,7 +51,8 @@ function StepIcon({ index, size }: { index: number; size: number }) {
       <RippleMark size={rippleSize} animated={false} color={MATCH_RIPPLE_INK} />
     );
   }
-  return <WaveMark width={size} />;
+  const waveWidth = Math.round(size * 1.4);
+  return <WaveMark width={waveWidth} />;
 }
 
 /**
