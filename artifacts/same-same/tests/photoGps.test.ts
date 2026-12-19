@@ -132,6 +132,7 @@ test("library UI surfaces LIBRARY_GPS_REQUIRED_MESSAGE, not bare no-GPS", () => 
     assert.match(src, /LIBRARY_GPS_REQUIRED_MESSAGE/);
     assert.match(src, /libraryMissingGps/);
   }
-  // Camera path keeps the generic GPS message.
-  assert.match(capture, /PHOTO_GPS_REQUIRED_MESSAGE/);
+  // Camera GPS is enforced at upload on Ripple (snap-first capture).
+  assert.match(compose, /UPLOAD_FINDING_REGION_MESSAGE/);
+  assert.match(compose, /UPLOAD_LOCATION_NEEDED_MESSAGE/);
 });

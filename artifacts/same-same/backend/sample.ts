@@ -298,6 +298,16 @@ export function createSampleBackend(
       return [...arrived, ...SEEDS.map(seedWave)];
     },
 
+    async listPlanetWaves(): Promise<Wave[]> {
+      const current = await load();
+      const now = clock();
+      const arrived = current.ripples.filter((r) => r.dueAt <= now).map(rippleWave);
+      return [...arrived, ...SEEDS.map(seedWave), ...SEEDS.map(seedWave).map((w, i) => ({
+        ...w,
+        id: `planet-other-${i}`,
+      }))];
+    },
+
     async getWaveDetail(wave: Wave): Promise<WaveDetail> {
       const seed = SEEDS.find((s) => s.id === wave.id);
       if (seed) {

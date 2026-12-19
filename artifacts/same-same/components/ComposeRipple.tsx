@@ -9,6 +9,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
+  Linking,
   Platform,
   StyleSheet,
   useWindowDimensions,
@@ -38,9 +39,13 @@ import {
 } from "@/core/aiPhotoReject";
 import {
   LIBRARY_GPS_REQUIRED_MESSAGE,
+  UPLOAD_COUNTRY_PRIVACY_LINE,
+  UPLOAD_FINDING_REGION_MESSAGE,
+  UPLOAD_LOCATION_NEEDED_MESSAGE,
   isPhotoGpsRequiredError,
   libraryMissingGps,
 } from "@/core/captureCountry";
+import { CAPTURE_FIX_TIMEOUT_MS } from "@/core/locationFix";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
@@ -51,13 +56,16 @@ import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { sceneFor } from "@/data/scenes";
 import { defaultMusicForEmotion } from "@/data/emotionMusic";
 import { topicDisplayLabel, topicFor } from "@/data/topics";
+import { coordsHere, warmLocation } from "@/device/location";
 import { chooseFromLibrary } from "@/device/photos";
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
 import {
   clearDraft,
+  exitTodaysTopicFlow,
   getDraft,
   isDraftTopicLocked,
+  patchDraftPhotoCoords,
   setDraftEmotion,
   setDraftPhoto,
   setDraftRecording,
@@ -135,6 +143,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const lockedLabel = topicDisplayLabel(lockedTopicId) ?? "Today's topic";
 
   const [sending, setSending] = useState(false);
+  const [findingRegion, setFindingRegion] = useState(false);
   const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -200,6 +209,21 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     if (draft.topic !== lockedTopicId) setDraftTopic(lockedTopicId, { locked: true });
   }, [topicLocked, lockedTopicId, draft.topic]);
 
+  // Camera snap-first: keep warming GPS while the user picks feeling/topic.
+  useEffect(() => {
+    const shot = draft.photo;
+    if (!shot || shot.source !== "camera" || shot.coords) return;
+    warmLocation();
+    let cancelled = false;
+    void (async () => {
+      const coords = await coordsHere({ timeoutMs: CAPTURE_FIX_TIMEOUT_MS });
+      if (!cancelled && coords) patchDraftPhotoCoords(coords);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [draft.photo?.uri, draft.photo?.source, draft.photo?.coords]);
+
   // Auto-pick a library song when the feeling changes (until the user overrides).
   useEffect(() => {
     if (draft.songTouched) return;
@@ -258,6 +282,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     const topicToSend = topicLocked ? dailyTopicFor().id : draft.topic;
     if (!canSend || !photo || !draft.emotion || !topicToSend || !draft.song) return;
     setSending(true);
+    setFindingRegion(draft.photo.source === "camera" && !draft.photo.coords);
     setProblem(null);
     // Upload moment is silent — Match owns ripple/wave cues; splash owns the swell.
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
@@ -275,6 +300,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       // via sentThisSession / travelling — see match.tsx close().
       setSent(true);
       setSending(false);
+      setFindingRegion(false);
       router.replace({
         pathname: "/match",
         params: { photoId: uploaded.photoId },
@@ -283,8 +309,14 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       setTimeout(() => clearDraft({ keepTodaysTopicFlow: true }), 0);
     } catch (error) {
       setSending(false);
+      setFindingRegion(false);
       if (isPhotoGpsRequiredError(error) || isAiPhotoRejectedError(error)) {
-        setProblem(error.message);
+        setProblem(
+          isPhotoGpsRequiredError(error) &&
+            error.message === UPLOAD_LOCATION_NEEDED_MESSAGE
+            ? UPLOAD_LOCATION_NEEDED_MESSAGE
+            : error.message,
+        );
         return;
       }
       const kind = errorKind(error);
@@ -424,6 +456,12 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
                 Today&apos;s topic
               </Txt>
               <Txt>{lockedLabel}</Txt>
+              <Button
+                kind="quiet"
+                label="Clear"
+                onPress={exitTodaysTopicFlow}
+                style={styles.clearTopic}
+              />
             </View>
           ) : (
             <TopicPicker
@@ -483,16 +521,32 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         <Button
           kind={canSend || sending || sent ? "main" : "soft"}
           tone={canSend || sending || sent ? "white" : "secondary"}
-          label={sending || sent ? "Uploading…" : "Upload moment"}
+          label={
+            findingRegion
+              ? UPLOAD_FINDING_REGION_MESSAGE
+              : sending || sent
+                ? "Uploading…"
+                : "Upload moment"
+          }
           onPress={() => void send()}
           busy={sending && !sent}
           disabled={!canSend}
           style={!canSend && !sending ? styles.sendDisabled : styles.sendReady}
           accessibilityHint={canSend ? "Uploads this moment to SameWave" : hint}
         />
-        {!canSend && !sending ? (
+        {!canSend && !sending && !findingRegion ? (
           <Txt variant="quiet" tone="secondary" center style={styles.missing}>
             {hint}
+          </Txt>
+        ) : null}
+        {findingRegion ? (
+          <Txt variant="quiet" tone="secondary" center style={styles.missing}>
+            {UPLOAD_FINDING_REGION_MESSAGE}
+          </Txt>
+        ) : null}
+        {ripples.length === 0 && photo ? (
+          <Txt variant="quiet" tone="quiet" center style={styles.missing}>
+            {UPLOAD_COUNTRY_PRIVACY_LINE}
           </Txt>
         ) : null}
       </View>
@@ -501,6 +555,14 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         <Txt variant="quiet" tone="ember" center style={styles.problem}>
           {problem}
         </Txt>
+      ) : null}
+      {problem === UPLOAD_LOCATION_NEEDED_MESSAGE ? (
+        <Button
+          kind="quiet"
+          label="Open Settings"
+          onPress={() => void Linking.openSettings().catch(() => undefined)}
+          style={styles.problem}
+        />
       ) : null}
     </Screen>
   );
@@ -557,6 +619,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   soundHeading: { flexShrink: 1, marginBottom: 0 },
+  clearTopic: { alignSelf: "flex-start", marginTop: space.xs },
   lockedChip: {
     marginTop: space.sm,
     paddingVertical: space.md,

@@ -1,11 +1,12 @@
 import React, { useSyncExternalStore } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Frost } from "@/components/Frost";
 import { Txt } from "@/components/Txt";
 import { topicDisplayLabel } from "@/data/topics";
 import {
+  exitTodaysTopicFlow,
   getDraft,
   isTodaysTopicFlow,
   subscribeDraft,
@@ -38,7 +39,6 @@ export function TodaysTopicHeading({ insetTop = false, overDark = false, style }
         insetTop && { paddingTop: insets.top + space.xs },
         style,
       ]}
-      pointerEvents="none"
       accessibilityLabel={a11y}
     >
       <Frost
@@ -62,6 +62,17 @@ export function TodaysTopicHeading({ insetTop = false, overDark = false, style }
             {label}
           </Txt>
         </Txt>
+        <Pressable
+          onPress={exitTodaysTopicFlow}
+          accessibilityRole="button"
+          accessibilityLabel="Clear today's topic"
+          hitSlop={8}
+          style={styles.clear}
+        >
+          <Txt variant="quiet" tone={overDark ? "white" : "moon"} center>
+            Clear
+          </Txt>
+        </Pressable>
       </Frost>
     </View>
   );
@@ -80,7 +91,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.xs,
     borderRadius: radius.pill,
+    alignItems: "center",
+    gap: 2,
   },
+  clear: { paddingVertical: 2, paddingHorizontal: space.sm },
   padLight: { backgroundColor: colors.background },
   padDark: { backgroundColor: "rgba(26, 36, 37, 0.72)" },
   line: { textAlign: "center" },

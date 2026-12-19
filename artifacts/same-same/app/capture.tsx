@@ -25,24 +25,16 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
-import {
-  LIBRARY_GPS_REQUIRED_MESSAGE,
-  PHOTO_GPS_REQUIRED_MESSAGE,
-  libraryMissingGps,
-} from "@/core/captureCountry";
+import { LIBRARY_GPS_REQUIRED_MESSAGE, libraryMissingGps } from "@/core/captureCountry";
 import {
   ZOOM_1X,
   ZOOM_2X,
   isZoomChipActive,
   zoomFromPinchScale,
 } from "@/core/cameraZoom";
-import {
-  CAPTURE_FIX_TIMEOUT_MS,
-  GETTING_LOCATION_MESSAGE,
-} from "@/core/locationFix";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import {
-  countryHere,
+  peekWarmCoords,
   stopLocationWarmup,
   warmLocation,
 } from "@/device/location";
@@ -139,17 +131,8 @@ export default function CaptureScreen() {
     if (!camera.current || busy || !ready) return;
     setBusy(true);
     setProblem(null);
-    setStatus(GETTING_LOCATION_MESSAGE);
+    setStatus(null);
     try {
-      // GPS required — wait for a real fix (warm cache / last-known / current).
-      // Status copy avoids treating a still-warming provider as "no GPS".
-      const located = await countryHere({ timeoutMs: CAPTURE_FIX_TIMEOUT_MS });
-      setStatus(null);
-      if (!located) {
-        setProblem(PHOTO_GPS_REQUIRED_MESSAGE);
-        setBusy(false);
-        return;
-      }
       const shot = await camera.current.takePictureAsync({
         quality: 0.9,
         base64: false,
@@ -158,15 +141,15 @@ export default function CaptureScreen() {
       });
       if (!shot?.uri) throw new Error("No photo was returned");
       const cropped = await cropToWaveSlot(shot.uri, slot.aspectRatio).catch(() => shot.uri);
+      warmLocation();
       setDraftPhoto({
         uri: cropped,
         takenAt: new Date().toISOString(),
-        coords: null,
+        coords: peekWarmCoords(),
         source: "camera",
       });
       router.replace("/ripple");
     } catch {
-      setStatus(null);
       setProblem("The photo didn't take. Try once more.");
       setBusy(false);
     }

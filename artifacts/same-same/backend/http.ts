@@ -457,6 +457,13 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
         .filter((w): w is Wave => w !== null);
     },
 
+    async listPlanetWaves(): Promise<Wave[]> {
+      const body = await call("GET", "/echoes/planet-waves", { repeatable: true });
+      return cardsFromEchoesPayload(body)
+        .map(waveFromCard)
+        .filter((w): w is Wave => w !== null);
+    },
+
     async getWaveDetail(wave: Wave): Promise<WaveDetail> {
       const body = await call(
         "GET",

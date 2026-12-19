@@ -95,14 +95,13 @@ test("pickBestFix prefers fresh warm over stale last-known; never invents", () =
   );
 });
 
-test("capture waits with Getting location… and warms GPS on mount", () => {
+test("capture warms GPS on mount and does not block shutter on GPS", () => {
   const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
   assert.match(capture, /warmLocation\(\)/);
   assert.match(capture, /stopLocationWarmup\(\)/);
-  assert.match(capture, /GETTING_LOCATION_MESSAGE/);
-  assert.match(capture, /setStatus\(GETTING_LOCATION_MESSAGE\)/);
-  assert.match(capture, /countryHere\(\{\s*timeoutMs:\s*CAPTURE_FIX_TIMEOUT_MS\s*\}\)/);
-  assert.match(capture, /PHOTO_GPS_REQUIRED_MESSAGE/);
+  assert.match(capture, /peekWarmCoords/);
+  assert.match(capture, /takePictureAsync/);
+  assert.doesNotMatch(capture, /countryHere\(\{\s*timeoutMs:\s*CAPTURE_FIX_TIMEOUT_MS\s*\}\)/);
   // Library path still gated separately — not weakened.
   assert.match(capture, /libraryMissingGps|chooseFromLibrary/);
 });

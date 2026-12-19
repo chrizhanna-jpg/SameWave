@@ -7,7 +7,8 @@ import { AccountAvatar } from "@/components/AccountAvatar";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
 import { Frost, FrostIconWell } from "@/components/Frost";
-import { Icon } from "@/components/Icon";
+import { HomeIdeaChips } from "@/components/HomeIdeaChips";
+import { HomeWelcomePopup } from "@/components/HomeWelcomePopup";
 import { InviteFriendPrompt } from "@/components/InviteFriendPrompt";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
@@ -29,11 +30,14 @@ import {
   readInviteFriendPendingHome,
   readInviteFriendPrompted,
 } from "@/device/inviteFriendPrefs";
+import { readHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
+import { warmLocation } from "@/device/location";
 import { chooseFromLibrary } from "@/device/photos";
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { SplashReadyContext } from "@/state/SplashReady";
-import { setDraftPhoto, setDraftTopic } from "@/state/draft";
+import type { IdeaChip } from "@/core/homeIdeaChips";
+import { setDraftEmotion, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, layout, space } from "@/theme";
 
@@ -68,6 +72,7 @@ export default function HomeScreen() {
   /** Deferred invite when Wave was left before the post-ceremony delay fired. */
   const [inviteVisible, setInviteVisible] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
   const tabClearance = useTabBarClearance(space.lg);
 
@@ -90,6 +95,25 @@ export default function HomeScreen() {
   }, [postSendWaiting, travelling, router]);
 
   // One-time invite deferred from Wave leave — still once-only via prompted flag.
+  useFocusEffect(
+    useCallback(() => {
+      warmLocation();
+    }, []),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void (async () => {
+        const hidden = await readHomeWelcomeHidden();
+        if (!cancelled && !hidden) setWelcomeOpen(true);
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -165,6 +189,13 @@ export default function HomeScreen() {
     }, [splashReady, dismissHomePhotoWaiting]),
   );
 
+  const beginFromChip = (chip: IdeaChip) => {
+    setProblem(null);
+    setDraftEmotion(chip.emotionId);
+    setDraftTopic(chip.topicId);
+    router.push("/capture");
+  };
+
   const beginCompose = async (topicId: string | null, locked = false) => {
     setProblem(null);
     setDraftTopic(topicId, {
@@ -226,14 +257,16 @@ export default function HomeScreen() {
           accessibilityLabel="Home toolbar"
         >
           <Pressable
-            onPress={() => router.push("/how-it-works")}
+            onPress={() => setWelcomeOpen(true)}
             hitSlop={layout.hitSlop}
             accessibilityRole="button"
-            accessibilityLabel="How it works"
+            accessibilityLabel="How SameWave works"
             style={styles.toolbarHit}
           >
             <FrostIconWell>
-              <Icon name="help" size={22} color={colors.waterMuted} />
+              <Txt tone="moon" style={styles.welcomeGlyph}>
+                ?
+              </Txt>
             </FrostIconWell>
           </Pressable>
           <AccountAvatar onPress={() => router.push("/account")} />
@@ -253,6 +286,7 @@ export default function HomeScreen() {
             </Txt>
           </Frost>
 
+          <HomeIdeaChips onPick={beginFromChip} />
           <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions}>
             <Button
               label="Capture a moment"
@@ -294,6 +328,7 @@ export default function HomeScreen() {
           </Frost>
         </View>
       </View>
+      <HomeWelcomePopup visible={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
       {inviteUrl ? (
         <InviteFriendPrompt
           visible={inviteVisible}
@@ -328,6 +363,11 @@ const styles = StyleSheet.create({
     minHeight: layout.iconButtonSize,
     alignItems: "center",
     justifyContent: "center",
+  },
+  welcomeGlyph: {
+    fontSize: 20,
+    fontFamily: font.bold,
+    lineHeight: 22,
   },
   /** Non-scrolling footer: both cards sit just above the absolute tab bar. */
   pinned: {

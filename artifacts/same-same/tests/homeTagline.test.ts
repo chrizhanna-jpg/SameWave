@@ -76,7 +76,8 @@ test("Home shows today's topic above the soft Capture today's topic CTA", () => 
 
 test("Home Help and Account clear the status bar with safe-area insets", () => {
   assert.match(home, /useSafeAreaInsets/);
-  assert.match(home, /accessibilityLabel="How it works"/);
+  assert.match(home, /accessibilityLabel="How SameWave works"/);
+  assert.match(home, /HomeWelcomePopup/);
   assert.match(home, /AccountAvatar/);
   assert.match(home, /accessibilityLabel="Home toolbar"/);
   assert.match(home, /paddingTop:\s*insets\.top\s*\+\s*space\.sm/);

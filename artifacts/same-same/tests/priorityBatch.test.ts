@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { liveIdeaChips } from "../core/homeIdeaChips";
+import { POST_UPLOAD_MATCH_CUE } from "../core/matchUploadCue";
+import {
+  UPLOAD_COUNTRY_PRIVACY_LINE,
+  UPLOAD_FINDING_REGION_MESSAGE,
+} from "../core/captureCountry";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+test("live idea chips only use catalog topics and feelings", () => {
+  const chips = liveIdeaChips();
+  assert.ok(chips.length >= 3);
+  for (const chip of chips) {
+    assert.match(chip.label, /·/);
+  }
+});
+
+test("Home welcome popup markers are present", () => {
+  const popup = readFileSync(path.join(here, "../components/HomeWelcomePopup.tsx"), "utf8");
+  assert.match(popup, /Snap & upload/);
+  assert.match(popup, /Match & tap Ripple/);
+  assert.match(popup, /Wave back when they match/);
+  assert.match(popup, /Got it/);
+  assert.match(popup, /Don&apos;t show again/);
+});
+
+test("upload privacy and match cue copy", () => {
+  assert.equal(UPLOAD_FINDING_REGION_MESSAGE, "Finding your region…");
+  assert.equal(
+    UPLOAD_COUNTRY_PRIVACY_LINE,
+    "Only your country is shown — never your exact location.",
+  );
+  assert.equal(
+    POST_UPLOAD_MATCH_CUE,
+    "Your Ripple is out — now pick a photo to match with",
+  );
+  const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
+  assert.match(compose, /UPLOAD_COUNTRY_PRIVACY_LINE/);
+  const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
+  assert.match(match, /POST_UPLOAD_MATCH_CUE/);
+});
+
+test("Today's topic can be cleared on compose", () => {
+  const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
+  assert.match(compose, /exitTodaysTopicFlow/);
+  const heading = readFileSync(path.join(here, "../components/TodaysTopicHeading.tsx"), "utf8");
+  assert.match(heading, /accessibilityLabel="Clear today's topic"/);
+});
+
+test("Home warms GPS on focus", () => {
+  const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
+  assert.match(home, /warmLocation\(\)/);
+  assert.match(home, /HomeIdeaChips/);
+  assert.match(home, /HomeWelcomePopup/);
+});

@@ -216,6 +216,14 @@ export function warmLocation(): void {
   });
 }
 
+/** Best-effort coords from the warm cache (no permission prompt). */
+export function peekWarmCoords(): DeviceCoords | null {
+  if (Platform.OS === "web") return null;
+  const fix = warm.cache;
+  if (fix && isUsableCoords(fix.coords)) return fix.coords;
+  return null;
+}
+
 /** Stop watchers when leaving Capture (cache kept for a quick return). */
 export function stopLocationWarmup(): void {
   if (warm.watch) {
