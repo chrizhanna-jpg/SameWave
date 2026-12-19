@@ -276,7 +276,14 @@ export default function HomeScreen() {
           style={[styles.pinned, { paddingBottom: tabClearance }]}
           accessibilityLabel="Home cards"
         >
-          <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand}>
+          <Frost
+            kind="card"
+            style={styles.brandCard}
+            contentStyle={styles.brand}
+            intensity={43}
+            fill="rgba(243, 239, 228, 0.62)"
+            cardHighlight="rgba(255, 255, 255, 0.12)"
+          >
             <BrandMark size={HOME_BRAND_MARK_SIZE} />
             <Txt tone="secondary" center style={styles.tagline}>
               Someone, somewhere is{"\n"}having a similar moment.
@@ -376,10 +383,13 @@ const styles = StyleSheet.create({
     width: "100%",
     gap: space.md,
     justifyContent: "flex-end",
+    /** Sit cards lower so more Home scene (mountain) shows above the brand card. */
+    marginTop: space.lg,
   },
   brandCard: {
     width: "100%",
     overflow: "visible",
+    marginTop: space.sm,
   },
   brand: {
     alignItems: "center",

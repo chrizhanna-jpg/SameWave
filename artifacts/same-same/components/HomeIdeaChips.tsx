@@ -7,7 +7,6 @@ import {
   View,
 } from "react-native";
 
-import { Frost } from "@/components/Frost";
 import { Txt } from "@/components/Txt";
 import { liveIdeaChips, type IdeaChip } from "@/core/homeIdeaChips";
 import { useReducedMotion } from "@/device/motion";
@@ -53,7 +52,7 @@ export function HomeIdeaChips({ onPick }: Props) {
 
   return (
     <View style={styles.wrap} accessibilityLabel="Moment ideas">
-      <Frost kind="bar" style={styles.frost} contentStyle={styles.track}>
+      <View style={styles.track}>
         <Animated.View
           style={[
             styles.row,
@@ -74,18 +73,17 @@ export function HomeIdeaChips({ onPick }: Props) {
             </Pressable>
           ))}
         </Animated.View>
-      </Frost>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { width: "100%", marginBottom: space.sm },
-  frost: { width: "100%", overflow: "hidden" },
   track: {
-    paddingVertical: space.sm,
+    width: "100%",
     overflow: "hidden",
-    minHeight: 44,
+    minHeight: 36,
     justifyContent: "center",
   },
   row: {

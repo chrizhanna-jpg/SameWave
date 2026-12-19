@@ -28,6 +28,14 @@ test("Home welcome popup markers are present", () => {
   assert.match(popup, /Wave back when they match/);
   assert.match(popup, /Got it/);
   assert.match(popup, /Don&apos;t show again/);
+  assert.doesNotMatch(popup, /Someone, somewhere may be having a similar moment/);
+  assert.match(popup, /SoftIconDisc/);
+  assert.match(popup, /colors\.brandBlue/);
+});
+
+test("Home idea chips scroll without a frosted bar", () => {
+  const chips = readFileSync(path.join(here, "../components/HomeIdeaChips.tsx"), "utf8");
+  assert.doesNotMatch(chips, /Frost/);
 });
 
 test("upload privacy and match cue copy", () => {

@@ -28,6 +28,10 @@ interface FrostProps {
   kind?: Kind;
   style?: StyleProp<ViewStyle>;
   intensity?: number;
+  /** Override palette fill (card/chrome/bar) for one-off translucency tweaks. */
+  fill?: string;
+  /** Override the card-only white highlight layer. */
+  cardHighlight?: string;
   /** Stretch children to fill the frost (default) or center them (icon wells). */
   contentStyle?: StyleProp<ViewStyle>;
   /**
@@ -52,10 +56,12 @@ export function Frost({
   kind = "card",
   style,
   intensity = 48,
+  fill: fillOverride,
+  cardHighlight,
   contentStyle,
   clip = true,
 }: FrostProps) {
-  const fill = fillFor(kind);
+  const fill = fillOverride ?? fillFor(kind);
   const shape =
     kind === "card" ? styles.card : kind === "bar" ? styles.bar : styles.chrome;
 
@@ -70,7 +76,10 @@ export function Frost({
       <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} pointerEvents="none" />
       {kind === "card" ? (
         <View
-          style={[StyleSheet.absoluteFill, { backgroundColor: FILL.whiteSoft }]}
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: cardHighlight ?? FILL.whiteSoft },
+          ]}
           pointerEvents="none"
         />
       ) : null}

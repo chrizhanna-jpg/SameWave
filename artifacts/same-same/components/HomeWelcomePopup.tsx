@@ -9,9 +9,9 @@ import {
 } from "react-native";
 
 import { Button } from "@/components/Button";
-import { Frost } from "@/components/Frost";
+import { Frost, SoftIconDisc } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
-import { RippleMark } from "@/components/RippleMark";
+import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { Txt } from "@/components/Txt";
 import { WaveMark } from "@/components/WaveMark";
 import { setHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
@@ -40,12 +40,18 @@ const STEPS = [
 
 function StepIcon({ index, size }: { index: number; size: number }) {
   if (index === 0) {
-    return <Icon name="camera" size={size} color={colors.waterMuted} />;
+    return <Icon name="camera" size={size} color={colors.brandBlue} />;
   }
   if (index === 1) {
-    return <RippleMark size={size} animated={false} color={colors.waterMuted} />;
+    const disc = 40;
+    const mark = Math.round(disc * 0.55);
+    return (
+      <SoftIconDisc size={disc}>
+        <RippleMark size={mark} animated={false} color={MATCH_RIPPLE_INK} />
+      </SoftIconDisc>
+    );
   }
-  return <WaveMark width={size} tintColor={colors.waterMuted} />;
+  return <WaveMark width={size} />;
 }
 
 /**
@@ -76,9 +82,11 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
     if (!visible || reduced) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
     STEPS.forEach((_, index) => {
+      const opacity = opacities[index];
+      if (!opacity) return;
       timers.push(
         setTimeout(() => {
-          Animated.timing(opacities[index], {
+          Animated.timing(opacity, {
             toValue: 1,
             duration: 320,
             useNativeDriver: true,
@@ -109,15 +117,15 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
             <Txt variant="title" center style={styles.title}>
               Welcome to SameWave
             </Txt>
-            <Txt tone="secondary" center style={styles.lead}>
-              Someone, somewhere may be having a similar moment.
-            </Txt>
             <View style={styles.steps}>
               {STEPS.map((step, index) => (
                 <Animated.View
                   key={step.text}
                   style={[styles.stepRow, { opacity: opacities[index] }]}
                 >
+                  <Txt variant="heading" tone="moon" style={styles.stepNum}>
+                    {index + 1}
+                  </Txt>
                   <View style={styles.stepIcon}>
                     <StepIcon index={index} size={28} />
                   </View>
@@ -166,9 +174,13 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   title: { fontFamily: font.bold },
-  lead: { marginBottom: space.xs },
   steps: { gap: space.md, marginVertical: space.sm },
-  stepRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  stepRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  stepNum: {
+    width: 18,
+    textAlign: "center",
+    fontFamily: font.bold,
+  },
   stepIcon: {
     width: 40,
     alignItems: "center",
