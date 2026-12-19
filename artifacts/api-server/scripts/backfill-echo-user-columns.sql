@@ -1,0 +1,28 @@
+-- Echo user_low_id / user_high_id backfill (preview + fix).
+-- Run on production only after reviewing the preview. DO NOT run from CI.
+--
+-- Preview: rows where denormalized echo users disagree with photo owners.
+-- SELECT COUNT(*) AS mismatched FROM (
+--   SELECT e.id
+--   FROM echoes e
+--   JOIN photos pl ON pl.id = e.photo_low_id
+--   JOIN photos ph ON ph.id = e.photo_high_id
+--   WHERE e.user_low_id IS DISTINCT FROM pl.user_id
+--      OR e.user_high_id IS DISTINCT FROM ph.user_id
+-- ) AS bad;
+
+-- After merge deploy, execute once (in a transaction):
+-- BEGIN;
+-- UPDATE echoes e
+-- SET
+--   user_low_id = pl.user_id,
+--   user_high_id = ph.user_id
+-- FROM photos pl, photos ph
+-- WHERE pl.id = e.photo_low_id
+--   AND ph.id = e.photo_high_id
+--   AND (
+--     e.user_low_id IS DISTINCT FROM pl.user_id
+--     OR e.user_high_id IS DISTINCT FROM ph.user_id
+--   );
+-- -- verify: SELECT COUNT(*) ... should return 0
+-- COMMIT;
