@@ -1,5 +1,9 @@
 # SameWave agent notes
 
+## Must-keep mobile UI
+
+Before changing Home, Ripple, Matching, Planet, or Account screens in `artifacts/same-same`, read **`artifacts/same-same/MUST_KEEP_UI.md`** and run `pnpm test` there (including `tests/mustKeepUi.test.ts`). Do not remove checklist items unless the user explicitly approves.
+
 ## Expo Go previews
 
 When the user asks to see, preview, or try the app on their phone, do this and nothing ad hoc:
