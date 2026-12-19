@@ -47,9 +47,9 @@ test("boot failure paths do not leave country on checking", () => {
   );
 });
 
-test("Frost card uses solid fill on Android instead of empty blur", () => {
+test("Frost card on Android uses BlurView with translucent fill (Build 76)", () => {
   const frost = readFileSync(path.join(root, "components/Frost.tsx"), "utf8");
-  assert.match(frost, /solidCardOnAndroid/);
-  assert.match(frost, /Platform\.OS === "android" && kind === "card"/);
-  assert.match(frost, /backgroundColor: solidCardOnAndroid \? colors\.surface/);
+  assert.doesNotMatch(frost, /solidCardOnAndroid/);
+  assert.match(frost, /blurMethod: "dimezisBlurView"/);
+  assert.match(frost, /backgroundColor: fill/);
 });

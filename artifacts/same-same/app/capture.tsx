@@ -33,11 +33,7 @@ import {
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
 import { LIBRARY_GPS_REQUIRED_MESSAGE, libraryMissingGps } from "@/core/captureCountry";
-import {
-  captureLocationFailureAction,
-  captureLocationFailureMessage,
-  type CaptureLocationProblemAction,
-} from "@/core/captureLocationMessages";
+import { type CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import {
   ZOOM_1X,
   ZOOM_2X,
@@ -51,16 +47,12 @@ import {
   isCameraShutterEnabled,
   shouldRetryBlankCapture,
 } from "@/core/cameraCaptureGuard";
-import {
-  CAPTURE_FIX_TIMEOUT_MS,
-  GETTING_LOCATION_MESSAGE,
-} from "@/core/locationFix";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import {
   foregroundLocationGranted,
   locationServicesEnabled,
   openDeviceLocationSettings,
-  resolveCountryForCameraCapture,
+  peekWarmCoords,
   stopLocationWarmup,
   warmLocation,
 } from "@/device/location";
@@ -222,28 +214,18 @@ export default function CaptureScreen() {
     setBusy(true);
     setProblem(null);
     setLocationAction(null);
-    setStatus(GETTING_LOCATION_MESSAGE);
+    setStatus(null);
     try {
-      const located = await resolveCountryForCameraCapture({
-        timeoutMs: CAPTURE_FIX_TIMEOUT_MS,
-      });
-      setStatus(null);
-      if (!located.ok) {
-        setProblem(captureLocationFailureMessage(located.kind));
-        setLocationAction(captureLocationFailureAction(located.kind));
-        setBusy(false);
-        return;
-      }
       const cropped = await captureShotUri();
+      warmLocation();
       setDraftPhoto({
         uri: cropped,
         takenAt: new Date().toISOString(),
-        coords: null,
+        coords: peekWarmCoords(),
         source: "camera",
       });
       router.replace("/ripple");
     } catch {
-      setStatus(null);
       setProblem("The photo didn't take. Try once more.");
       setBusy(false);
     }

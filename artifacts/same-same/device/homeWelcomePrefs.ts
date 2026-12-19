@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const HIDE_KEY = "samewave.homeWelcome.hide.v1";
 
-/** Survives tab switches until JS reload; distinct from persisted "Don't show again". */
+/** Set only when "Don't show again" is on — avoids a flash before AsyncStorage on hide. */
 let dismissedThisSession = false;
 
 export function wasHomeWelcomeDismissedThisSession(): boolean {

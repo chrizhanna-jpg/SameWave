@@ -8,7 +8,7 @@
 
 2. **Main must track the latest shipped build.** Every shipped Android `versionCode` / Play closed-test build branch must be **merged into `main` before branching new work**, so `main` never lags behind the app build users are testing. (Build 74 regressed because builds 63–73 lived only on `cursor/camera-gps-warmup` while `main` stayed at build 62/74 without that merge.)
 
-3. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–75) list must **in the same PR**:
+3. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–76) list must **in the same PR**:
    - update this `RULES.md` entry (and approval note if removing), and
    - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
    - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
@@ -17,7 +17,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ---
 
-## Shipped improvements (Builds 63–75)
+## Shipped improvements (Builds 63–76)
 
 Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted.
 
@@ -88,6 +88,11 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Waves empty state:** **Currently no Ripples received. Ripples may arrive in a few days.** with helper **When someone matches their moment to one of yours, it lands here.**
 - **`MUST_KEEP_UI.md`**, this **`RULES.md`**, and **`tests/mustKeepUi.test.ts`** guard the above and build 73 matching/capture/account fixes.
 
+### Build 76 (Build 75 phone-test follow-ups)
+- **Android Frost `kind="card"`:** `BlurView` with `blurMethod: "dimezisBlurView"` and translucent palette fill — **no** `solidCardOnAndroid` opaque override.
+- **Home welcome popup:** With **Don't show again** off, **Got it** only dismisses for now; popup returns on **Home tab focus** or **app resume** until the switch is on and **Got it** persists hide. Dismiss does not instantly re-open while still on Home.
+- **Capture shutter:** **Snap-first** — photo on tap without blocking on GPS; attach `peekWarmCoords()` when warm; region resolves on Ripple upload (`ComposeRipple`). Keep blank-capture retry, `CAMERA_READY_NEVER_FIRES_FALLBACK_MS`, `warmLocation()`, and strict library EXIF GPS.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -103,4 +108,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 75 / PR #152 — merge `origin/cursor/camera-gps-warmup` into `main` follow-up.*
+*Last updated: Build 76 — Build 75 Android/welcome/capture follow-ups.*

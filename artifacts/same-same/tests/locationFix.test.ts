@@ -97,14 +97,14 @@ test("pickBestFix prefers fresh warm over stale last-known; never invents", () =
   );
 });
 
-test("capture waits with Getting location… and warms GPS after camera permission", () => {
+test("capture snap-first shutter warms GPS after camera permission", () => {
   const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
   assert.match(capture, /permission\?\.granted[\s\S]*warmLocation\(\)/);
   assert.match(capture, /stopLocationWarmup\(\)/);
-  assert.match(capture, /GETTING_LOCATION_MESSAGE/);
-  assert.match(capture, /setStatus\(GETTING_LOCATION_MESSAGE\)/);
-  assert.match(capture, /resolveCountryForCameraCapture/);
-  assert.match(capture, /CAPTURE_FIX_TIMEOUT_MS/);
+  assert.match(capture, /peekWarmCoords\(\)/);
+  assert.match(capture, /captureShotUri/);
+  assert.doesNotMatch(capture, /resolveCountryForCameraCapture/);
+  assert.doesNotMatch(capture, /GETTING_LOCATION_MESSAGE/);
   // Library path still gated separately — not weakened.
   assert.match(capture, /libraryMissingGps|chooseFromLibrary/);
 });

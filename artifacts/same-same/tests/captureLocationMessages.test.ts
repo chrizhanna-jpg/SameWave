@@ -34,11 +34,10 @@ test("capture location failure copy is specific and maps to settings actions", (
   );
 });
 
-test("camera capture resolves location with permission, services, and resume clear", () => {
+test("camera capture snap-first; location helpers remain in device module", () => {
   const capture = readFileSync(path.join(root, "app/capture.tsx"), "utf8");
-  assert.match(capture, /resolveCountryForCameraCapture/);
-  assert.match(capture, /captureLocationFailureMessage/);
-  assert.match(capture, /CAPTURE_LOCATION_PERMISSION_DENIED_MESSAGE|captureLocationFailureMessage/);
+  assert.match(capture, /peekWarmCoords\(\)/);
+  assert.doesNotMatch(capture, /resolveCountryForCameraCapture/);
   assert.match(capture, /label="Open Settings"/);
   assert.match(capture, /Linking\.openSettings/);
   assert.match(capture, /openDeviceLocationSettings/);
