@@ -3,7 +3,9 @@ import { test } from "node:test";
 
 import {
   buildExpoPushMessages,
+  chunkExpoPushMessages,
   deadTokensFromTickets,
+  EXPO_PUSH_MAX_MESSAGES_PER_REQUEST,
   EXPO_WAVE_CHANNEL_ID,
 } from "./pushMessages.ts";
 
@@ -51,4 +53,12 @@ test("deadTokensFromTickets prunes only DeviceNotRegistered", () => {
 
 test("deadTokensFromTickets tolerates short ticket lists", () => {
   assert.deepEqual(deadTokensFromTickets(["ExponentPushToken[a]"], []), []);
+});
+
+test("chunkExpoPushMessages respects Expo per-request cap", () => {
+  const n = EXPO_PUSH_MAX_MESSAGES_PER_REQUEST + 1;
+  const batches = chunkExpoPushMessages(Array.from({ length: n }, () => ({})));
+  assert.equal(batches.length, 2);
+  assert.equal(batches[0]!.length, EXPO_PUSH_MAX_MESSAGES_PER_REQUEST);
+  assert.equal(batches[1]!.length, 1);
 });

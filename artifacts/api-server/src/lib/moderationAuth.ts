@@ -39,7 +39,8 @@ export type ModerationAuditEntry = {
     | "catalog-emotion-save"
     | "catalog-emotion-deactivate"
     | "report-keep"
-    | "report-remove";
+    | "report-remove"
+    | "topic-push-send";
   label?: string;
   detail?: string;
 };

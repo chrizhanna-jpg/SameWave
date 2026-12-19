@@ -157,6 +157,16 @@ const PAGE = `<!doctype html>
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
     }
     .mod-partner-meta { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    .push-preview {
+      border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+      background: linear-gradient(180deg, #f8faf9 0%, #fff 100%);
+      font-family: ui-sans-serif, system-ui, sans-serif; max-width: 360px;
+    }
+    .push-preview .push-app { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+    .push-preview .push-title { font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+    .push-preview .push-body { font-size: 14px; line-height: 1.4; color: var(--muted); margin-top: 4px; }
+    .topic-push-recent { margin-top: 14px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; }
+    .topic-push-recent ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
     .dash-menu-row { margin-bottom: 12px; }
   </style>
 </head>
@@ -273,6 +283,38 @@ const PAGE = `<!doctype html>
             <button id="dailyTopicClear" class="soft" type="button">Clear override</button>
             <span id="dailyTopicStatus" class="status"></span>
           </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Send Today&apos;s topic push</h2>
+        <p class="sub">Android only — broadcasts via Expo Push with <span class="mono">daily_topic</span> payload (opens Home). Reach is live from <span class="mono">push_tokens</span>.</p>
+        <div class="hint" id="topicPushReach" style="font-family:ui-sans-serif,system-ui,sans-serif;font-size:13px;color:var(--ink);margin-bottom:12px;font-weight:600;">Loading reach…</div>
+        <div class="hint" id="topicPushActive" style="font-family:ui-sans-serif,system-ui,sans-serif;font-size:12px;color:var(--muted);margin-bottom:12px;">Loading topic…</div>
+        <div class="field">
+          <label for="topicPushTitle">Notification title</label>
+          <input id="topicPushTitle" type="text" maxlength="80" autocomplete="off" style="margin-bottom:10px;" />
+          <label for="topicPushBody">Notification body</label>
+          <input id="topicPushBody" type="text" maxlength="200" autocomplete="off" style="margin-bottom:10px;" />
+          <div class="row">
+            <button id="topicPushRefresh" class="soft" type="button">Refresh from Today&apos;s topic</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Preview</label>
+          <div class="push-preview" aria-live="polite">
+            <div class="push-app">SameWave</div>
+            <div class="push-title" id="topicPushPreviewTitle">—</div>
+            <div class="push-body" id="topicPushPreviewBody">—</div>
+          </div>
+        </div>
+        <div class="row">
+          <button id="topicPushSend" type="button">Send push to Android</button>
+          <span id="topicPushStatus" class="status"></span>
+        </div>
+        <div class="topic-push-recent" id="topicPushRecentWrap">
+          <strong>Recent sends (this server uptime)</strong>
+          <ul id="topicPushRecent"></ul>
         </div>
       </section>
 
@@ -423,6 +465,7 @@ const PAGE = `<!doctype html>
     let latestPosts = [];
     let latestByUser = [];
     let lastUploadSummary = null;
+    let lastTopicPushStatus = null;
     let photoEchoTags = {};
     let photoEchoMatches = {};
     let newPostsShown = 50;
@@ -780,6 +823,7 @@ const PAGE = `<!doctype html>
           status.textContent = "Override saved.";
         }
         status.className = "status ok";
+        loadTopicPushStatus().catch(() => {});
       } catch (e) {
         status.textContent = e.message || "Save failed";
         status.className = "status err";
@@ -796,8 +840,101 @@ const PAGE = `<!doctype html>
         document.getElementById("dailyTopicSelect").value = "";
         status.textContent = "Cleared — UTC rotation.";
         status.className = "status ok";
+        if (lastTopicPushStatus) loadTopicPushStatus().catch(() => {});
       } catch (e) {
         status.textContent = e.message || "Clear failed";
+        status.className = "status err";
+      }
+    }
+
+    function topicPushUpdatePreview() {
+      const t = document.getElementById("topicPushPreviewTitle");
+      const b = document.getElementById("topicPushPreviewBody");
+      const titleIn = document.getElementById("topicPushTitle");
+      const bodyIn = document.getElementById("topicPushBody");
+      if (t) t.textContent = (titleIn && titleIn.value.trim()) || "—";
+      if (b) b.textContent = (bodyIn && bodyIn.value.trim()) || "—";
+    }
+
+    function renderTopicPushRecent(list) {
+      const ul = document.getElementById("topicPushRecent");
+      if (!ul) return;
+      if (!list || !list.length) {
+        ul.innerHTML = "<li>None yet this uptime.</li>";
+        return;
+      }
+      ul.innerHTML = list.map((s) => "<li>" + esc(when(s.sentAt)) + " · " + esc(s.title) + " · " + esc(s.tokenCount) + " devices · " + esc(s.topicLabel) + "</li>").join("");
+    }
+
+    function fillTopicPush(body) {
+      lastTopicPushStatus = body || null;
+      const reach = document.getElementById("topicPushReach");
+      const active = document.getElementById("topicPushActive");
+      if (reach) {
+        reach.textContent = String(body.androidTokens ?? 0) + " Android devices / " + String(body.androidUsers ?? 0) + " users";
+      }
+      if (active && body.activeTopic) {
+        active.textContent = "Active Today's topic: " + body.activeTopic.label + " (" + body.activeTopic.id + ")";
+      }
+      renderTopicPushRecent(body.recentSends || []);
+      topicPushUpdatePreview();
+    }
+
+    function applyTopicPushDraft(title, body) {
+      const titleEl = document.getElementById("topicPushTitle");
+      const bodyEl = document.getElementById("topicPushBody");
+      if (titleEl) titleEl.value = title || "";
+      if (bodyEl) bodyEl.value = body || "";
+      topicPushUpdatePreview();
+    }
+
+    function refreshTopicPushDraftFromStatus() {
+      if (!lastTopicPushStatus) return;
+      applyTopicPushDraft(lastTopicPushStatus.suggestedTitle, lastTopicPushStatus.suggestedBody);
+    }
+
+    async function loadTopicPushStatus() {
+      const body = await api("/api/moderation/push/topic-status");
+      fillTopicPush(body);
+      const titleEl = document.getElementById("topicPushTitle");
+      if (titleEl && !titleEl.value.trim()) {
+        applyTopicPushDraft(body.suggestedTitle, body.suggestedBody);
+      }
+      return body;
+    }
+
+    async function sendTopicPush() {
+      const status = document.getElementById("topicPushStatus");
+      const title = document.getElementById("topicPushTitle").value.trim();
+      const bodyText = document.getElementById("topicPushBody").value.trim();
+      if (!title || !bodyText) {
+        status.textContent = "Title and body required.";
+        status.className = "status err";
+        return;
+      }
+      const devices = (lastTopicPushStatus && lastTopicPushStatus.androidTokens) ?? 0;
+      let warn = "";
+      const recent = lastTopicPushStatus && lastTopicPushStatus.recentSends && lastTopicPushStatus.recentSends[0];
+      if (recent && recent.sentAt) {
+        const age = Date.now() - Date.parse(recent.sentAt);
+        if (Number.isFinite(age) && age < 10 * 60 * 1000) {
+          warn = "\\n\\nWarning: a topic push was already sent within the last 10 minutes.";
+        }
+      }
+      const msg = "Send this push to " + devices + " Android device(s)?\\n\\nTitle: " + title + "\\n\\nBody: " + bodyText + warn;
+      if (!confirm(msg)) return;
+      status.textContent = "Sending…";
+      status.className = "status";
+      try {
+        const body = await api("/api/moderation/push/topic", {
+          method: "POST",
+          body: JSON.stringify({ title, body: bodyText }),
+        });
+        await loadTopicPushStatus();
+        status.textContent = "Sent to " + body.tokenCount + " devices.";
+        status.className = "status ok";
+      } catch (e) {
+        status.textContent = (e && e.message) || "Send failed";
         status.className = "status err";
       }
     }
@@ -1390,7 +1527,7 @@ const PAGE = `<!doctype html>
     async function refresh() {
       liveStatus.textContent = "Refreshing…";
       liveStatus.className = "status";
-      const [activity, suggestions, audit, matching, presentation, dailyTopic, androidLatest, catalog, reported] = await Promise.all([
+      const [activity, suggestions, audit, matching, presentation, dailyTopic, androidLatest, catalog, reported, topicPushStatus] = await Promise.all([
         api("/api/admin/activity"),
         api("/api/admin/topic-suggestions"),
         api("/api/moderation/audit"),
@@ -1400,6 +1537,7 @@ const PAGE = `<!doctype html>
         api("/api/admin/android-latest"),
         api("/api/admin/catalog"),
         api("/api/admin/reported-photos"),
+        api("/api/moderation/push/topic-status"),
       ]);
       latestPosts = activity.posts || [];
       lastUploadSummary = activity.uploadSummary || null;
@@ -1414,6 +1552,7 @@ const PAGE = `<!doctype html>
       renderNewPosts();
       renderPresentation(presentation);
       fillDailyTopic(dailyTopic || { topics: [] });
+      fillTopicPush(topicPushStatus || {});
       fillAndroidLatest(androidLatest || {});
       fillCatalog(catalog || { topics: [], emotions: [] });
       liveStatus.textContent = "Updated " + when(activity.fetchedAt || new Date().toISOString()) + " · auto-refresh 8s";
@@ -1459,6 +1598,16 @@ const PAGE = `<!doctype html>
     document.getElementById("matchReset").addEventListener("click", () => resetMatching());
     document.getElementById("dailyTopicSave").addEventListener("click", () => saveDailyTopic());
     document.getElementById("dailyTopicClear").addEventListener("click", () => clearDailyTopic());
+    document.getElementById("topicPushRefresh").addEventListener("click", () => {
+      loadTopicPushStatus().then(() => refreshTopicPushDraftFromStatus()).catch((e) => {
+        const status = document.getElementById("topicPushStatus");
+        status.textContent = (e && e.message) || "Refresh failed";
+        status.className = "status err";
+      });
+    });
+    document.getElementById("topicPushSend").addEventListener("click", () => sendTopicPush());
+    document.getElementById("topicPushTitle").addEventListener("input", () => topicPushUpdatePreview());
+    document.getElementById("topicPushBody").addEventListener("input", () => topicPushUpdatePreview());
     document.getElementById("androidLatestSave").addEventListener("click", () => saveAndroidLatest());
     document.getElementById("androidLatestClear").addEventListener("click", () => clearAndroidLatest());
     document.getElementById("catTopicSave").addEventListener("click", () => saveCatalogTopic());

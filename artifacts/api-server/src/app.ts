@@ -16,6 +16,7 @@ import legalRouter, {
 import moderationPageRouter, {
   sendModerationPage,
 } from "./routes/moderationPage";
+import moderationPushRouter from "./routes/moderation";
 import { getAndroidLatestDebugInfo } from "./androidLatest";
 import {
   DEFAULT_MATCHING_CONFIG,
@@ -296,6 +297,7 @@ app.use("/api", legalRouter);
 // Moderator login / audit / HTML helpers (session cookie). Dashboard data is
 // gated inside these handlers and the /api/admin/* routes.
 app.use("/api", moderationPageRouter);
+app.use("/api", moderationPushRouter);
 
 // Resolve the publishable key from the incoming request host so the same
 // server can serve multiple Clerk custom domains. Falls back to

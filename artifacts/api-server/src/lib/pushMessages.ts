@@ -26,6 +26,18 @@ export interface ExpoTicket {
   details?: { error?: string };
 }
 
+/** Expo Push API accepts at most this many messages per HTTP request. */
+export const EXPO_PUSH_MAX_MESSAGES_PER_REQUEST = 100;
+
+export function chunkExpoPushMessages<T>(messages: T[], size = EXPO_PUSH_MAX_MESSAGES_PER_REQUEST): T[][] {
+  if (size < 1) throw new RangeError("chunk size must be >= 1");
+  const batches: T[][] = [];
+  for (let i = 0; i < messages.length; i += size) {
+    batches.push(messages.slice(i, i + size));
+  }
+  return batches;
+}
+
 /** Filter + shape Expo Push messages. */
 export function buildExpoPushMessages(
   tokens: string[],
