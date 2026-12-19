@@ -17,20 +17,24 @@ test("Home Capture today's topic button sets fromTodaysTopic; Capture a moment d
   assert.match(home, /beginCompose\(today\.id,\s*true\)/);
 });
 
-test("TodaysTopicHeading is gated and mounted on capture, compose, match", () => {
+test("Today's topic clear pill stays on Ripple compose; top banner removed from main surfaces", () => {
   const heading = readFileSync(path.join(root, "components/TodaysTopicHeading.tsx"), "utf8");
   assert.match(heading, /isTodaysTopicFlow/);
   assert.match(heading, /Today&apos;s topic:/);
 
   const capture = readFileSync(path.join(root, "app/capture.tsx"), "utf8");
-  assert.match(capture, /TodaysTopicHeading/);
+  assert.doesNotMatch(capture, /TodaysTopicHeading/);
   assert.match(capture, /clearDraft\(\)/);
 
   const compose = readFileSync(path.join(root, "components/ComposeRipple.tsx"), "utf8");
-  assert.match(compose, /TodaysTopicHeading/);
+  assert.doesNotMatch(compose, /TodaysTopicHeading/);
+  assert.match(compose, /ClearTopicPill/);
   assert.match(compose, /clearDraft\(\{\s*keepTodaysTopicFlow:\s*true\s*\}\)/);
 
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
-  assert.match(match, /TodaysTopicHeading/);
+  assert.doesNotMatch(match, /TodaysTopicHeading/);
   assert.match(match, /clearDraft\(\)/);
+
+  const splash = readFileSync(path.join(root, "components/RippleSentSplash.tsx"), "utf8");
+  assert.doesNotMatch(splash, /TodaysTopicHeading/);
 });

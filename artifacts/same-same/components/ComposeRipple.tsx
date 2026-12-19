@@ -9,7 +9,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
-  Linking,
+  AppState,
   Platform,
   StyleSheet,
   useWindowDimensions,
@@ -29,7 +29,7 @@ import {
 } from "@/components/SectionHelp";
 import { SongPicker } from "@/components/SongPicker";
 import { SoundRecorder } from "@/components/SoundRecorder";
-import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
+import { OpenSettingsButton } from "@/components/OpenSettingsButton";
 import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
 import { RippleMark } from "@/components/RippleMark";
@@ -57,7 +57,12 @@ import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { sceneFor } from "@/data/scenes";
 import { defaultMusicForEmotion } from "@/data/emotionMusic";
 import { topicDisplayLabel, topicFor } from "@/data/topics";
+import {
+  photoLocationPermissionBlocksGps,
+  type PhotoLocationPermissionSnapshot,
+} from "@/core/photoLocationPermission";
 import { coordsHere, warmLocation } from "@/device/location";
+import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
 import { chooseFromLibrary } from "@/device/photos";
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
@@ -149,6 +154,27 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const [problem, setProblem] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [soundHelpOpen, setSoundHelpOpen] = useState(false);
+  const [photoLocation, setPhotoLocation] = useState<PhotoLocationPermissionSnapshot | null>(
+    null,
+  );
+
+  const refreshPhotoLocation = useCallback(() => {
+    if (Platform.OS === "web") {
+      setPhotoLocation(null);
+      return;
+    }
+    void readPhotoLocationPermissionSnapshot().then(setPhotoLocation);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshPhotoLocation();
+      const sub = AppState.addEventListener("change", (state) => {
+        if (state === "active") refreshPhotoLocation();
+      });
+      return () => sub.remove();
+    }, [refreshPhotoLocation]),
+  );
 
   /** UI-shot only: force Ripple-sent waiting chrome for headless screenshots. */
   const shotRippleSent =
@@ -345,7 +371,6 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         style={styles.sentScreen}
       >
         <RippleSentSplash
-          showTodaysTopicHeading
           onUploadNewMoment={() => {
             dismissPostSendWaiting();
             clearDraft();
@@ -371,7 +396,6 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       photoUri={embeddedInTab ? null : (photo?.uri ?? null)}
       scene={embeddedInTab ? sceneFor.home : sceneFor.composeFallback}
     >
-      <TodaysTopicHeading />
       {/*
         Title bar (Pale moss) sits above the add-photo / photo card (Linen frost)
         so the heading is visually distinct from the compose body.
@@ -552,17 +576,23 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       </View>
 
       {problem ? (
-        <Txt variant="quiet" tone="ember" center style={styles.problem}>
+        <Txt
+          variant="quiet"
+          tone={
+            problem === UPLOAD_LOCATION_NEEDED_MESSAGE &&
+            !photoLocationPermissionBlocksGps(photoLocation)
+              ? "secondary"
+              : "ember"
+          }
+          center
+          style={styles.problem}
+        >
           {problem}
         </Txt>
       ) : null}
-      {problem === UPLOAD_LOCATION_NEEDED_MESSAGE ? (
-        <Button
-          kind="quiet"
-          label="Open Settings"
-          onPress={() => void Linking.openSettings().catch(() => undefined)}
-          style={styles.problem}
-        />
+      {problem === UPLOAD_LOCATION_NEEDED_MESSAGE &&
+      photoLocationPermissionBlocksGps(photoLocation) ? (
+        <OpenSettingsButton style={styles.problem} />
       ) : null}
     </Screen>
   );

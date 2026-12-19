@@ -19,7 +19,6 @@ import { Frost } from "@/components/Frost";
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
-import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import {
   AI_PHOTO_REJECT_MESSAGE,
@@ -192,7 +191,6 @@ export default function CaptureScreen() {
     return (
       <Screen scene="softPeaks" style={styles.ask}>
         <Header icon="close" onPress={abandon} />
-        <TodaysTopicHeading />
         <Frost kind="card" style={styles.askCard} contentStyle={styles.askCentre}>
           <Txt variant="title" center>
             Take today&apos;s photo
@@ -232,7 +230,6 @@ export default function CaptureScreen() {
       <StatusBar style="light" />
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <Header icon="close" onPress={abandon} />
-        <TodaysTopicHeading overDark style={styles.topicBanner} />
       </View>
 
       <View style={styles.middle} onLayout={(event) => setRoom(event.nativeEvent.layout.height)}>

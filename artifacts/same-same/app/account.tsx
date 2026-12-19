@@ -9,6 +9,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { useUser } from "@clerk/expo";
 import React, { useCallback, useEffect, useState } from "react";
 
 import { accountListStyles as listStyles } from "@/components/account/styles";
@@ -16,6 +17,7 @@ import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
 import { Header } from "@/components/Header";
 import { MusicCreditsExpand } from "@/components/MusicCreditsExpand";
+import { OpenSettingsButton } from "@/components/OpenSettingsButton";
 import { Screen } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { appVersionLabel, LEGAL_LINKS, apiOrigin } from "@/config/env";
@@ -72,9 +74,20 @@ function LocationDiagAccountRow() {
 }
 
 /** Quiet place for country, library links, notifications, legal, and sign out. */
+function signedInEmailLabel(userLoaded: boolean, email: string | null | undefined): string {
+  if (!userLoaded) return "Signed in as …";
+  if (email?.trim()) return `Signed in as ${email.trim()}`;
+  return "Signed in";
+}
+
 export default function AccountScreen() {
   const router = useRouter();
   const session = useSession();
+  const { isLoaded: clerkUserLoaded, user: clerkUser } = useUser();
+  const primaryEmail =
+    clerkUser?.primaryEmailAddress?.emailAddress ??
+    clerkUser?.emailAddresses?.[0]?.emailAddress ??
+    null;
   const {
     countryCode,
     deleteAccount,
@@ -307,11 +320,7 @@ export default function AccountScreen() {
               <Txt>{photoLocationAccountValueLabel(photoLocation)}</Txt>
             </View>
             {photoLocationAccountAllowed(photoLocation) ? null : (
-              <Button
-                kind="quiet"
-                label={PHOTO_LOCATION_FIX_LABEL}
-                onPress={() => void Linking.openSettings().catch(() => undefined)}
-              />
+              <OpenSettingsButton label={PHOTO_LOCATION_FIX_LABEL} />
             )}
           </View>
         ) : null}
@@ -391,6 +400,11 @@ export default function AccountScreen() {
         </View>
 
         <MusicCreditsExpand />
+        {session.status === "signedIn" ? (
+          <Txt variant="quiet" tone="secondary" center style={styles.signedInAs}>
+            {signedInEmailLabel(clerkUserLoaded, primaryEmail)}
+          </Txt>
+        ) : null}
         <Txt variant="quiet" tone="secondary" center>
           {appVersionLabel()}
         </Txt>
@@ -437,6 +451,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   copyright: { marginTop: space.sm },
+  signedInAs: { marginTop: space.lg, marginBottom: space.xs },
   signOut: { marginTop: space.xl, marginBottom: space.sm },
   deleteAccount: { marginBottom: space.lg },
 });

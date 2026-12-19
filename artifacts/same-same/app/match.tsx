@@ -20,7 +20,6 @@ import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { Scrim } from "@/components/Scrim";
-import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
@@ -1039,7 +1038,6 @@ export default function MatchScreen() {
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
       <View style={[styles.root, { paddingTop: insets.top + space.md }]}>
-        <TodaysTopicHeading overDark />
         <Txt center tone="secondary" style={styles.missing}>
           That Ripple isn&apos;t on this device any more.
         </Txt>
@@ -1084,11 +1082,6 @@ export default function MatchScreen() {
           </Txt>
         </View>
       ) : null}
-      <TodaysTopicHeading
-        overDark
-        insetTop
-        style={styles.topicBanner}
-      />
       <View style={styles.bleed} pointerEvents="none">
           <WaveJoin
           key={offerId ? `inbox-top:${offerId}:${myPhotoId}` : `match-top:${myPhotoId}`}
