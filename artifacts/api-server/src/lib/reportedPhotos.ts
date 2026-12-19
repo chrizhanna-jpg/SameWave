@@ -8,6 +8,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, photosTable, reportsTable } from "@workspace/db";
 import { invalidateCachedDisplayBytes } from "./photoImageResize";
 import { getPhotoObject } from "./r2PhotoStore";
+import type { PhotoObjectKeys } from "./bestEffortPurgePhotoObjects";
 
 export const REPORT_HIDE_THRESHOLD = 3;
 
@@ -120,11 +121,25 @@ export async function keepReportedPhoto(photoId: string): Promise<
 
 /** Permanent take-down: status=removed (stays out of candidate pool). */
 export async function removeReportedPhoto(photoId: string): Promise<
-  | { ok: true; photoId: string; status: string }
+  | { ok: true; photoId: string; status: string; purgedKeys: PhotoObjectKeys }
   | { ok: false; error: string }
 > {
   const id = String(photoId ?? "").trim();
   if (!id || id.length > 64) return { ok: false, error: "invalid photo id" };
+
+  const found = await db
+    .select({
+      id: photosTable.id,
+      originalKey: photosTable.originalKey,
+      displayKey: photosTable.displayKey,
+      deckPreviewKey: photosTable.deckPreviewKey,
+      audioKey: photosTable.audioKey,
+    })
+    .from(photosTable)
+    .where(eq(photosTable.id, id))
+    .limit(1);
+  const existing = found[0];
+  if (!existing) return { ok: false, error: "photo not found" };
 
   const updated = await db
     .update(photosTable)
@@ -134,7 +149,17 @@ export async function removeReportedPhoto(photoId: string): Promise<
   const row = updated[0];
   if (!row) return { ok: false, error: "photo not found" };
   invalidateCachedDisplayBytes(id);
-  return { ok: true, photoId: row.id, status: row.status };
+  return {
+    ok: true,
+    photoId: row.id,
+    status: row.status,
+    purgedKeys: {
+      originalKey: existing.originalKey,
+      displayKey: existing.displayKey,
+      deckPreviewKey: existing.deckPreviewKey,
+      audioKey: existing.audioKey,
+    },
+  };
 }
 
 /** Moderator thumb bytes — ignores report_count hide threshold. */

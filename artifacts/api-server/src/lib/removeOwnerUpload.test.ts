@@ -29,3 +29,8 @@ test("removeOwnerUpload clears inbound same votes but protects mutual Waves", ()
   assert.match(removeLib, /protectedInbound/);
   assert.match(removeLib, /eq\(echoesTable\.state, "mutual"\)/);
 });
+
+test("remove-upload purges R2 object keys after owner_removed", () => {
+  assert.match(removeLib, /purgedKeys/);
+  assert.match(photosRoute, /bestEffortPurgePhotoObjects/);
+});

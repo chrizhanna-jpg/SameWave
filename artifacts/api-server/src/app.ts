@@ -1,12 +1,12 @@
 import express, { type Express, type Request, type Response } from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
+import helmet from "helmet";
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import { HealthCheckResponse } from "@workspace/api-zod";
 import router from "./routes";
-import analyzeRouter from "./routes/analyze";
 import legalRouter, {
   sendCsaePage,
   sendDataDeletionPage,
@@ -37,8 +37,12 @@ import { db } from "@workspace/db";
 import { getOpenAIEnv } from "./lib/openaiEnv";
 import { getDeckPreviewSchemaStatus } from "./lib/ensureDeckPreviewSchema";
 import { photoUploadBodyParser } from "./lib/photoLimits";
+import { generalApiRateLimiter } from "./middlewares/rateLimit";
 
 const app: Express = express();
+
+// Render (and other reverse proxies) — rate limits and logs need the client IP.
+app.set("trust proxy", 1);
 
 // Liveness only — registered before Clerk, logging, or DB so /api/healthz works
 // on hosts (e.g. Render) even when CLERK_* is not set yet.
@@ -244,6 +248,13 @@ app.get("/csae", (_req, res) => {
 });
 
 app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+  }),
+);
+
+app.use(
   pinoHttp({
     logger,
     serializers: {
@@ -287,9 +298,7 @@ app.use(photoUploadBodyParser);
 app.use(express.json({ limit: "12mb" }));
 app.use(express.urlencoded({ extended: true, limit: "12mb" }));
 
-// Photo AI — no Clerk session required; must run before clerkMiddleware so a
-// misconfigured Clerk host/key cannot turn analyze into a generic HTML 500.
-app.use("/api", analyzeRouter);
+app.use(generalApiRateLimiter);
 
 // Play / store policy pages — before clerkMiddleware so crawlers always get HTML 200.
 app.use("/api", legalRouter);

@@ -10,6 +10,8 @@ import {
   preferredImageKey,
   resolveServedImageUri,
 } from "../lib/r2PhotoStore";
+import { REPORT_HIDE_THRESHOLD } from "../lib/reportedPhotos";
+import { echoWriteRateLimiter } from "../middlewares/rateLimit";
 
 const router: IRouter = Router();
 
@@ -736,7 +738,7 @@ router.get("/echoes/mine", async (req, res) => {
 // pair's users AND not the pendingFromUserId).
 //   "same"      → flip to mutual
 //   "different" → delete the row entirely (offer declined)
-router.post("/echoes/:id/respond", async (req, res) => {
+router.post("/echoes/:id/respond", echoWriteRateLimiter, async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {
@@ -838,7 +840,7 @@ router.post("/echoes/:id/respond", async (req, res) => {
 // Undo Wave, keep Ripple: demote mutual → pending so the pair leaves Waves
 // caught and returns to the recipient's inbox (Ripples received / Make a wave).
 // Does NOT delete the echo (unlike Pass / respond "different").
-router.post("/echoes/:id/undo", async (req, res) => {
+router.post("/echoes/:id/undo", echoWriteRateLimiter, async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {
@@ -1009,6 +1011,11 @@ router.get("/echoes/by-theme", async (_req, res) => {
 // theme exceeds that volume).
 router.get("/echoes/theme/:theme", async (req, res) => {
   try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
     const theme = String(req.params.theme).toLowerCase().trim();
     const rows = await db.execute(sql`
       WITH pair_rows AS (
@@ -1019,9 +1026,18 @@ router.get("/echoes/theme/:theme", async (req, res) => {
           e.photo_low_id,
           e.photo_high_id
         FROM echoes e
+        INNER JOIN photos pl0 ON pl0.id = e.photo_low_id
+        INNER JOIN photos ph0 ON ph0.id = e.photo_high_id
         WHERE e.state = 'mutual'
           AND e.theme = ${theme}
+          AND pl0.status = 'active'
+          AND ph0.status = 'active'
+          AND pl0.report_count < ${REPORT_HIDE_THRESHOLD}
+          AND ph0.report_count < ${REPORT_HIDE_THRESHOLD}
+          AND (pl0.expires_at IS NULL OR pl0.expires_at > now())
+          AND (ph0.expires_at IS NULL OR ph0.expires_at > now())
         ORDER BY e.mutual_at DESC NULLS LAST
+        LIMIT 500
       )
       SELECT
         pr.echo_id AS "echoId",
@@ -1197,6 +1213,12 @@ router.get("/echoes/recent-waves", async (req, res) => {
       JOIN photos pl ON pl.id = e.photo_low_id
       JOIN photos ph ON ph.id = e.photo_high_id
       WHERE e.state = 'mutual'
+        AND pl.status = 'active'
+        AND ph.status = 'active'
+        AND pl.report_count < ${REPORT_HIDE_THRESHOLD}
+        AND ph.report_count < ${REPORT_HIDE_THRESHOLD}
+        AND (pl.expires_at IS NULL OR pl.expires_at > now())
+        AND (ph.expires_at IS NULL OR ph.expires_at > now())
       ORDER BY e.mutual_at DESC NULLS LAST, e.created_at DESC
       LIMIT ${limit * 2}
     `);

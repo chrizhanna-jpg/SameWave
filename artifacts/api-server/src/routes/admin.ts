@@ -758,6 +758,13 @@ router.post("/admin/reported-photos/:id/remove", async (req, res) => {
       res.status(result.error === "photo not found" ? 404 : 400).json(result);
       return;
     }
+    const { bestEffortPurgePhotoObjects } = await import(
+      "../lib/bestEffortPurgePhotoObjects"
+    );
+    await bestEffortPurgePhotoObjects(result.purgedKeys, req.log, {
+      photoId: result.photoId,
+      source: "moderator-remove",
+    });
     const who = moderatorUsernameFromRequest(req) || "moderator";
     recordModerationAudit({
       username: who,

@@ -50,6 +50,13 @@ import { sendPhotoImageBytes } from "../lib/photoImageHeaders";
 import { photoContentHashSql } from "../lib/photoContentHash";
 import { fetchMyJourneyRows } from "../lib/myJourney";
 import { fetchPastMomentRows } from "../lib/fetchPastMoments";
+import { bestEffortPurgePhotoObjects } from "../lib/bestEffortPurgePhotoObjects";
+import {
+  detectImageMimeFromBytes,
+  INVALID_IMAGE_UPLOAD_ERROR,
+  isAllowedImageUploadBytes,
+} from "../lib/validateImageBytes";
+import { photoUploadRateLimiter, voteRateLimiter } from "../middlewares/rateLimit";
 import {
   contentPrefixMd5,
   deletePhotoObjects,
@@ -282,7 +289,7 @@ async function countUserPhotoSends(
 //         captureCountrySource?, emotion?, musicGenre?, capturedAt?,
 //         theme?, tags?, subjects?, shapes? }
 // Header: X-Device-Id (required) — stable client UUID.
-router.post("/photos", async (req, res) => {
+router.post("/photos", photoUploadRateLimiter, async (req, res) => {
   try {
     const body = (req.body ?? {}) as {
       imageBase64?: unknown;
@@ -315,21 +322,26 @@ router.post("/photos", async (req, res) => {
       res.status(413).json({ error: PHOTO_TOO_LARGE_ERROR });
       return;
     }
+    let decoded: Buffer | null = null;
+    try {
+      decoded = Buffer.from(b64.replace(/^data:[^;]+;base64,/, ""), "base64");
+    } catch {
+      decoded = null;
+    }
+    if (!decoded || !isAllowedImageUploadBytes(decoded)) {
+      res.status(400).json({ error: INVALID_IMAGE_UPLOAD_ERROR });
+      return;
+    }
+    const detectedMime = detectImageMimeFromBytes(decoded)!;
     // Real moments only — reject clear AI Software / DigitalSourceType tags
     // still present in the upload. Missing Make/Model alone never rejects.
     {
       const { AI_PHOTO_REJECT_ERROR, shouldRejectAiPhotoBytes } = await import(
         "../lib/aiPhotoReject"
       );
-      let decoded: Buffer | null = null;
-      try {
-        decoded = Buffer.from(b64.replace(/^data:[^;]+;base64,/, ""), "base64");
-      } catch {
-        decoded = null;
-      }
       if (
         shouldRejectAiPhotoBytes(b64) ||
-        (decoded && shouldRejectAiPhotoBytes(decoded))
+        shouldRejectAiPhotoBytes(decoded)
       ) {
         res.status(400).json({ error: AI_PHOTO_REJECT_ERROR });
         return;
@@ -338,7 +350,7 @@ router.post("/photos", async (req, res) => {
     const mimeType =
       typeof body.mimeType === "string" && body.mimeType.startsWith("image/")
         ? body.mimeType
-        : "image/jpeg";
+        : detectedMime;
     const countryCode =
       typeof body.countryCode === "string" && body.countryCode.length === 2
         ? body.countryCode.toUpperCase()
@@ -2593,7 +2605,7 @@ router.get("/photos/:id/image", async (req, res) => {
 
 // ---- POST /api/photos/:id/vote --------------------------------------------
 // Body: { verdict: "same" | "different" }
-router.post("/photos/:id/vote", async (req, res) => {
+router.post("/photos/:id/vote", voteRateLimiter, async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {
@@ -2916,6 +2928,9 @@ router.post("/photos/:id/remove-upload", async (req, res) => {
     if (!result.ok) {
       res.status(result.status).json({ error: result.status === 403 ? "forbidden" : "not found" });
       return;
+    }
+    if (result.purgedKeys) {
+      await bestEffortPurgePhotoObjects(result.purgedKeys, req.log, { photoId });
     }
     res.json({ ok: true });
   } catch (err) {
