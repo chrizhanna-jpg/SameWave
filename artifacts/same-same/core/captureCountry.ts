@@ -31,7 +31,7 @@ export const UPLOAD_COUNTRY_PRIVACY_LINE =
  * Explains media-location permission and Camera "Save location".
  */
 export const LIBRARY_GPS_REQUIRED_MESSAGE =
-  "This photo has no location embedded. On Android, allow photo location (media location) and choose a picture taken with Camera → Save location on. Screenshots and shared copies often have no GPS.";
+  "This photo has no location saved in the file. On Android, allow photo location (media location) and pick a picture taken with Camera → Save location on.";
 
 export class PhotoGpsRequiredError extends Error {
   constructor(message = PHOTO_GPS_REQUIRED_MESSAGE) {

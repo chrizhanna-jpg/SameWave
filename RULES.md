@@ -8,7 +8,7 @@
 
 2. **Main must track the latest shipped build.** Every shipped Android `versionCode` / Play closed-test build branch must be **merged into `main` before branching new work**, so `main` never lags behind the app build users are testing. (Build 74 regressed because builds 63–73 lived only on `cursor/camera-gps-warmup` while `main` stayed at build 62/74 without that merge.)
 
-3. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–76) list must **in the same PR**:
+3. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–77) list must **in the same PR**:
    - update this `RULES.md` entry (and approval note if removing), and
    - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
    - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
@@ -17,9 +17,9 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ---
 
-## Shipped improvements (Builds 63–76)
+## Shipped improvements (Builds 63–77)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–77**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -93,6 +93,17 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Home welcome popup:** With **Don't show again** off, **Got it** only dismisses for now; popup returns on **Home tab focus** or **app resume** until the switch is on and **Got it** persists hide. Dismiss does not instantly re-open while still on Home.
 - **Home toolbar clearance:** Top **?** and Account controls sit fully above the brand frost card (S25-class Android — no corner overlap).
 - **Capture shutter:** **Snap-first** — photo on tap without blocking on GPS; attach `peekWarmCoords()` when warm; region resolves on Ripple upload (`ComposeRipple`). Keep blank-capture retry, `CAMERA_READY_NEVER_FIRES_FALLBACK_MS`, `warmLocation()`, and strict library EXIF GPS.
+- **Planet All waves:** tapping another user's Wave (cluster or line) opens **Wave detail**; **Undo Wave** only when the signed-in user is in the pair (`GET /echoes/mutual/:echoId` + planet catalog).
+
+### Build 77 (1.3.38)
+- **Match action labels:** under the existing Pass / Ripple / Wave icon discs — **`Skip`**, **`Ripple`**, and **`Wave`** respectively (small single-line caption, `maxFontSizeMultiplier` capped); same `SoftIconDisc` touch targets.
+- **Android versionCode 77** / 1.3.38 (includes PR #156 Planet All waves tap fix).
+
+### Build 78 (1.3.39)
+- **GPS permission UX:** every gallery / library path that requires embedded photo GPS shows a short message plus **Open Settings** or **Turn on location** (`LibraryGpsProblem`); capture viewfinder keeps the banner **below** the preview (no overlap). Strict library EXIF GPS — never live phone location for gallery picks.
+- **Home toolbar clearance:** top **?** and Account controls stay above the brand frost card on S25-class Android (`sceneSpacer` / `mainColumn`).
+- **Feelings:** **Delicious** (`delicious`, joy music) and **Laughing** (`laughing`, joy music) with full type-ahead food/comedy aliases; legacy **Funny** (`funny`) unchanged for stored ripples.
+- **Android versionCode 78** / 1.3.39.
 
 ---
 
@@ -109,4 +120,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 76 — Build 75 Android/welcome/capture follow-ups.*
+*Last updated: Build 78 — library GPS settings UX + S25 Home spacing.*

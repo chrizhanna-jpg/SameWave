@@ -24,13 +24,19 @@ test("normalizeEmotion accepts canonical feeling ids", () => {
   assert.equal(normalizeEmotion("CELEBRATING"), "celebrating");
   assert.equal(normalizeEmotion("funny"), "funny");
   assert.equal(normalizeEmotion("FUNNY"), "funny");
+  assert.equal(normalizeEmotion("laughing"), "laughing");
+  assert.equal(normalizeEmotion("LAUGHING"), "laughing");
+  assert.equal(normalizeEmotion("delicious"), "delicious");
+  assert.equal(normalizeEmotion("DELICIOUS"), "delicious");
 });
 
 test("funny and fun are related for candidate scoring", () => {
   assert.ok(relatedEmotionIds("fun").includes("funny"));
   assert.ok(relatedEmotionIds("funny").includes("fun"));
   assert.ok(relatedEmotionIds("funny").includes("joy"));
-  assert.ok(relatedEmotionIds("joy").includes("funny"));
+  assert.ok(relatedEmotionIds("joy").includes("fun"));
+  assert.ok(relatedEmotionIds("laughing").includes("funny"));
+  assert.ok(relatedEmotionIds("delicious").includes("joy"));
 });
 
 test("POST /photos accepts funny — unknown feelings still rejected", () => {

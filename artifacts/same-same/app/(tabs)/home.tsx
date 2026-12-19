@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountAvatar } from "@/components/AccountAvatar";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
+import { LibraryGpsProblem } from "@/components/LibraryGpsProblem";
 import { Frost, FrostIconWell } from "@/components/Frost";
 import { HomeIdeaChips } from "@/components/HomeIdeaChips";
 import { HomeWelcomePopup } from "@/components/HomeWelcomePopup";
@@ -22,10 +23,9 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
-import {
-  LIBRARY_GPS_REQUIRED_MESSAGE,
-  libraryMissingGps,
-} from "@/core/captureCountry";
+import { BUILD_78_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { libraryMissingGps } from "@/core/captureCountry";
+import type { CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import {
   fetchDailyTopicOverride,
@@ -41,7 +41,10 @@ import {
 } from "@/device/inviteFriendPrefs";
 import { readHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
 import { warmLocation } from "@/device/location";
+import { presentLibraryGpsFailure } from "@/device/libraryGpsFailure";
 import { chooseFromLibrary } from "@/device/photos";
+
+void BUILD_78_SHIP_MARKER;
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { SplashReadyContext } from "@/state/SplashReady";
@@ -91,6 +94,8 @@ export default function HomeScreen() {
     considerPushPrompt,
   } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
+  const [libraryGpsAction, setLibraryGpsAction] =
+    useState<CaptureLocationProblemAction>(null);
   const [today, setToday] = useState(() => dailyTopicFor());
   /** Deferred invite when Wave was left before the post-ceremony delay fired. */
   const [inviteVisible, setInviteVisible] = useState(false);
@@ -222,6 +227,7 @@ export default function HomeScreen() {
 
   const beginFromChip = (chip: IdeaChip) => {
     setProblem(null);
+    setLibraryGpsAction(null);
     setDraftEmotion(chip.emotionId);
     setDraftTopic(chip.topicId);
     router.push("/capture");
@@ -229,6 +235,7 @@ export default function HomeScreen() {
 
   const beginCompose = async (topicId: string | null, locked = false) => {
     setProblem(null);
+    setLibraryGpsAction(null);
     setDraftTopic(topicId, {
       locked: locked && topicId !== null,
       // Only the Today's topic button sets the reinforcing heading gate.
@@ -243,7 +250,9 @@ export default function HomeScreen() {
         }
         if (libraryMissingGps(photo.coords)) {
           setDraftTopic(null);
-          setProblem(LIBRARY_GPS_REQUIRED_MESSAGE);
+          const failure = await presentLibraryGpsFailure();
+          setProblem(failure.message);
+          setLibraryGpsAction(failure.action);
           return;
         }
         setDraftPhoto(photo);
@@ -315,55 +324,61 @@ export default function HomeScreen() {
             accessibilityLabel="Home cards"
           >
             <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand} {...HOME_CARD_FROST}>
-            <BrandMark size={HOME_BRAND_MARK_SIZE} />
-            <Txt tone="secondary" center style={styles.tagline}>
-              Someone, somewhere is{"\n"}having a similar moment.
-            </Txt>
-            <Txt tone="secondary" center style={styles.brandLine}>
-              Send a Ripple, Catch a Wave
-            </Txt>
+              <BrandMark size={HOME_BRAND_MARK_SIZE} />
+              <Txt tone="secondary" center style={styles.tagline}>
+                Someone, somewhere is{"\n"}having a similar moment.
+              </Txt>
+              <Txt tone="secondary" center style={styles.brandLine}>
+                Send a Ripple, Catch a Wave
+              </Txt>
             </Frost>
 
             <HomeIdeaChips onPick={beginFromChip} />
             <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions} {...HOME_ACTIONS_CARD_FROST}>
               <Button
-              label="Capture a moment"
-              tone="white"
-              onPress={() => void beginCompose(null, false)}
-              style={{ ...styles.actionGap, ...styles.captureMoment }}
-              accessibilityHint="Opens the camera, then the Ripple tab to upload"
-            />
-            <Txt
-              variant="quiet"
-              tone="secondary"
-              center
-              style={styles.todayTopic}
-              accessibilityLabel={`Today's topic: ${today.label}`}
-            >
-              Today&apos;s topic:{" "}
-              <Txt variant="quiet" tone="moon" style={styles.todayTopicLabel}>
-                {today.label}
+                label="Capture a moment"
+                tone="white"
+                onPress={() => void beginCompose(null, false)}
+                style={{ ...styles.actionGap, ...styles.captureMoment }}
+                accessibilityHint="Opens the camera, then the Ripple tab to upload"
+              />
+              <Txt
+                variant="quiet"
+                tone="secondary"
+                center
+                style={styles.todayTopic}
+                accessibilityLabel={`Today's topic: ${today.label}`}
+              >
+                Today&apos;s topic:{" "}
+                <Txt variant="quiet" tone="moon" style={styles.todayTopicLabel}>
+                  {today.label}
+                </Txt>
               </Txt>
-            </Txt>
-            <Button
-              kind="soft"
-              label="Capture today's topic"
-              onPress={() => void beginCompose(today.id, true)}
-              style={{ ...styles.actionGap, ...styles.todayTopicCta }}
-              accessibilityHint={`Starts a Ripple locked to today's topic: ${today.label}`}
-            />
+              <Button
+                kind="soft"
+                label="Capture today's topic"
+                onPress={() => void beginCompose(today.id, true)}
+                style={{ ...styles.actionGap, ...styles.todayTopicCta }}
+                accessibilityHint={`Starts a Ripple locked to today's topic: ${today.label}`}
+              />
 
-            {problem ? (
-              <Txt variant="quiet" tone="ember" center style={styles.actionGap}>
-                {problem}
-              </Txt>
-            ) : null}
-            {sync === "offline" ? (
-              <Txt variant="quiet" tone="secondary" center style={styles.actionGap}>
-                Can&apos;t reach SameWave right now. It will keep trying.
-              </Txt>
-            ) : null}
-          </Frost>
+              {problem && libraryGpsAction ? (
+                <LibraryGpsProblem
+                  message={problem}
+                  action={libraryGpsAction}
+                  style={styles.actionGap}
+                />
+              ) : problem ? (
+                <Txt variant="quiet" tone="ember" center style={styles.actionGap}>
+                  {problem}
+                </Txt>
+              ) : null}
+              {sync === "offline" ? (
+                <Txt variant="quiet" tone="secondary" center style={styles.actionGap}>
+                  Can&apos;t reach SameWave right now. It will keep trying.
+                </Txt>
+              ) : null}
+            </Frost>
           </View>
         </View>
       </View>

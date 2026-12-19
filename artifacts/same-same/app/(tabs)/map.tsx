@@ -14,6 +14,7 @@ import {
   markPlanetHomeFocusDone,
   readPlanetHomeFocusDone,
 } from "@/core/planetCountryPrefs";
+import { replacePlanetWaveCatalog } from "@/core/planetWaveCatalog";
 import { countryFromLocale } from "@/device/location";
 import { testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
 import type { Wave } from "@/core/types";
@@ -226,6 +227,14 @@ export default function MapScreen() {
     if (planetWavesKnown && planetWaves.length > 0) return planetWaves;
     return scopedMineWaves;
   }, [scopedMineWaves, planetWaves, planetWavesKnown]);
+
+  useEffect(() => {
+    if (testPhotosBuildEnabled()) {
+      replacePlanetWaveCatalog(allWaves);
+      return;
+    }
+    if (planetWavesKnown) replacePlanetWaveCatalog(planetWaves);
+  }, [allWaves, planetWaves, planetWavesKnown]);
 
   const mapWaves = scope === "all" ? allWaves : scopedMineWaves;
   const waveCount = mapWaves.length;

@@ -29,6 +29,7 @@ import {
 } from "@/components/SectionHelp";
 import { SongPicker } from "@/components/SongPicker";
 import { SoundRecorder } from "@/components/SoundRecorder";
+import { LibraryGpsProblem } from "@/components/LibraryGpsProblem";
 import { OpenSettingsButton } from "@/components/OpenSettingsButton";
 import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
@@ -39,13 +40,13 @@ import {
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
 import {
-  LIBRARY_GPS_REQUIRED_MESSAGE,
   UPLOAD_COUNTRY_PRIVACY_LINE,
   UPLOAD_FINDING_REGION_MESSAGE,
   UPLOAD_LOCATION_NEEDED_MESSAGE,
   isPhotoGpsRequiredError,
   libraryMissingGps,
 } from "@/core/captureCountry";
+import type { CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import { CAPTURE_FIX_TIMEOUT_MS } from "@/core/locationFix";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import {
@@ -66,6 +67,7 @@ import {
 } from "@/core/photoLocationPermission";
 import { coordsHere, warmLocation } from "@/device/location";
 import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
+import { presentLibraryGpsFailure } from "@/device/libraryGpsFailure";
 import { chooseFromLibrary } from "@/device/photos";
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
@@ -157,6 +159,8 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const [findingRegion, setFindingRegion] = useState(false);
   const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [libraryGpsAction, setLibraryGpsAction] =
+    useState<CaptureLocationProblemAction>(null);
   const [picking, setPicking] = useState(false);
   const [soundHelpOpen, setSoundHelpOpen] = useState(false);
   const [photoLocation, setPhotoLocation] = useState<PhotoLocationPermissionSnapshot | null>(
@@ -300,12 +304,15 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
 
   const addPhotoLibrary = async () => {
     setProblem(null);
+    setLibraryGpsAction(null);
     setPicking(true);
     try {
       const chosen = await chooseFromLibrary();
       if (!chosen) return;
       if (libraryMissingGps(chosen.coords)) {
-        setProblem(LIBRARY_GPS_REQUIRED_MESSAGE);
+        const failure = await presentLibraryGpsFailure();
+        setProblem(failure.message);
+        setLibraryGpsAction(failure.action);
         return;
       }
       setDraftPhoto(chosen);
@@ -327,6 +334,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     setSending(true);
     setFindingRegion(draft.photo.source === "camera" && !draft.photo.coords);
     setProblem(null);
+    setLibraryGpsAction(null);
     // Upload moment is silent — Match owns ripple/wave cues; splash owns the swell.
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
 
@@ -591,7 +599,13 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         ) : null}
       </View>
 
-      {problem ? (
+      {problem && libraryGpsAction ? (
+        <LibraryGpsProblem
+          message={problem}
+          action={libraryGpsAction}
+          style={styles.problem}
+        />
+      ) : problem ? (
         <Txt
           variant="quiet"
           tone={

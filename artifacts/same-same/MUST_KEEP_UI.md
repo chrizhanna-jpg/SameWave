@@ -15,10 +15,14 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 ## Home (`app/(tabs)/home.tsx`)
 
 - Brand mark + lake scene (`sceneFor.home`), separate frost cards for brand and actions.
-- Top **?** / Account toolbar stays **above** the brand frost card (`sceneSpacer` + pinned cards — no overlap on tall Android layouts).
+- Top **?** / Account toolbar stays **above** the brand frost card (`sceneSpacer` + `mainColumn` — no overlap on tall Android layouts).
 - **Capture a moment** (general compose) and **Capture today's topic** (locks daily topic flow).
 - `HomeIdeaChips`, optional `HomeWelcomePopup`, Account avatar in top toolbar.
 - Warm GPS on tab focus (`warmLocation()`).
+
+## Feelings (`data/emotions.ts`, `allowedEmotions.ts`)
+
+- **Funny** (`funny`) remains for stored ripples; **Laughing** and **Delicious** are separate ids with full type-ahead aliases (food/comedy everyday words).
 
 ## Ripple (`components/ComposeRipple.tsx`, tab route)
 
@@ -27,7 +31,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **No top `TodaysTopicHeading` banner** on Ripple, capture, match, or ripple-sent splash.
 - When today's topic is locked: bottom **locked chip** with `ClearTopicPill` only (not a top banner).
 - Location upload failure: red copy + **Open settings** (`OpenSettingsButton`) **only** when `photoLocationPermissionBlocksGps` is true — not while GPS is still warming or permission is granted.
-- Library photo without GPS: `LIBRARY_GPS_REQUIRED_MESSAGE` without settings button.
+- Library photo without GPS: short `LIBRARY_GPS_REQUIRED_MESSAGE` plus **Open Settings** (or **Turn on location** when device location is off) via `LibraryGpsProblem` / `presentLibraryGpsFailure` — never text-only.
 
 ## Waves (`app/(tabs)/waves.tsx`)
 
@@ -38,6 +42,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 ## Matching (`app/match.tsx`, `backend/http.ts`, prefetch)
 
 - Full-screen match flow; **Offer a Ripple** / pass; post-upload cue (`POST_UPLOAD_MATCH_CUE`).
+- Bottom actions: **`Skip`** under Pass disc, **`Ripple`** or **`Wave`** under the offer disc (small caption, single line, capped font scaling).
 - `RippleMark` on ripple-offer stage; **no `TodaysTopicHeading`** overlay.
 - **No black frames between candidates:** `shouldPaintMatchBottomPlaceholder` + `matchAwaitingDeckBottomSide` keep a blurred mirror of the top photo while the deck loads; Pass uses `bottomOutgoing` + `blurPreview` deck-preview with `onSoftReady` morph.
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
@@ -48,10 +53,12 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **My waves** / **All waves** segment control; wave + countries footer copy.
 - Map threads: **gold** (`ownedByMe`) vs **teal** (others) stroke colors.
 - Draw-in animation (`drawingIds`) **only for owned (gold) lines** — other users' teal lines render immediately.
+- Tapping another user's Wave on **All waves** opens Wave detail (not "This Wave isn't here"); **Undo Wave** in details only when the viewer is in the pair.
 
 ## Capture (`app/capture.tsx`)
 
 - **Snap-first shutter:** capture immediately on tap (no blocking **Getting location…**); attach **`peekWarmCoords()`** when ready; **`warmLocation()`** on screen and after snap; region resolves at Ripple upload. Keep blank-capture retry guard and library EXIF GPS requirement.
+- Library pick without embedded GPS: short message **below** the viewfinder (not over the preview) plus **Open Settings** / **Turn on location** via `presentLibraryGpsFailure`.
 
 ## Account (`app/account.tsx`)
 

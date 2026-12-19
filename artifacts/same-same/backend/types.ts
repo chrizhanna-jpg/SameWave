@@ -164,6 +164,8 @@ export interface Backend {
   listWaves(): Promise<Wave[]>;
   /** Planet tab — GET /echoes/planet-waves (global mutual Waves). */
   listPlanetWaves(): Promise<Wave[]>;
+  /** Planet / Discover — GET /echoes/mutual/:echoId when the Wave is not in /echoes/mine. */
+  getMutualWave(waveId: string): Promise<Wave | null>;
   /** The feeling and sound each side sent. */
   getWaveDetail(wave: Wave): Promise<WaveDetail>;
 

@@ -62,6 +62,7 @@ import {
   waveKinship,
 } from "@/core/waveKinship";
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
+import { lookupPlanetWave } from "@/core/planetWaveCatalog";
 import {
   orientWaveForViewer,
   waveOpenClearsNewBadge,
@@ -160,7 +161,7 @@ export default function WaveScreen() {
 
   const ownPhotoIds = ownedPhotoIds;
 
-  const wave = useMemo(() => {
+  const waveFromApp = useMemo(() => {
     const orient = (row: (typeof waves)[number] | null) =>
       row ? orientWaveForViewer(row, ownPhotoIds) : null;
     const live = orient(waves.find((w) => w.id === id) ?? null);
@@ -179,6 +180,56 @@ export default function WaveScreen() {
     }
     return null;
   }, [waves, id, ownPhotoIds]);
+
+  const [planetWave, setPlanetWave] = useState<NonNullable<typeof waveFromApp> | null>(
+    null,
+  );
+  const [planetResolve, setPlanetResolve] = useState<"idle" | "loading" | "done">("idle");
+
+  useEffect(() => {
+    if (waveFromApp) {
+      setPlanetWave(null);
+      setPlanetResolve("idle");
+      return;
+    }
+    const waveId = typeof id === "string" ? id : "";
+    if (!waveId) {
+      setPlanetWave(null);
+      setPlanetResolve("done");
+      return;
+    }
+    const orient = (row: (typeof waves)[number] | null) =>
+      row ? orientWaveForViewer(row, ownPhotoIds) : null;
+    const cached = orient(lookupPlanetWave(waveId) ?? null);
+    if (cached) {
+      setPlanetWave(cached);
+      setPlanetResolve("done");
+      return;
+    }
+    let cancelled = false;
+    setPlanetResolve("loading");
+    setPlanetWave(null);
+    void backend
+      .getMutualWave(waveId)
+      .then((row) => {
+        if (cancelled) return;
+        setPlanetWave(orient(row));
+        setPlanetResolve("done");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPlanetResolve("done");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [waveFromApp, id, ownPhotoIds, backend, waves]);
+
+  const wave = waveFromApp ?? planetWave;
+  const viewerInWave = Boolean(
+    wave &&
+      (ownPhotoIds.has(wave.mine.photoId) || ownPhotoIds.has(wave.theirs.photoId)),
+  );
   const motionPref = useMotionPreference();
   const reduced = motionPref.reduced;
   // Persist across push-tap + auto-reveal so the ceremony never double-plays.
@@ -804,6 +855,15 @@ export default function WaveScreen() {
   ).current;
 
   if (!wave) {
+    if (planetResolve === "loading") {
+      return (
+        <View style={[styles.root, styles.missing]} accessibilityLabel="Loading Wave">
+          <Txt variant="quiet" center tone="secondary">
+            Loading Wave…
+          </Txt>
+        </View>
+      );
+    }
     return (
       <View style={[styles.root, styles.missing]}>
         <Txt variant="heading" center>
@@ -1140,49 +1200,51 @@ export default function WaveScreen() {
                 disabled={reportDone}
                 style={styles.report}
               />
-              <Pressable
-                onPress={() => {
-                  if (undoing || !wave?.id) return;
-                  Alert.alert(
-                    "Undo Wave?",
-                    "This pair leaves Waves caught. The Ripple stays so you can find it again under Ripples received.",
-                    [
-                      { text: "Keep Wave", style: "cancel" },
-                      {
-                        text: "Undo Wave",
-                        style: "destructive",
-                        onPress: () => {
-                          setUndoing(true);
-                          void (async () => {
-                            try {
-                              await undoWave(wave.id);
-                              setDetails(false);
-                              router.replace("/(tabs)/waves");
-                            } catch {
-                              Alert.alert(
-                                "Couldn't undo",
-                                "The Wave is still here. Try again in a moment.",
-                              );
-                            } finally {
-                              setUndoing(false);
-                            }
-                          })();
+              {viewerInWave ? (
+                <Pressable
+                  onPress={() => {
+                    if (undoing || !wave?.id) return;
+                    Alert.alert(
+                      "Undo Wave?",
+                      "This pair leaves Waves caught. The Ripple stays so you can find it again under Ripples received.",
+                      [
+                        { text: "Keep Wave", style: "cancel" },
+                        {
+                          text: "Undo Wave",
+                          style: "destructive",
+                          onPress: () => {
+                            setUndoing(true);
+                            void (async () => {
+                              try {
+                                await undoWave(wave.id);
+                                setDetails(false);
+                                router.replace("/(tabs)/waves");
+                              } catch {
+                                Alert.alert(
+                                  "Couldn't undo",
+                                  "The Wave is still here. Try again in a moment.",
+                                );
+                              } finally {
+                                setUndoing(false);
+                              }
+                            })();
+                          },
                         },
-                      },
-                    ],
-                  );
-                }}
-                disabled={undoing}
-                accessibilityRole="button"
-                accessibilityLabel="Undo Wave"
-                accessibilityHint="Turns this Wave back into a Ripple in Ripples received"
-                hitSlop={layout.hitSlop}
-                style={styles.undoWave}
-              >
-                <Txt variant="quiet" center style={styles.undoWaveText}>
-                  {undoing ? "Undoing…" : "Undo Wave"}
-                </Txt>
-              </Pressable>
+                      ],
+                    );
+                  }}
+                  disabled={undoing}
+                  accessibilityRole="button"
+                  accessibilityLabel="Undo Wave"
+                  accessibilityHint="Turns this Wave back into a Ripple in Ripples received"
+                  hitSlop={layout.hitSlop}
+                  style={styles.undoWave}
+                >
+                  <Txt variant="quiet" center style={styles.undoWaveText}>
+                    {undoing ? "Undoing…" : "Undo Wave"}
+                  </Txt>
+                </Pressable>
+              ) : null}
             </Pressable>
           </Frost>
         </Animated.View>

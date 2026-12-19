@@ -3,11 +3,13 @@
  * Used by /photos/candidates when relatedEmotionFactor is customized.
  */
 const RELATED: Readonly<Record<string, readonly string[]>> = {
-  joy: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe", "celebrating"],
-  fun: ["joy", "funny", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating"],
-  funny: ["fun", "joy", "overjoyed", "weird", "celebrating"],
-  overjoyed: ["joy", "fun", "passion", "wonder", "hope", "awe", "celebrating"],
-  celebrating: ["joy", "overjoyed", "fun", "pride", "gratitude", "hope"],
+  joy: ["fun", "overjoyed", "hope", "pride", "wonder", "gratitude", "awe", "celebrating", "laughing", "delicious"],
+  fun: ["joy", "funny", "overjoyed", "passion", "hope", "wonder", "weird", "celebrating", "laughing", "delicious"],
+  funny: ["fun", "joy", "overjoyed", "weird", "celebrating", "laughing"],
+  overjoyed: ["joy", "fun", "passion", "wonder", "hope", "awe", "celebrating", "laughing", "delicious"],
+  celebrating: ["joy", "overjoyed", "fun", "laughing", "delicious", "pride", "gratitude", "hope"],
+  laughing: ["joy", "fun", "funny", "overjoyed", "celebrating", "weird"],
+  delicious: ["joy", "fun", "celebrating", "gratitude", "laughing"],
   love: ["caring", "romance", "joy", "hope", "gratitude"],
   caring: ["love", "romance", "calm", "hope", "gratitude"],
   romance: ["love", "caring", "hope", "calm"],

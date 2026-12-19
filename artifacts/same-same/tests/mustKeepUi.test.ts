@@ -22,6 +22,8 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 73/);
   assert.match(rules, /Build 75/);
   assert.match(rules, /Build 76/);
+  assert.match(rules, /Build 77/);
+  assert.match(rules, /Build 78/);
   assert.match(rules, /X-SameWave-Direct-Images/);
 });
 
@@ -57,6 +59,7 @@ test("Home keeps capture actions and welcome chrome", () => {
   assert.match(home, /warmLocation\(\)/);
   assert.match(home, /sceneSpacer/);
   assert.match(home, /mainColumn/);
+  assert.match(home, /LibraryGpsProblem/);
 });
 
 test("Ripple: no top topic banner; ClearTopicPill; gated Open settings", () => {
@@ -66,10 +69,35 @@ test("Ripple: no top topic banner; ClearTopicPill; gated Open settings", () => {
   assert.match(compose, /ClearTopicPill/);
   assert.match(compose, /photoLocationPermissionBlocksGps/);
   assert.match(compose, /OpenSettingsButton/);
+  assert.match(compose, /LibraryGpsProblem/);
+  assert.match(compose, /presentLibraryGpsFailure/);
   assert.match(
     compose,
     /problem === UPLOAD_LOCATION_NEEDED_MESSAGE[\s\S]*photoLocationPermissionBlocksGps/,
   );
+});
+
+test("Build 78: Delicious and Laughing feelings with server whitelist", () => {
+  const emotions = readFileSync(path.join(here, "../data/emotions.ts"), "utf8");
+  const allowed = readFileSync(
+    path.join(here, "../../api-server/src/lib/allowedEmotions.ts"),
+    "utf8",
+  );
+  assert.match(emotions, /id: "delicious"/);
+  assert.match(emotions, /label: "Delicious"/);
+  assert.match(emotions, /id: "laughing"/);
+  assert.match(emotions, /label: "Laughing"/);
+  assert.match(allowed, /"delicious"/);
+  assert.match(allowed, /"laughing"/);
+  assert.match(allowed, /"funny"/);
+});
+
+test("Build 78: library GPS always shows Open Settings; S25 Home toolbar clearance", () => {
+  const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
+  const marker = readFileSync(path.join(here, "../core/libraryGpsUx.ts"), "utf8");
+  assert.match(marker, /BUILD_78_SHIP_MARKER/);
+  assert.match(capture, /presentLibraryGpsFailure/);
+  assert.match(capture, /problemBelow/);
 });
 
 test("Waves empty making-waves copy sets expectations for incoming Ripples", () => {
@@ -84,6 +112,16 @@ test("Matching keeps offer flow without top topic banner", () => {
   assert.doesNotMatch(match, /TodaysTopicHeading/);
   assert.match(match, /POST_UPLOAD_MATCH_CUE/);
   assert.match(match, /RippleMark/);
+});
+
+test("Build 77 Match actions show Skip / Ripple / Wave labels with capped scaling", () => {
+  const match = read("app/match.tsx");
+  assert.match(match, /MATCH_PASS_LABEL\s*=\s*"Skip"/);
+  assert.match(match, /MATCH_RIPPLE_LABEL\s*=\s*"Ripple"/);
+  assert.match(match, /MATCH_WAVE_LABEL\s*=\s*"Wave"/);
+  assert.match(match, /maxFontSizeMultiplier=\{1\.15\}/);
+  assert.match(match, /numberOfLines=\{1\}/);
+  assert.match(match, /MATCH_WAVE_LABEL : MATCH_RIPPLE_LABEL/);
 });
 
 test("Build 73 matching: direct images, prefetch, no black bottom placeholder", () => {
@@ -102,8 +140,12 @@ test("Build 73 matching: direct images, prefetch, no black bottom placeholder", 
 test("Planet: scope toggle; teal vs gold; no draw-in for others", () => {
   const mapTab = read("app/(tabs)/map.tsx");
   const worldMap = read("components/WorldMap.tsx");
+  const waveDetail = read("app/wave/[id].tsx");
   assert.match(mapTab, /label="My waves"/);
   assert.match(mapTab, /label="All waves"/);
+  assert.match(mapTab, /replacePlanetWaveCatalog/);
+  assert.match(waveDetail, /getMutualWave/);
+  assert.match(waveDetail, /viewerInWave/);
   assert.match(worldMap, /waveMineLine/);
   assert.match(worldMap, /waveOtherLine/);
   assert.match(

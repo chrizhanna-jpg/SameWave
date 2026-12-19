@@ -118,6 +118,10 @@ const EMPTY_COPY =
 const ACTION_SIZE = 64;
 /** Offer a Ripple glyph inside the disc — a bit larger, still fully inside. */
 const MATCH_RIPPLE_MARK_SIZE = 54;
+/** Visible labels under Match action discs (Build 77) — keep single-line on small screens. */
+const MATCH_PASS_LABEL = "Skip";
+const MATCH_RIPPLE_LABEL = "Ripple";
+const MATCH_WAVE_LABEL = "Wave";
 /** Top-left close disc — same SoftIconDisc fill as the bottom actions. */
 const CLOSE_SIZE = layout.iconButtonSize;
 
@@ -1316,13 +1320,26 @@ export default function MatchScreen() {
             onPress={() => void onPass()}
             disabled={busy}
             accessibilityRole="button"
-            accessibilityLabel="Pass"
+            accessibilityLabel={MATCH_PASS_LABEL}
             accessibilityState={{ disabled: busy }}
             style={({ pressed }) => [styles.actionHit, pressed && styles.actionPressed]}
           >
-            <SoftIconDisc size={ACTION_SIZE}>
-              <Icon name="close" size={28} color={colors.slate} />
-            </SoftIconDisc>
+            <View style={styles.actionStack}>
+              <SoftIconDisc size={ACTION_SIZE}>
+                <Icon name="close" size={28} color={colors.slate} />
+              </SoftIconDisc>
+              <Txt
+                variant="caption"
+                tone="white"
+                center
+                overPhoto
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+                style={styles.actionLabel}
+              >
+                {MATCH_PASS_LABEL}
+              </Txt>
+            </View>
           </Pressable>
 
           {candidate ? (
@@ -1352,14 +1369,27 @@ export default function MatchScreen() {
             accessibilityState={{ disabled: busy }}
             style={({ pressed }) => [styles.actionHit, pressed && styles.actionPressed]}
           >
-            {/* Soft circular disc only — no Frost / elevation hexagon behind. */}
-            <SoftIconDisc size={ACTION_SIZE}>
-              {stage === "wave" || inboxDecision ? (
-                <WaveMark width={44} />
-              ) : (
-                <RippleMark size={MATCH_RIPPLE_MARK_SIZE} color={MATCH_RIPPLE_INK} />
-              )}
-            </SoftIconDisc>
+            <View style={styles.actionStack}>
+              {/* Soft circular disc only — no Frost / elevation hexagon behind. */}
+              <SoftIconDisc size={ACTION_SIZE}>
+                {stage === "wave" || inboxDecision ? (
+                  <WaveMark width={44} />
+                ) : (
+                  <RippleMark size={MATCH_RIPPLE_MARK_SIZE} color={MATCH_RIPPLE_INK} />
+                )}
+              </SoftIconDisc>
+              <Txt
+                variant="caption"
+                tone="white"
+                center
+                overPhoto
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+                style={styles.actionLabel}
+              >
+                {stage === "wave" || inboxDecision ? MATCH_WAVE_LABEL : MATCH_RIPPLE_LABEL}
+              </Txt>
+            </View>
           </Pressable>
         </Animated.View>
       ) : null}
@@ -1436,6 +1466,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  actionStack: { alignItems: "center" },
+  actionLabel: { marginTop: 4, fontSize: 11, lineHeight: 13 },
   actionHit: { borderRadius: ACTION_SIZE / 2 },
   actionPressed: { opacity: 0.85, transform: [{ scale: 0.94 }] },
   emptyDone: { marginTop: space.lg, alignSelf: "stretch" },
