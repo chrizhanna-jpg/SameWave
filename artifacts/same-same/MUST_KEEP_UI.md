@@ -37,6 +37,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 ## Matching (`app/match.tsx`, `backend/http.ts`, prefetch)
 
 - Full-screen match flow; **Offer a Ripple** / pass; post-upload cue (`POST_UPLOAD_MATCH_CUE`).
+- Bottom actions: **`Skip`** under Pass disc, **`Ripple`** or **`Wave`** under the offer disc (small caption, single line, capped font scaling).
 - `RippleMark` on ripple-offer stage; **no `TodaysTopicHeading`** overlay.
 - **No black frames between candidates:** `shouldPaintMatchBottomPlaceholder` + `matchAwaitingDeckBottomSide` keep a blurred mirror of the top photo while the deck loads; Pass uses `bottomOutgoing` + `blurPreview` deck-preview with `onSoftReady` morph.
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.

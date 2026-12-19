@@ -22,6 +22,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 73/);
   assert.match(rules, /Build 75/);
   assert.match(rules, /Build 76/);
+  assert.match(rules, /Build 77/);
   assert.match(rules, /X-SameWave-Direct-Images/);
 });
 
@@ -82,6 +83,16 @@ test("Matching keeps offer flow without top topic banner", () => {
   assert.doesNotMatch(match, /TodaysTopicHeading/);
   assert.match(match, /POST_UPLOAD_MATCH_CUE/);
   assert.match(match, /RippleMark/);
+});
+
+test("Build 77 Match actions show Skip / Ripple / Wave labels with capped scaling", () => {
+  const match = read("app/match.tsx");
+  assert.match(match, /MATCH_PASS_LABEL\s*=\s*"Skip"/);
+  assert.match(match, /MATCH_RIPPLE_LABEL\s*=\s*"Ripple"/);
+  assert.match(match, /MATCH_WAVE_LABEL\s*=\s*"Wave"/);
+  assert.match(match, /maxFontSizeMultiplier=\{1\.15\}/);
+  assert.match(match, /numberOfLines=\{1\}/);
+  assert.match(match, /MATCH_WAVE_LABEL : MATCH_RIPPLE_LABEL/);
 });
 
 test("Build 73 matching: direct images, prefetch, no black bottom placeholder", () => {
