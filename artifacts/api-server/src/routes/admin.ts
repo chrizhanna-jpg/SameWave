@@ -37,6 +37,7 @@ import {
   upsertCatalogEmotion,
   upsertCatalogTopic,
 } from "../lib/presetCatalog";
+import { normalizeSuggestionWord } from "../lib/topicSuggestionPromote";
 import {
   moderatorUsernameFromRequest,
   recordModerationAudit,
@@ -268,7 +269,7 @@ router.get("/admin/topic-suggestions", async (req, res) => {
         const label = theme.toLowerCase().startsWith("s:")
           ? theme.slice(2).trim()
           : theme;
-        const word = label.toLowerCase();
+        const word = normalizeSuggestionWord(label);
         return {
           theme,
           label,
