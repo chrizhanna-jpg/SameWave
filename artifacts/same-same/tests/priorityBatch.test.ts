@@ -31,6 +31,7 @@ test("Home welcome popup markers are present", () => {
   assert.doesNotMatch(popup, /Someone, somewhere may be having a similar moment/);
   assert.match(popup, /RippleMark/);
   assert.doesNotMatch(popup, /SoftIconDisc/);
+  assert.match(popup, /stepNum[\s\S]*fontWeight: "700"/);
   assert.match(popup, /colors\.brandBlue/);
 });
 

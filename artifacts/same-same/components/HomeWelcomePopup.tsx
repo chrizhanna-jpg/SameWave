@@ -181,6 +181,8 @@ const styles = StyleSheet.create({
     width: 18,
     textAlign: "center",
     fontFamily: font.bold,
+    fontWeight: "700",
+    color: colors.ink,
   },
   stepIcon: {
     width: 44,
