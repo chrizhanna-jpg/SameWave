@@ -182,27 +182,64 @@ router.get("/admin/activity", async (req, res) => {
       LIMIT 200
     `);
 
-    const [userRows, uploadSummary] = await Promise.all([
+    const photoUserFilters = sql`
+      p.status = 'active'
+      AND p.id NOT LIKE 'stock_%'
+      AND p.id NOT LIKE 'atlas_global_seed_%'
+      AND p.user_id NOT LIKE 'stock_%'
+      AND p.user_id NOT LIKE 'atlas_global_seed_%'
+    `;
+
+    const [userRows, uploadSummary, activitySummaryRows] = await Promise.all([
       db.execute(sql`
+      WITH upload_stats AS (
+        SELECT
+          p.user_id AS user_id,
+          max(p.created_at) AS last_post_at,
+          count(*)::int AS post_count
+        FROM photos p
+        WHERE ${photoUserFilters}
+          AND p.created_at > now() - interval '7 days'
+        GROUP BY p.user_id
+      ),
+      open_stats AS (
+        SELECT
+          o.user_id AS user_id,
+          max(o.opened_at) AS last_open_at,
+          count(*)::int AS open_count
+        FROM app_opens o
+        WHERE o.opened_at > now() - interval '7 days'
+        GROUP BY o.user_id
+      )
       SELECT
         u.id AS user_id,
         u.auth_id AS auth_id,
         u.country_code AS home_country,
-        max(p.created_at) AS last_post_at,
-        count(*)::int AS post_count
-      FROM photos p
-      JOIN users u ON u.id = p.user_id
-      WHERE p.status = 'active'
-        AND p.created_at > now() - interval '7 days'
-        AND p.id NOT LIKE 'stock_%'
-        AND p.id NOT LIKE 'atlas_global_seed_%'
-        AND p.user_id NOT LIKE 'stock_%'
-        AND p.user_id NOT LIKE 'atlas_global_seed_%'
-      GROUP BY u.id, u.auth_id, u.country_code
-      ORDER BY last_post_at DESC
+        COALESCE(us.post_count, 0)::int AS post_count,
+        COALESCE(os.open_count, 0)::int AS open_count,
+        us.last_post_at AS last_post_at,
+        os.last_open_at AS last_open_at
+      FROM upload_stats us
+      FULL OUTER JOIN open_stats os ON us.user_id = os.user_id
+      JOIN users u ON u.id = COALESCE(us.user_id, os.user_id)
+      ORDER BY GREATEST(us.last_post_at, os.last_open_at) DESC NULLS LAST
       LIMIT 40
     `),
       fetchModerationUploadSummary(),
+      db.execute(sql`
+        SELECT
+          (
+            SELECT count(DISTINCT o.user_id)::int
+            FROM app_opens o
+            WHERE o.opened_at > now() - interval '7 days'
+          ) AS distinct_app_openers_7d,
+          (
+            SELECT count(DISTINCT p.user_id)::int
+            FROM photos p
+            WHERE ${photoUserFilters}
+              AND p.created_at > now() - interval '7 days'
+          ) AS distinct_uploaders_7d
+      `),
     ]);
 
     const posts = postRows.rows.map((raw) => {
@@ -227,27 +264,51 @@ router.get("/admin/activity", async (req, res) => {
       };
     });
 
+    const isoOrNull = (value: unknown): string | null => {
+      if (value == null || value === "") return null;
+      if (value instanceof Date) return value.toISOString();
+      const s = String(value);
+      return s.length ? s : null;
+    };
+
     const users = userRows.rows.map((raw) => {
       const r = raw as Record<string, unknown>;
+      const lastPostAt = isoOrNull(r.last_post_at);
+      const lastOpenAt = isoOrNull(r.last_open_at);
+      const lastActiveAt =
+        lastPostAt && lastOpenAt
+          ? lastPostAt > lastOpenAt
+            ? lastPostAt
+            : lastOpenAt
+          : lastPostAt ?? lastOpenAt ?? null;
       return {
         userLabel: viewerDisplayLabel(
           String(r.user_id ?? ""),
           r.auth_id != null ? String(r.auth_id) : null,
         ),
         homeCountry: r.home_country ? String(r.home_country) : null,
-        lastPostAt:
-          r.last_post_at instanceof Date
-            ? r.last_post_at.toISOString()
-            : String(r.last_post_at ?? ""),
+        lastPostAt,
+        lastOpenAt,
+        lastActiveAt,
         postCount: Number(r.post_count ?? 0),
+        openCount: Number(r.open_count ?? 0),
       };
     });
+
+    const summaryRaw = (activitySummaryRows.rows[0] ?? {}) as Record<
+      string,
+      unknown
+    >;
 
     res.set("Cache-Control", "private, no-store");
     res.json({
       posts,
       users,
       uploadSummary,
+      activitySummary: {
+        distinctAppOpeners7d: Number(summaryRaw.distinct_app_openers_7d ?? 0),
+        distinctUploaders7d: Number(summaryRaw.distinct_uploaders_7d ?? 0),
+      },
       fetchedAt: new Date().toISOString(),
     });
   } catch (err) {

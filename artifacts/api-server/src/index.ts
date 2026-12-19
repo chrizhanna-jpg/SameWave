@@ -11,6 +11,7 @@ import { ensureDailyTopicAutomationCache } from "./lib/ensureDailyTopicAutomatio
 import { ensureRippleRemovedNoticesSchema } from "./lib/rippleRemovedNotices";
 import { ensureAndroidLatestSchema } from "./lib/ensureAndroidLatestSchema";
 import { ensurePresetCatalogSchema } from "./lib/ensurePresetCatalogSchema";
+import { ensureAppOpensSchema } from "./lib/ensureAppOpensSchema";
 import { refreshPresetCatalogActiveIds } from "./lib/presetCatalog";
 import { isR2Enabled, r2ConfigWarning } from "./lib/r2PhotoStore";
 
@@ -40,6 +41,7 @@ void (async () => {
     await ensureRippleRemovedNoticesSchema();
     await ensureAndroidLatestSchema();
     await ensurePresetCatalogSchema();
+    await ensureAppOpensSchema();
     await refreshPresetCatalogActiveIds();
     const r2Warning = r2ConfigWarning();
     if (r2Warning) logger.warn(r2Warning);

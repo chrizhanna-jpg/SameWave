@@ -70,6 +70,7 @@ test("public app-config and admin CRUD are wired", () => {
 
   const index = readFileSync(path.join(here, "../index.ts"), "utf8");
   assert.match(index, /ensureAndroidLatestSchema/);
+  assert.match(index, /ensureAppOpensSchema/);
 });
 
 test("migration and schema match singleton android_latest", () => {
