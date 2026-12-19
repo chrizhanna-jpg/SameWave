@@ -24,7 +24,7 @@ test("live idea chips only use catalog topics and feelings", () => {
 test("Home welcome popup markers are present", () => {
   const popup = readFileSync(path.join(here, "../components/HomeWelcomePopup.tsx"), "utf8");
   assert.match(popup, /Capture & upload/);
-  assert.match(popup, /Match & tap Ripple/);
+  assert.match(popup, /Match & send a Ripple/);
   assert.match(popup, /Wave back when they match/);
   assert.match(popup, /Got it/);
   assert.match(popup, /Don&apos;t show again/);

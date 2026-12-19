@@ -30,7 +30,7 @@ const STEPS = [
   },
   {
     mark: "ripple" as const,
-    text: "Match & tap Ripple",
+    text: "Match & send a Ripple",
   },
   {
     mark: "wave" as const,
