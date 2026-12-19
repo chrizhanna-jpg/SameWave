@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexShrink: 1,
     width: "100%",
-    gap: space.md,
+    gap: space.sm,
     justifyContent: "flex-end",
     /** Sit cards lower so more Home scene (mountain) shows above the brand card. */
     marginTop: space.lg,

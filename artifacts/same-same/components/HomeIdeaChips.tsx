@@ -79,7 +79,7 @@ export function HomeIdeaChips({ onPick }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: "100%", marginBottom: space.sm },
+  wrap: { width: "100%", marginBottom: space.xs },
   track: {
     width: "100%",
     overflow: "hidden",
