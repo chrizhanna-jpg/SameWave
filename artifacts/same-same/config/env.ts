@@ -6,6 +6,13 @@
 import Constants from "expo-constants";
 
 const HOSTED_API = "https://samewave.onrender.com";
+/**
+ * Same `pk_test_…` as `eas.json` / `.env.example`. Used when an EAS Update
+ * ships without `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` inlined so sign-in never
+ * blocks on a single cold `/api/public/clerk-config` before Clerk mounts.
+ */
+const HOSTED_CLERK_PUBLISHABLE_KEY =
+  "pk_test_a25vd2luZy1qYXdmaXNoLTQ1LmNsZXJrLmFjY291bnRzLmRldiQ";
 
 function clean(value: string | undefined): string {
   return (value ?? "").trim().replace(/\/+$/, "");
@@ -22,7 +29,10 @@ export function apiOrigin(): string {
 }
 
 export function clerkPublishableKey(): string {
-  return (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "").trim();
+  const fromEnv = (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "").trim();
+  if (fromEnv) return fromEnv;
+  if (__DEV__) return "";
+  return HOSTED_CLERK_PUBLISHABLE_KEY;
 }
 
 /**

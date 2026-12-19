@@ -8,8 +8,9 @@
  * shutter wait with a longer timeout before warning.
  */
 import * as Location from "expo-location";
-import { Platform } from "react-native";
+import { Linking, Platform } from "react-native";
 
+import type { CaptureLocationFailureKind } from "@/core/captureLocationMessages";
 import { normalizeCountryCode } from "@/data/countries";
 import { ensurePhotoLocationRationaleIfNeeded } from "@/device/photoLocationEducation";
 import {
@@ -19,6 +20,7 @@ import {
   WARM_FIX_TIMEOUT_MS,
   isUsableCoords,
   pickBestFix,
+  warmFixReadyForShutter,
   type FixCoords,
   type TimedFix,
 } from "@/core/locationFix";
@@ -80,7 +82,10 @@ function timedFromPosition(position: Location.LocationObject | null): TimedFix |
     typeof position.timestamp === "number" && Number.isFinite(position.timestamp)
       ? position.timestamp
       : Date.now();
-  return { coords, atMs };
+  const accuracy = position.coords.accuracy;
+  const accuracyM =
+    typeof accuracy === "number" && Number.isFinite(accuracy) ? accuracy : null;
+  return { coords, atMs, accuracyM };
 }
 
 function remember(fix: TimedFix | null): TimedFix | null {
@@ -188,17 +193,7 @@ async function runWarmAcquisition(): Promise<TimedFix | null> {
         // watch is best-effort; getCurrentPosition below still runs.
       }
     }
-    const fix = await acquireFix(WARM_FIX_TIMEOUT_MS);
-    if (fix && warm.watch) {
-      // First good fix is enough — stop the watch to save battery.
-      try {
-        warm.watch.remove();
-      } catch {
-        // ignore
-      }
-      warm.watch = null;
-    }
-    return fix;
+    return await acquireFix(WARM_FIX_TIMEOUT_MS);
   } catch {
     return null;
   }
@@ -236,10 +231,36 @@ export function stopLocationWarmup(): void {
   }
 }
 
+/** Clears in-memory warm state between unit tests (no-op in production). */
+export function resetLocationWarmStateForTests(): void {
+  stopLocationWarmup();
+  warm.cache = null;
+  warm.inflight = null;
+}
+
 /**
  * Device lat/lng for Map opening and camera capture. Reuses warm cache /
  * last-known / current fix. Web, deny, and true timeout return null.
  */
+async function coordsWithWarmCache(timeoutMs: number): Promise<DeviceCoords | null> {
+  const nowMs = Date.now();
+  if (warmFixReadyForShutter(warm.cache, nowMs)) {
+    return warm.cache.coords;
+  }
+
+  // Join an in-flight warm-up instead of starting a competing cold request.
+  if (warm.inflight) {
+    const warmed = await within(warm.inflight, timeoutMs);
+    if (warmed && isUsableCoords(warmed.coords)) return warmed.coords;
+    if (warm.cache && isUsableCoords(warm.cache.coords)) {
+      const age = Date.now() - warm.cache.atMs;
+      if (age >= 0 && age <= STALE_FIX_MAX_AGE_MS) return warm.cache.coords;
+    }
+  }
+  const fix = await acquireFix(timeoutMs);
+  return fix?.coords ?? null;
+}
+
 export async function coordsHere(options?: {
   timeoutMs?: number;
   educate?: boolean;
@@ -248,20 +269,85 @@ export async function coordsHere(options?: {
   try {
     if (!(await ensureForegroundPermission({ educate: options?.educate }))) return null;
     const timeoutMs = options?.timeoutMs ?? CAPTURE_FIX_TIMEOUT_MS;
-    // Join an in-flight warm-up instead of starting a competing cold request.
-    if (warm.inflight) {
-      const warmed = await within(warm.inflight, timeoutMs);
-      if (warmed && isUsableCoords(warmed.coords)) return warmed.coords;
-      if (warm.cache && isUsableCoords(warm.cache.coords)) {
-        const age = Date.now() - warm.cache.atMs;
-        if (age >= 0 && age <= STALE_FIX_MAX_AGE_MS) return warm.cache.coords;
-      }
-    }
-    const fix = await acquireFix(timeoutMs);
-    return fix?.coords ?? null;
+    return await coordsWithWarmCache(timeoutMs);
   } catch {
     return null;
   }
+}
+
+export type CaptureLocationResolveResult =
+  | { ok: true; countryCode: string }
+  | { ok: false; kind: CaptureLocationFailureKind };
+
+/**
+ * Camera shutter path: request permission when needed, reject when denied or
+ * location services are off, then wait for a real GPS fix.
+ */
+export async function resolveCountryForCameraCapture(options?: {
+  timeoutMs?: number;
+}): Promise<CaptureLocationResolveResult> {
+  if (Platform.OS === "web") return { ok: false, kind: "no_fix" };
+  try {
+    let permission = await Location.getForegroundPermissionsAsync();
+    if (!permission.granted) {
+      const mayProceed = await ensurePhotoLocationRationaleIfNeeded(permission, true);
+      if (!mayProceed) return { ok: false, kind: "permission_denied" };
+      if (permission.canAskAgain !== false) {
+        permission = await Location.requestForegroundPermissionsAsync();
+      }
+      if (!permission.granted) {
+        return { ok: false, kind: "permission_denied" };
+      }
+    }
+
+    let servicesOn = true;
+    try {
+      servicesOn = await Location.hasServicesEnabledAsync();
+    } catch {
+      servicesOn = true;
+    }
+    if (!servicesOn) return { ok: false, kind: "location_services_off" };
+
+    const timeoutMs = options?.timeoutMs ?? CAPTURE_FIX_TIMEOUT_MS;
+    const coords = await coordsWithWarmCache(timeoutMs);
+    if (!coords) return { ok: false, kind: "no_fix" };
+    const countryCode = await countryAt(coords);
+    if (!countryCode) return { ok: false, kind: "no_fix" };
+    return { ok: true, countryCode };
+  } catch {
+    return { ok: false, kind: "no_fix" };
+  }
+}
+
+export async function foregroundLocationGranted(): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  try {
+    const permission = await Location.getForegroundPermissionsAsync();
+    return permission.granted;
+  } catch {
+    return false;
+  }
+}
+
+export async function locationServicesEnabled(): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  try {
+    return await Location.hasServicesEnabledAsync();
+  } catch {
+    return true;
+  }
+}
+
+export async function openDeviceLocationSettings(): Promise<void> {
+  if (Platform.OS === "android") {
+    try {
+      await Linking.sendIntent("android.settings.LOCATION_SOURCE_SETTINGS");
+      return;
+    } catch {
+      // Fall through to app settings.
+    }
+  }
+  await Linking.openSettings();
 }
 
 /**

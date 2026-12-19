@@ -9,6 +9,8 @@ import {
   PHOTO_LOCATION_RATIONALE_TITLE,
   photoLocationAccountAllowed,
   photoLocationAccountRowVisible,
+  photoLocationPermissionBlocksGps,
+  PHOTO_LOCATION_FIX_LABEL,
   photoLocationAccountValueLabel,
   shouldShowPhotoLocationRationale,
 } from "../core/photoLocationPermission";
@@ -93,6 +95,27 @@ test("Chris copy for Photo location rationale", () => {
   assert.match(PHOTO_LOCATION_RATIONALE_BODY, /never your exact position/);
 });
 
+test("photoLocationPermissionBlocksGps mirrors Account Allowed", () => {
+  assert.equal(PHOTO_LOCATION_FIX_LABEL, "Open settings");
+  assert.equal(photoLocationPermissionBlocksGps(null), false);
+  assert.equal(
+    photoLocationPermissionBlocksGps({
+      platform: "ios",
+      foregroundGranted: true,
+      mediaLocationGranted: null,
+    }),
+    false,
+  );
+  assert.equal(
+    photoLocationPermissionBlocksGps({
+      platform: "android",
+      foregroundGranted: false,
+      mediaLocationGranted: false,
+    }),
+    true,
+  );
+});
+
 test("Account wires Photo location row, AppState refresh, and settings Fix", () => {
   const account = readFileSync(path.join(root, "app/account.tsx"), "utf8");
   const layout = readFileSync(path.join(root, "app/_layout.tsx"), "utf8");
@@ -100,6 +123,8 @@ test("Account wires Photo location row, AppState refresh, and settings Fix", () 
   assert.match(account, /readPhotoLocationPermissionSnapshot/);
   assert.match(account, /AppState\.addEventListener/);
   assert.match(account, /PHOTO_LOCATION_FIX_LABEL/);
-  assert.match(account, /Linking\.openSettings/);
+  assert.match(account, /OpenSettingsButton/);
+  assert.match(account, /useUser/);
+  assert.match(account, /Signed in as/);
   assert.match(layout, /PhotoLocationRationaleHost/);
 });

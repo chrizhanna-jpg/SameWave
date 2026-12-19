@@ -1,0 +1,55 @@
+/**
+ * Post-OAuth and starting-gate escape hatches (Clerk + AppState boot).
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.join(here, "..");
+
+test("callback avoids repeat redirects and routes signed-in users through the gate", () => {
+  const callback = readFileSync(path.join(root, "app/callback.tsx"), "utf8");
+  assert.match(callback, /OAUTH_CALLBACK_FALLBACK_MS/);
+  assert.match(callback, /claimCallbackSignInRedirect/);
+  assert.match(callback, /signedInGatePath/);
+});
+
+test("post-sign-in bootstrap overlay retries quietly without on-screen copy", () => {
+  const overlay = readFileSync(
+    path.join(root, "components/PostSignInBootstrapOverlay.tsx"),
+    "utf8",
+  );
+  assert.match(overlay, /postSignInBootstrapRetryDelayMs/);
+  assert.match(overlay, /retryBoot\(\)/);
+  assert.match(overlay, /quiet retry/);
+});
+
+test("Waiting renders optional sign-out control", () => {
+  const waiting = readFileSync(path.join(root, "components/Waiting.tsx"), "utf8");
+  assert.match(waiting, /onSignOut\?:/);
+  assert.match(waiting, /label="Sign out"/);
+});
+
+test("boot failure paths do not leave country on checking", () => {
+  const appState = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");
+  assert.match(appState, /const stillCurrent = \(\) => !cancelled && dataRef\.current\.accountId === accountId/);
+  assert.match(appState, /country: "known"/);
+  assert.doesNotMatch(
+    appState,
+    /country: current\.country === "known" \? "known" : "checking"/,
+  );
+  assert.match(
+    appState,
+    /current\.country === "checking" \? \{ \.\.\.current, country: "known" \}/,
+  );
+});
+
+test("Frost card uses solid fill on Android instead of empty blur", () => {
+  const frost = readFileSync(path.join(root, "components/Frost.tsx"), "utf8");
+  assert.match(frost, /solidCardOnAndroid/);
+  assert.match(frost, /Platform\.OS === "android" && kind === "card"/);
+  assert.match(frost, /backgroundColor: solidCardOnAndroid \? colors\.surface/);
+});

@@ -1,32 +1,32 @@
-import React from "react";
-import { StyleSheet } from "react-native";
+import { useRouter } from "expo-router";
+import React, { useEffect } from "react";
 
-import { CountryPicker } from "@/components/CountryPicker";
-import { Frost } from "@/components/Frost";
-import { Screen } from "@/components/Screen";
-import { sceneFor } from "@/data/scenes";
-import { countryFromLocale } from "@/device/location";
+import { Waiting } from "@/components/Waiting";
+import { signedInGatePath } from "@/core/authGate";
 import { useAppState } from "@/state/AppState";
-import { space } from "@/theme";
+import { useSession } from "@/state/session";
 
-/** Asked once, the first time someone signs in. */
+/**
+ * Legacy deep link — home country is collected on first Planet tab visit.
+ * Never bounce signed-out users through /starting (that caused a redirect loop on web).
+ */
 export default function CountryScreen() {
-  const { setCountry } = useAppState();
+  const router = useRouter();
+  const session = useSession();
+  const { ready, country } = useAppState();
+
+  useEffect(() => {
+    if (session.status !== "signedIn") {
+      router.replace("/sign-in");
+      return;
+    }
+    router.replace(signedInGatePath({ ready, country }));
+  }, [session.status, ready, country, router]);
+
   return (
-    <Screen scene={sceneFor.country}>
-      <Frost kind="card" style={styles.card} contentStyle={styles.pad}>
-        <CountryPicker
-          title="Where do you live?"
-          initial={countryFromLocale()}
-          confirmLabel="Continue"
-          onConfirm={setCountry}
-        />
-      </Frost>
-    </Screen>
+    <Waiting
+      message="Loading your account…"
+      detail="Fetching your profile from SameWave."
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  card: { marginTop: space.xl },
-  pad: { paddingHorizontal: space.lg, paddingVertical: space.lg },
-});

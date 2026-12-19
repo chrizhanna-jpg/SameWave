@@ -142,7 +142,11 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /makeWaveCount === 1 \? "ripple" : "ripples"/);
   assert.match(waves, /Making Waves \(\$\{makeWaveCount\} \$\{rippleWord\} received\)/);
   assert.match(waves, /titleMeta=\{`\(\$\{makeWaveCount\} \$\{rippleWord\} received\)`\}/);
-  assert.match(waves, /Nothing to make a wave yet|Checking for moments/);
+  assert.match(
+    waves,
+    /Currently no Ripples received\. Ripples may arrive in a few days\.|Checking for moments/,
+  );
+  assert.match(waves, /When someone matches their moment to one of yours, it lands here\./);
   assert.match(waves, /No Waves caught yet/);
   assert.match(waves, /When someone waved on your Ripple, your moments stay here\./);
   assert.doesNotMatch(waves, /either of you waves/);
@@ -150,7 +154,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.doesNotMatch(waves, /listYouWaved|recordYouWaved|you_waved/);
   assert.match(waves, /buildWavesCaught/);
   assert.doesNotMatch(waves, /armSampleTheyWavedInCaught/);
-  assert.doesNotMatch(waves, /Ripples received/);
+  assert.doesNotMatch(waves, /Nothing to make a wave yet/i);
   assert.doesNotMatch(waves, /Moments people matched to yours/);
   assert.doesNotMatch(waves, /Moments where they matched back/);
   // Icon-style stacked pair tiles; no card captions / meta.
@@ -169,9 +173,12 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.doesNotMatch(waves, /\bTILE_MAX\b/);
   assert.match(waves, /inboxOfferTheirThumbSource/);
   assert.match(waves, /inboxOfferMyThumbSource/);
-  // You on top: own photo first on every pair tile (not chrono order).
-  assert.match(waves, /You on top|phone owner's photo first/);
-  assert.match(waves, /return \[mine, theirs\]/);
+  // You on top: viewer photo first on every pair tile (not chrono order).
+  assert.match(waves, /You on top|viewer photo first/);
+  assert.match(waves, /stackOrientedInboxPair/);
+  assert.match(waves, /orderPairForViewer/);
+  assert.match(waves, /orientOfferForViewer/);
+  assert.match(waves, /orientWaveForViewer/);
   assert.match(waves, /label="Your photo"/);
   assert.match(waves, /label="Their photo"/);
   assert.doesNotMatch(waves, /label="Earlier photo"/);
@@ -234,10 +241,16 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /withOptionalSampleWaves/);
   assert.match(waves, /withOptionalSampleOffers/);
   // Preview samples stay visible even when persisted Waves reuse fixture photo ids.
-  assert.match(waves, /isPreviewOfferId\(offer\.id\)\)\s*return true/);
+  assert.match(
+    waves,
+    /isPreviewOfferId\(offer\.id\)\s*\|\|\s*isDemoOfferId\(offer\.id\)\)\s*return true/,
+  );
   // Sample Make-a-wave taps open Match — never Wave splash via findWaveByPhotos.
   assert.match(waves, /Preview sample Ripples must open Match/);
-  assert.match(waves, /if \(!isPreviewOfferId\(offer\.id\)\)/);
+  assert.match(
+    waves,
+    /if \(!isPreviewOfferId\(offer\.id\) && !isDemoOfferId\(offer\.id\)\)/,
+  );
   // Calm canvas: tiled wave mark pattern (no photo scene); Frost panels kept for AA.
   assert.match(waves, /mark="wave"/);
   assert.match(waves, /mark="ripple"/);

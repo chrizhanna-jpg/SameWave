@@ -1,6 +1,7 @@
 /**
  * The SameWave HTTP API client.
  */
+import { noteSwDiagApiResult, swDiagRequestHeaders } from "../core/swDiag";
 import { parseCaptureCountrySource } from "../core/captureCountry";
 import { pastMomentsFromPayload } from "../core/pastMoments";
 import { normalizeCountryCode } from "../data/countries";
@@ -29,16 +30,45 @@ export interface HttpBackendOptions {
   /** The hosted API sleeps when idle and can take most of a minute to wake. */
   timeoutMs?: number;
   uploadTimeoutMs?: number;
+  /** Scopes in-memory GET cache entries per signed-in account. */
+  getAccountId?: () => string | null | Promise<string | null>;
 }
+
+/** Build 72+: server returns public R2 display URLs when this header is sent. */
+export const DIRECT_IMAGES_CAPABILITY_HEADER = "X-SameWave-Direct-Images";
+export const DIRECT_IMAGES_CAPABILITY_VALUE = "1";
 
 interface RequestOptions {
   body?: unknown;
   timeoutMs?: number;
   /** Safe to send twice. Retried once if the server is unreachable or fails. */
   repeatable?: boolean;
+  extraHeaders?: Record<string, string>;
 }
 
 type Json = Record<string, unknown>;
+
+/** Last successful GET JSON per path — Express default ETags can yield 304 with no body. */
+const getJsonCache = new Map<string, Json>();
+
+/** Clears cached GET bodies (e.g. on sign-out). */
+export function clearGetJsonCache(): void {
+  getJsonCache.clear();
+}
+
+function getCacheScope(accountId: string | null): string {
+  return accountId?.trim() ? accountId.trim() : "";
+}
+
+/** User-owned lists must never replay another account's 304 body. */
+function skipGetJsonCache(path: string): boolean {
+  const base = path.split("?")[0] ?? path;
+  return base === "/photos/mine";
+}
+
+function getCacheKey(method: string, path: string, accountScope: string): string {
+  return accountScope ? `${accountScope}\t${method} ${path}` : `${method} ${path}`;
+}
 
 /**
  * Full instant → ISO-8601 with millisecond precision (JS Date limit).
@@ -210,6 +240,10 @@ export function candidateFromRow(raw: unknown): Candidate | null {
           : null,
     takenAt: isoOrNull(row.capturedAt) ?? isoOrNull(row.createdAt),
     wavedAtYou: row.wavedAtYou === true || row.wavedAtYou === "t" || row.wavedAtYou === 1,
+    previewUri:
+      typeof row.previewUri === "string" && row.previewUri.trim()
+        ? row.previewUri.trim()
+        : null,
   };
 }
 
@@ -238,6 +272,7 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     const out: Record<string, string> = { Authorization: `Bearer ${token}` };
     const deviceId = await options.getDeviceId?.().catch(() => null);
     if (deviceId) out["X-Device-Id"] = deviceId;
+    Object.assign(out, swDiagRequestHeaders());
     return out;
   }
 
@@ -246,17 +281,31 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     path: string,
     request: RequestOptions,
     freshToken: boolean,
+    revalidated = false,
   ): Promise<Json> {
     const auth = await headers(freshToken);
+    let accountId: string | null = null;
+    try {
+      accountId = (await options.getAccountId?.()) ?? null;
+    } catch {
+      accountId = null;
+    }
+    const accountScope = getCacheScope(accountId);
+    const useGetCache = method === "GET" && !skipGetJsonCache(path);
+    const cacheKey = useGetCache ? getCacheKey(method, path, accountScope) : "";
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), request.timeoutMs ?? timeoutMs);
     let response: Response;
     try {
       response = await doFetch(`${origin}/api${path}`, {
         method,
+        cache: "no-store",
         headers: {
           ...auth,
           Accept: "application/json",
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
+          ...(request.extraHeaders ?? {}),
           ...(request.body === undefined ? {} : { "Content-Type": "application/json" }),
         },
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
@@ -271,14 +320,34 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       clearTimeout(timer);
     }
 
+    noteSwDiagApiResult(method, path, response.status);
+
+    if (response.status === 304) {
+      if (cacheKey) {
+        const cached = getJsonCache.get(cacheKey);
+        if (cached) return cached;
+      }
+      if (method === "GET" && !revalidated) {
+        const bust = `${path}${path.includes("?") ? "&" : "?"}_=${Date.now()}`;
+        return once(method, bust, request, freshToken, true);
+      }
+      throw new BackendError("server", "HTTP 304", 304);
+    }
+
     let payload: Json = {};
     try {
       const parsed: unknown = await response.json();
       if (parsed && typeof parsed === "object") payload = parsed as Json;
     } catch {
-      if (response.ok) throw new BackendError("server", "Unreadable response", response.status);
+      if (response.ok || response.status === 204) {
+        if (response.status === 204) return {};
+        throw new BackendError("server", "Unreadable response", response.status);
+      }
     }
-    if (response.ok) return payload;
+    if (response.ok) {
+      if (cacheKey) getJsonCache.set(cacheKey, payload);
+      return payload;
+    }
 
     const message = typeof payload.error === "string" ? payload.error : `HTTP ${response.status}`;
     if (response.status === 401) throw new BackendError("signed-out", message, 401);
@@ -390,6 +459,9 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
       if (query.excludeIds.length) params.set("excludeIds", query.excludeIds.slice(-200).join(","));
       const body = await call("GET", `/photos/candidates?${params.toString()}`, {
         repeatable: true,
+        extraHeaders: {
+          [DIRECT_IMAGES_CAPABILITY_HEADER]: DIRECT_IMAGES_CAPABILITY_VALUE,
+        },
       });
       const rows = Array.isArray(body.photos) ? body.photos : [];
       return rows.map(candidateFromRow).filter((c): c is Candidate => c !== null);

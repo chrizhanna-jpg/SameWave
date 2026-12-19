@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { matchBonuses } from "../core/bonuses";
-import { createHttpBackend } from "../backend/http";
+import { clearGetJsonCache, createHttpBackend } from "../backend/http";
 import { createSampleBackend, SAMPLE_TRAVEL_MS } from "../backend/sample";
 import { BackendError, type RippleUpload } from "../backend/types";
 
@@ -14,6 +17,20 @@ interface Call {
   url: string;
   headers: Record<string, string>;
   body: unknown;
+}
+
+function mockResponse(status: number, body?: unknown): Response {
+  if (status === 204) {
+    return new Response(null, { status: 204 });
+  }
+  if (body === undefined) {
+    return {
+      status,
+      ok: status >= 200 && status < 300,
+      json: async () => ({}),
+    } as Response;
+  }
+  return new Response(JSON.stringify(body), { status });
 }
 
 function fakeServer(
@@ -31,9 +48,7 @@ function fakeServer(
     calls.push(call);
     const result = respond(call, calls.length);
     if (result instanceof Error) throw result;
-    return new Response(result.body === undefined ? "" : JSON.stringify(result.body), {
-      status: result.status,
-    });
+    return mockResponse(result.status, result.body);
   }) as typeof fetch;
   const backend = createHttpBackend({
     origin: "https://api.example/",
@@ -61,6 +76,47 @@ const upload: RippleUpload = {
   recording: null,
   localUri: "file:///photo.jpg",
 };
+
+test("sync getAccountId (AppState ref) does not break once() — fetch runs for POST and GET", async () => {
+  clearGetJsonCache();
+  const calls: Call[] = [];
+  const accountIdRef = { current: "user_abc" as string | null };
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({
+      method: init?.method ?? "GET",
+      url: String(input),
+      headers: (init?.headers ?? {}) as Record<string, string>,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+    });
+    const url = String(input);
+    if (init?.method === "POST" && url.endsWith("/api/photos")) {
+      return mockResponse(201, {
+        id: "p-sync",
+        theme: "nature",
+        tags: [],
+        subjects: [],
+      });
+    }
+    if (url.includes("/users/me")) {
+      return mockResponse(200, { countryCode: "gb" });
+    }
+    return mockResponse(404, { error: "unexpected" });
+  }) as typeof fetch;
+
+  const http = createHttpBackend({
+    origin: "https://api.example/",
+    fetchImpl,
+    getToken: async () => "cached-token",
+    /** Same shape as AppState: synchronous read from a ref. */
+    getAccountId: () => accountIdRef.current,
+  });
+
+  const sent = await http.sendRipple(upload);
+  assert.equal(sent.photoId, "p-sync");
+  assert.equal(await http.getCountry(), "GB");
+  assert.ok(calls.some((c) => c.method === "POST" && c.url.endsWith("/api/photos")));
+  assert.ok(calls.some((c) => c.method === "GET" && c.url.includes("/users/me")));
+});
 
 test("sending a Ripple posts the photo in the shape the server stores", async () => {
   const { backend, calls } = fakeServer(() => ({
@@ -135,6 +191,95 @@ test("a failed upload is reported, never swallowed, and never sent twice", async
     return true;
   });
   assert.equal(calls.length, 1);
+});
+
+test("GET responses use cache-bypass headers and 304 handling", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const http = readFileSync(path.join(here, "../backend/http.ts"), "utf8");
+  assert.match(http, /getJsonCache/);
+  assert.match(http, /response\.status === 304/);
+  assert.match(http, /cache: "no-store"/);
+  assert.match(http, /getAccountId/);
+  assert.match(http, /skipGetJsonCache/);
+  assert.match(http, /\/photos\/mine/);
+});
+
+test("GET JSON cache is scoped per account and /photos/mine never replays 304 bodies", async () => {
+  clearGetJsonCache();
+  let accountId: string | null = "user-a";
+  const calls: Call[] = [];
+  let mineHits = 0;
+
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({
+      method: init?.method ?? "GET",
+      url,
+      headers: (init?.headers ?? {}) as Record<string, string>,
+      body: undefined,
+    });
+    if (url.includes("/photos/mine")) {
+      mineHits += 1;
+      if (url.includes("_=") || mineHits === 1) {
+        return mockResponse(200, { photos: [] });
+      }
+      return mockResponse(304);
+    }
+    if (url.includes("/users/me")) {
+      if (accountId === "user-a" && !url.includes("_=")) {
+        return mockResponse(200, { countryCode: "gb" });
+      }
+      if (accountId === "user-b") {
+        return mockResponse(200, { countryCode: "us" });
+      }
+      return mockResponse(304);
+    }
+    return mockResponse(404, { error: "missing" });
+  }) as typeof fetch;
+
+  const http = createHttpBackend({
+    origin: "https://api.example/",
+    fetchImpl,
+    getToken: async () => "token",
+    getAccountId: async () => accountId,
+  });
+
+  await http.listPastMoments();
+  await http.listPastMoments();
+  assert.ok(
+    calls.some((c) => c.url.includes("/photos/mine") && c.url.includes("_=")),
+    "second /photos/mine after 304 must cache-bust",
+  );
+
+  clearGetJsonCache();
+  accountId = "user-a";
+  assert.equal(await http.getCountry(), "GB");
+
+  accountId = "user-b";
+  assert.equal(await http.getCountry(), "US");
+});
+
+test("clearGetJsonCache drops cached GET bodies", async () => {
+  clearGetJsonCache();
+  let hits = 0;
+  const fetchImpl = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    hits += 1;
+    if (url.includes("_=") || hits === 1) {
+      return mockResponse(200, { countryCode: "de" });
+    }
+    return mockResponse(304);
+  }) as typeof fetch;
+  const http = createHttpBackend({
+    origin: "https://api.example/",
+    fetchImpl,
+    getToken: async () => "token",
+    getAccountId: async () => "user-a",
+  });
+  assert.equal(await http.getCountry(), "DE");
+  clearGetJsonCache();
+  assert.equal(await http.getCountry(), "DE");
+  assert.ok(hits >= 3);
 });
 
 test("an expired session token is refreshed once and the request repeated", async () => {
@@ -274,7 +419,13 @@ test("looking for matches sends emotion separately from musicGenre", async () =>
     status: 200,
     body: {
       photos: [
-        { id: "a", uri: "/api/photos/a/image", score: 23, createdAt: "2026-10-01T00:00:00Z" },
+        {
+          id: "a",
+          uri: "/api/photos/a/image",
+          score: 23,
+          createdAt: "2026-10-01T00:00:00Z",
+          previewUri: "data:image/jpeg;base64,prev",
+        },
         { id: "s", uri: "https://images.unsplash.com/photo-1?w=960", score: "31" },
         { uri: "/api/photos/missing-id/image" },
       ],
@@ -290,6 +441,7 @@ test("looking for matches sends emotion separately from musicGenre", async () =>
     excludeIds: ["x1", "x2"],
   });
   assert.deepEqual(found.map((c) => [c.id, c.score]), [["a", 23], ["s", 31]]);
+  assert.equal(found[0]?.previewUri, "data:image/jpeg;base64,prev");
   const url = new URL(calls[0]!.url);
   assert.equal(url.pathname, "/api/photos/candidates");
   assert.equal(url.searchParams.get("theme"), "coffee");
@@ -298,6 +450,7 @@ test("looking for matches sends emotion separately from musicGenre", async () =>
   assert.equal(url.searchParams.get("excludeIds"), "x1,x2");
   assert.equal(url.searchParams.get("emotion"), "calm");
   assert.equal(url.searchParams.get("musicGenre"), "chilling");
+  assert.equal(calls[0]!.headers?.["X-SameWave-Direct-Images"], "1");
 });
 
 test("an offer is a 'same' vote made on behalf of my photo", async () => {

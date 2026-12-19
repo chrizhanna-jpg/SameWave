@@ -43,6 +43,13 @@ test("Map thread color distinguishes my Waves vs others", () => {
   assert.match(worldMap, /stroke=\{line\.ownedByMe \? colors\.waveMineLine : colors\.waveOtherLine\}/);
 });
 
+test("Other users' Wave threads render immediately without draw-in", () => {
+  assert.match(
+    worldMap,
+    /draw=\{[\s\S]*line\.ownedByMe[\s\S]*drawingIds\.includes\(line\.waveId\)/,
+  );
+});
+
 test("Map can zoom out to full-world fit while preserving existing gesture model", () => {
   assert.match(worldMap, /const minScale = useMemo/);
   assert.match(worldMap, /const fitX = box\.width \/ map\.width/);

@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
 import { useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 
 import { accountListStyles as styles } from "@/components/account/styles";
@@ -22,9 +22,11 @@ import {
   REMOVE_UPLOAD_CONFIRM_TITLE,
 } from "@/core/removeUpload";
 import { useAppState } from "@/state/AppState";
+import { useSession } from "@/state/session";
 
 export default function AccountPastMomentsScreen() {
   const router = useRouter();
+  const { accountId } = useSession();
   const {
     backend,
     ensureRippleForMatch,
@@ -33,6 +35,8 @@ export default function AccountPastMomentsScreen() {
     removeUpload,
     waves,
   } = useAppState();
+  const accountIdRef = useRef(accountId);
+  accountIdRef.current = accountId;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pastMoments, setPastMoments] = useState<PastMoment[] | null>(null);
   const [pastMomentsError, setPastMomentsError] = useState(false);
@@ -60,15 +64,25 @@ export default function AccountPastMomentsScreen() {
   );
 
   const refreshPastMoments = useCallback(async () => {
+    const forAccount = accountIdRef.current;
+    if (!forAccount) return;
     try {
       const list = await backend.listPastMoments();
+      if (accountIdRef.current !== forAccount) return;
       setPastMoments(list);
       setPastMomentsError(false);
     } catch {
+      if (accountIdRef.current !== forAccount) return;
       setPastMoments(null);
       setPastMomentsError(true);
     }
   }, [backend]);
+
+  useEffect(() => {
+    setPastMoments(null);
+    setPastMomentsError(false);
+    if (accountId) void refreshPastMoments();
+  }, [accountId, refreshPastMoments]);
 
   useFocusEffect(
     useCallback(() => {

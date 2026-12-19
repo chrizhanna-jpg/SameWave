@@ -11,8 +11,10 @@ import {
   STALE_FIX_MAX_AGE_MS,
   WARM_FIX_TIMEOUT_MS,
   isFreshFix,
+  isReasonableAccuracy,
   isUsableCoords,
   pickBestFix,
+  warmFixReadyForShutter,
 } from "../core/locationFix";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -95,13 +97,14 @@ test("pickBestFix prefers fresh warm over stale last-known; never invents", () =
   );
 });
 
-test("capture warms GPS on mount and does not block shutter on GPS", () => {
+test("capture waits with Getting location… and warms GPS after camera permission", () => {
   const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
-  assert.match(capture, /warmLocation\(\)/);
+  assert.match(capture, /permission\?\.granted[\s\S]*warmLocation\(\)/);
   assert.match(capture, /stopLocationWarmup\(\)/);
-  assert.match(capture, /peekWarmCoords/);
-  assert.match(capture, /takePictureAsync/);
-  assert.doesNotMatch(capture, /countryHere\(\{\s*timeoutMs:\s*CAPTURE_FIX_TIMEOUT_MS\s*\}\)/);
+  assert.match(capture, /GETTING_LOCATION_MESSAGE/);
+  assert.match(capture, /setStatus\(GETTING_LOCATION_MESSAGE\)/);
+  assert.match(capture, /resolveCountryForCameraCapture/);
+  assert.match(capture, /CAPTURE_FIX_TIMEOUT_MS/);
   // Library path still gated separately — not weakened.
   assert.match(capture, /libraryMissingGps|chooseFromLibrary/);
 });
@@ -115,6 +118,18 @@ test("location module starts watch/current warm-up and uses capture timeout", ()
   assert.match(loc, /stopLocationWarmup/);
   assert.match(loc, /CAPTURE_FIX_TIMEOUT_MS|WARM_FIX_TIMEOUT_MS/);
   assert.match(loc, /Accuracy\.Balanced/);
+});
+
+test("warmFixReadyForShutter and accuracy gate cold fixes", () => {
+  const now = 1_000_000;
+  const fix = {
+    coords: { latitude: 1, longitude: 2 },
+    atMs: now - 1_000,
+    accuracyM: 100,
+  };
+  assert.equal(warmFixReadyForShutter(fix, now), true);
+  assert.equal(isReasonableAccuracy(500), true);
+  assert.equal(isReasonableAccuracy(50_000), false);
 });
 
 test("timeout budgets leave room for a late cold-open fix", () => {

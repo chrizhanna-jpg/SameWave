@@ -97,6 +97,8 @@ export interface Candidate {
    * aimed at the voter's Ripple photo (`voterPhotoId` on findCandidates).
    */
   wavedAtYou?: boolean;
+  /** Small inline preview from `/photos/candidates` (`data:` JPEG). */
+  previewUri?: string | null;
 }
 
 /** A same-vote the user sent — waiting on the other person to respond. */

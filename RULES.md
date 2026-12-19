@@ -1,0 +1,106 @@
+# SameWave standing rules (Chris & Marina)
+
+**Read this file before any product, UI, or mobile change.** Coding agents must also follow `AGENTS.md`, `artifacts/same-same/MUST_KEEP_UI.md`, and `artifacts/same-same/tests/mustKeepUi.test.ts`.
+
+## Standing rules
+
+1. **No silent regressions.** No feature, fix, or UI element discussed and shipped between Chris and Marina may be dropped or regressed without an **explicit decision recorded in the same pull request** (why it is removed or changed, and who approved it).
+
+2. **Main must track the latest shipped build.** Every shipped Android `versionCode` / Play closed-test build branch must be **merged into `main` before branching new work**, so `main` never lags behind the app build users are testing. (Build 74 regressed because builds 63–73 lived only on `cursor/camera-gps-warmup` while `main` stayed at build 62/74 without that merge.)
+
+3. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–75) list must **in the same PR**:
+   - update this `RULES.md` entry (and approval note if removing), and
+   - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
+   - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
+
+Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm test` in `artifacts/same-same` after edits (includes `tests/mustKeepUi.test.ts`).
+
+---
+
+## Shipped improvements (Builds 63–75)
+
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted.
+
+### Build 63
+- **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
+- **Android versionCode 63** / continued 1.3.x train off build 62 baseline.
+
+### Build 64
+- **Post-sign-in waiting screen** until bootstrap finishes (no empty gate shell).
+- **Camera / capture location prompts** and related gate UX hardening.
+- **Android versionCode 64**.
+
+### Build 65
+- **Android in-app camera guard** against near-black first captures.
+- **Android versionCode 65**.
+
+### Build 66
+- **Match: reduce black gaps** via inline previews and calmer candidate resolve timing.
+- **Match image prefetch** uses authenticated sources correctly (no blank/auth-stall regressions).
+- **Account: signed-in primary email** shown on Account (Clerk `useUser` / primary email).
+
+### Build 67
+- **Match: no-black first open and end-of-deck** transitions; **1s parallel blur-to-clear** on candidate photos.
+- **Match: faster Pass chrome** (halved pass-action hide; warm deck-lead previews).
+- **Android versionCode 67** / 1.3.28.
+
+### Build 68
+- **Match: Pass/Ripple actions reveal ~500ms after tap**, not only after photo sharpen.
+- **Android versionCode 68** / 1.3.29.
+
+### Build 69
+- **Past moments: fix cross-account GET cache replay** (no wrong account history).
+- **Android versionCode 69** / 1.3.30.
+
+### Build 70
+- **Upload: fix break when `getAccountId` is synchronous** (ripple upload reliability).
+- **Daily topic: retry fetch up to 60s** for Render API cold starts.
+
+### Build 71
+- **Match: prefetch public HD** for more lead deck cards (smoother Pass).
+- **Android versionCode 71** / 1.3.32.
+
+### Build 72
+- **Match + API: `X-SameWave-Direct-Images`** (`DIRECT_IMAGES_CAPABILITY_HEADER`) so candidates keep **public R2 display URLs** (no per-card auth image stalls).
+- **Feelings: Funny preset** on client and server allowlist (with alias cleanup from Fun).
+
+### Build 73 (`cursor/camera-gps-warmup` @ `3af5367`, 1.3.34)
+- **Match: no black frames between candidates** — `shouldPaintMatchBottomPlaceholder`, `matchAwaitingDeckBottomSide`, `bottomOutgoing` + `blurPreview` deck-preview with `onSoftReady` morph; Pass slot helpers.
+- **Match: `prefetchMatchDeckLead` / `prefetchMatchCandidateImages`** for upcoming bottom photos.
+- **Capture: warm GPS before shutter** (`resolveCountryForCameraCapture`, getting-location status) — not snap-first-only on capture.
+- **Launch / auth gates:** Clerk token before boot country fetch, sign-in gate fixes, post-sign-in bootstrap, stable **Expo Go EAS channel** docs (`exposdk:58.0.0`).
+- **Planet / country:** home tabs without blocking country gate; Planet country warmup prompt.
+- **Inbox / waves:** viewer-oriented pairs; Making Waves stack order fixes.
+- **Disable automatic background reach votes** in the app.
+
+### Build 74 (`main`, PR #151 — must include merged 63–73 content after PR #152)
+- **Home:** welcome popup, frost/layout polish, idea chips, warm GPS on focus, capture actions.
+- **Planet:** **My waves / All waves**, global wave listing, **gold (mine) vs teal (others)** map strokes.
+- **`ClearTopicPill`** on Ripple for locked today’s topic (bottom chip).
+- **Android versionCode 74** / 1.3.35 on `main` — **incomplete without merge of build 73 mobile fixes** (see standing rule 2).
+
+### Build 75 (PR #152, Expo preview only until verified)
+- **Restore merge of builds 63–73 + PR #151** on one branch (matching black-screen stack, direct images header, account email, camera GPS warmup, etc.).
+- **Account:** **Signed in as &lt;email&gt;** above version; **Open settings** as a clear button with icon for photo location when GPS access is blocked.
+- **Ripple / capture / match / splash:** **no top `TodaysTopicHeading`**; **ClearTopicPill** only on Ripple tab when topic locked.
+- **Location warnings:** red GPS copy + Open settings **only when** `photoLocationPermissionBlocksGps` (not while warming).
+- **Planet:** **teal (other users’) lines render instantly** — draw-in animation **only for owned gold lines**.
+- **Waves empty state:** **Currently no Ripples received. Ripples may arrive in a few days.** with helper **When someone matches their moment to one of yours, it lands here.**
+- **`MUST_KEEP_UI.md`**, this **`RULES.md`**, and **`tests/mustKeepUi.test.ts`** guard the above and build 73 matching/capture/account fixes.
+
+---
+
+## Automated regression tests (must stay green)
+
+| Area | Primary test file |
+|------|-------------------|
+| Must-keep UI + RULES pointers | `artifacts/same-same/tests/mustKeepUi.test.ts` |
+| Match black frame / placeholder | `artifacts/same-same/tests/matchNoBlackFrame.test.ts`, `matchBottomPlaceholder.test.ts`, `matchPassNoBlackGap.test.ts` |
+| Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
+| Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
+| Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
+| Closed-release Match baseline | `artifacts/same-same/tests/matchClosedReleaseRegression.test.ts` |
+
+---
+
+*Last updated: Build 75 / PR #152 — merge `origin/cursor/camera-gps-warmup` into `main` follow-up.*

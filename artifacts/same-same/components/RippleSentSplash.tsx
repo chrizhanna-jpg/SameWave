@@ -8,7 +8,6 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
 import { RippleRings } from "@/components/RippleRings";
-import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import { homeWaitingCopy } from "@/core/homeWaiting";
 import { font, space } from "@/theme";
@@ -16,15 +15,12 @@ import { font, space } from "@/theme";
 type Props = {
   onUploadNewMoment: () => void;
   onSendMoreRipples: () => void;
-  /** When true, show Today's topic reinforcing heading (Ripple tab). */
-  showTodaysTopicHeading?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 export function RippleSentSplash({
   onUploadNewMoment,
   onSendMoreRipples,
-  showTodaysTopicHeading = false,
   style,
 }: Props) {
   const copy = homeWaitingCopy({ rippleOffered: true });
@@ -33,7 +29,6 @@ export function RippleSentSplash({
       style={[styles.body, style]}
       accessibilityLabel="Your Ripple is out there"
     >
-      {showTodaysTopicHeading ? <TodaysTopicHeading /> : null}
       <Frost kind="card" style={styles.card} contentStyle={styles.pad}>
         <RippleRings size={160} />
         <Txt variant="title" center style={styles.title}>

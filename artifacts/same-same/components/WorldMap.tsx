@@ -1,5 +1,13 @@
 import { geoEqualEarth, geoPath } from "d3-geo";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Animated,
   Modal,
@@ -102,6 +110,11 @@ const LAND_STROKE_PX = 1.25;
 /** Wave thread stroke in screen px (non-scaling). */
 const THREAD_STROKE_PX = 2;
 
+export type WorldMapHandle = {
+  /** Centre on a home-country code once (e.g. after first Planet pick). Does not reset opening frame. */
+  focusCountry: (countryCode: string) => void;
+};
+
 interface Props {
   waves: readonly Wave[];
   /** Wave ids that belong to the signed-in user (for line colour in All waves). */
@@ -125,14 +138,10 @@ const OPEN_USER_SCALE = 2.4;
  * ones merge into a count badge at their true geographic spot and split apart
  * as you zoom in. Opening does not frame wave clusters (e.g. North America demo).
  */
-export function WorldMap({
-  waves,
-  mineWaveIds,
-  homeCountry,
-  drawingIds = [],
-  onOpenWave,
-  onOpenPhoto,
-}: Props) {
+export const WorldMap = forwardRef<WorldMapHandle, Props>(function WorldMap(
+  { waves, mineWaveIds, homeCountry, drawingIds = [], onOpenWave, onOpenPhoto },
+  ref,
+) {
   const reduced = useReducedMotion();
   const { ripples } = useAppState();
   /**
@@ -455,6 +464,17 @@ export function WorldMap({
     return fitWorldView();
   }, [map, box, homeCountry, centerOnPoint, fitWorldView]);
 
+  const focusCountry = useCallback(
+    (countryCode: string) => {
+      if (!map) return;
+      const point = map.project(countryCode);
+      if (point) centerOnPoint(point);
+    },
+    [map, centerOnPoint],
+  );
+
+  useImperativeHandle(ref, () => ({ focusCountry }), [focusCountry]);
+
   /**
    * Preview/test helper only — frames the densest pin cluster (old opening behaviour).
    * Not used for the Map tab's first paint.
@@ -682,7 +702,11 @@ export function WorldMap({
                             <Thread
                               key={line.waveId}
                               line={line}
-                              draw={!reduced && drawingIds.includes(line.waveId)}
+                              draw={
+                                !reduced &&
+                                line.ownedByMe &&
+                                drawingIds.includes(line.waveId)
+                              }
                               reduced={reduced}
                             />
                           ))}
@@ -854,7 +878,7 @@ export function WorldMap({
       </Modal>
     </GestureHandlerRootView>
   );
-}
+});
 
 function ClusterPin({
   count,

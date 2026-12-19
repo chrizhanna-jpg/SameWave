@@ -132,7 +132,10 @@ test("library UI surfaces LIBRARY_GPS_REQUIRED_MESSAGE, not bare no-GPS", () => 
     assert.match(src, /LIBRARY_GPS_REQUIRED_MESSAGE/);
     assert.match(src, /libraryMissingGps/);
   }
-  // Camera GPS is enforced at upload on Ripple (snap-first capture).
+  assert.match(capture, /captureLocationFailureMessage/);
+  assert.match(capture, /resolveCountryForCameraCapture/);
   assert.match(compose, /UPLOAD_FINDING_REGION_MESSAGE/);
   assert.match(compose, /UPLOAD_LOCATION_NEEDED_MESSAGE/);
+  assert.match(compose, /photoLocationPermissionBlocksGps/);
+  assert.match(compose, /OpenSettingsButton/);
 });

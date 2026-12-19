@@ -1,5 +1,5 @@
 import { Image, type ImageSource as ExpoImageSource } from "expo-image";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
@@ -15,9 +15,11 @@ import {
   PHOTO_BLUR_PREVIEW_HOLD_MS,
   PHOTO_PREVIEW_CROSSFADE_MS,
   deckPreviewUrlFromDisplay,
+  isDeckPreviewUri,
   remainingHoldAfterLoadMs,
 } from "@/core/photoBlurPreview";
 import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
+import { cachedPhotoSource } from "@/core/cachedPhotoSource";
 import { useMotionPreference } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
 import { colors } from "@/theme";
@@ -58,6 +60,10 @@ interface Props {
    * On for Match Pass incoming so deck-preview covers the HD load gap.
    */
   blurPreview?: boolean;
+  /** Candidates API inlined `data:` preview — shown before network deck-preview. */
+  inlinePreviewUri?: string | null;
+  /** Override preview→HD crossfade (Match uses MATCH_PREVIEW_CROSSFADE_MS). */
+  previewCrossfadeMs?: number;
   /**
    * Match / full-bleed: never show the "Unavailable" label. Loading and hard
    * failure both keep a quiet soft placeholder (no copy).
@@ -98,6 +104,8 @@ export function Photo({
   blurIn = false,
   blurInHoldMs,
   blurPreview = false,
+  inlinePreviewUri = null,
+  previewCrossfadeMs,
   quiet = false,
   canvas = "light",
   holdUntilLoad = false,
@@ -128,6 +136,7 @@ export function Photo({
   const sourceIdentity =
     typeof uri === "string" && uri.length > 0 ? `${baseIdentity}|${uri}` : baseIdentity;
   const displayUri = uri;
+  const crossfadeMs = previewCrossfadeMs ?? PHOTO_PREVIEW_CROSSFADE_MS;
   const holdMs = Math.max(
     0,
     blurInHoldMs ??
@@ -254,8 +263,7 @@ export function Photo({
       return;
     }
     let cancelled = false;
-    backend
-      .photoSource(ownPhotoId)
+    cachedPhotoSource(backend, ownPhotoId)
       .then((source) => {
         if (!cancelled) setRemote({ uri: source.uri, headers: source.headers });
       })
@@ -298,17 +306,14 @@ export function Photo({
       previewFading.current = true;
       Animated.timing(previewFade, {
         toValue: 1,
-        duration: PHOTO_PREVIEW_CROSSFADE_MS,
+        duration: crossfadeMs,
         useNativeDriver: true,
       }).start(({ finished }) => {
         if (finished) setPreviewDismissed(true);
       });
     }
     if (!blurIn) return;
-    if (!softReadyNotified.current) {
-      softReadyNotified.current = true;
-      onSoftReadyRef.current?.();
-    }
+    notifySoftReady();
     // expo-image often re-fires onLoad when blurRadius changes; arm once per source.
     if (sharpenArmed.current) return;
     sharpenArmed.current = true;
@@ -365,14 +370,38 @@ export function Photo({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [holding, revealed, source, failed, sourceIdentity]);
 
+  const inlinePreview =
+    inlinePreviewUri && /^data:/i.test(inlinePreviewUri.trim())
+      ? inlinePreviewUri.trim()
+      : null;
   const previewUrl = blurPreview
-    ? deckPreviewUrlFromDisplay(displayUri, ownPhotoId)
+    ? (inlinePreview ?? deckPreviewUrlFromDisplay(displayUri, ownPhotoId))
     : null;
   const showPreviewLayer = Boolean(
     blurPreview && previewUrl && !previewFailed && !previewDismissed,
   );
 
+  const notifySoftReady = useCallback(() => {
+    if (!blurIn || softReadyNotified.current) return;
+    softReadyNotified.current = true;
+    onSoftReadyRef.current?.();
+  }, [blurIn]);
+
+  const onPreviewLoaded = useCallback(() => {
+    if (!blurPreview) return;
+    // Match blur-to-clear: overlap timer starts when blur pixels paint, not at mount.
+    if (blurIn) openedAtRef.current = Date.now();
+    if (!blurIn) return;
+    notifySoftReady();
+  }, [blurIn, blurPreview, notifySoftReady]);
+
   const markFailed = () => {
+    // Public deck-preview only — do not escalate to authed `/image` (Pass hold).
+    if (displayUri && isDeckPreviewUri(displayUri)) {
+      setFailed(true);
+      setRevealed(true);
+      return;
+    }
     // Local / uri gone → try the server once when we have an id.
     if (displayUri && !useRemoteFallback && ownPhotoId) {
       setUseRemoteFallback(true);
@@ -427,6 +456,8 @@ export function Photo({
             priority={priority}
             accessibilityElementsHidden
             importantForAccessibility="no"
+            onLoad={onPreviewLoaded}
+            onLoadEnd={onPreviewLoaded}
             onError={() => setPreviewFailed(true)}
           />
         </Animated.View>

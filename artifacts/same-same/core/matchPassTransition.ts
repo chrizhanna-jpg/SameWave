@@ -1,32 +1,28 @@
 import { PHOTO_BLUR_IN_RADIUS } from "@/core/photoBlurIn";
 
 /**
- * Match Pass (X): keep the current bottom photo on screen — never a black gap.
- *
- * Sequence (Chris, Nov 2026):
- * 1. Blur the current matching photo immediately.
- * 2. Hold that blur while the next suggestion loads.
- * 3. Morph current-blur → next-blur, then sharpen the next photo quickly.
- * 4. Only if the wait is long, show quiet “Finding another moment…” copy.
+ * Match bottom candidates: blur paints instantly (deck-preview / inline), then
+ * sharpen at max(HD download, MATCH_CANDIDATE_RESOLVE_MS). The timer starts when
+ * the blurred preview is on screen — never added on top of a slow download.
  */
+
+/**
+ * Parallel blur-to-clear window (ms). Time to sharp = max(HD load, this value).
+ */
+export const MATCH_CANDIDATE_RESOLVE_MS = 1000;
+
+function matchPhaseMs(fraction: number, minMs = 200): number {
+  return Math.max(minMs, Math.round(MATCH_CANDIDATE_RESOLVE_MS * fraction));
+}
 
 /** Soft radius while holding / morphing (same as photo blur-in). */
 export const MATCH_PASS_BLUR_RADIUS = PHOTO_BLUR_IN_RADIUS;
 
-/** Crossfade between blurred current and blurred next. */
-export const MATCH_PASS_MORPH_MS = 280;
+/** Crossfade blurred outgoing off the incoming layer. */
+export const MATCH_PASS_MORPH_MS = matchPhaseMs(0.28, 280);
 
-/** Soft hold on the next photo after morph before snapping sharp. */
-export const MATCH_PASS_SHARPEN_MS = 320;
+/** Overlapping soft blur before snap-sharp (equals MATCH_CANDIDATE_RESOLVE_MS). */
+export const MATCH_PASS_SHARPEN_MS = MATCH_CANDIDATE_RESOLVE_MS;
 
-/**
- * Show “Finding another moment…” only after the hold has lasted this long.
- * Short waits stay silent.
- */
-export const MATCH_PASS_FINDING_AFTER_MS = 650;
-
-export const MATCH_PASS_FINDING_COPY = "Finding another moment…";
-
-export function shouldShowPassFindingCopy(heldForMs: number): boolean {
-  return heldForMs >= MATCH_PASS_FINDING_AFTER_MS;
-}
+/** Preview → HD crossfade on Match bottom candidates. */
+export const MATCH_PREVIEW_CROSSFADE_MS = matchPhaseMs(0.22);

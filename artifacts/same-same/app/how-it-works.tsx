@@ -16,8 +16,8 @@ const STEPS = [
     body: "One photo of your day, a moment. A feeling. Or tap Today's topic to post a moment related to the daily topic.",
   },
   {
-    title: "Wait",
-    body: "Your Ripple travels quietly. People who share Today's topic are more likely to find each other the same day.",
+    title: "Match",
+    body: "Browse moments on Match and tap Offer a Ripple when someone shares yours. Only your tap sends a ripple — nothing happens in the background.",
   },
   {
     title: "A Wave arrives",

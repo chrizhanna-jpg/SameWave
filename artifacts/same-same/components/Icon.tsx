@@ -20,7 +20,8 @@ export type IconName =
   | "wave"
   | "speaker"
   | "speakerMuted"
-  | "share";
+  | "share"
+  | "settings";
 
 interface Props {
   name: IconName;
@@ -136,6 +137,15 @@ export function Icon({ name, size = 24, color = colors.textPrimary }: Props) {
           <Circle cx={6} cy={12} r={2.2} {...stroke} />
           <Circle cx={18} cy={19} r={2.2} {...stroke} />
           <Path d="M8.1 10.8l7.6-4.4M8.1 13.2l7.6 4.4" {...stroke} />
+        </>
+      )}
+      {name === "settings" && (
+        <>
+          <Circle cx={12} cy={12} r={2.6} {...stroke} />
+          <Path
+            d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.55 1.55M17.85 17.85l1.55 1.55M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.55-1.55M17.85 6.15l1.55-1.55"
+            {...stroke}
+          />
         </>
       )}
     </Svg>

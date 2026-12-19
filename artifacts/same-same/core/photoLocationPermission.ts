@@ -9,7 +9,7 @@ export const PHOTO_LOCATION_RATIONALE_BODY =
 export const PHOTO_LOCATION_ACCOUNT_LABEL = "Photo location";
 export const PHOTO_LOCATION_ALLOWED_LABEL = "Allowed";
 export const PHOTO_LOCATION_NOT_ALLOWED_LABEL = "Not allowed";
-export const PHOTO_LOCATION_FIX_LABEL = "Fix";
+export const PHOTO_LOCATION_FIX_LABEL = "Open settings";
 
 export type PhotoLocationPlatform = "android" | "ios" | "web";
 
@@ -40,6 +40,15 @@ export function photoLocationAccountAllowed(
   if (!snapshot.foregroundGranted) return false;
   if (snapshot.platform === "ios") return true;
   return snapshot.mediaLocationGranted === true;
+}
+
+/** True when OS permissions block live GPS / library media location for uploads. */
+export function photoLocationPermissionBlocksGps(
+  snapshot: PhotoLocationPermissionSnapshot | null | undefined,
+): boolean {
+  if (!snapshot) return false;
+  if (!photoLocationAccountRowVisible(snapshot.platform)) return false;
+  return !photoLocationAccountAllowed(snapshot);
 }
 
 export function photoLocationAccountValueLabel(

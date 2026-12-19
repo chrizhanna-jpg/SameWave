@@ -56,6 +56,9 @@ test("Account Past moments menu and screen", () => {
   assert.match(account, /Past moments/);
   assert.match(account, /account-past-moments/);
   assert.match(pastScreen, /PAST_MOMENTS_EMPTY/);
+  assert.match(pastScreen, /useSession/);
+  assert.match(pastScreen, /accountId/);
+  assert.match(pastScreen, /setPastMoments\(null\)/);
   assert.match(pastScreen, /Match again/);
   assert.match(pastScreen, /listPastMoments/);
   assert.match(pastScreen, /reactivatePhoto/);
@@ -78,6 +81,8 @@ test("Match again reactivates before navigating to Match", () => {
 
 test("HTTP client wires /photos/mine and reactivate", () => {
   assert.match(httpBackend, /GET", "\/photos\/mine"/);
+  assert.match(httpBackend, /skipGetJsonCache/);
+  assert.match(httpBackend, /getAccountId/);
   assert.match(httpBackend, /pastMomentsFromPayload/);
   assert.match(httpBackend, /\/photos\/\$\{id\(photoId\)\}\/reactivate/);
 });

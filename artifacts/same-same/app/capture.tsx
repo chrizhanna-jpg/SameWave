@@ -1,9 +1,17 @@
 import { CameraView, useCameraPermissions, type CameraType } from "expo-camera";
+import * as FileSystem from "expo-file-system/legacy";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  AppState as NativeAppState,
+  Linking,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import {
   GestureHandlerRootView,
   PinchGestureHandler,
@@ -19,7 +27,6 @@ import { Frost } from "@/components/Frost";
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
-import { TodaysTopicHeading } from "@/components/TodaysTopicHeading";
 import { Txt } from "@/components/Txt";
 import {
   AI_PHOTO_REJECT_MESSAGE,
@@ -27,14 +34,33 @@ import {
 } from "@/core/aiPhotoReject";
 import { LIBRARY_GPS_REQUIRED_MESSAGE, libraryMissingGps } from "@/core/captureCountry";
 import {
+  captureLocationFailureAction,
+  captureLocationFailureMessage,
+  type CaptureLocationProblemAction,
+} from "@/core/captureLocationMessages";
+import {
   ZOOM_1X,
   ZOOM_2X,
   isZoomChipActive,
   zoomFromPinchScale,
 } from "@/core/cameraZoom";
+import {
+  CAMERA_BLANK_CAPTURE_MAX_ATTEMPTS,
+  CAMERA_BLANK_CAPTURE_RETRY_DELAY_MS,
+  CAMERA_READY_NEVER_FIRES_FALLBACK_MS,
+  isCameraShutterEnabled,
+  shouldRetryBlankCapture,
+} from "@/core/cameraCaptureGuard";
+import {
+  CAPTURE_FIX_TIMEOUT_MS,
+  GETTING_LOCATION_MESSAGE,
+} from "@/core/locationFix";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import {
-  peekWarmCoords,
+  foregroundLocationGranted,
+  locationServicesEnabled,
+  openDeviceLocationSettings,
+  resolveCountryForCameraCapture,
   stopLocationWarmup,
   warmLocation,
 } from "@/device/location";
@@ -43,8 +69,6 @@ import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { colors, layout, radius, space } from "@/theme";
 
-/** Some phones never report that the camera is ready; after this long it is treated as ready. */
-const READY_FALLBACK_MS = 1200;
 const MAX_RESTARTS = 2;
 /** Matches the camera chrome — keeps Android edge-to-edge nav from flashing light. */
 const CAMERA_CHROME = "#1A2425";
@@ -60,9 +84,12 @@ export default function CaptureScreen() {
   // The camera is only held while this screen is in front.
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
+  const cameraReadyAtMs = useRef<number | null>(null);
+  const fallbackReadyAtMs = useRef<number | null>(null);
   const [restarts, setRestarts] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [locationAction, setLocationAction] = useState<CaptureLocationProblemAction>(null);
   /** Non-error status while waiting on a cold GPS fix. */
   const [status, setStatus] = useState<string | null>(null);
   const [room, setRoom] = useState<number | null>(null);
@@ -84,17 +111,21 @@ export default function CaptureScreen() {
     useCallback(() => {
       setLive(true);
       setRestarts(0);
+      cameraReadyAtMs.current = null;
+      fallbackReadyAtMs.current = null;
+      setReady(false);
       setProblem(null);
+      setLocationAction(null);
       setStatus(null);
       setZoom(ZOOM_1X);
-      // Warm GPS as soon as Capture is up — cold open has no last-known fix yet.
-      warmLocation();
       // Root layout paints the system background baby-blue; while the camera is
       // open keep Android's edge-to-edge nav/status chrome dark so no light bar shows.
       void SystemUI.setBackgroundColorAsync(CAMERA_CHROME).catch(() => undefined);
       return () => {
         setLive(false);
         setReady(false);
+        cameraReadyAtMs.current = null;
+        fallbackReadyAtMs.current = null;
         stopLocationWarmup();
         void SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
       };
@@ -104,15 +135,53 @@ export default function CaptureScreen() {
   useEffect(() => {
     if (!live || !permission?.granted) return;
     setReady(false);
-    const timer = setTimeout(() => setReady(true), READY_FALLBACK_MS);
-    return () => clearTimeout(timer);
+    cameraReadyAtMs.current = null;
+    fallbackReadyAtMs.current = null;
+    const fallbackTimer = setTimeout(() => {
+      fallbackReadyAtMs.current = Date.now();
+    }, CAMERA_READY_NEVER_FIRES_FALLBACK_MS);
+    const tick = setInterval(() => {
+      setReady(
+        isCameraShutterEnabled({
+          nowMs: Date.now(),
+          cameraReadyAtMs: cameraReadyAtMs.current,
+          fallbackReadyAtMs: fallbackReadyAtMs.current,
+        }),
+      );
+    }, 100);
+    return () => {
+      clearTimeout(fallbackTimer);
+      clearInterval(tick);
+    };
   }, [live, permission?.granted, facing, restarts]);
+
+  // Start location warm-up once the live camera is showing (permission granted).
+  useEffect(() => {
+    if (!live || !permission?.granted) return;
+    warmLocation();
+  }, [live, permission?.granted]);
+
+  useEffect(() => {
+    if (!locationAction) return;
+    const sub = NativeAppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void (async () => {
+        if (!(await foregroundLocationGranted())) return;
+        if (!(await locationServicesEnabled())) return;
+        setProblem(null);
+        setLocationAction(null);
+        warmLocation();
+      })();
+    });
+    return () => sub.remove();
+  }, [locationAction]);
 
   const useLibrary = async () => {
     try {
       const photo = await chooseFromLibrary();
       if (!photo) return;
       if (libraryMissingGps(photo.coords)) {
+        setLocationAction(null);
         setProblem(LIBRARY_GPS_REQUIRED_MESSAGE);
         return;
       }
@@ -127,12 +196,9 @@ export default function CaptureScreen() {
     }
   };
 
-  const takePhoto = async () => {
-    if (!camera.current || busy || !ready) return;
-    setBusy(true);
-    setProblem(null);
-    setStatus(null);
-    try {
+  const captureShotUri = async (): Promise<string> => {
+    if (!camera.current) throw new Error("Camera unavailable");
+    for (let attempt = 1; attempt <= CAMERA_BLANK_CAPTURE_MAX_ATTEMPTS; attempt += 1) {
       const shot = await camera.current.takePictureAsync({
         quality: 0.9,
         base64: false,
@@ -141,15 +207,43 @@ export default function CaptureScreen() {
       });
       if (!shot?.uri) throw new Error("No photo was returned");
       const cropped = await cropToWaveSlot(shot.uri, slot.aspectRatio).catch(() => shot.uri);
-      warmLocation();
+      const info = await FileSystem.getInfoAsync(cropped, { size: true });
+      const size = info.exists && "size" in info ? info.size : null;
+      if (!shouldRetryBlankCapture(attempt, size)) {
+        return cropped;
+      }
+      await new Promise((resolve) => setTimeout(resolve, CAMERA_BLANK_CAPTURE_RETRY_DELAY_MS));
+    }
+    throw new Error("No photo was returned");
+  };
+
+  const takePhoto = async () => {
+    if (!camera.current || busy || !ready) return;
+    setBusy(true);
+    setProblem(null);
+    setLocationAction(null);
+    setStatus(GETTING_LOCATION_MESSAGE);
+    try {
+      const located = await resolveCountryForCameraCapture({
+        timeoutMs: CAPTURE_FIX_TIMEOUT_MS,
+      });
+      setStatus(null);
+      if (!located.ok) {
+        setProblem(captureLocationFailureMessage(located.kind));
+        setLocationAction(captureLocationFailureAction(located.kind));
+        setBusy(false);
+        return;
+      }
+      const cropped = await captureShotUri();
       setDraftPhoto({
         uri: cropped,
         takenAt: new Date().toISOString(),
-        coords: peekWarmCoords(),
+        coords: null,
         source: "camera",
       });
       router.replace("/ripple");
     } catch {
+      setStatus(null);
       setProblem("The photo didn't take. Try once more.");
       setBusy(false);
     }
@@ -192,7 +286,6 @@ export default function CaptureScreen() {
     return (
       <Screen scene="softPeaks" style={styles.ask}>
         <Header icon="close" onPress={abandon} />
-        <TodaysTopicHeading />
         <Frost kind="card" style={styles.askCard} contentStyle={styles.askCentre}>
           <Txt variant="title" center>
             Take today&apos;s photo
@@ -232,7 +325,6 @@ export default function CaptureScreen() {
       <StatusBar style="light" />
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <Header icon="close" onPress={abandon} />
-        <TodaysTopicHeading overDark style={styles.topicBanner} />
       </View>
 
       <View style={styles.middle} onLayout={(event) => setRoom(event.nativeEvent.layout.height)}>
@@ -250,7 +342,9 @@ export default function CaptureScreen() {
                   style={StyleSheet.absoluteFill}
                   facing={facing}
                   zoom={zoom}
-                  onCameraReady={() => setReady(true)}
+                  onCameraReady={() => {
+                    cameraReadyAtMs.current = Date.now();
+                  }}
                   onMountError={() => {
                     if (restarts < MAX_RESTARTS) setRestarts((n) => n + 1);
                     else setProblem("The camera wouldn't start. You can choose a photo instead.");
@@ -261,9 +355,27 @@ export default function CaptureScreen() {
           </PinchGestureHandler>
         </View>
         {problem ? (
-          <Txt variant="quiet" tone="ember" center style={styles.problem}>
-            {problem}
-          </Txt>
+          <View style={styles.problem}>
+            <Txt variant="quiet" tone="ember" center>
+              {problem}
+            </Txt>
+            {locationAction === "open_app_settings" ? (
+              <Button
+                kind="soft"
+                label="Open Settings"
+                onPress={() => void Linking.openSettings().catch(() => undefined)}
+                style={styles.problemAction}
+              />
+            ) : null}
+            {locationAction === "open_location_settings" ? (
+              <Button
+                kind="soft"
+                label="Turn on location"
+                onPress={() => void openDeviceLocationSettings().catch(() => undefined)}
+                style={styles.problemAction}
+              />
+            ) : null}
+          </View>
         ) : status ? (
           <Txt variant="quiet" tone="haze" center style={styles.problem}>
             {status}
@@ -382,7 +494,14 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.28)",
     borderColor: "rgba(255, 255, 255, 0.7)",
   },
-  problem: { position: "absolute", bottom: space.md, left: space.lg, right: space.lg },
+  problem: {
+    position: "absolute",
+    bottom: space.md,
+    left: space.lg,
+    right: space.lg,
+    alignItems: "center",
+  },
+  problemAction: { marginTop: space.sm, alignSelf: "center", minWidth: 200 },
   controls: {
     alignItems: "center",
     paddingTop: space.md,
