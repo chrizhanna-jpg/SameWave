@@ -18,6 +18,8 @@ test("Celebrating exists as a Feeling with Chris capitalisation", () => {
   assert.ok(celebrating!.related.includes("joy"));
   assert.ok(celebrating!.aliases.includes("merry"));
   assert.ok(EMOTIONS.some((e) => e.id === "celebrating" && e.label === "Celebrating"));
+  const funIdx = EMOTIONS.findIndex((e) => e.id === "fun");
+  assert.equal(EMOTIONS[funIdx + 1]?.id, "funny");
   const overjoyedIdx = EMOTIONS.findIndex((e) => e.id === "overjoyed");
   assert.equal(EMOTIONS[overjoyedIdx + 1]?.id, "celebrating");
 });

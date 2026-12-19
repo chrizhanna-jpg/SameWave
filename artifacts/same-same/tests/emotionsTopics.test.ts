@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { combinedMatchScore, emotionTopicScore, MATCH_WEIGHTS } from "../core/matchScore";
-import { selectReachTargets } from "../core/reach";
-import type { Candidate } from "../core/types";
 import { defaultMusicForEmotion, EMOTION_TO_MUSIC } from "../data/emotionMusic";
 import {
   EMOTION_IDS,
@@ -71,6 +69,7 @@ const SERVER_MUSIC_GENRES = new Set([
 const SERVER_EMOTIONS = new Set([
   "joy",
   "fun",
+  "funny",
   "overjoyed",
   "love",
   "caring",
@@ -110,7 +109,7 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.equal(new Set(EMOTION_IDS).size, EMOTION_IDS.length);
   // Chris's 18 + Calm + Grateful + Wonder(awe) + Tired + Relaxing + Rest
   // + Stressful + Intense + Weird + Fun + Celebrating
-  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 31);
+  assert.ok(EMOTIONS.length >= 22 && EMOTIONS.length <= 32);
   assert.ok(EMOTIONS.some((e) => e.label === "Calm" && e.id === "calm"));
   assert.ok(EMOTIONS.some((e) => e.label === "Grateful" && e.id === "gratitude"));
   assert.ok(EMOTIONS.some((e) => e.label === "Surprised" && e.id === "wonder"));
@@ -119,6 +118,7 @@ test("every picker emotion is persisted as photos.emotion", () => {
   assert.ok(EMOTIONS.some((e) => e.label === "Curious" && e.id === "curious"));
   assert.ok(EMOTIONS.some((e) => e.label === "Beautiful" && e.id === "beautiful"));
   assert.ok(EMOTIONS.some((e) => e.label === "Celebrating" && e.id === "celebrating"));
+  assert.ok(EMOTIONS.some((e) => e.label === "Funny" && e.id === "funny"));
   assert.ok(EMOTIONS.some((e) => e.label === "Tired" && e.id === "tired"));
   assert.ok(EMOTIONS.some((e) => e.label === "Relaxing" && e.id === "relaxing"));
   assert.ok(EMOTIONS.some((e) => e.label === "Rest" && e.id === "rest"));
@@ -176,6 +176,7 @@ test("every emotion maps to a library mood that exists in vibes", () => {
   assert.equal(EMOTION_TO_MUSIC.curious, "fascinated");
   assert.equal(defaultMusicForEmotion("beautiful"), "beautiful");
   assert.equal(EMOTION_TO_MUSIC.beautiful, "beautiful");
+  assert.equal(EMOTION_TO_MUSIC.funny, "amusement");
 });
 
 test("related emotions score partially, exact emotions score fully", () => {
@@ -334,44 +335,7 @@ test("same emotion and Topic outranks emotion alone, which outranks Topic alone"
   assert.ok(related > 0 && related < emotionOnly);
 });
 
-test("reach picks the candidate strongest on emotion and Topic after the server score", () => {
-  const candidates: Candidate[] = [
-    {
-      id: "a",
-      score: 12,
-      uri: "/api/photos/a/image",
-      createdAt: "2026-11-01T00:00:00Z",
-      theme: "dinner",
-      emotion: "sad",
-    },
-    {
-      id: "b",
-      score: 11,
-      uri: "/api/photos/b/image",
-      createdAt: "2026-11-02T00:00:00Z",
-      theme: "nature",
-      emotion: "calm",
-    },
-    {
-      id: "stock",
-      score: 30,
-      uri: "https://images.unsplash.com/photo-1",
-      createdAt: null,
-      theme: "nature",
-      emotion: "calm",
-    },
-  ];
-  const picked = selectReachTargets(candidates, {
-    minScore: 4,
-    limit: 1,
-    alreadyOffered: [],
-    emotion: "calm",
-    topic: "nature",
-  });
-  assert.deepEqual(
-    picked.map((c) => c.id),
-    ["b"],
-  );
+test("combined match score ranks emotion and topic alignment above raw server score", () => {
   assert.ok(
     combinedMatchScore(11, { emotion: "calm", topic: "nature" }, { emotion: "calm", topic: "nature" }) >
       combinedMatchScore(12, { emotion: "calm", topic: "nature" }, { emotion: "sad", topic: "dinner" }),

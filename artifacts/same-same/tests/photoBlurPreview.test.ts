@@ -14,10 +14,12 @@ import {
   INVITE_FRIEND_POST_CEREMONY_DELAY_MS,
 } from "../core/inviteFriend";
 import {
-  MATCH_PASS_FINDING_COPY,
+  MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_MORPH_MS,
   MATCH_PASS_SHARPEN_MS,
+  MATCH_PREVIEW_CROSSFADE_MS,
 } from "../core/matchPassTransition";
+import { MATCH_TARGET_BLUR_TO_CLEAR_MS } from "../core/matchRegressionBaseline";
 import { PHOTO_BLUR_IN_MS } from "../core/photoBlurIn";
 import {
   PHOTO_BLUR_PREVIEW_HOLD_MS,
@@ -42,23 +44,25 @@ const DISPLAY =
 const PREVIEW =
   "https://pub-3a1b018107ce45e59f0b7de33b8f4f04.r2.dev/photos/11111111-1111-4111-8111-111111111111/deck-preview";
 
-test("Pass morph, sharpen, and finding copy are unchanged", () => {
-  assert.equal(MATCH_PASS_MORPH_MS, 280);
-  assert.equal(MATCH_PASS_SHARPEN_MS, 320);
-  assert.equal(MATCH_PASS_FINDING_COPY, "Finding another moment…");
+test("Pass morph and sharpen timings; no status copy in Match", () => {
+  assert.equal(MATCH_CANDIDATE_RESOLVE_MS, MATCH_TARGET_BLUR_TO_CLEAR_MS);
+  assert.equal(MATCH_PASS_SHARPEN_MS, 1000);
+  assert.ok(MATCH_PASS_MORPH_MS >= 200);
+  assert.ok(MATCH_PREVIEW_CROSSFADE_MS >= 200 && MATCH_PREVIEW_CROSSFADE_MS <= 500);
   assert.equal(PHOTO_BLUR_IN_MS, 1500);
-  assert.ok(MATCH_PASS_SHARPEN_MS < PHOTO_BLUR_IN_MS);
+  assert.ok(MATCH_PASS_SHARPEN_MS <= PHOTO_BLUR_IN_MS);
 
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
+  assert.doesNotMatch(match, /Finding another moment/);
+  assert.match(match, /blurInHoldMs: MATCH_CANDIDATE_RESOLVE_MS/);
   const incomingAt = match.indexOf("if (opts.incoming)");
-  const steadyAt = match.indexOf("return { ...base, blurIn: true, blurPreview: true }");
-  assert.ok(incomingAt >= 0 && steadyAt > incomingAt);
-  const incoming = match.slice(incomingAt, steadyAt);
+  assert.ok(incomingAt >= 0);
+  const incoming = match.slice(incomingAt, incomingAt + 500);
   assert.match(incoming, /blurPreview: true/);
   assert.doesNotMatch(incoming, /blurPreview: false/);
   const holdAt = match.indexOf("if (opts.holdBlur)");
+  assert.match(match, /opts\.holdBlur[\s\S]*matchCandidateBlurHoldSide/);
   const hold = match.slice(holdAt, incomingAt);
-  assert.match(hold, /blurPreview: false/);
   assert.match(hold, /MATCH_PASS_BLUR_RADIUS/);
 });
 

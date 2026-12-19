@@ -3,6 +3,97 @@
  */
 import type { Offer, Wave, WaveSide } from "./types";
 
+/** Preview/demo inbox fixtures always use `myPhotoId` as the viewer's side. */
+function offerSidesAreViewerFramed(offerId: string): boolean {
+  const id = offerId.replace(/__pad\d+$/, "");
+  return (
+    id.startsWith("preview-inbox-offer-") || id.startsWith("demo-inbox-offer-")
+  );
+}
+
+/** @deprecated prefer viewerOwnedPhotoIds — ripples alone can lag server inbox photos. */
+export function viewerPhotoIds(
+  ripples: readonly { photoId: string }[],
+): ReadonlySet<string> {
+  return viewerOwnedPhotoIds(ripples);
+}
+
+/**
+ * Photo ids owned by the signed-in user (photos.user_id), merged from device
+ * ripples and server GET /photos/mine. Used to frame inbox/Wave pairs when the
+ * API's mine/theirs follows user_low/user_high slots instead of photo ownership.
+ */
+export function viewerOwnedPhotoIds(
+  ripples: readonly { photoId: string }[],
+  serverOwnedPhotoIds?: readonly string[],
+): ReadonlySet<string> {
+  const ids = new Set(ripples.map((r) => r.photoId).filter(Boolean));
+  for (const id of serverOwnedPhotoIds ?? []) {
+    if (id) ids.add(id);
+  }
+  return ids;
+}
+
+/** Ensure `mine` is always the viewer's photo for pair UI. */
+export function orientWaveForViewer(wave: Wave, ownPhotoIds: ReadonlySet<string>): Wave {
+  if (ownPhotoIds.has(wave.mine.photoId)) return wave;
+  if (ownPhotoIds.has(wave.theirs.photoId)) {
+    return {
+      ...wave,
+      mine: wave.theirs,
+      theirs: wave.mine,
+      startedByMe:
+        wave.startedByMe === true ? false : wave.startedByMe === false ? true : wave.startedByMe,
+    };
+  }
+  return wave;
+}
+
+/** Put the viewer-owned photo on mine/myUri (top) using ownership, not API slot labels. */
+export function orientOfferForViewer(offer: Offer, ownedPhotoIds: ReadonlySet<string>): Offer {
+  if (offerSidesAreViewerFramed(offer.id)) return offer;
+  const myOwned = ownedPhotoIds.has(offer.myPhotoId);
+  const theirOwned = ownedPhotoIds.has(offer.theirPhotoId);
+  if (myOwned && !theirOwned) return offer;
+  if (theirOwned && !myOwned) {
+    return {
+      ...offer,
+      myPhotoId: offer.theirPhotoId,
+      theirPhotoId: offer.myPhotoId,
+      myUri: offer.theirUri,
+      theirUri: offer.myUri,
+    };
+  }
+  return offer;
+}
+
+/** Stack-order helper: viewer on top for rows not pre-oriented (e.g. they_waved). */
+export function orderPairForViewer<T extends { photoId: string }>(
+  mine: T,
+  theirs: T,
+  ownPhotoIds: ReadonlySet<string>,
+  offerId?: string,
+): [viewer: T, other: T] {
+  const id = offerId?.replace(/__pad\d+$/, "") ?? "";
+  if (
+    id.startsWith("preview-inbox-offer-") ||
+    id.startsWith("demo-inbox-offer-")
+  ) {
+    return [mine, theirs];
+  }
+  if (ownPhotoIds.has(mine.photoId)) return [mine, theirs];
+  if (ownPhotoIds.has(theirs.photoId)) return [theirs, mine];
+  return [mine, theirs];
+}
+
+/** Inbox list tiles after `orientOfferForViewer` — do not ledger-re-sort. */
+export function stackOrientedInboxPair<T extends { photoId: string }>(
+  mine: T,
+  theirs: T,
+): [viewer: T, other: T] {
+  return [mine, theirs];
+}
+
 function time(value: string | null | undefined): number | null {
   if (!value) return null;
   const ms = Date.parse(value);

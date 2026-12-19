@@ -19,8 +19,8 @@ export const R2_PUBLIC_PHOTO_BASE =
 const UUID =
   "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
-/** Crossfade from the blurred preview onto the HD display. */
-export const PHOTO_PREVIEW_CROSSFADE_MS = 220;
+/** Default preview→HD crossfade outside Match (Waves, inbox tops, etc.). */
+export const PHOTO_PREVIEW_CROSSFADE_MS = 320;
 
 /**
  * Soft hold while `blurPreview` is on (Match, Wave load, Ripples received).

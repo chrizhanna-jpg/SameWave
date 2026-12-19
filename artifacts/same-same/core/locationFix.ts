@@ -10,6 +10,8 @@ export type TimedFix = {
   coords: FixCoords;
   /** Epoch ms when the fix was taken (device clock). */
   atMs: number;
+  /** GPS accuracy in meters when known. */
+  accuracyM?: number | null;
 };
 
 /** Last-known / warm-cache age that is still good enough for capture. */
@@ -24,6 +26,9 @@ export const CAPTURE_FIX_TIMEOUT_MS = 12_000;
 /** Background warm-up budget when the camera screen opens. */
 export const WARM_FIX_TIMEOUT_MS = 8_000;
 
+/** Warm-cache fixes coarser than this are ignored for the fast shutter path. */
+export const WARM_FIX_MAX_ACCURACY_M = 2_000;
+
 export function isUsableCoords(
   coords: { latitude?: unknown; longitude?: unknown } | null | undefined,
 ): coords is FixCoords {
@@ -35,6 +40,14 @@ export function isUsableCoords(
   // Never treat Null Island as a real capture location.
   if (latitude === 0 && longitude === 0) return false;
   return true;
+}
+
+export function isReasonableAccuracy(
+  accuracyM: number | null | undefined,
+  maxM: number = WARM_FIX_MAX_ACCURACY_M,
+): boolean {
+  if (accuracyM == null || !Number.isFinite(accuracyM)) return true;
+  return accuracyM > 0 && accuracyM <= maxM;
 }
 
 export function isFreshFix(
@@ -79,5 +92,19 @@ export function pickBestFix(input: {
   return stale[0] ?? null;
 }
 
-/** Legacy status copy (gallery / older flows). */
+/** Fast path at shutter: reuse an in-screen warm fix when it is still fresh and accurate. */
+export function warmFixReadyForShutter(
+  fix: TimedFix | null,
+  nowMs: number,
+  options?: { freshMaxAgeMs?: number; maxAccuracyM?: number },
+): fix is TimedFix {
+  if (!fix || !isUsableCoords(fix.coords)) return false;
+  const freshMax = options?.freshMaxAgeMs ?? FRESH_FIX_MAX_AGE_MS;
+  const maxAccuracy = options?.maxAccuracyM ?? WARM_FIX_MAX_ACCURACY_M;
+  return (
+    isFreshFix(fix.atMs, nowMs, freshMax) && isReasonableAccuracy(fix.accuracyM, maxAccuracy)
+  );
+}
+
+/** Status while the shutter waits for GPS (UI copy). */
 export const GETTING_LOCATION_MESSAGE = "Getting location…";

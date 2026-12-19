@@ -1,10 +1,22 @@
 # SameWave agent notes
 
+## Standing rules (read first)
+
+Read **`RULES.md`** at the repository root before any change. It lists standing policies and every shipped improvement from builds 63–75. Agents also load **`.cursorrules`** and **`.cursor/rules/standing-rules.mdc`** with the same requirement.
+
 ## Must-keep mobile UI
 
 Before changing Home, Ripple, Matching, Planet, or Account screens in `artifacts/same-same`, read **`artifacts/same-same/MUST_KEEP_UI.md`** and run `pnpm test` there (including `tests/mustKeepUi.test.ts`). Do not remove checklist items unless the user explicitly approves.
 
 ## Expo Go previews
+
+### Stable EAS update link (Expo Go, SDK 58)
+
+Publish with `scripts/eas-expo-go-update.sh` (branch `expo-go`, runtime `exposdk:58.0.0`). Chris saves **one** URL; it always resolves to the newest publish on that branch (unlike immutable group links):
+
+`exp://u.expo.dev/435d5953-8fbe-48a4-9b0c-85096db24c53?channel-name=expo-go&runtime-version=exposdk:58.0.0`
+
+Open in **Expo Go** → **Enter URL manually**. Verify a publish with `artifacts/same-same/scripts/fetch-live-eas-manifest.mjs expo-go exposdk:58.0.0` (checks `updateGroup` + launch bundle hash).
 
 When the user asks to see, preview, or try the app on their phone, do this and nothing ad hoc:
 

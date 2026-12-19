@@ -9,12 +9,17 @@ import {
   dedupeWavesByPhotoPair,
   findWaveByPhotos,
   mergeWaves,
+  orientOfferForViewer,
+  orientWaveForViewer,
+  orderPairForViewer,
+  stackOrientedInboxPair,
   seenWavePairToken,
   sortWaves,
   unseenWaves,
   upsertWave,
   wavePhotoPairKey,
 } from "../core/waves";
+import type { Offer } from "../core/types";
 import { PICKER_VIBE_IDS, VIBES } from "../data/vibes";
 
 const wave = (id: string, formedAt: string | null, mine = `${id}-m`, theirs = `${id}-t`): Wave => ({
@@ -179,6 +184,76 @@ test("a photo always gets the same clip for its feeling", () => {
   assert.ok(clipTitleFor("calm", "photo-123"));
   assert.equal(clipFileFor("not-a-feeling", "photo-123"), null);
   assert.equal(clipFileFor(null, "photo-123"), null);
+});
+
+test("orientWaveForViewer swaps when server framed theirs as mine", () => {
+  const own = new Set(["mine-photo"]);
+  const swapped = orientWaveForViewer(
+    {
+      ...wave("w1", "2026-11-02T00:00:00Z", "their-photo", "mine-photo"),
+      startedByMe: true,
+    },
+    own,
+  );
+  assert.equal(swapped.mine.photoId, "mine-photo");
+  assert.equal(swapped.theirs.photoId, "their-photo");
+  assert.equal(swapped.startedByMe, false);
+});
+
+test("orderPairForViewer puts viewer photo on top for stacked tiles", () => {
+  const own = new Set(["mine-photo"]);
+  const mine = { photoId: "theirs-photo", uri: "a" };
+  const theirs = { photoId: "mine-photo", uri: "b" };
+  const [top, bottom] = orderPairForViewer(mine, theirs, own);
+  assert.equal(top.photoId, "mine-photo");
+  assert.equal(bottom.photoId, "theirs-photo");
+});
+
+test("orientOfferForViewer swaps inbox offer sides for the viewer", () => {
+  const own = new Set(["p-mine"]);
+  const offer: Offer = {
+    id: "o1",
+    myPhotoId: "p-theirs",
+    theirPhotoId: "p-mine",
+    myUri: "data:their",
+    theirUri: "data:mine",
+    createdAt: "2026-11-02T00:00:00Z",
+  };
+  const fixed = orientOfferForViewer(offer, own);
+  assert.equal(fixed.myPhotoId, "p-mine");
+  assert.equal(fixed.theirPhotoId, "p-theirs");
+  assert.equal(fixed.myUri, "data:mine");
+  assert.equal(fixed.theirUri, "data:their");
+});
+
+test("stackOrientedInboxPair keeps viewer on top for preview when ledger only has their fixture id", () => {
+  const own = new Set(["test_sample_04"]);
+  const offer: Offer = {
+    id: "preview-inbox-offer-1",
+    myPhotoId: "test_sample_03",
+    theirPhotoId: "test_sample_04",
+    createdAt: "2026-11-02T00:00:00Z",
+  };
+  const oriented = orientOfferForViewer(offer, own);
+  const mine = { photoId: oriented.myPhotoId };
+  const theirs = { photoId: oriented.theirPhotoId };
+  const [top] = stackOrientedInboxPair(mine, theirs);
+  assert.equal(top.photoId, "test_sample_03");
+});
+
+test("stackOrientedInboxPair keeps server mine on top when ledger is empty (live inbox)", () => {
+  const own = new Set<string>();
+  const offer: Offer = {
+    id: "echo-live-1",
+    myPhotoId: "viewer-uuid",
+    theirPhotoId: "sender-uuid",
+    createdAt: "2026-11-02T00:00:00Z",
+  };
+  const oriented = orientOfferForViewer(offer, own);
+  const mine = { photoId: oriented.myPhotoId };
+  const theirs = { photoId: oriented.theirPhotoId };
+  const [top] = stackOrientedInboxPair(mine, theirs);
+  assert.equal(top.photoId, "viewer-uuid");
 });
 
 test("bundled clip registry covers every vibe file", () => {

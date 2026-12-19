@@ -1,5 +1,7 @@
+import { useUser } from "@clerk/expo";
 import * as ExpoLinking from "expo-linking";
 import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   AppState,
@@ -9,8 +11,6 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { useUser } from "@clerk/expo";
-import React, { useCallback, useEffect, useState } from "react";
 
 import { accountListStyles as listStyles } from "@/components/account/styles";
 import { Button } from "@/components/Button";
@@ -45,6 +45,7 @@ import {
 } from "@/device/notificationPrefs";
 import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
 import { testPhotosBuildEnabled } from "@/core/testPhotos";
+import { uiShotsBuildEnabled } from "@/core/uiShots";
 import {
   ACCOUNT_WAVES_CREATED_MENU_SUBTITLE,
   ACCOUNT_WAVES_OTHERS_SENT_TITLE,
@@ -83,11 +84,13 @@ function signedInEmailLabel(userLoaded: boolean, email: string | null | undefine
 export default function AccountScreen() {
   const router = useRouter();
   const session = useSession();
-  const { isLoaded: clerkUserLoaded, user: clerkUser } = useUser();
+  const { user, isLoaded: clerkUserLoaded } = useUser();
   const primaryEmail =
-    clerkUser?.primaryEmailAddress?.emailAddress ??
-    clerkUser?.emailAddresses?.[0]?.emailAddress ??
-    null;
+    !uiShotsBuildEnabled() && clerkUserLoaded
+      ? (user?.primaryEmailAddress?.emailAddress ??
+          user?.emailAddresses?.[0]?.emailAddress ??
+          null)
+      : null;
   const {
     countryCode,
     deleteAccount,

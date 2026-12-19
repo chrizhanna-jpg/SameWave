@@ -13,11 +13,16 @@ import React, { useEffect, useState } from "react";
 import { LogBox, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { GateRedirect } from "@/components/GateRedirect";
+import { GateStuckOverlay } from "@/components/GateStuckOverlay";
+import { PostSignInBootstrapOverlay } from "@/components/PostSignInBootstrapOverlay";
+import { LaunchAuthResolve } from "@/components/LaunchAuthResolve";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LaunchSplash } from "@/components/LaunchSplash";
 import { PhotoLocationRationaleHost } from "@/components/PhotoLocationRationaleHost";
 import { PushDeniedNudgeModal } from "@/components/PushDeniedNudgeModal";
 import { RippleRemovedNoticeBanner } from "@/components/RippleRemovedNoticeBanner";
+import { SwDiagReporter } from "@/components/SwDiagReporter";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { Waiting } from "@/components/Waiting";
 import { bootFeatures } from "@/core/features";
@@ -110,15 +115,15 @@ function Routes() {
       />
     );
   }
-  if (session.status === "loading") {
-    return session.slow ? (
+  // Only block the whole navigator while clerk-config retries without a baked key.
+  // Clerk `loading` must still mount sign-in / callback for OAuth and email code.
+  if (session.status === "loading" && session.wakingServer) {
+    return (
       <Waiting
-        message="Still connecting…"
-        detail="This can take a moment on a slow connection."
+        message="Waking SameWave's server…"
+        detail="The hosted API can take up to a minute to start after it has been idle. Hang on, or tap Try again."
         onRetry={session.retry}
       />
-    ) : (
-      <Waiting />
     );
   }
 
@@ -127,11 +132,11 @@ function Routes() {
   const signedIn = session.status === "signedIn";
   const starting = !uiShots && signedIn && (!app.ready || app.country === "checking");
   // UI shot builds treat the preview account as fully in-app so shot routes render.
-  const inApp =
-    uiShots || (signedIn && !starting && app.country === "known");
-  const choosingCountry = !uiShots && signedIn && !starting && !inApp;
+  const inApp = uiShots || (signedIn && !starting);
   return (
     <>
+      <LaunchAuthResolve />
+      <GateRedirect />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -158,9 +163,6 @@ function Routes() {
         <Stack.Protected guard={starting}>
           <Stack.Screen name="starting" />
         </Stack.Protected>
-        <Stack.Protected guard={choosingCountry}>
-          <Stack.Screen name="country" />
-        </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
@@ -173,6 +175,8 @@ function Routes() {
         <Stack.Screen name="waves-list-shot" />
         <Stack.Screen name="wave-sheet-shot" />
         <Stack.Screen name="picker-collapse-shot" />
+        <Stack.Screen name="post-signin-wait-capture" />
+        <Stack.Screen name="capture-location-problem-capture" />
         {/* __DEV__ / preview location authenticity diagnostic (stubbed in prod). */}
         <Stack.Screen name="location-diag" />
         <Stack.Screen name="+not-found" />
@@ -184,6 +188,8 @@ function Routes() {
           <PhotoLocationRationaleHost />
         </>
       ) : null}
+      <GateStuckOverlay />
+      <PostSignInBootstrapOverlay />
     </>
   );
 }
@@ -258,6 +264,7 @@ export default function RootLayout() {
           {fontsReady ? (
             <SessionProvider>
               <AppStateProvider>
+                <SwDiagReporter />
                 <View style={{ flex: 1 }}>
                   <Routes />
                   {/* Non-blocking; can show before sign-in. Above Stack. */}

@@ -1,0 +1,12 @@
+---
+description: SameWave standing product rules — read RULES.md first
+alwaysApply: true
+---
+
+# Standing rules
+
+On every task, read **`RULES.md`** at the repository root **before** other repo docs. Then follow **`AGENTS.md`** and, for `artifacts/same-same/` UI work, **`artifacts/same-same/MUST_KEEP_UI.md`**.
+
+- No silent regression of Chris/Marina shipped items; record explicit approval in the same PR if removing or changing them.
+- Merge shipped build branches into `main` before branching new work.
+- PRs that alter the shipped-improvements list must update `RULES.md` and `artifacts/same-same/tests/mustKeepUi.test.ts` (and `MUST_KEEP_UI.md` when UI-facing) in the same PR.

@@ -60,6 +60,8 @@ test("custom relatedEmotionFactor enables related points", () => {
     LEGACY_CANDIDATE_POINTS.emotionExact * 0.9,
   );
   assert.ok(relatedEmotionIds("joy").includes("fun"));
+  assert.ok(relatedEmotionIds("funny").includes("fun"));
+  assert.ok(relatedEmotionIds("fun").includes("funny"));
 });
 
 test("custom sameDayTopic enables same-day boost points", () => {

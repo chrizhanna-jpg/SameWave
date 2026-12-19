@@ -48,7 +48,10 @@ import {
 } from "@/core/captureCountry";
 import { CAPTURE_FIX_TIMEOUT_MS } from "@/core/locationFix";
 import { dailyTopicFor } from "@/core/dailyTopic";
-import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
+import {
+  subscribeDailyTopicOverride,
+  waitForDailyTopicOverrideForUpload,
+} from "@/core/dailyTopicOverrideClient";
 import { peekFeatures, subscribeFeatures } from "@/core/features";
 import { shouldShowRippleSentWaiting } from "@/core/homeWaiting";
 import { uiShotsBuildEnabled } from "@/core/uiShots";
@@ -70,7 +73,9 @@ import {
   clearDraft,
   exitTodaysTopicFlow,
   getDraft,
+  getDraftTopic,
   isDraftTopicLocked,
+  isTodaysTopicFlow,
   patchDraftPhotoCoords,
   setDraftEmotion,
   setDraftPhoto,
@@ -230,11 +235,22 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     }, [dismissRippleSentWaiting]),
   );
 
-  // Keep locked Daily topic pinned.
+  // Keep locked Daily topic pinned; refresh when the moderator override lands.
   useEffect(() => {
-    if (!topicLocked || !lockedTopicId) return;
-    if (draft.topic !== lockedTopicId) setDraftTopic(lockedTopicId, { locked: true });
-  }, [topicLocked, lockedTopicId, draft.topic]);
+    if (!topicLocked) return;
+    const syncLockedTopic = () => {
+      const resolved = dailyTopicFor().id;
+      if (getDraftTopic() !== resolved) {
+        setDraftTopic(resolved, {
+          locked: true,
+          fromTodaysTopic: isTodaysTopicFlow(),
+        });
+      }
+    };
+    const unsub = subscribeDailyTopicOverride(syncLockedTopic);
+    syncLockedTopic();
+    return unsub;
+  }, [topicLocked, draft.topic]);
 
   // Camera snap-first: keep warming GPS while the user picks feeling/topic.
   useEffect(() => {
@@ -305,7 +321,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   };
 
   const send = async () => {
-    if (topicLocked) await fetchDailyTopicOverride();
+    if (topicLocked) await waitForDailyTopicOverrideForUpload();
     const topicToSend = topicLocked ? dailyTopicFor().id : draft.topic;
     if (!canSend || !photo || !draft.emotion || !topicToSend || !draft.song) return;
     setSending(true);

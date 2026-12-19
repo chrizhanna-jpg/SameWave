@@ -1,0 +1,5 @@
+Read **`RULES.md`** at the repository root first on every task. Then read **`AGENTS.md`** and, for mobile UI in `artifacts/same-same/`, **`artifacts/same-same/MUST_KEEP_UI.md`**.
+
+Do not remove or regress items listed in `RULES.md` without an explicit decision in the same pull request. Any PR that changes those items must update `RULES.md` and `artifacts/same-same/tests/mustKeepUi.test.ts` in the same PR.
+
+Merge every shipped build branch into `main` before starting new feature branches so `main` never lags behind the latest Play / Expo build.
