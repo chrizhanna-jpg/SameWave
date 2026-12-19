@@ -682,7 +682,11 @@ export function WorldMap({
                             <Thread
                               key={line.waveId}
                               line={line}
-                              draw={!reduced && drawingIds.includes(line.waveId)}
+                              draw={
+                                !reduced &&
+                                line.ownedByMe &&
+                                drawingIds.includes(line.waveId)
+                              }
                               reduced={reduced}
                             />
                           ))}
