@@ -142,7 +142,11 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /makeWaveCount === 1 \? "ripple" : "ripples"/);
   assert.match(waves, /Making Waves \(\$\{makeWaveCount\} \$\{rippleWord\} received\)/);
   assert.match(waves, /titleMeta=\{`\(\$\{makeWaveCount\} \$\{rippleWord\} received\)`\}/);
-  assert.match(waves, /Nothing to make a wave yet|Checking for moments/);
+  assert.match(
+    waves,
+    /Currently no Ripples received\. Ripples may arrive in a few days\.|Checking for moments/,
+  );
+  assert.match(waves, /When someone matches their moment to one of yours, it lands here\./);
   assert.match(waves, /No Waves caught yet/);
   assert.match(waves, /When someone waved on your Ripple, your moments stay here\./);
   assert.doesNotMatch(waves, /either of you waves/);
@@ -150,7 +154,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.doesNotMatch(waves, /listYouWaved|recordYouWaved|you_waved/);
   assert.match(waves, /buildWavesCaught/);
   assert.doesNotMatch(waves, /armSampleTheyWavedInCaught/);
-  assert.doesNotMatch(waves, /Ripples received/);
+  assert.doesNotMatch(waves, /Nothing to make a wave yet/i);
   assert.doesNotMatch(waves, /Moments people matched to yours/);
   assert.doesNotMatch(waves, /Moments where they matched back/);
   // Icon-style stacked pair tiles; no card captions / meta.

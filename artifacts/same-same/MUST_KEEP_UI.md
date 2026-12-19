@@ -19,6 +19,12 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - Location upload failure: red copy + **Open settings** (`OpenSettingsButton`) **only** when `photoLocationPermissionBlocksGps` is true — not while GPS is still warming or permission is granted.
 - Library photo without GPS: `LIBRARY_GPS_REQUIRED_MESSAGE` without settings button.
 
+## Waves (`app/(tabs)/waves.tsx`)
+
+- **Making Waves** inbox section with received-Ripple pairing rows when non-empty.
+- Empty making-waves state: **Currently no Ripples received. Ripples may arrive in a few days.** plus helper **When someone matches their moment to one of yours, it lands here.** (not legacy “Nothing to make a wave yet” heading).
+- **Waves caught** section with **No Waves caught yet** when empty.
+
 ## Matching (`app/match.tsx`)
 
 - Full-screen match flow; **Offer a Ripple** / pass; post-upload cue (`POST_UPLOAD_MATCH_CUE`).

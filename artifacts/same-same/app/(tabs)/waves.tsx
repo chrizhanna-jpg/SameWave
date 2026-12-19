@@ -456,7 +456,7 @@ export default function WavesScreen() {
         ) : ripplesReceived.length === 0 ? (
           <EmptyCard>
             <Txt tone="primary" center>
-              Nothing to make a wave yet
+              Currently no Ripples received. Ripples may arrive in a few days.
             </Txt>
             <Txt variant="quiet" tone="primary" center style={styles.emptyBody}>
               When someone matches their moment to one of yours, it lands here.

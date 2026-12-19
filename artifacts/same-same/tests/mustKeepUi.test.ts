@@ -16,7 +16,14 @@ function read(rel: string): string {
 
 test("MUST_KEEP_UI.md documents all five primary surfaces", () => {
   const doc = read("MUST_KEEP_UI.md");
-  for (const heading of ["## Home", "## Ripple", "## Matching", "## Planet", "## Account"]) {
+  for (const heading of [
+    "## Home",
+    "## Ripple",
+    "## Waves",
+    "## Matching",
+    "## Planet",
+    "## Account",
+  ]) {
     assert.match(doc, new RegExp(heading));
   }
   assert.match(doc, /mustKeepUi\.test\.ts/);
@@ -42,6 +49,13 @@ test("Ripple: no top topic banner; ClearTopicPill; gated Open settings", () => {
     compose,
     /problem === UPLOAD_LOCATION_NEEDED_MESSAGE[\s\S]*photoLocationPermissionBlocksGps/,
   );
+});
+
+test("Waves empty making-waves copy sets expectations for incoming Ripples", () => {
+  const waves = read("app/(tabs)/waves.tsx");
+  assert.match(waves, /Currently no Ripples received\. Ripples may arrive in a few days\./);
+  assert.match(waves, /When someone matches their moment to one of yours, it lands here\./);
+  assert.doesNotMatch(waves, /Nothing to make a wave yet/i);
 });
 
 test("Matching keeps offer flow without top topic banner", () => {
