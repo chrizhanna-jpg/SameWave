@@ -84,11 +84,12 @@ test("Home warms GPS on focus", () => {
   assert.match(home.slice(actionsSpread, actionsSpread + 120), /\{\.\.\.HOME_ACTIONS_CARD_FROST\}/);
 });
 
-test("Home welcome does not re-open after dismiss until app restart", () => {
+test("Home welcome repeats until Don't show again unless paused on Home", () => {
   const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
-  const prefs = readFileSync(path.join(here, "../device/homeWelcomePrefs.ts"), "utf8");
   const popup = readFileSync(path.join(here, "../components/HomeWelcomePopup.tsx"), "utf8");
-  assert.match(home, /wasHomeWelcomeDismissedThisSession/);
-  assert.match(prefs, /dismissedThisSession/);
+  assert.match(home, /tryOpenHomeWelcome/);
+  assert.match(home, /welcomePausedWhileOnHomeRef/);
+  assert.match(home, /NativeAppState\.addEventListener/);
+  assert.match(popup, /if \(dontShow\)/);
   assert.match(popup, /markHomeWelcomeDismissedThisSession/);
 });

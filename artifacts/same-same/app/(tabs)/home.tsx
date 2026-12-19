@@ -1,6 +1,12 @@
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useContext, useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  AppState as NativeAppState,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccountAvatar } from "@/components/AccountAvatar";
@@ -33,10 +39,7 @@ import {
   readInviteFriendPendingHome,
   readInviteFriendPrompted,
 } from "@/device/inviteFriendPrefs";
-import {
-  readHomeWelcomeHidden,
-  wasHomeWelcomeDismissedThisSession,
-} from "@/device/homeWelcomePrefs";
+import { readHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
 import { warmLocation } from "@/device/location";
 import { chooseFromLibrary } from "@/device/photos";
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
@@ -93,8 +96,16 @@ export default function HomeScreen() {
   const [inviteVisible, setInviteVisible] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  /** After "Got it" without "Don't show again" — blocks instant re-open while Home stays focused. */
+  const welcomePausedWhileOnHomeRef = useRef(false);
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
   const tabClearance = useTabBarClearance(space.lg);
+
+  const tryOpenHomeWelcome = useCallback(async () => {
+    if (welcomePausedWhileOnHomeRef.current) return;
+    const hidden = await readHomeWelcomeHidden();
+    if (!hidden) setWelcomeOpen(true);
+  }, []);
 
   // Moderator Daily topic override (null → UTC rotation). Retries while Render wakes.
   useEffect(() => {
@@ -119,17 +130,23 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      let cancelled = false;
-      void (async () => {
-        if (wasHomeWelcomeDismissedThisSession()) return;
-        const hidden = await readHomeWelcomeHidden();
-        if (!cancelled && !hidden) setWelcomeOpen(true);
-      })();
+      void tryOpenHomeWelcome();
       return () => {
-        cancelled = true;
+        welcomePausedWhileOnHomeRef.current = false;
       };
-    }, []),
+    }, [tryOpenHomeWelcome]),
   );
+
+  useEffect(() => {
+    const sub = NativeAppState.addEventListener("change", (state) => {
+      if (state === "background" || state === "inactive") {
+        welcomePausedWhileOnHomeRef.current = false;
+        return;
+      }
+      if (state === "active") void tryOpenHomeWelcome();
+    });
+    return () => sub.remove();
+  }, [tryOpenHomeWelcome]);
 
   useFocusEffect(
     useCallback(() => {
@@ -345,7 +362,13 @@ export default function HomeScreen() {
           </Frost>
         </View>
       </View>
-      <HomeWelcomePopup visible={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
+      <HomeWelcomePopup
+        visible={welcomeOpen}
+        onClose={() => {
+          welcomePausedWhileOnHomeRef.current = true;
+          setWelcomeOpen(false);
+        }}
+      />
       {inviteUrl ? (
         <InviteFriendPrompt
           visible={inviteVisible}

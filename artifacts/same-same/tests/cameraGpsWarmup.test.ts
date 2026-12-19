@@ -58,19 +58,21 @@ test("stale or missing warm fix forces live acquisition at shutter", () => {
   );
 });
 
-test("camera capture wiring: warm after permission, cleanup, shutter timeout", () => {
+test("camera capture wiring: warm after permission, snap-first shutter, cleanup", () => {
   const capture = readFileSync(path.join(root, "app/capture.tsx"), "utf8");
   const loc = readFileSync(path.join(root, "device/location.ts"), "utf8");
 
   assert.match(capture, /permission\?\.granted[\s\S]*warmLocation\(\)/);
   assert.match(capture, /stopLocationWarmup\(\)/);
-  assert.match(capture, /resolveCountryForCameraCapture/);
-  assert.match(capture, /timeoutMs: CAPTURE_FIX_TIMEOUT_MS/);
+  assert.match(capture, /peekWarmCoords\(\)/);
+  assert.match(capture, /captureShotUri/);
+  assert.doesNotMatch(capture, /resolveCountryForCameraCapture/);
   assert.match(capture, /label="Open Settings"/);
   assert.doesNotMatch(capture, /countryFromLocale|countryHere/);
 
   assert.match(loc, /warmFixReadyForShutter/);
   assert.match(loc, /watchPositionAsync/);
+  assert.match(loc, /resolveCountryForCameraCapture/);
   assert.match(loc, /resetLocationWarmStateForTests/);
   assert.match(loc, /warm\.watch\.remove/);
 });

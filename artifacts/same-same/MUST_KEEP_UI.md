@@ -3,6 +3,15 @@
 Short checklist for coding agents: do **not** remove or regress these without explicit product approval (see repo-root **`RULES.md`** for standing policy and the full build 63–75 inventory).  
 Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-same` after UI edits. Changing or dropping an item requires updating **`RULES.md`**, this file, and **`mustKeepUi.test.ts`** in the same PR.
 
+## Home welcome (`HomeWelcomePopup`)
+
+- **Don't show again** off: **Got it** closes for now only; show again when returning to Home or resuming the app — not a single session dismiss.
+- **Don't show again** on: **Got it** persists hide via `setHomeWelcomeHidden`.
+
+## Frost (`components/Frost.tsx`)
+
+- Android **`kind="card"`** uses **`BlurView`** (`dimezisBlurView`) plus translucent fill — not an opaque `colors.surface` card override.
+
 ## Home (`app/(tabs)/home.tsx`)
 
 - Brand mark + lake scene (`sceneFor.home`), separate frost cards for brand and actions.
@@ -41,7 +50,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 
 ## Capture (`app/capture.tsx`)
 
-- Camera shutter waits for **`resolveCountryForCameraCapture`** (GPS before snap), with **Getting location…** status — not snap-first with deferred GPS only.
+- **Snap-first shutter:** capture immediately on tap (no blocking **Getting location…**); attach **`peekWarmCoords()`** when ready; **`warmLocation()`** on screen and after snap; region resolves at Ripple upload. Keep blank-capture retry guard and library EXIF GPS requirement.
 
 ## Account (`app/account.tsx`)
 

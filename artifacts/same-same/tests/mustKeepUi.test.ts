@@ -21,6 +21,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /mustKeepUi\.test\.ts/);
   assert.match(rules, /Build 73/);
   assert.match(rules, /Build 75/);
+  assert.match(rules, /Build 76/);
   assert.match(rules, /X-SameWave-Direct-Images/);
 });
 
@@ -122,9 +123,28 @@ test("Ripple-sent splash and capture omit top TodaysTopicHeading", () => {
   assert.doesNotMatch(read("app/capture.tsx"), /TodaysTopicHeading/);
 });
 
-test("Build 73 capture warms GPS before shutter", () => {
+test("Build 76 capture is snap-first with warm GPS and blank-shot guard", () => {
   const capture = read("app/capture.tsx");
-  assert.match(capture, /resolveCountryForCameraCapture/);
-  assert.match(capture, /GETTING_LOCATION_MESSAGE/);
+  assert.match(capture, /peekWarmCoords\(\)/);
+  assert.match(capture, /captureShotUri/);
+  assert.match(capture, /shouldRetryBlankCapture/);
+  assert.match(capture, /CAMERA_READY_NEVER_FIRES_FALLBACK_MS/);
   assert.match(capture, /warmLocation/);
+  assert.doesNotMatch(capture, /resolveCountryForCameraCapture/);
+  assert.doesNotMatch(capture, /GETTING_LOCATION_MESSAGE/);
+});
+
+test("Build 76 Android Frost cards use BlurView translucency", () => {
+  const frost = read("components/Frost.tsx");
+  assert.doesNotMatch(frost, /solidCardOnAndroid/);
+  assert.match(frost, /blurMethod: "dimezisBlurView"/);
+});
+
+test("Build 76 Home welcome respects Don't show again toggle", () => {
+  const home = read("app/(tabs)/home.tsx");
+  const popup = read("components/HomeWelcomePopup.tsx");
+  assert.match(home, /welcomePausedWhileOnHomeRef/);
+  assert.match(home, /tryOpenHomeWelcome/);
+  assert.match(popup, /if \(dontShow\)/);
+  assert.match(popup, /setHomeWelcomeHidden\(true\)/);
 });

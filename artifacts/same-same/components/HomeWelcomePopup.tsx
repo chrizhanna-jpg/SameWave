@@ -101,8 +101,12 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
   }, [visible, reduced, opacities]);
 
   const finish = () => {
-    markHomeWelcomeDismissedThisSession();
-    void setHomeWelcomeHidden(dontShow).finally(onClose);
+    if (dontShow) {
+      markHomeWelcomeDismissedThisSession();
+      void setHomeWelcomeHidden(true).finally(onClose);
+      return;
+    }
+    onClose();
   };
 
   return (
