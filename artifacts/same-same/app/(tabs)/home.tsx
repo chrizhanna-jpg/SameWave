@@ -303,11 +303,18 @@ export default function HomeScreen() {
           <AccountAvatar onPress={() => router.push("/account")} />
         </View>
 
-        <View
-          style={[styles.pinned, { paddingBottom: tabClearance }]}
-          accessibilityLabel="Home cards"
-        >
-          <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand} {...HOME_CARD_FROST}>
+        <View style={styles.mainColumn}>
+          {/*
+            Flex spacer keeps the frost cards pinned above the tab bar while
+            guaranteeing clearance under the top toolbar (S25 / cutouts — the
+            old flex-end stack could grow upward under Help / Account).
+          */}
+          <View style={styles.sceneSpacer} />
+          <View
+            style={[styles.pinned, { paddingBottom: tabClearance }]}
+            accessibilityLabel="Home cards"
+          >
+            <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand} {...HOME_CARD_FROST}>
             <BrandMark size={HOME_BRAND_MARK_SIZE} />
             <Txt tone="secondary" center style={styles.tagline}>
               Someone, somewhere is{"\n"}having a similar moment.
@@ -315,11 +322,11 @@ export default function HomeScreen() {
             <Txt tone="secondary" center style={styles.brandLine}>
               Send a Ripple, Catch a Wave
             </Txt>
-          </Frost>
+            </Frost>
 
-          <HomeIdeaChips onPick={beginFromChip} />
-          <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions} {...HOME_ACTIONS_CARD_FROST}>
-            <Button
+            <HomeIdeaChips onPick={beginFromChip} />
+            <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions} {...HOME_ACTIONS_CARD_FROST}>
+              <Button
               label="Capture a moment"
               tone="white"
               onPress={() => void beginCompose(null, false)}
@@ -357,6 +364,7 @@ export default function HomeScreen() {
               </Txt>
             ) : null}
           </Frost>
+          </View>
         </View>
       </View>
       <HomeWelcomePopup
@@ -391,9 +399,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: space.md,
-    paddingBottom: space.sm,
-    zIndex: 2,
+    marginBottom: space.sm,
+    paddingBottom: space.xs,
+  },
+  mainColumn: {
+    flex: 1,
+    width: "100%",
+    minHeight: 0,
+  },
+  sceneSpacer: {
+    flex: 1,
+    minHeight: space.md,
   },
   toolbarHit: {
     minWidth: layout.iconButtonSize,
@@ -406,21 +422,15 @@ const styles = StyleSheet.create({
     fontFamily: font.bold,
     lineHeight: 22,
   },
-  /** Non-scrolling footer: both cards sit just above the absolute tab bar. */
+  /** Frost cards sit above the tab bar; sceneSpacer above absorbs leftover height. */
   pinned: {
-    flex: 1,
-    flexShrink: 1,
+    flexShrink: 0,
     width: "100%",
     gap: space.xs,
-    justifyContent: "flex-end",
-    /** Sit cards lower so more Home scene (mountain) shows above the brand card. */
-    marginTop: space.lg,
   },
   brandCard: {
     width: "100%",
     overflow: "visible",
-    /** Nudge brand block down so taglines sit below the mountain horizon. */
-    marginTop: space.lg,
   },
   brand: {
     alignItems: "center",

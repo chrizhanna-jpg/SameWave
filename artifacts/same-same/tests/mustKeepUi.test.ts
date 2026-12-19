@@ -55,6 +55,8 @@ test("Home keeps capture actions and welcome chrome", () => {
   assert.match(home, /HomeIdeaChips/);
   assert.match(home, /HomeWelcomePopup/);
   assert.match(home, /warmLocation\(\)/);
+  assert.match(home, /sceneSpacer/);
+  assert.match(home, /mainColumn/);
 });
 
 test("Ripple: no top topic banner; ClearTopicPill; gated Open settings", () => {

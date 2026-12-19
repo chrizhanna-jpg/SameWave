@@ -15,6 +15,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 ## Home (`app/(tabs)/home.tsx`)
 
 - Brand mark + lake scene (`sceneFor.home`), separate frost cards for brand and actions.
+- Top **?** / Account toolbar stays **above** the brand frost card (`sceneSpacer` + pinned cards — no overlap on tall Android layouts).
 - **Capture a moment** (general compose) and **Capture today's topic** (locks daily topic flow).
 - `HomeIdeaChips`, optional `HomeWelcomePopup`, Account avatar in top toolbar.
 - Warm GPS on tab focus (`warmLocation()`).
