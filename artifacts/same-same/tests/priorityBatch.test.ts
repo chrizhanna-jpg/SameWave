@@ -68,6 +68,12 @@ test("Home warms GPS on focus", () => {
   assert.match(home, /warmLocation\(\)/);
   assert.match(home, /HomeIdeaChips/);
   assert.match(home, /HomeWelcomePopup/);
+  assert.match(home, /HOME_CARD_FROST/);
+  const brandSpread = home.indexOf("styles.brand");
+  const actionsSpread = home.indexOf("styles.actions");
+  assert.ok(brandSpread >= 0 && actionsSpread >= 0);
+  assert.match(home.slice(brandSpread, brandSpread + 120), /\{\.\.\.HOME_CARD_FROST\}/);
+  assert.match(home.slice(actionsSpread, actionsSpread + 120), /\{\.\.\.HOME_CARD_FROST\}/);
 });
 
 test("Home welcome does not re-open after dismiss until app restart", () => {

@@ -47,6 +47,13 @@ import { colors, font, layout, space } from "@/theme";
 /** Home brand glyph — 30% above the prior 156pt; wordmark text removed. */
 export const HOME_BRAND_MARK_SIZE = Math.round(156 * 1.3);
 
+/** Shared frost translucency for both pinned Home cards (brand + actions). */
+const HOME_CARD_FROST = {
+  intensity: 43,
+  fill: "rgba(243, 239, 228, 0.62)",
+  cardHighlight: "rgba(255, 255, 255, 0.12)",
+} as const;
+
 /**
  * Home tab: brand, topic, send actions, Account. Default launch tab.
  * Ocean swell: once per cold start (splash, or Home once if splash skipped it).
@@ -280,14 +287,7 @@ export default function HomeScreen() {
           style={[styles.pinned, { paddingBottom: tabClearance }]}
           accessibilityLabel="Home cards"
         >
-          <Frost
-            kind="card"
-            style={styles.brandCard}
-            contentStyle={styles.brand}
-            intensity={43}
-            fill="rgba(243, 239, 228, 0.62)"
-            cardHighlight="rgba(255, 255, 255, 0.12)"
-          >
+          <Frost kind="card" style={styles.brandCard} contentStyle={styles.brand} {...HOME_CARD_FROST}>
             <BrandMark size={HOME_BRAND_MARK_SIZE} />
             <Txt tone="secondary" center style={styles.tagline}>
               Someone, somewhere is{"\n"}having a similar moment.
@@ -298,7 +298,7 @@ export default function HomeScreen() {
           </Frost>
 
           <HomeIdeaChips onPick={beginFromChip} />
-          <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions}>
+          <Frost kind="card" style={styles.actionsCard} contentStyle={styles.actions} {...HOME_CARD_FROST}>
             <Button
               label="Capture a moment"
               tone="white"
