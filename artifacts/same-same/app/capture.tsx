@@ -32,7 +32,8 @@ import {
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
 import { GpsAccessModal } from "@/components/GpsAccessModal";
-import { BUILD_79_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { LibraryPhotoNoGpsModal } from "@/components/LibraryPhotoNoGpsModal";
+import { BUILD_79_SHIP_MARKER, BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
 import { libraryMissingGps } from "@/core/captureCountry";
 import {
   ZOOM_1X,
@@ -49,10 +50,11 @@ import {
 } from "@/core/cameraCaptureGuard";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
 import { peekWarmCoords, stopLocationWarmup, warmLocation } from "@/device/location";
-import { ensureAndroidGalleryGpsAccess } from "@/device/androidGalleryAccess";
+import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary, cropToWaveSlot } from "@/device/photos";
 
 void BUILD_79_SHIP_MARKER;
+void BUILD_80_SHIP_MARKER;
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { colors, layout, radius, space } from "@/theme";
@@ -78,6 +80,7 @@ export default function CaptureScreen() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [gpsModalOpen, setGpsModalOpen] = useState(false);
+  const [noExifGpsModalOpen, setNoExifGpsModalOpen] = useState(false);
   /** Non-error status while waiting on a cold GPS fix. */
   const [status, setStatus] = useState<string | null>(null);
   const [room, setRoom] = useState<number | null>(null);
@@ -154,8 +157,9 @@ export default function CaptureScreen() {
       const photo = await chooseFromLibrary();
       if (!photo) return;
       if (libraryMissingGps(photo.coords)) {
-        await ensureAndroidGalleryGpsAccess();
-        setGpsModalOpen(true);
+        const modalKind = await resolveLibraryGpsPickModalKind();
+        if (modalKind === "gps_access") setGpsModalOpen(true);
+        else setNoExifGpsModalOpen(true);
         return;
       }
       setDraftPhoto(photo);
@@ -404,6 +408,15 @@ export default function CaptureScreen() {
         visible={gpsModalOpen}
         variant="library"
         onClose={() => setGpsModalOpen(false)}
+      />
+      <LibraryPhotoNoGpsModal
+        visible={noExifGpsModalOpen}
+        onClose={() => setNoExifGpsModalOpen(false)}
+        onChooseAnother={() => {
+          setNoExifGpsModalOpen(false);
+          void useLibrary();
+        }}
+        onTakePhoto={() => setNoExifGpsModalOpen(false)}
       />
     </GestureHandlerRootView>
   );

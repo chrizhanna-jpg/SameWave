@@ -25,6 +25,8 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 77/);
   assert.match(rules, /Build 78/);
   assert.match(rules, /Build 79/);
+  assert.match(rules, /Build 80/);
+  assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
 });
@@ -71,7 +73,8 @@ test("Ripple: no top topic banner; ClearTopicPill; GPS modal on upload/library",
   assert.match(compose, /ClearTopicPill/);
   assert.match(compose, /GpsAccessModal/);
   assert.match(compose, /openGpsModal\("upload"\)/);
-  assert.match(compose, /ensureAndroidGalleryGpsAccess/);
+  assert.match(compose, /resolveLibraryGpsPickModalKind/);
+  assert.match(compose, /LibraryPhotoNoGpsModal/);
 });
 
 test("Build 78: Delicious and Laughing feelings with server whitelist", () => {
@@ -105,11 +108,22 @@ test("Waves empty making-waves copy sets expectations for incoming Ripples", () 
   assert.doesNotMatch(waves, /Nothing to make a wave yet/i);
 });
 
-test("Matching keeps offer flow without top topic banner", () => {
+test("Matching keeps offer flow without top topic banner or post-upload overlay", () => {
   const match = read("app/match.tsx");
   assert.doesNotMatch(match, /TodaysTopicHeading/);
-  assert.match(match, /POST_UPLOAD_MATCH_CUE/);
+  assert.doesNotMatch(match, /POST_UPLOAD_MATCH_CUE/);
+  assert.doesNotMatch(match, /Your Ripple is out — now pick a photo to match with/);
   assert.match(match, /RippleMark/);
+});
+
+test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
+  const marker = read("core/libraryGpsUx.ts");
+  assert.match(marker, /BUILD_80_SHIP_MARKER/);
+  assert.match(marker, /LIBRARY_PHOTO_GPS_POLICY_MARKER/);
+  assert.match(read("core/libraryPhotoGpsPolicy.ts"), /samewave-library-exif-gps-only/);
+  const capture = read("app/capture.tsx");
+  assert.match(capture, /BUILD_80_SHIP_MARKER/);
+  assert.match(capture, /LibraryPhotoNoGpsModal/);
 });
 
 test("Build 77 Match actions show Skip / Ripple / Wave labels with capped scaling", () => {
