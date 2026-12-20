@@ -1373,6 +1373,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [commit, save, stampRememberedWave],
   );
 
+  const markSelfAcceptedWaveQuiet = useCallback(
+    (wave: Pick<Wave, "id" | "mine" | "theirs">) => {
+      const nextSeen = appendWaveSeenTokens(dataRef.current.seenWaveIds, wave);
+      const prior = dataRef.current.seenWaveIds;
+      if (nextSeen.length === prior.length && nextSeen.every((id, i) => id === prior[i])) {
+        return;
+      }
+      commit((current) => ({ ...current, seenWaveIds: nextSeen }));
+      save("seen");
+    },
+    [commit, save],
+  );
+
   const respondToOffer = useCallback(
     async (offerId: string, verdict: "same" | "different") => {
       const applyLocalInboxVerdict = (formed: Wave | null) => {
@@ -1384,6 +1397,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           const enriched: Wave = {
             ...formed,
             formedAt: new Date().toISOString(),
+            startedByMe: false,
           };
           return {
             ...current,
@@ -1393,7 +1407,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             wavesKnown: true,
           };
         });
-        if (formed) save("waves");
+        if (formed) {
+          const quiet: Wave = {
+            ...formed,
+            formedAt: formed.formedAt ?? new Date().toISOString(),
+            startedByMe: false,
+          };
+          markSelfAcceptedWaveQuiet(quiet);
+          save("waves");
+        }
       };
 
       if (isDemoOfferId(offerId)) {
@@ -1428,6 +1450,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const pinned: Wave = {
           id: offerId,
           formedAt: new Date().toISOString(),
+          startedByMe: false,
           mine: {
             photoId: offerSnapshot.myPhotoId,
             uri: offerSnapshot.myUri ?? null,
@@ -1451,6 +1474,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         };
         optimistic = pinned;
         stampRememberedWave(pinned);
+        markSelfAcceptedWaveQuiet(pinned);
       }
       const pinnedWave = optimistic;
       commit((current) => {
@@ -1486,7 +1510,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [backend, commit, mergeIncomingWaves, save, stampRememberedWave],
+    [
+      backend,
+      commit,
+      markSelfAcceptedWaveQuiet,
+      mergeIncomingWaves,
+      save,
+      stampRememberedWave,
+    ],
   );
 
   const undoWave = useCallback(

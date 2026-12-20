@@ -1,7 +1,6 @@
 /**
- * Chris (5 Dec): Make a wave from Ripples → Waves new count stayed 0.
- * Trace: accept upserts Wave → Match opens /wave/[id] without from=waves →
- * mount marked seen + reveal marked seen → newWaves memo empty.
+ * Build 81 (Chris 20 Dec): self-accepting a received Ripple must not badge the Wave.
+ * Ceremony may play from Match (`from=""`) but caught-Wave counts ignore second-voter Waves.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -87,7 +86,7 @@ test("Chris steps: two Make-a-wave ceremonies then open all then one more → 1"
     assert.ok(Date.parse(formed.formedAt!) >= Date.parse(baseline));
     revealed = simulateMatchCeremony(revealed, formed.id);
   }
-  assert.equal(count(live, seen, baseline), 2);
+  assert.equal(count(live, seen, baseline), 0);
 
   // Step 2 — open every caught Wave from the Waves list.
   for (const wave of dedupeWavesByPhotoPair(mergeDemoInboxWaves(live))) {
@@ -99,7 +98,7 @@ test("Chris steps: two Make-a-wave ceremonies then open all then one more → 1"
   const { waves, formed } = makeFromRipple(live, "demo-inbox-offer-3");
   live = waves;
   revealed = simulateMatchCeremony(revealed, formed.id);
-  assert.equal(count(live, seen, baseline), 1);
+  assert.equal(count(live, seen, baseline), 0);
 });
 
 test("Making Waves Ripple tap → ceremony → Waves tab: no from=waves on ceremony Wave", () => {
@@ -124,7 +123,7 @@ test("Making Waves Ripple tap → ceremony → Waves tab: no from=waves on cerem
   assert.doesNotMatch(app, /markWaveRevealed[\s\S]*seenWaveIds:\s*existingForSeen/);
 });
 
-test("Chris ceremony only: one Making Waves accept then close → 1 new, badge +1", () => {
+test("Chris ceremony only: one Making Waves accept then close → 0 new badge", () => {
   resetDemoInboxForTests();
   if (!demoOn) return;
 
@@ -140,9 +139,9 @@ test("Chris ceremony only: one Making Waves accept then close → 1 new, badge +
   const { waves, formed } = makeFromRipple(live, "demo-inbox-offer-1");
   live = waves;
   revealed = simulateMatchCeremony(revealed, formed.id);
-  assert.equal(count(live, seen, baseline), 1);
+  assert.equal(count(live, seen, baseline), 0);
   assert.equal(revealed.includes(formed.id), true);
-  assert.equal(seen.includes(formed.id), false);
+  assert.equal(formed.startedByMe, false);
 });
 
 test("markWaveRevealed no longer writes seenWaveIds (wave screen + AppState)", () => {

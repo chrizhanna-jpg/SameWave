@@ -62,7 +62,10 @@ import {
 import { traceWaveList } from "@/core/waveLoopTrace";
 import { traceWavePhoto } from "@/core/wavePhotoTrace";
 import { refreshRippleRemovedNotice } from "@/core/rippleRemovedNotice";
+import { BUILD_81_SHIP_MARKER } from "@/core/wavesTabBadge";
 import { wavesCaughtHeadingMeta } from "@/core/wavesCaughtHeading";
+
+void BUILD_81_SHIP_MARKER;
 import {
   dedupeWavesByPhotoPair,
   findWaveByPhotos,

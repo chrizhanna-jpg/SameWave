@@ -494,6 +494,17 @@ export function sortOffers(offers: readonly Offer[]): Offer[] {
 }
 
 /**
+ * True when a mutual Wave should increment tab badges and show the new-Wave mark.
+ * When you accept a received Ripple on this phone you were the second voter
+ * (`startedByMe === false`) — not a push-style arrival from the other device.
+ */
+export function waveEligibleForUnreadNotification(
+  wave: Pick<Wave, "startedByMe">,
+): boolean {
+  return wave.startedByMe !== false;
+}
+
+/**
  * Waves waiting to be opened, oldest first.
  *
  * `baselineAt` is when this app was first opened on this device. Waves formed
@@ -509,6 +520,7 @@ export function unseenWaves(
   const baseline = time(baselineAt);
   return waves
     .filter((wave) => {
+      if (!waveEligibleForUnreadNotification(wave)) return false;
       if (waveSeenByList(wave, seen)) return false;
       if (baseline === null) return true;
       const formed = time(wave.formedAt);
