@@ -130,15 +130,16 @@ test("Match lands on Ripple tab after offering a Ripple; close never dumps to Ho
   // Offer must leave Match immediately — not advance the deck and hide rings.
   const onMatchStart = match.indexOf("const onMatch = async");
   assert.ok(onMatchStart >= 0);
-  const onMatchBody = match.slice(onMatchStart, onMatchStart + 4500);
+  const onMatchBody = match.slice(onMatchStart);
   const sampleBranch = onMatchBody.indexOf("if (isSample(current.id))");
+  assert.ok(sampleBranch >= 0);
   const sampleBlock = onMatchBody.slice(sampleBranch, sampleBranch + 500);
   assert.match(sampleBlock, /markPostSendRippleOffered/);
   assert.match(sampleBlock, /router\.replace\("\/ripple"\)/);
   assert.doesNotMatch(sampleBlock, /advance\(current\.id\)/);
   // After a real offer (non-wave), replace to Ripple — do not advance.
   const afterWave = onMatchBody.indexOf('if (result === "wave")');
-  assert.ok(afterWave >= 0);
+  assert.ok(afterWave >= 0, "wave result branch must follow inbox accept block");
   const afterWaveTail = onMatchBody.slice(afterWave);
   const endOfOnMatch = afterWaveTail.indexOf("\n  };");
   const waitingTail = afterWaveTail.slice(0, endOfOnMatch);

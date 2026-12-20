@@ -128,6 +128,17 @@ test("Build 81: self-accept Wave does not badge; ship marker", () => {
   assert.match(wavesTab, /BUILD_81_SHIP_MARKER/);
 });
 
+test("Build 82: clean inbox accept → Wave ceremony; ship marker", () => {
+  const flow = read("core/inboxAcceptFlow.ts");
+  assert.match(flow, /BUILD_82_SHIP_MARKER/);
+  assert.match(flow, /samewave-build-82-clean-wave-accept-flow/);
+  assert.match(read("app/match.tsx"), /beginInboxAcceptFlight/);
+  assert.match(read("app/wave/[id].tsx"), /findWaveForInboxRoute/);
+  assert.match(read("app/(tabs)/waves.tsx"), /BUILD_82_SHIP_MARKER/);
+  assert.match(read("app.json"), /"version": "1.3.43"/);
+  assert.match(read("app.json"), /"versionCode": 82/);
+});
+
 test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
   const marker = read("core/libraryGpsUx.ts");
   assert.match(marker, /BUILD_80_SHIP_MARKER/);
