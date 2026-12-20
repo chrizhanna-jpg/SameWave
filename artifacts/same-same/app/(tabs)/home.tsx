@@ -13,6 +13,7 @@ import { AccountAvatar } from "@/components/AccountAvatar";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
 import { GpsAccessModal } from "@/components/GpsAccessModal";
+import { LibraryPhotoNoGpsModal } from "@/components/LibraryPhotoNoGpsModal";
 import { Frost, FrostIconWell } from "@/components/Frost";
 import { HomeIdeaChips } from "@/components/HomeIdeaChips";
 import { HomeWelcomePopup } from "@/components/HomeWelcomePopup";
@@ -23,7 +24,7 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
-import { BUILD_79_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { BUILD_79_SHIP_MARKER, BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
 import { libraryMissingGps } from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import {
@@ -40,10 +41,11 @@ import {
 } from "@/device/inviteFriendPrefs";
 import { readHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
 import { warmLocation } from "@/device/location";
-import { ensureAndroidGalleryGpsAccess } from "@/device/androidGalleryAccess";
+import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary } from "@/device/photos";
 
 void BUILD_79_SHIP_MARKER;
+void BUILD_80_SHIP_MARKER;
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { SplashReadyContext } from "@/state/SplashReady";
@@ -94,6 +96,7 @@ export default function HomeScreen() {
   } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
   const [gpsModalOpen, setGpsModalOpen] = useState(false);
+  const [noExifGpsModalOpen, setNoExifGpsModalOpen] = useState(false);
   const [today, setToday] = useState(() => dailyTopicFor());
   /** Deferred invite when Wave was left before the post-ceremony delay fired. */
   const [inviteVisible, setInviteVisible] = useState(false);
@@ -248,8 +251,9 @@ export default function HomeScreen() {
         }
         if (libraryMissingGps(photo.coords)) {
           setDraftTopic(null);
-          await ensureAndroidGalleryGpsAccess();
-          setGpsModalOpen(true);
+          const modalKind = await resolveLibraryGpsPickModalKind();
+          if (modalKind === "gps_access") setGpsModalOpen(true);
+          else setNoExifGpsModalOpen(true);
           return;
         }
         setDraftPhoto(photo);
@@ -386,6 +390,37 @@ export default function HomeScreen() {
         visible={gpsModalOpen}
         variant="library"
         onClose={() => setGpsModalOpen(false)}
+      />
+      <LibraryPhotoNoGpsModal
+        visible={noExifGpsModalOpen}
+        onClose={() => setNoExifGpsModalOpen(false)}
+        onChooseAnother={() => {
+          setNoExifGpsModalOpen(false);
+          void (async () => {
+            try {
+              const picked = await chooseFromLibrary();
+              if (!picked) return;
+              if (libraryMissingGps(picked.coords)) {
+                const modalKind = await resolveLibraryGpsPickModalKind();
+                if (modalKind === "gps_access") setGpsModalOpen(true);
+                else setNoExifGpsModalOpen(true);
+                return;
+              }
+              setDraftPhoto(picked);
+              router.replace("/ripple");
+            } catch (error) {
+              setProblem(
+                isAiPhotoRejectedError(error)
+                  ? error.message || AI_PHOTO_REJECT_MESSAGE
+                  : "That photo couldn't be opened. Try another.",
+              );
+            }
+          })();
+        }}
+        onTakePhoto={() => {
+          setNoExifGpsModalOpen(false);
+          router.push("/capture");
+        }}
       />
     </Screen>
   );

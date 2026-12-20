@@ -11,6 +11,11 @@ export const BUILD_78_SHIP_MARKER = "samewave-build-78-gps-settings-s25-home";
 /** Bundle / Play closed-test regression marker — Build 79. */
 export const BUILD_79_SHIP_MARKER = "samewave-build-79-gps-access-modal";
 
+/** Bundle / Play closed-test regression marker — Build 80. */
+export const BUILD_80_SHIP_MARKER = "samewave-build-80-no-gps-gallery-modal";
+
+export { LIBRARY_PHOTO_GPS_POLICY_MARKER } from "@/core/libraryPhotoGpsPolicy";
+
 export { LIBRARY_GPS_REQUIRED_MESSAGE as libraryGpsRequiredMessage };
 
 /**

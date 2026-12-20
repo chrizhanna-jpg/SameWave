@@ -29,6 +29,7 @@ import {
 import { SongPicker } from "@/components/SongPicker";
 import { SoundRecorder } from "@/components/SoundRecorder";
 import { GpsAccessModal } from "@/components/GpsAccessModal";
+import { LibraryPhotoNoGpsModal } from "@/components/LibraryPhotoNoGpsModal";
 import type { GpsAccessModalVariant } from "@/core/gpsAccessModal";
 import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
@@ -60,8 +61,11 @@ import { sceneFor } from "@/data/scenes";
 import { defaultMusicForEmotion } from "@/data/emotionMusic";
 import { topicDisplayLabel, topicFor } from "@/data/topics";
 import { coordsHere, warmLocation } from "@/device/location";
-import { ensureAndroidGalleryGpsAccess } from "@/device/androidGalleryAccess";
+import { BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary } from "@/device/photos";
+
+void BUILD_80_SHIP_MARKER;
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
 import {
@@ -154,6 +158,7 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const [problem, setProblem] = useState<string | null>(null);
   const [gpsModalOpen, setGpsModalOpen] = useState(false);
   const [gpsModalVariant, setGpsModalVariant] = useState<GpsAccessModalVariant>("library");
+  const [noExifGpsModalOpen, setNoExifGpsModalOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [soundHelpOpen, setSoundHelpOpen] = useState(false);
 
@@ -282,13 +287,15 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const addPhotoLibrary = async () => {
     setProblem(null);
     setGpsModalOpen(false);
+    setNoExifGpsModalOpen(false);
     setPicking(true);
     try {
       const chosen = await chooseFromLibrary();
       if (!chosen) return;
       if (libraryMissingGps(chosen.coords)) {
-        await ensureAndroidGalleryGpsAccess();
-        openGpsModal("library");
+        const modalKind = await resolveLibraryGpsPickModalKind();
+        if (modalKind === "gps_access") openGpsModal("library");
+        else setNoExifGpsModalOpen(true);
         return;
       }
       setDraftPhoto(chosen);
@@ -587,6 +594,18 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         visible={gpsModalOpen}
         variant={gpsModalVariant}
         onClose={() => setGpsModalOpen(false)}
+      />
+      <LibraryPhotoNoGpsModal
+        visible={noExifGpsModalOpen}
+        onClose={() => setNoExifGpsModalOpen(false)}
+        onChooseAnother={() => {
+          setNoExifGpsModalOpen(false);
+          void addPhotoLibrary();
+        }}
+        onTakePhoto={() => {
+          setNoExifGpsModalOpen(false);
+          addPhotoCamera();
+        }}
       />
     </Screen>
   );

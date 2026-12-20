@@ -8,6 +8,10 @@ Read **`RULES.md`** at the repository root before any change. It lists standing 
 
 Before changing Home, Ripple, Matching, Planet, or Account screens in `artifacts/same-same`, read **`artifacts/same-same/MUST_KEEP_UI.md`** and run `pnpm test` there (including `tests/mustKeepUi.test.ts`). Do not remove checklist items unless the user explicitly approves.
 
+## Photo location (core product rule)
+
+**Gallery / library picks:** location must come from **GPS embedded in the photo file (EXIF)**. **Never** fall back to the phone’s **live** GPS for a library upload. Live GPS is for **in-app camera** capture and **Planet** region only. See **`docs/PHOTO_LOCATION_POLICY.md`** and standing rule 3 in **`RULES.md`**. Regression: `artifacts/same-same/tests/libraryPhotoGpsPolicy.test.ts`.
+
 ## Expo Go previews
 
 ### Stable EAS update link (Expo Go, SDK 58)

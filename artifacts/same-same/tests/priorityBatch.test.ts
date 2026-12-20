@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { liveIdeaChips } from "../core/homeIdeaChips";
-import { POST_UPLOAD_MATCH_CUE } from "../core/matchUploadCue";
+import { POST_UPLOAD_MATCH_CUE_REMOVED_BUILD_80 } from "../core/matchUploadCue";
 import {
   UPLOAD_COUNTRY_PRIVACY_LINE,
   UPLOAD_FINDING_REGION_MESSAGE,
@@ -49,13 +49,14 @@ test("upload privacy and match cue copy", () => {
     "Only your country is shown — never your exact location.",
   );
   assert.equal(
-    POST_UPLOAD_MATCH_CUE,
+    POST_UPLOAD_MATCH_CUE_REMOVED_BUILD_80,
     "Your Ripple is out — now pick a photo to match with",
   );
   const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
   assert.match(compose, /UPLOAD_COUNTRY_PRIVACY_LINE/);
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
-  assert.match(match, /POST_UPLOAD_MATCH_CUE/);
+  assert.doesNotMatch(match, /POST_UPLOAD_MATCH_CUE/);
+  assert.doesNotMatch(match, /Your Ripple is out — now pick a photo to match with/);
 });
 
 test("Today's topic can be cleared on compose", () => {

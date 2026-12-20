@@ -31,7 +31,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **No top `TodaysTopicHeading` banner** on Ripple, capture, match, or ripple-sent splash.
 - When today's topic is locked: bottom **locked chip** with `ClearTopicPill` only (not a top banner).
 - Location upload blocked for missing region: **front-and-center `GpsAccessModal`** (`upload` variant) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as needed — never scroll-bottom text-only dead ends.
-- Library photo without GPS: same **`GpsAccessModal`** (`library` variant) on Ripple, Camera, and Home — includes gallery EXIF guidance; library flow always offers **Turn on phone GPS** and **Open app permissions** so users are not stuck on the wrong Android screen.
+- Library photo without GPS on Ripple, Camera, and Home: **`GpsAccessModal`** (`library` variant) when phone GPS or permissions block reading EXIF; **`LibraryPhotoNoGpsModal`** when access is fine but the file has no embedded coordinates (**Choose another photo** / **Take a photo instead** / **Close**). Upload gate still uses **`GpsAccessModal`** (`upload` variant).
 
 ## Waves (`app/(tabs)/waves.tsx`)
 
@@ -41,7 +41,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 
 ## Matching (`app/match.tsx`, `backend/http.ts`, prefetch)
 
-- Full-screen match flow; **Offer a Ripple** / pass; post-upload cue (`POST_UPLOAD_MATCH_CUE`).
+- Full-screen match flow; **Offer a Ripple** / pass; **no** post-upload headline overlay on the user's photo (Build 80 — Chris removed `POST_UPLOAD_MATCH_CUE` text, 20 Dec 2026).
 - Bottom actions: **`Skip`** under Pass disc, **`Ripple`** or **`Wave`** under the offer disc (small caption, single line, capped font scaling).
 - `RippleMark` on ripple-offer stage; **no `TodaysTopicHeading`** overlay.
 - **No black frames between candidates:** `shouldPaintMatchBottomPlaceholder` + `matchAwaitingDeckBottomSide` keep a blurred mirror of the top photo while the deck loads; Pass uses `bottomOutgoing` + `blurPreview` deck-preview with `onSoftReady` morph.
@@ -58,7 +58,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 ## Capture (`app/capture.tsx`)
 
 - **Snap-first shutter:** capture immediately on tap (no blocking **Getting location…**); attach **`peekWarmCoords()`** when ready; **`warmLocation()`** on screen and after snap; region resolves at Ripple upload. Keep blank-capture retry guard and library EXIF GPS requirement.
-- Library pick without embedded GPS: **`GpsAccessModal`** over the camera (not buried below the scroll / viewfinder).
+- Library pick without embedded GPS: **`GpsAccessModal`** or **`LibraryPhotoNoGpsModal`** over the camera (not buried below the scroll / viewfinder), per Build 80 rules above.
 
 ## Account (`app/account.tsx`)
 
@@ -68,5 +68,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 
 ## Related files
 
+- `docs/PHOTO_LOCATION_POLICY.md` — gallery **EXIF-only** (no live GPS fallback); camera and Planet live GPS
+- `core/libraryPhotoGpsPolicy.ts`, `tests/libraryPhotoGpsPolicy.test.ts`
 - `components/OpenSettingsButton.tsx`, `core/photoLocationPermission.ts` (`photoLocationPermissionBlocksGps`)
 - `components/TodaysTopicHeading.tsx` may remain for legacy/tests but must not mount on main flows above.

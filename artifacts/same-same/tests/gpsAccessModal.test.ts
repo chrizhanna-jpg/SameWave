@@ -10,7 +10,7 @@ import {
   GPS_ACCESS_MODAL_HEADLINE,
   type GpsAccessSnapshot,
 } from "../core/gpsAccessModal";
-import { BUILD_79_SHIP_MARKER } from "../core/libraryGpsUx";
+import { BUILD_79_SHIP_MARKER, BUILD_80_SHIP_MARKER } from "../core/libraryGpsUx";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -91,7 +91,7 @@ test("Ripple, Camera, and Home use GpsAccessModal instead of scroll-bottom warni
   for (const src of [capture, compose, home]) {
     assert.match(src, /GpsAccessModal/);
     assert.match(src, /libraryMissingGps/);
-    assert.match(src, /ensureAndroidGalleryGpsAccess/);
+    assert.match(src, /resolveLibraryGpsPickModalKind/);
   }
   assert.doesNotMatch(compose, /LibraryGpsProblem/);
   assert.doesNotMatch(home, /LibraryGpsProblem/);
@@ -100,4 +100,8 @@ test("Ripple, Camera, and Home use GpsAccessModal instead of scroll-bottom warni
 
 test("Build 79 ship marker is defined for bundle checks", () => {
   assert.equal(BUILD_79_SHIP_MARKER, "samewave-build-79-gps-access-modal");
+});
+
+test("Build 80 ship marker is defined for bundle checks", () => {
+  assert.equal(BUILD_80_SHIP_MARKER, "samewave-build-80-no-gps-gallery-modal");
 });

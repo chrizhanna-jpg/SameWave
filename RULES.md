@@ -8,7 +8,9 @@
 
 2. **Main must track the latest shipped build.** Every shipped Android `versionCode` / Play closed-test build branch must be **merged into `main` before branching new work**, so `main` never lags behind the app build users are testing. (Build 74 regressed because builds 63–73 lived only on `cursor/camera-gps-warmup` while `main` stayed at build 62/74 without that merge.)
 
-3. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–77) list must **in the same PR**:
+3. **Gallery EXIF GPS only — never live phone GPS for library uploads.** Choosing a photo from the device gallery or library **must** use GPS coordinates **embedded in the file** (EXIF / MediaLibrary metadata). **Never** substitute the phone’s **live** GPS at pick time, on Ripple compose, or at upload for a library photo. Live device GPS is allowed for **in-app camera** capture (`peekWarmCoords`, `coordsHere` / `countryHere` on the camera path) and for **Planet** globe / region context — not for gallery picks. Full spec: [`docs/PHOTO_LOCATION_POLICY.md`](docs/PHOTO_LOCATION_POLICY.md). Guarded by `artifacts/same-same/tests/libraryPhotoGpsPolicy.test.ts` and `libraryPhotoGpsPolicy.ts`.
+
+4. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–77) list must **in the same PR**:
    - update this `RULES.md` entry (and approval note if removing), and
    - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
    - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
@@ -19,7 +21,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–79**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–80**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -108,6 +110,11 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **GPS access modal:** Ripple, Camera, and Home gallery / upload paths use one shared **front-and-center** `GpsAccessModal` (never scroll-bottom dead ends) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as appropriate; auto-dismiss when device GPS and foreground permission are on after returning from Settings. Strict library EXIF GPS unchanged.
 - **Android versionCode 79** / 1.3.40.
 
+### Build 80 (1.3.41)
+- **Gallery photos without EXIF GPS:** when permissions and phone GPS are already fine but the picked file has no embedded coordinates, show dedicated **`LibraryPhotoNoGpsModal`** (Choose another photo / Take a photo instead / Close) instead of `GpsAccessModal`. **`GpsAccessModal` unchanged** for GPS-off or permission-missing cases (Ripple, Camera, Home, upload gate). No live phone-GPS fallback for gallery.
+- **Match:** remove top overlay **`Your Ripple is out — now pick a photo to match with`** — **Chris explicitly requested removal, 20 Dec 2026** (close button and rest of Match UI unchanged).
+- **Android versionCode 80** / 1.3.41.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -119,8 +126,9 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
+| Library EXIF-only (no live GPS fallback) | `artifacts/same-same/tests/libraryPhotoGpsPolicy.test.ts`, `docs/PHOTO_LOCATION_POLICY.md` |
 | Closed-release Match baseline | `artifacts/same-same/tests/matchClosedReleaseRegression.test.ts` |
 
 ---
 
-*Last updated: Build 78 — library GPS settings UX + S25 Home spacing.*
+*Last updated: Build 80 — no-EXIF gallery modal + Match overlay removal.*
