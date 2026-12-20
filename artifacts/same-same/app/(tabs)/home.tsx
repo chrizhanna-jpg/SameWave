@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountAvatar } from "@/components/AccountAvatar";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
-import { LibraryGpsProblem } from "@/components/LibraryGpsProblem";
+import { GpsAccessModal } from "@/components/GpsAccessModal";
 import { Frost, FrostIconWell } from "@/components/Frost";
 import { HomeIdeaChips } from "@/components/HomeIdeaChips";
 import { HomeWelcomePopup } from "@/components/HomeWelcomePopup";
@@ -23,9 +23,8 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
-import { BUILD_78_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { BUILD_79_SHIP_MARKER } from "@/core/libraryGpsUx";
 import { libraryMissingGps } from "@/core/captureCountry";
-import type { CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import {
   fetchDailyTopicOverride,
@@ -41,10 +40,10 @@ import {
 } from "@/device/inviteFriendPrefs";
 import { readHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
 import { warmLocation } from "@/device/location";
-import { presentLibraryGpsFailure } from "@/device/libraryGpsFailure";
+import { ensureAndroidGalleryGpsAccess } from "@/device/androidGalleryAccess";
 import { chooseFromLibrary } from "@/device/photos";
 
-void BUILD_78_SHIP_MARKER;
+void BUILD_79_SHIP_MARKER;
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { SplashReadyContext } from "@/state/SplashReady";
@@ -94,8 +93,7 @@ export default function HomeScreen() {
     considerPushPrompt,
   } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
-  const [libraryGpsAction, setLibraryGpsAction] =
-    useState<CaptureLocationProblemAction>(null);
+  const [gpsModalOpen, setGpsModalOpen] = useState(false);
   const [today, setToday] = useState(() => dailyTopicFor());
   /** Deferred invite when Wave was left before the post-ceremony delay fired. */
   const [inviteVisible, setInviteVisible] = useState(false);
@@ -227,7 +225,7 @@ export default function HomeScreen() {
 
   const beginFromChip = (chip: IdeaChip) => {
     setProblem(null);
-    setLibraryGpsAction(null);
+    setGpsModalOpen(false);
     setDraftEmotion(chip.emotionId);
     setDraftTopic(chip.topicId);
     router.push("/capture");
@@ -235,7 +233,7 @@ export default function HomeScreen() {
 
   const beginCompose = async (topicId: string | null, locked = false) => {
     setProblem(null);
-    setLibraryGpsAction(null);
+    setGpsModalOpen(false);
     setDraftTopic(topicId, {
       locked: locked && topicId !== null,
       // Only the Today's topic button sets the reinforcing heading gate.
@@ -250,9 +248,8 @@ export default function HomeScreen() {
         }
         if (libraryMissingGps(photo.coords)) {
           setDraftTopic(null);
-          const failure = await presentLibraryGpsFailure();
-          setProblem(failure.message);
-          setLibraryGpsAction(failure.action);
+          await ensureAndroidGalleryGpsAccess();
+          setGpsModalOpen(true);
           return;
         }
         setDraftPhoto(photo);
@@ -357,13 +354,7 @@ export default function HomeScreen() {
                 accessibilityHint={`Starts a Ripple locked to today's topic: ${today.label}`}
               />
 
-              {problem && libraryGpsAction ? (
-                <LibraryGpsProblem
-                  message={problem}
-                  action={libraryGpsAction}
-                  style={styles.actionGap}
-                />
-              ) : problem ? (
+              {problem ? (
                 <Txt variant="quiet" tone="ember" center style={styles.actionGap}>
                   {problem}
                 </Txt>
@@ -391,6 +382,11 @@ export default function HomeScreen() {
           onDone={onInvitePromptDone}
         />
       ) : null}
+      <GpsAccessModal
+        visible={gpsModalOpen}
+        variant="library"
+        onClose={() => setGpsModalOpen(false)}
+      />
     </Screen>
   );
 }
