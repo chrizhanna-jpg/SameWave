@@ -17,9 +17,9 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ---
 
-## Shipped improvements (Builds 63–77)
+## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–77**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–79**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -103,6 +103,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Home toolbar clearance:** top **?** and Account controls stay above the brand frost card on S25-class Android (`sceneSpacer` / `mainColumn`).
 - **Feelings:** **Delicious** (`delicious`, joy music) and **Laughing** (`laughing`, joy music) with full type-ahead food/comedy aliases; legacy **Funny** (`funny`) unchanged for stored ripples.
 - **Android versionCode 78** / 1.3.39.
+
+### Build 79 (1.3.40)
+- **GPS access modal:** Ripple, Camera, and Home gallery / upload paths use one shared **front-and-center** `GpsAccessModal` (never scroll-bottom dead ends) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as appropriate; auto-dismiss when device GPS and foreground permission are on after returning from Settings. Strict library EXIF GPS unchanged.
+- **Android versionCode 79** / 1.3.40.
 
 ---
 

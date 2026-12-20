@@ -1,8 +1,6 @@
 import type { CaptureLocationProblemAction } from "@/core/captureLocationMessages";
-import {
-  LIBRARY_GPS_REQUIRED_MESSAGE,
-  libraryGpsProblemAction,
-} from "@/core/libraryGpsUx";
+import { LIBRARY_GPS_REQUIRED_MESSAGE } from "@/core/captureCountry";
+import { libraryGpsProblemAction } from "@/core/libraryGpsUx";
 import { ensureAndroidGalleryGpsAccess } from "@/device/androidGalleryAccess";
 import { locationServicesEnabled } from "@/device/location";
 

@@ -5,8 +5,11 @@
 import type { CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import { LIBRARY_GPS_REQUIRED_MESSAGE } from "@/core/captureCountry";
 
-/** Bundle / Play closed-test regression marker — Build 78. */
+/** Bundle / Play closed-test regression marker — Build 78 (retained for diff checks). */
 export const BUILD_78_SHIP_MARKER = "samewave-build-78-gps-settings-s25-home";
+
+/** Bundle / Play closed-test regression marker — Build 79. */
+export const BUILD_79_SHIP_MARKER = "samewave-build-79-gps-access-modal";
 
 export { LIBRARY_GPS_REQUIRED_MESSAGE as libraryGpsRequiredMessage };
 

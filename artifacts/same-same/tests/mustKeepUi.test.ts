@@ -24,6 +24,8 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 76/);
   assert.match(rules, /Build 77/);
   assert.match(rules, /Build 78/);
+  assert.match(rules, /Build 79/);
+  assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
 });
 
@@ -59,22 +61,17 @@ test("Home keeps capture actions and welcome chrome", () => {
   assert.match(home, /warmLocation\(\)/);
   assert.match(home, /sceneSpacer/);
   assert.match(home, /mainColumn/);
-  assert.match(home, /LibraryGpsProblem/);
+  assert.match(home, /GpsAccessModal/);
 });
 
-test("Ripple: no top topic banner; ClearTopicPill; gated Open settings", () => {
+test("Ripple: no top topic banner; ClearTopicPill; GPS modal on upload/library", () => {
   const compose = read("components/ComposeRipple.tsx");
   assert.doesNotMatch(compose, /TodaysTopicHeading/);
   assert.match(compose, /Send a ripple/);
   assert.match(compose, /ClearTopicPill/);
-  assert.match(compose, /photoLocationPermissionBlocksGps/);
-  assert.match(compose, /OpenSettingsButton/);
-  assert.match(compose, /LibraryGpsProblem/);
-  assert.match(compose, /presentLibraryGpsFailure/);
-  assert.match(
-    compose,
-    /problem === UPLOAD_LOCATION_NEEDED_MESSAGE[\s\S]*photoLocationPermissionBlocksGps/,
-  );
+  assert.match(compose, /GpsAccessModal/);
+  assert.match(compose, /openGpsModal\("upload"\)/);
+  assert.match(compose, /ensureAndroidGalleryGpsAccess/);
 });
 
 test("Build 78: Delicious and Laughing feelings with server whitelist", () => {
@@ -92,11 +89,12 @@ test("Build 78: Delicious and Laughing feelings with server whitelist", () => {
   assert.match(allowed, /"funny"/);
 });
 
-test("Build 78: library GPS always shows Open Settings; S25 Home toolbar clearance", () => {
+test("Build 79: front-and-center GPS modal; S25 Home toolbar clearance", () => {
   const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
   const marker = readFileSync(path.join(here, "../core/libraryGpsUx.ts"), "utf8");
-  assert.match(marker, /BUILD_78_SHIP_MARKER/);
-  assert.match(capture, /presentLibraryGpsFailure/);
+  assert.match(marker, /BUILD_79_SHIP_MARKER/);
+  assert.match(capture, /GpsAccessModal/);
+  assert.match(capture, /BUILD_79_SHIP_MARKER/);
   assert.match(capture, /problemBelow/);
 });
 

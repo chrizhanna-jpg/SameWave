@@ -30,8 +30,8 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - Feeling / topic / sound pickers; **Upload moment** CTA.
 - **No top `TodaysTopicHeading` banner** on Ripple, capture, match, or ripple-sent splash.
 - When today's topic is locked: bottom **locked chip** with `ClearTopicPill` only (not a top banner).
-- Location upload failure: red copy + **Open settings** (`OpenSettingsButton`) **only** when `photoLocationPermissionBlocksGps` is true — not while GPS is still warming or permission is granted.
-- Library photo without GPS: short `LIBRARY_GPS_REQUIRED_MESSAGE` plus **Open Settings** (or **Turn on location** when device location is off) via `LibraryGpsProblem` / `presentLibraryGpsFailure` — never text-only.
+- Location upload blocked for missing region: **front-and-center `GpsAccessModal`** (`upload` variant) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as needed — never scroll-bottom text-only dead ends.
+- Library photo without GPS: same **`GpsAccessModal`** (`library` variant) on Ripple, Camera, and Home — includes gallery EXIF guidance; library flow always offers **Turn on phone GPS** and **Open app permissions** so users are not stuck on the wrong Android screen.
 
 ## Waves (`app/(tabs)/waves.tsx`)
 
@@ -58,7 +58,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 ## Capture (`app/capture.tsx`)
 
 - **Snap-first shutter:** capture immediately on tap (no blocking **Getting location…**); attach **`peekWarmCoords()`** when ready; **`warmLocation()`** on screen and after snap; region resolves at Ripple upload. Keep blank-capture retry guard and library EXIF GPS requirement.
-- Library pick without embedded GPS: short message **below** the viewfinder (not over the preview) plus **Open Settings** / **Turn on location** via `presentLibraryGpsFailure`.
+- Library pick without embedded GPS: **`GpsAccessModal`** over the camera (not buried below the scroll / viewfinder).
 
 ## Account (`app/account.tsx`)
 
