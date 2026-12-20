@@ -82,8 +82,13 @@ import {
   testPhotosBuildEnabled,
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
-import type { Candidate } from "@/core/types";
+import type { Candidate, Wave } from "@/core/types";
 import { startAnimatedWithSettle } from "@/core/animationSettle";
+import {
+  beginInboxAcceptFlight,
+  BUILD_82_SHIP_MARKER,
+  isInboxAcceptInFlight,
+} from "@/core/inboxAcceptFlow";
 import {
   isInboxDecisionRoute,
   resolveStickyInboxOffer,
@@ -91,6 +96,8 @@ import {
   waveIdAfterInboxAccept,
   type InboxOfferSnapshot,
 } from "@/core/inboxDecisionSession";
+
+void BUILD_82_SHIP_MARKER;
 import { resolveInboxTopPhoto } from "@/core/inboxTopPhoto";
 import { shouldPlayRippleReceiveCue } from "@/core/receiverCeremonyAudio";
 import { pinMineUriForRemember } from "@/core/waveMineUri";
@@ -761,56 +768,71 @@ export default function MatchScreen() {
         return;
       }
       finishMatchLook(myPhotoId, seenRef.current);
+      beginInboxAcceptFlight({
+        offerId,
+        myPhotoId,
+        theirPhotoId,
+      });
       const previewWaveId = isPreviewOfferId(offerId)
         ? previewWaveIdForOffer(offerId)
         : isDemoOfferId(offerId)
           ? demoWaveIdForOffer(offerId)
           : null;
-      // Optimistic accept uses offerId as Wave id; prefer that over waiting on
-      // sync so Match never sits on the empty deck after Offer a Wave.
+      // Use optimistic/local Wave immediately — never block on sync (Waves tab flash).
       let formed = findWaveByPhotos(waves, myPhotoId, theirPhotoId);
-      if (!previewWaveId) {
-        try {
-          await syncNow({ force: true });
-          const fresh = await backend.listWaves();
-          formed = findWaveByPhotos(fresh, myPhotoId, theirPhotoId) ?? formed;
-        } catch {
-          // Offer already accepted; optimistic Wave / Waves tab will catch up.
-        }
-        if (formed) {
-          // Pin the mutual Wave before any later stale listWaves can drop it.
-          // pinMineUriForRemember rejects a Match-top uri owned by another Ripple.
-          const pinnedMine = pinMineUriForRemember(
-            formed.mine.photoId,
-            myPhotoId && formed.mine.photoId === myPhotoId ? myUri : null,
-            formed.mine.uri,
-            ripples,
-          );
-          traceWavePhoto("match.offer.remember", {
-            waveId: formed.id,
-            minePhotoId: formed.mine.photoId,
+      const pinnedMine = pinMineUriForRemember(
+        formed?.mine.photoId ?? myPhotoId,
+        myPhotoId ? myUri : null,
+        formed?.mine.uri ?? myUri,
+        ripples,
+      );
+      const pinnedTheirsUri =
+        theirPhotoId && current.uri
+          ? current.uri
+          : formed?.theirs.uri ?? inboxOfferForUi?.theirUri ?? null;
+      const optimistic: Wave =
+        formed ??
+        ({
+          id: offerId,
+          formedAt: new Date().toISOString(),
+          startedByMe: false,
+          mine: {
+            photoId: myPhotoId,
             uri: pinnedMine,
-            detail: `myUri=${myUri ? "set" : "null"} myPhotoId=${myPhotoId}`,
-            rejected: Boolean(myUri && pinnedMine !== myUri),
-          });
-          rememberWave({
-            ...formed,
-            mine: {
-              ...formed.mine,
-              uri: pinnedMine,
-            },
-            theirs: {
-              ...formed.theirs,
-              uri:
-                theirPhotoId &&
-                formed.theirs.photoId === theirPhotoId &&
-                current.uri
-                  ? current.uri
-                  : formed.theirs.uri,
-            },
-          });
-        }
-      }
+            countryCode: null,
+            captureCountryCode: null,
+            countrySource: null,
+            takenAt: null,
+            theme: null,
+            emotion: null,
+          },
+          theirs: {
+            photoId: theirPhotoId,
+            uri: pinnedTheirsUri,
+            countryCode: inboxOfferForUi?.theirCountryCode ?? null,
+            captureCountryCode: inboxOfferForUi?.theirCountryCode ?? null,
+            countrySource: null,
+            takenAt: null,
+            theme: inboxOfferForUi?.theirTopic ?? null,
+            emotion: inboxOfferForUi?.theirEmotion ?? null,
+          },
+        } satisfies Wave);
+      const pinned: Wave = {
+        ...optimistic,
+        mine: { ...optimistic.mine, uri: pinnedMine },
+        theirs: {
+          ...optimistic.theirs,
+          uri: pinnedTheirsUri ?? optimistic.theirs.uri,
+        },
+      };
+      traceWavePhoto("match.inboxAccept.remember", {
+        waveId: pinned.id,
+        minePhotoId: pinned.mine.photoId,
+        uri: pinnedMine,
+        detail: `myPhotoId=${myPhotoId} formed=${Boolean(formed)}`,
+      });
+      rememberWave(pinned);
+      formed = pinned;
       const waveId = waveIdAfterInboxAccept({
         offerId,
         previewWaveId,
@@ -821,6 +843,37 @@ export default function MatchScreen() {
         pathname: "/wave/[id]",
         params: { id: waveId, from: "" },
       });
+      if (!previewWaveId) {
+        void (async () => {
+          try {
+            await syncNow({ force: true });
+            const fresh = await backend.listWaves();
+            const synced = findWaveByPhotos(fresh, myPhotoId, theirPhotoId);
+            if (!synced) return;
+            const mineUri = pinMineUriForRemember(
+              synced.mine.photoId,
+              myPhotoId && synced.mine.photoId === myPhotoId ? myUri : null,
+              synced.mine.uri,
+              ripples,
+            );
+            rememberWave({
+              ...synced,
+              mine: { ...synced.mine, uri: mineUri },
+              theirs: {
+                ...synced.theirs,
+                uri:
+                  theirPhotoId &&
+                  synced.theirs.photoId === theirPhotoId &&
+                  current.uri
+                    ? current.uri
+                    : synced.theirs.uri,
+              },
+            });
+          } catch {
+            // Optimistic Wave + next sync will catch up.
+          }
+        })();
+      }
       return;
     }
 
@@ -1149,6 +1202,11 @@ export default function MatchScreen() {
   // Full-bleed pair: photos fill the root edge-to-edge; SoftIconDisc chrome floats over.
   const actionPadBottom = Math.max(insets.bottom, space.md) + space.sm;
 
+  // Accept → Wave replace is in flight; hide Match chrome so it cannot stack under Wave.
+  if (offerId && isInboxAcceptInFlight(offerId)) {
+    return <View style={[styles.root, styles.inboxAcceptExit]} />;
+  }
+
   return (
     <View
       style={styles.root}
@@ -1387,6 +1445,9 @@ export default function MatchScreen() {
 const styles = StyleSheet.create({
   // Black fill so any residual system-bar strip isn't baby-blue / white.
   root: { flex: 1, backgroundColor: MATCH_CHROME },
+  inboxAcceptExit: {
+    backgroundColor: MATCH_CHROME,
+  },
   topicBanner: {
     position: "absolute",
     left: 0,

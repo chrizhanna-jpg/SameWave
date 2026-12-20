@@ -21,7 +21,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–81**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–82**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -119,6 +119,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Waves badge:** mutual Waves you form by accepting a received Ripple on this phone **do not** increment the Waves tab badge or show the new-Wave mark (`startedByMe === false` from `/echoes/mine`, plus persisted seen tokens on self-accept). **Remote** completions (other phone accepted your Ripple, `startedByMe === true`) keep badge + new-Wave behavior.
 - **Android versionCode 81** / 1.3.42.
 
+### Build 82 (1.3.43)
+- **Make a wave accept flow:** tapping **Wave** on a received Ripple goes straight into the Wave ceremony and completed Wave detail — **no** flash of the Waves tab while `/echoes/mine` syncs, and **no** return of Match **Skip / Wave** chrome after the celebration (inbox accept flight + route-aware Wave resolve across echo id remap).
+- **Android versionCode 82** / 1.3.43.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -135,4 +139,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 80 — no-EXIF gallery modal + Match overlay removal.*
+*Last updated: Build 82 — clean Waves inbox accept → Wave ceremony navigation.*

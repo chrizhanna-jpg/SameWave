@@ -42,6 +42,7 @@ import {
   removeDemoUpload,
   resolveDemoOffer,
 } from "@/core/demoInbox";
+import { shouldSuppressInboxOfferFromSync } from "@/core/inboxAcceptFlow";
 import {
   isPreviewOfferId,
   previewWaveAfterAccept,
@@ -659,10 +660,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         backend.listPastMoments().catch(() => []),
       ]);
       if (!stillCurrent()) return;
+      const inboxSynced = offers.filter(
+        (offer) => !shouldSuppressInboxOfferFromSync(offer.id),
+      );
       commit((current) => ({
         ...current,
         // Newest received Ripple first — same helper as Waves tab strips.
-        offers: sortOffers(offers),
+        offers: sortOffers(inboxSynced),
         offersKnown: true,
         sentRipples,
         sentRipplesKnown: true,

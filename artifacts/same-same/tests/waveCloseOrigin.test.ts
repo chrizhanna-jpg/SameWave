@@ -22,6 +22,7 @@ test("Wave close prefers router.back then from=map / waves", () => {
   assert.match(wave, /closeToOrigin/);
   assert.match(wave, /canGoBack/);
   assert.match(wave, /router\.back\(\)/);
+  assert.match(wave, /waveOpenedFromInboxAccept\(fromTab\)/);
   assert.match(wave, /fromTab === "map"/);
   assert.match(wave, /replace\("\/\(tabs\)\/map"\)/);
   assert.match(wave, /replace\("\/\(tabs\)\/waves"\)/);

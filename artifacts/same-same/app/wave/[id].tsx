@@ -64,6 +64,11 @@ import {
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
 import { lookupPlanetWave } from "@/core/planetWaveCatalog";
 import {
+  clearInboxAcceptFlight,
+  findWaveForInboxRoute,
+  waveOpenedFromInboxAccept,
+} from "@/core/inboxAcceptFlow";
+import {
   orientWaveForViewer,
   waveOpenClearsNewBadge,
 } from "@/core/waves";
@@ -164,7 +169,8 @@ export default function WaveScreen() {
   const waveFromApp = useMemo(() => {
     const orient = (row: (typeof waves)[number] | null) =>
       row ? orientWaveForViewer(row, ownPhotoIds) : null;
-    const live = orient(waves.find((w) => w.id === id) ?? null);
+    const routeId = typeof id === "string" ? id : "";
+    const live = orient(findWaveForInboxRoute(waves, routeId) ?? null);
     if (live) return live;
     if (typeof id === "string" && demoInboxBuildEnabled()) {
       const demo = orient(demoWaveById(id));
@@ -403,6 +409,11 @@ export default function WaveScreen() {
   /** Map → Wave → Map; Waves → Wave → Waves. Prefer history so map zoom is kept. */
   const closeToOrigin = useCallback(() => {
     haltCeremonyAudio();
+    if (waveOpenedFromInboxAccept(fromTab)) {
+      clearInboxAcceptFlight();
+      router.replace("/(tabs)/waves");
+      return;
+    }
     if (typeof router.canGoBack === "function" && router.canGoBack()) {
       router.back();
       return;
@@ -610,6 +621,12 @@ export default function WaveScreen() {
   }, []);
 
   // After reveal + music start finish (phase "done"), wait ~3s then invite once.
+  useEffect(() => {
+    if (!wave || phase !== "done") return;
+    const routeId = typeof id === "string" ? id : "";
+    clearInboxAcceptFlight(routeId || wave.id);
+  }, [wave, phase, id]);
+
   useEffect(() => {
     if (phase !== "done") return;
     if (shotWaveSplash || shotWaveDiscover) return;
