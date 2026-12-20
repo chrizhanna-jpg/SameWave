@@ -21,7 +21,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–80**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–81**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -114,6 +114,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Gallery photos without EXIF GPS:** when permissions and phone GPS are already fine but the picked file has no embedded coordinates, show dedicated **`LibraryPhotoNoGpsModal`** (Choose another photo / Take a photo instead / Close) instead of `GpsAccessModal`. **`GpsAccessModal` unchanged** for GPS-off or permission-missing cases (Ripple, Camera, Home, upload gate). No live phone-GPS fallback for gallery.
 - **Match:** remove top overlay **`Your Ripple is out — now pick a photo to match with`** — **Chris explicitly requested removal, 20 Dec 2026** (close button and rest of Match UI unchanged).
 - **Android versionCode 80** / 1.3.41.
+
+### Build 81 (1.3.42)
+- **Waves badge:** mutual Waves you form by accepting a received Ripple on this phone **do not** increment the Waves tab badge or show the new-Wave mark (`startedByMe === false` from `/echoes/mine`, plus persisted seen tokens on self-accept). **Remote** completions (other phone accepted your Ripple, `startedByMe === true`) keep badge + new-Wave behavior.
+- **Android versionCode 81** / 1.3.42.
 
 ---
 

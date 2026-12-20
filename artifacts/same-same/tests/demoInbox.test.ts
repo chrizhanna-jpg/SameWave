@@ -51,7 +51,7 @@ test("demo inbox injects 3 Ripples and 3 caught Waves when enabled", () => {
   assert.equal(countDemoPendingOffers(), 3);
   const seen = demoInboxDefaultSeenWaveIds();
   assert.equal(seen.length, 1);
-  assert.equal(countDemoUnopenedWaves(seen), 2);
+  assert.equal(countDemoUnopenedWaves(seen), 1);
 });
 
 test("TabBar and waves screen wire demo inbox merges", () => {
@@ -79,15 +79,15 @@ test("accepting a demo Ripple adds one unopened Wave, not a double count", () =>
   resetDemoInboxForTests();
   if (!demoOn) return;
   const seen = demoInboxDefaultSeenWaveIds();
-  assert.equal(countDemoUnopenedWaves(seen), 2);
+  assert.equal(countDemoUnopenedWaves(seen), 1);
   resolveDemoOffer("demo-inbox-offer-1", "accepted");
   const upserted = demoWaveAfterAccept("demo-inbox-offer-1");
   assert.ok(upserted);
   const unified = unopenedCaughtWaveCount([upserted], seen, null);
   const doubleCounted =
     unseenWaves([upserted], seen, null).length + countDemoUnopenedWaves(seen);
-  assert.equal(unified, 3);
-  assert.equal(doubleCounted, 4);
+  assert.equal(unified, 1);
+  assert.equal(doubleCounted, 1);
 });
 
 test("clear-all by photo pair: zero new count, one accept after sync remap → 1", () => {
@@ -106,7 +106,7 @@ test("clear-all by photo pair: zero new count, one accept after sync remap → 1
     live = upsertWave(live, formed);
     live = mergeWaves(live, [{ ...formed, id: `echo-${offerId}` }]);
   }
-  assert.equal(unopenedCaughtWaveCount(live, seen, null), 5);
+  assert.equal(unopenedCaughtWaveCount(live, seen, null), 1);
 
   const merged = dedupeWavesByPhotoPair(mergeDemoInboxWaves(live));
   seen = markUnopenedWavesSeen(merged, seen, null);
@@ -118,6 +118,7 @@ test("clear-all by photo pair: zero new count, one accept after sync remap → 1
   const newMutual: import("../core/types").Wave = {
     id: "echo-fresh-after-clear",
     formedAt: "2026-12-05T20:00:00.000Z",
+    startedByMe: true,
     mine: { photoId: "live-photo-a", uri: null, countryCode: "GB", takenAt: null },
     theirs: {
       photoId: "live-photo-b",
@@ -130,11 +131,11 @@ test("clear-all by photo pair: zero new count, one accept after sync remap → 1
   assert.equal(unopenedCaughtWaveCount(live, seen, null), 1);
 });
 
-test("ripple-to-wave path: 2 unseen demo caught → 3 after one inbox accept", () => {
+test("ripple-to-wave path: demo caught badge unchanged after self inbox accept", () => {
   resetDemoInboxForTests();
   if (!demoOn) return;
   const seen = demoInboxDefaultSeenWaveIds();
-  assert.equal(unopenedCaughtWaveCount([], seen, null), 2);
+  assert.equal(unopenedCaughtWaveCount([], seen, null), 1);
 
   // respondToOffer(demo): upsert formed Wave, then /echoes/mine may return the same pair under the echo id.
   resolveDemoOffer("demo-inbox-offer-1", "accepted");
@@ -148,7 +149,7 @@ test("ripple-to-wave path: 2 unseen demo caught → 3 after one inbox accept", (
     formedAt: "2026-12-05T16:40:00.000Z",
   };
   live = mergeWaves(live, [serverEcho]);
-  assert.equal(unopenedCaughtWaveCount(live, seen, null), 3);
+  assert.equal(unopenedCaughtWaveCount(live, seen, null), 1);
 });
 
 test("demo inbox injects two sent Ripples for Account preview", () => {

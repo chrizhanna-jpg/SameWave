@@ -116,6 +116,18 @@ test("Matching keeps offer flow without top topic banner or post-upload overlay"
   assert.match(match, /RippleMark/);
 });
 
+test("Build 81: self-accept Wave does not badge; ship marker", () => {
+  const badge = read("core/wavesTabBadge.ts");
+  assert.match(badge, /BUILD_81_SHIP_MARKER/);
+  assert.match(badge, /samewave-build-81-no-self-wave-badge/);
+  const wavesCore = read("core/waves.ts");
+  assert.match(wavesCore, /waveEligibleForUnreadNotification/);
+  const app = read("state/AppState.tsx");
+  assert.match(app, /markSelfAcceptedWaveQuiet/);
+  const wavesTab = read("app/(tabs)/waves.tsx");
+  assert.match(wavesTab, /BUILD_81_SHIP_MARKER/);
+});
+
 test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
   const marker = read("core/libraryGpsUx.ts");
   assert.match(marker, /BUILD_80_SHIP_MARKER/);

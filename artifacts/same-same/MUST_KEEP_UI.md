@@ -35,6 +35,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 
 ## Waves (`app/(tabs)/waves.tsx`)
 
+- **Wave badge (Build 81):** tab badge and **Waves caught** new-Wave mark apply only when the other phone completed the mutual Wave (`startedByMe !== false` from API). Accepting a received Ripple on this device must not badge that Wave (see `waveEligibleForUnreadNotification`, `markSelfAcceptedWaveQuiet` in AppState).
 - **Making Waves** inbox section with received-Ripple pairing rows when non-empty.
 - Empty making-waves state: **Currently no Ripples received. Ripples may arrive in a few days.** plus helper **When someone matches their moment to one of yours, it lands here.** (not legacy “Nothing to make a wave yet” heading).
 - **Waves caught** section with **No Waves caught yet** when empty.
