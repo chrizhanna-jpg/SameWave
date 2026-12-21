@@ -125,6 +125,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ### Build 83 (1.3.44)
 - **Planet tab:** stop `useFocusEffect` refresh loop — omit `waves`, `wavesKnown`, and `sync` from focus deps (same pattern as Waves tab) so `syncNow` churn no longer cancels in-flight `listPlanetWaves()` responses or hammers `GET /api/echoes/planet-waves` ~2×/sec while Planet stays focused.
+- **Home Help pop-up:** toolbar **?** opens `HomeHelpPopup` with the “same moment / Ripple / Wave / no names, no profiles” intro **above** the numbered 1–2–3 loop steps — **not** on the first-run `HomeWelcomePopup` welcome card (`homeHelpPopup.test.ts`).
 - **Android versionCode 83** / 1.3.44.
 
 ---
@@ -143,4 +144,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 83 — Planet tab focus refresh loop fix.*
+*Last updated: Build 83 — Planet focus loop fix + Home Help pop-up copy.*

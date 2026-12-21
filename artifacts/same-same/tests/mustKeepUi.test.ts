@@ -145,6 +145,12 @@ test("Build 83: Planet tab focus loop fix; ship marker", () => {
   const mapTab = read("app/(tabs)/map.tsx");
   assert.match(mapTab, /BUILD_83_SHIP_MARKER/);
   assert.match(mapTab, /Intentionally omit waves \/ wavesKnown \/ sync/);
+  const help = read("core/homeHelpCopy.ts");
+  assert.match(help, /HOME_HELP_COPY_MARKER/);
+  assert.match(help, /No names, no profiles, just a shared moment/);
+  assert.match(read("app/(tabs)/home.tsx"), /HomeHelpPopup/);
+  assert.match(read("components/HomeWelcomePopup.tsx"), /Welcome to SameWave/);
+  assert.doesNotMatch(read("components/HomeWelcomePopup.tsx"), /HOME_HELP_INTRO_COPY/);
   assert.match(read("app.json"), /"version": "1.3.44"/);
   assert.match(read("app.json"), /"versionCode": 83/);
 });

@@ -16,6 +16,7 @@ import { GpsAccessModal } from "@/components/GpsAccessModal";
 import { LibraryPhotoNoGpsModal } from "@/components/LibraryPhotoNoGpsModal";
 import { Frost, FrostIconWell } from "@/components/Frost";
 import { HomeIdeaChips } from "@/components/HomeIdeaChips";
+import { HomeHelpPopup } from "@/components/HomeHelpPopup";
 import { HomeWelcomePopup } from "@/components/HomeWelcomePopup";
 import { InviteFriendPrompt } from "@/components/InviteFriendPrompt";
 import { Screen } from "@/components/Screen";
@@ -24,6 +25,7 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
+import { HOME_HELP_COPY_MARKER } from "@/core/homeHelpCopy";
 import { BUILD_79_SHIP_MARKER, BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
 import { libraryMissingGps } from "@/core/captureCountry";
 import { dailyTopicFor } from "@/core/dailyTopic";
@@ -46,6 +48,7 @@ import { chooseFromLibrary } from "@/device/photos";
 
 void BUILD_79_SHIP_MARKER;
 void BUILD_80_SHIP_MARKER;
+void HOME_HELP_COPY_MARKER;
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { SplashReadyContext } from "@/state/SplashReady";
@@ -102,6 +105,7 @@ export default function HomeScreen() {
   const [inviteVisible, setInviteVisible] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   /** After "Got it" without "Don't show again" — blocks instant re-open while Home stays focused. */
   const welcomePausedWhileOnHomeRef = useRef(false);
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
@@ -298,7 +302,7 @@ export default function HomeScreen() {
           accessibilityLabel="Home toolbar"
         >
           <Pressable
-            onPress={() => setWelcomeOpen(true)}
+            onPress={() => setHelpOpen(true)}
             hitSlop={layout.hitSlop}
             accessibilityRole="button"
             accessibilityLabel="How SameWave works"
@@ -379,6 +383,7 @@ export default function HomeScreen() {
           setWelcomeOpen(false);
         }}
       />
+      <HomeHelpPopup visible={helpOpen} onClose={() => setHelpOpen(false)} />
       {inviteUrl ? (
         <InviteFriendPrompt
           visible={inviteVisible}
