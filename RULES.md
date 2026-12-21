@@ -47,7 +47,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Android versionCode 67** / 1.3.28.
 
 ### Build 68
-- **Match: Pass/Ripple actions reveal ~500ms after tap**, not only after photo sharpen.
+- **Match: Pass/Ripple actions reveal ~500ms after tap**, not only after photo sharpen (superseded for button timing by Build 84 blur-clear gate — see below).
 - **Android versionCode 68** / 1.3.29.
 
 ### Build 69
@@ -129,6 +129,9 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Home Help pop-up:** toolbar **?** opens `HomeHelpPopup` with **Welcome to SameWave**, the “same moment / Ripple / Wave / no names, no profiles” intro, then the numbered 1–2–3 loop steps — **not** on the first-run `HomeWelcomePopup` welcome card (`homeHelpPopup.test.ts`).
 - **Android versionCode 83** / 1.3.44.
 
+### Build 84 (in flight)
+- **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). Guarded by `artifacts/same-same/tests/matchPassActions.test.ts` and `MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -137,6 +140,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 |------|-------------------|
 | Must-keep UI + RULES pointers | `artifacts/same-same/tests/mustKeepUi.test.ts` |
 | Match black frame / placeholder | `artifacts/same-same/tests/matchNoBlackFrame.test.ts`, `matchBottomPlaceholder.test.ts`, `matchPassNoBlackGap.test.ts` |
+| Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`) |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
@@ -145,4 +149,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 83 — Planet focus loop + country count + Home Help pop-up.*
+*Last updated: Build 84 — Match actions reveal on bottom photo blur-clear.*

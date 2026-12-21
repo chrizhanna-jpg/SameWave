@@ -166,6 +166,12 @@ test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
   assert.match(capture, /LibraryPhotoNoGpsModal/);
 });
 
+test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp delay)", () => {
+  const match = read("app/match.tsx");
+  assert.match(match, /onBottomPhotoBlurClear/);
+  assert.match(match, /MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR/);
+});
+
 test("Build 77 Match actions show Skip / Ripple / Wave labels with capped scaling", () => {
   const match = read("app/match.tsx");
   assert.match(match, /MATCH_PASS_LABEL\s*=\s*"Skip"/);

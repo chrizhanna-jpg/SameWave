@@ -86,6 +86,8 @@ interface Props {
   onUnavailable?: () => void;
   /** Soft blur frame is on-screen (blurIn reveal) — Match Pass morph starts here. */
   onSoftReady?: () => void;
+  /** Blur-in finished or non-blur image is sharp on-screen — Match actions reveal here. */
+  onBlurClear?: () => void;
   style?: StyleProp<ImageStyle>;
   accessibilityLabel?: string;
 }
@@ -112,6 +114,7 @@ export function Photo({
   priority = "normal",
   onUnavailable,
   onSoftReady,
+  onBlurClear,
   style,
   accessibilityLabel,
 }: Props) {
@@ -162,8 +165,11 @@ export function Photo({
   const sharpenArmed = useRef(false);
   const unavailableNotified = useRef(false);
   const softReadyNotified = useRef(false);
+  const blurClearNotified = useRef(false);
   const onSoftReadyRef = useRef(onSoftReady);
   onSoftReadyRef.current = onSoftReady;
+  const onBlurClearRef = useRef(onBlurClear);
+  onBlurClearRef.current = onBlurClear;
   const holding = blurIn || holdUntilLoad;
   const motionPref = useMotionPreference();
   // Reset reveal in the same render as a source identity change so expo-image
@@ -188,6 +194,7 @@ export function Photo({
     previewFade.setValue(0);
     unavailableNotified.current = false;
     softReadyNotified.current = false;
+    blurClearNotified.current = false;
     sharpenArmed.current = false;
     if (sharpenTimer.current) {
       clearTimeout(sharpenTimer.current);
@@ -386,6 +393,23 @@ export function Photo({
     softReadyNotified.current = true;
     onSoftReadyRef.current?.();
   }, [blurIn]);
+
+  const notifyBlurClear = useCallback(() => {
+    if (blurClearNotified.current) return;
+    blurClearNotified.current = true;
+    onBlurClearRef.current?.();
+  }, []);
+
+  // Match actions: reveal as soon as the bottom photo is sharp (blur hold done).
+  useEffect(() => {
+    if (blurIn) {
+      if (blurElapsed < holdMs) return;
+      notifyBlurClear();
+      return;
+    }
+    if (!revealed || failed || !source) return;
+    notifyBlurClear();
+  }, [blurIn, blurElapsed, holdMs, revealed, failed, source, notifyBlurClear, sourceIdentity]);
 
   const onPreviewLoaded = useCallback(() => {
     if (!blurPreview) return;

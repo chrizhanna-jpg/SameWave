@@ -70,5 +70,5 @@ test("Match wires awaiting-deck placeholder and keeps pass blur through empty", 
     match.indexOf("setDeck(more)"),
   );
   assert.doesNotMatch(emptyDeckBlock, /finishPassMorph\(\)/);
-  assert.match(match, /load === "error"\) finishPassMorph/);
+  assert.match(match, /load === "error"\) finishPassMorph\(\{ revealActions: true \}\)/);
 });

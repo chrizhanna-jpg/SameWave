@@ -41,7 +41,7 @@ test("Match Pass blurs current, keeps outgoing under incoming, never empty black
   const holdAt = onPass.indexOf("beginPassHold(current)");
   const advanceAt = onPass.indexOf("advance(current.id)");
   assert.ok(holdAt >= 0 && advanceAt > holdAt);
-  assert.match(match, /load === "error"\) finishPassMorph/);
+  assert.match(match, /load === "error"\) finishPassMorph\(\{ revealActions: true \}\)/);
 });
 
 test("WaveJoin paints bottomOutgoing under the incoming bottom photo", () => {
@@ -60,6 +60,8 @@ test("WaveJoin paints bottomOutgoing under the incoming bottom photo", () => {
 test("Photo reports onSoftReady when blurIn soft frame reveals", () => {
   const photo = readFileSync(path.join(here, "../components/Photo.tsx"), "utf8");
   assert.match(photo, /onSoftReady/);
+  assert.match(photo, /onBlurClear/);
+  assert.match(photo, /notifyBlurClear/);
   assert.match(photo, /blurInHoldMs/);
   assert.match(photo, /softReadyNotified/);
 });
