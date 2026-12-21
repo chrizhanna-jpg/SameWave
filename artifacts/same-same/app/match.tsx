@@ -25,6 +25,7 @@ import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
 import {
+  BUILD_84_BLUR_CLEAR_HANDLER_MARKER,
   BUILD_84_SHIP_MARKER,
   MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
   MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR,
@@ -130,6 +131,7 @@ const ACTION_SIZE = 64;
 const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Visible labels under Match action discs (Build 77) — keep single-line on small screens. */
 void BUILD_84_SHIP_MARKER;
+void BUILD_84_BLUR_CLEAR_HANDLER_MARKER;
 
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";

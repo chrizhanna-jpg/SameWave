@@ -174,6 +174,9 @@ test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp
   assert.match(match, /onBottomPhotoBlurClear/);
   assert.match(match, /MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR/);
   assert.match(match, /BUILD_84_SHIP_MARKER/);
+  assert.match(actions, /BUILD_84_BLUR_CLEAR_HANDLER_MARKER/);
+  assert.match(actions, /onBottomPhotoBlurClear/);
+  assert.match(match, /BUILD_84_BLUR_CLEAR_HANDLER_MARKER/);
   assert.match(read("app.json"), /"version": "1.3.46"/);
   assert.match(read("app.json"), /"versionCode": 85/);
 });
