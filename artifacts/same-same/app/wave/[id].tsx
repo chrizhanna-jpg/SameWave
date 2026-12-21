@@ -84,6 +84,11 @@ import {
   ceremonyVibeIdForSide,
   shouldPlayWaveCeremonyAudio,
 } from "@/core/receiverCeremonyAudio";
+import {
+  BUILD_84_WAVE_PAIR_SHARE_MARKER,
+  WAVE_PAIR_SHARE_ACCENT_FILL,
+  WAVE_PAIR_SHARE_ON_ACCENT,
+} from "@/core/wavePairShareChrome";
 import { shareDiscoverCard } from "@/device/discoverShare";
 import {
   markInviteFriendPendingHome,
@@ -115,6 +120,8 @@ const PULSE_MS = 2000;
 const PULSE_RINGS = 340;
 /** Top-left close — same SoftIconDisc as Match. */
 const CLOSE_SIZE = layout.iconButtonSize;
+
+void BUILD_84_WAVE_PAIR_SHARE_MARKER;
 
 /**
  * The Wave ceremony, photography first.
@@ -1077,8 +1084,11 @@ export default function WaveScreen() {
                     accessibilityLabel="Share discovery"
                     accessibilityHint="Opens the system share sheet with Wave photos and discovery text"
                   >
-                    <SoftIconDisc size={CLOSE_SIZE}>
-                      <Icon name="share" color={colors.slate} />
+                    <SoftIconDisc
+                      size={CLOSE_SIZE}
+                      style={{ backgroundColor: WAVE_PAIR_SHARE_ACCENT_FILL }}
+                    >
+                      <Icon name="share" color={WAVE_PAIR_SHARE_ON_ACCENT} />
                     </SoftIconDisc>
                   </Pressable>
                 ) : null}
@@ -1200,11 +1210,15 @@ export default function WaveScreen() {
               ) : null}
               {discoverShareCopy ? (
                 <Button
-                  kind="soft"
+                  kind="main"
+                  tone="white"
                   label={shareBusy ? "Sharing…" : "Share discovery"}
                   onPress={() => void onShareDiscover()}
                   busy={shareBusy}
-                  style={styles.shareDiscover}
+                  style={[
+                    styles.shareDiscover,
+                    { backgroundColor: WAVE_PAIR_SHARE_ACCENT_FILL },
+                  ]}
                   accessibilityHint="Opens the system share sheet with Wave photos and discovery text"
                 />
               ) : null}

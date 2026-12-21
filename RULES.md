@@ -131,6 +131,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ### Build 84 (1.3.45)
 - **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). Guarded by `artifacts/same-same/tests/matchPassActions.test.ts` and `MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`.
+- **Wave pair screen: Share discovery** uses vibrant **Wave blue** fill with **white** share icon (top chrome) and matching primary **Share discovery** button on the details sheet (`core/wavePairShareChrome.ts`, `BUILD_84_WAVE_PAIR_SHARE_MARKER`).
 - **Android versionCode 84** / 1.3.45.
 
 ---
@@ -150,4 +151,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 84 (1.3.45) — Match actions reveal on bottom photo blur-clear.*
+*Last updated: Build 84 (1.3.45) — Match blur-clear reveal + Wave pair Share accent.*

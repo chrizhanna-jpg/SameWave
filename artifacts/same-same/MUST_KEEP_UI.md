@@ -51,6 +51,10 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
 - **`prefetchMatchDeckLead`** / `prefetchMatchCandidateImages` warm public deck-preview + HD for upcoming bottom photos before Pass.
 
+## Wave pair (`app/wave/[id].tsx`)
+
+- **Share discovery (Build 84):** when share copy is available, top **share** disc and details-sheet **Share discovery** use **Wave blue** fill (`colors.brandBlue`) with **white** icon/label — not soft sage / slate chrome (`wavePairShareChrome.ts`).
+
 ## Planet (`app/(tabs)/map.tsx`, `components/WorldMap.tsx`)
 
 - **My waves** / **All waves** segment control; wave + countries footer copy.

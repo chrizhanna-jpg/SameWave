@@ -177,6 +177,19 @@ test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp
   assert.match(read("app.json"), /"versionCode": 84/);
 });
 
+test("Build 84 Wave pair Share discovery uses vibrant Wave blue accent", () => {
+  const chrome = read("core/wavePairShareChrome.ts");
+  assert.match(chrome, /BUILD_84_WAVE_PAIR_SHARE_MARKER/);
+  assert.match(chrome, /samewave-build-84-wave-pair-share-accent/);
+  assert.match(chrome, /WAVE_PAIR_SHARE_ACCENT_FILL/);
+  const wave = read("app/wave/[id].tsx");
+  assert.match(wave, /WAVE_PAIR_SHARE_ACCENT_FILL/);
+  assert.match(wave, /WAVE_PAIR_SHARE_ON_ACCENT/);
+  assert.match(wave, /kind="main"/);
+  assert.match(wave, /name="share"/);
+  assert.match(read("MUST_KEEP_UI.md"), /Share discovery \(Build 84\)/);
+});
+
 test("Build 77 Match actions show Skip / Ripple / Wave labels with capped scaling", () => {
   const match = read("app/match.tsx");
   assert.match(match, /MATCH_PASS_LABEL\s*=\s*"Skip"/);
