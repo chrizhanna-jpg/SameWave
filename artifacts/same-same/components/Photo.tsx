@@ -1,5 +1,5 @@
 import { Image, type ImageSource as ExpoImageSource } from "expo-image";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
@@ -400,16 +400,30 @@ export function Photo({
     onBlurClearRef.current?.();
   }, []);
 
-  // Match actions: reveal as soon as the bottom photo is sharp (blur hold done).
-  useEffect(() => {
+  // Match actions: reveal with the sharp photo, not while the blurred
+  // deck-preview is still covering it. useLayoutEffect so the buttons commit
+  // in the same frame the blur disappears — no trailing fade.
+  useLayoutEffect(() => {
     if (blurIn) {
       if (blurElapsed < holdMs) return;
+      // Preview stays blurred until its crossfade finishes and the layer drops.
+      if (showPreviewLayer) return;
       notifyBlurClear();
       return;
     }
     if (!revealed || failed || !source) return;
     notifyBlurClear();
-  }, [blurIn, blurElapsed, holdMs, revealed, failed, source, notifyBlurClear, sourceIdentity]);
+  }, [
+    blurIn,
+    blurElapsed,
+    holdMs,
+    revealed,
+    failed,
+    source,
+    notifyBlurClear,
+    sourceIdentity,
+    showPreviewLayer,
+  ]);
 
   const onPreviewLoaded = useCallback(() => {
     if (!blurPreview) return;

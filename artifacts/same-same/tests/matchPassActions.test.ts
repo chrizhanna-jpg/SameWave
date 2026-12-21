@@ -5,20 +5,29 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  BUILD_86_MATCH_BUTTONS_SYNC_MARKER,
   MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
   MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR,
   matchPassActionsExtraDelayAfterPhotoClearMs,
   matchPassActionsRevealAtMs,
   simulateMatchPassActionsVisibility,
 } from "../core/matchPassActions";
-import { MATCH_CANDIDATE_RESOLVE_MS } from "../core/matchPassTransition";
+import {
+  MATCH_CANDIDATE_RESOLVE_MS,
+  MATCH_PREVIEW_CROSSFADE_MS,
+} from "../core/matchPassTransition";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 test("Pass actions reappear on bottom photo blur-clear — not on pass-tap timer or HD alone", () => {
   assert.equal(MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR, true);
-  assert.equal(MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS, 500);
-  assert.equal(MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS, Math.round(MATCH_CANDIDATE_RESOLVE_MS / 2));
+  assert.equal(BUILD_86_MATCH_BUTTONS_SYNC_MARKER, "samewave-build-86-match-buttons-sync");
+  // Safety only — must not beat the ~1s blur hold (the old 500ms fallback did).
+  assert.equal(
+    MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
+    MATCH_CANDIDATE_RESOLVE_MS + MATCH_PREVIEW_CROSSFADE_MS,
+  );
+  assert.ok(MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS > MATCH_CANDIDATE_RESOLVE_MS);
 
   assert.equal(
     matchPassActionsRevealAtMs({ passTapMs: 0, photoBlurClearMs: 320 }),
@@ -64,4 +73,11 @@ test("Match wires photo blur-clear reveal (not onIncomingSoftReady, not fixed pa
   const showActionsLine = match.match(/const showActions =[^\n]+/)?.[0] ?? "";
   assert.match(showActionsLine, /matchActionsRevealed/);
   assert.match(match, /scheduleMatchActionsFallbackReveal/);
+  assert.match(match, /BUILD_86_MATCH_BUTTONS_SYNC_MARKER/);
+  const photo = readFileSync(path.join(here, "../components/Photo.tsx"), "utf8");
+  assert.match(photo, /useLayoutEffect/);
+  assert.match(photo, /if \(showPreviewLayer\) return;/);
+  assert.match(photo, /deck-preview is still covering/);
+  // Buttons mount immediately — no opacity fade after reveal.
+  assert.doesNotMatch(match, /matchActionsOpacity|actionsFade/);
 });

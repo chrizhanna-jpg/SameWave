@@ -49,6 +49,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - `RippleMark` on ripple-offer stage; **no `TodaysTopicHeading`** overlay.
 - **No black frames between candidates:** `shouldPaintMatchBottomPlaceholder` + `matchAwaitingDeckBottomSide` keep a blurred mirror of the top photo while the deck loads; Pass uses `bottomOutgoing` + `blurPreview` deck-preview with `onSoftReady` morph.
 - **Skip / Ripple / Wave chrome** hides on pass-tap and returns **as soon as the active bottom photo finishes blur-to-clear** (`Photo.onBlurClear` → `onBottomPhotoBlurClear`) — no extra delay after the photo is sharp; parallel ~1s candidate blur hold unchanged (`matchPassActions.test.ts`).
+- **Build 86:** Skip / Ripple / Wave appear **together with the sharp photo** at the moment the blur disappears — not on the old 500ms pass fallback, and not while the blurred deck-preview is still covering the frame. Buttons mount immediately (no secondary fade). Marker `samewave-build-86-match-buttons-sync`.
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
 - **`prefetchMatchDeckLead`** / `prefetchMatchCandidateImages` warm public deck-preview + HD for upcoming bottom photos before Pass.
 

@@ -21,7 +21,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–85**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–86**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -138,6 +138,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Ripple Feeling and Topic autocomplete:** typing multi-character prefixes (`w` → `wo` → `wond`), exact/substring labels, and aliases keeps valid matches; backspacing recovers the shorter-prefix list; clearing the field resets suggestions. Visible keyboard row budget sizes the panel only — it must not slice `filterEmotions` / `filterTopics`. Measure the text input, not the open list. Guarded by `artifacts/same-same/tests/autocompleteFilterReset.test.ts` (`samewave-build-85-autocomplete-fix`).
 - **Android versionCode 85** / 1.3.46.
 
+### Build 86 (1.3.47)
+- **Match: Skip / Ripple / Wave appear together with the sharp photo** as the blur disappears (`Photo.onBlurClear` waits until the blur hold is done **and** the blurred deck-preview layer is gone; `useLayoutEffect` so buttons commit with that frame). The pass fallback no longer reveals at 500ms while the ~1s blur is still showing. Buttons still mount immediately — no secondary opacity fade. Instant blurred preview and no black flash unchanged. Guarded by `matchPassActions.test.ts` (`samewave-build-86-match-buttons-sync`).
+- **Android versionCode 86** / 1.3.47.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -156,4 +160,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 85 (1.3.46) — Feeling/Topic autocomplete filtering and backspace recovery.*
+*Last updated: Build 86 (1.3.47) — Match buttons sync with sharp photo as blur disappears.*

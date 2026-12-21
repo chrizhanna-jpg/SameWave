@@ -27,6 +27,7 @@ import { parseMatchStage } from "@/core/matchAdvance";
 import {
   BUILD_84_BLUR_CLEAR_HANDLER_MARKER,
   BUILD_84_SHIP_MARKER,
+  BUILD_86_MATCH_BUTTONS_SYNC_MARKER,
   MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
   MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR,
 } from "@/core/matchPassActions";
@@ -132,6 +133,7 @@ const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Visible labels under Match action discs (Build 77) — keep single-line on small screens. */
 void BUILD_84_SHIP_MARKER;
 void BUILD_84_BLUR_CLEAR_HANDLER_MARKER;
+void BUILD_86_MATCH_BUTTONS_SYNC_MARKER;
 
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";

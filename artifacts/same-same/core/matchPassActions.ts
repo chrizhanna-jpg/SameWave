@@ -1,14 +1,19 @@
-import { MATCH_CANDIDATE_RESOLVE_MS } from "@/core/matchPassTransition";
+import {
+  MATCH_CANDIDATE_RESOLVE_MS,
+  MATCH_PREVIEW_CROSSFADE_MS,
+} from "@/core/matchPassTransition";
 
 /**
- * Match Skip/Ripple/Wave buttons hide on pass-tap, then reappear as soon as the
- * active bottom photo finishes its blur-to-clear (not on an extra timer after
- * sharpen, and not while still waiting on a slow HD if the blurred frame is
- * already on-screen).
+ * Match Skip/Ripple/Wave buttons hide on pass-tap, then reappear with the
+ * sharp photo at the moment the blur disappears.
  *
- * Previously, a fixed pass-tap timer (~500ms) could add dead time after the
- * photo was already sharp; gating only on Photo.onSoftReady tied reveal to HD
- * beginSharpen (~1000ms+). Reveal tracks Photo `onBlurClear` instead.
+ * Build 84 gated reveal on Photo `onBlurClear`, but that fired when the HD
+ * blur hold ended — even if the blurred deck-preview was still covering the
+ * frame — and a 500ms pass fallback brought the buttons back while the ~1s
+ * blur hold was still running. Reveal now waits until the preview layer is
+ * gone and the hold is done. The fallback is only a safety net after that
+ * window, and `revealMatchActions` still mounts the buttons immediately
+ * (no secondary opacity fade).
  */
 export const MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR = true;
 
@@ -16,9 +21,15 @@ export const MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR = true;
 export const BUILD_84_SHIP_MARKER = "samewave-build-84-match-actions-blur-clear";
 /** Survives Hermes minify so release bundles still contain the blur-clear handler name. */
 export const BUILD_84_BLUR_CLEAR_HANDLER_MARKER = "onBottomPhotoBlurClear";
+/** Build 86 — buttons appear with the sharp photo as the blur disappears. */
+export const BUILD_86_MATCH_BUTTONS_SYNC_MARKER = "samewave-build-86-match-buttons-sync";
 
-/** Legacy halve-resolve knob — still the max brief hide when photo clear is unknown. */
-export const MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS = Math.round(MATCH_CANDIDATE_RESOLVE_MS / 2);
+/**
+ * Safety reveal if Photo never reports visual clear. Must not beat the blur
+ * hold + preview crossfade, or Skip shows the buttons while the photo is still soft.
+ */
+export const MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS =
+  MATCH_CANDIDATE_RESOLVE_MS + MATCH_PREVIEW_CROSSFADE_MS;
 
 export function matchPassActionsRevealAtMs(input: {
   passTapMs: number;

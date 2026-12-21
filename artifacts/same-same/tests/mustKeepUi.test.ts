@@ -29,6 +29,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 83/);
   assert.match(rules, /Build 84/);
   assert.match(rules, /Build 85/);
+  assert.match(rules, /Build 86/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -177,8 +178,19 @@ test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp
   assert.match(actions, /BUILD_84_BLUR_CLEAR_HANDLER_MARKER/);
   assert.match(actions, /onBottomPhotoBlurClear/);
   assert.match(match, /BUILD_84_BLUR_CLEAR_HANDLER_MARKER/);
-  assert.match(read("app.json"), /"version": "1.3.46"/);
-  assert.match(read("app.json"), /"versionCode": 85/);
+  assert.match(read("app.json"), /"version": "1.3.47"/);
+  assert.match(read("app.json"), /"versionCode": 86/);
+});
+
+test("Build 86 Match buttons appear with the sharp photo as blur disappears", () => {
+  const actions = read("core/matchPassActions.ts");
+  assert.match(actions, /BUILD_86_MATCH_BUTTONS_SYNC_MARKER/);
+  assert.match(actions, /samewave-build-86-match-buttons-sync/);
+  const match = read("app/match.tsx");
+  assert.match(match, /BUILD_86_MATCH_BUTTONS_SYNC_MARKER/);
+  assert.match(read("MUST_KEEP_UI.md"), /Build 86/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-build-86-match-buttons-sync/);
 });
 
 test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {
