@@ -15,13 +15,15 @@
    - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
    - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
 
+5. **Keyboard must not cover focused inputs.** Focusing a text field (Feeling, Topic, song search, sign-in, country search) must keep that field above the keyboard as soon as the keyboard opens — before the first typed character. Guarded by `artifacts/same-same/tests/keyboardFocusScroll.test.ts` and `artifacts/same-same/tests/keyboardAvoidanceGuard.test.ts`.
+
 Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm test` in `artifacts/same-same` after edits (includes `tests/mustKeepUi.test.ts`).
 
 ---
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–86**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–87**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -142,6 +144,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Match: Skip / Ripple / Wave appear together with the sharp photo** as the blur disappears (`Photo.onBlurClear` waits until the blur hold is done **and** the blurred deck-preview layer is gone; `useLayoutEffect` so buttons commit with that frame). The pass fallback no longer reveals at 500ms while the ~1s blur is still showing. Buttons still mount immediately — no secondary opacity fade. Instant blurred preview and no black flash unchanged. Guarded by `matchPassActions.test.ts` (`samewave-build-86-match-buttons-sync`).
 - **Android versionCode 86** / 1.3.47.
 
+### Build 87 (1.3.48)
+- **Ripple keyboard focus-scroll:** focusing **This feels…** or the topic search lifts that box above the Android keyboard immediately, including `keyboardDidShow`, before any character is typed. Typing and clearing keep the field and suggestion rows above the keyboard. The **Send a ripple** title still does not flash on clear while the field stays focused. Guarded by `keyboardFocusScroll.test.ts` and `keyboardAvoidanceGuard.test.ts` (`samewave-build-87-keyboard-focus-scroll`).
+- **Android versionCode 87** / 1.3.48.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -157,7 +163,8 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Library EXIF-only (no live GPS fallback) | `artifacts/same-same/tests/libraryPhotoGpsPolicy.test.ts`, `docs/PHOTO_LOCATION_POLICY.md` |
 | Closed-release Match baseline | `artifacts/same-same/tests/matchClosedReleaseRegression.test.ts` |
 | Feeling / Topic autocomplete filter + backspace recovery | `artifacts/same-same/tests/autocompleteFilterReset.test.ts` |
+| Keyboard focus-scroll + TextInput overlap guard | `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts` |
 
 ---
 
-*Last updated: Build 86 (1.3.47) — Match buttons sync with sharp photo as blur disappears.*
+*Last updated: Build 87 (1.3.48) — Ripple keyboard focus-scroll before typing.*

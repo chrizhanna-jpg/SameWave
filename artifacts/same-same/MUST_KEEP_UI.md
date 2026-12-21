@@ -29,6 +29,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **Send a ripple** heading with `RippleMark` (not the wave glyph).
 - Feeling / topic / sound pickers; **Upload moment** CTA.
 - **Feeling and Topic autocomplete (Build 85):** typing prefixes such as `w` → `wo` → `wond` keeps label matches (Wonder stays listed); backspace restores the shorter-prefix suggestions; clearing the field resets the list. Do not slice matches to the keyboard row budget (`autocompleteFilterReset.test.ts`).
+- **Keyboard focus-scroll (Build 87):** focusing **This feels…** or the topic field scrolls that box above the keyboard immediately, before typing. Clearing text while focused must not drop the box back onto the keyboard. Every `TextInput` surface keeps keyboard protection (`keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts`).
 - **No top `TodaysTopicHeading` banner** on Ripple, capture, match, or ripple-sent splash.
 - When today's topic is locked: bottom **locked chip** with `ClearTopicPill` only (not a top banner).
 - Location upload blocked for missing region: **front-and-center `GpsAccessModal`** (`upload` variant) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as needed — never scroll-bottom text-only dead ends.

@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import type { ScreenScroll } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
+import { useTypeAheadFit } from "@/hooks/useTypeAheadFit";
 import { clipSourceFor, clipTitleFor, vibeFor } from "@/core/vibes";
 import { VIBES, type Vibe } from "@/data/vibes";
 import { playClip, stopClip } from "@/device/sound";
@@ -14,6 +16,8 @@ interface Props {
   previewSeed: string;
   /** Fired when the search field gains or loses focus (keyboard layout). */
   onSearchFocusChange?: (focused: boolean) => void;
+  scrollRef?: React.MutableRefObject<ScreenScroll | null>;
+  scrollYRef?: React.MutableRefObject<number>;
 }
 
 function filterVibes(query: string): Vibe[] {
@@ -35,11 +39,30 @@ function trackTitle(vibe: Vibe, seed: string): string {
  * Library song picker. Search shortens the mood list live; empty search
  * shows the full scrollable library. Tapping a row selects and previews.
  */
-export function SongPicker({ value, onChange, previewSeed, onSearchFocusChange }: Props) {
+export function SongPicker({
+  value,
+  onChange,
+  previewSeed,
+  onSearchFocusChange,
+  scrollRef,
+  scrollYRef,
+}: Props) {
   const selected = vibeFor(value);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(!selected);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  const fieldRef = useRef<{
+    measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
+  } | null>(null);
+  const { recompute } = useTypeAheadFit({
+    active: focused,
+    listActive: false,
+    layoutKey: focused ? "song-focus" : "song-idle",
+    scrollRef,
+    fieldRef,
+    scrollYRef,
+  });
 
   const matches = useMemo(() => filterVibes(query), [query]);
 
@@ -107,6 +130,12 @@ export function SongPicker({ value, onChange, previewSeed, onSearchFocusChange }
 
   return (
     <View>
+      <View
+        ref={(node) => {
+          fieldRef.current = node;
+        }}
+        collapsable={false}
+      >
       <TextInput
         value={query}
         onChangeText={setQuery}
@@ -116,9 +145,17 @@ export function SongPicker({ value, onChange, previewSeed, onSearchFocusChange }
         autoCapitalize="none"
         style={styles.search}
         accessibilityLabel="Search songs"
-        onFocus={() => onSearchFocusChange?.(true)}
-        onBlur={() => onSearchFocusChange?.(false)}
+        onFocus={() => {
+          setFocused(true);
+          onSearchFocusChange?.(true);
+          setTimeout(() => recompute(), 180);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          onSearchFocusChange?.(false);
+        }}
       />
+      </View>
       <View style={styles.list}>
         {matches.map((vibe) => {
           const on = vibe.id === value;

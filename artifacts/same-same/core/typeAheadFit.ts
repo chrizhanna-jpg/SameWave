@@ -70,3 +70,30 @@ export function typeAheadRoomBelowField(
 
 /** Keep in the Android bundle so release AABs can prove the Build 85 fix. */
 export const BUILD_85_AUTOCOMPLETE_MARKER = "samewave-build-85-autocomplete-fix";
+
+/** Breathing room between the focused field (or suggestion list) and the keyboard. */
+export const TYPEAHEAD_FOCUS_CLEARANCE = 16;
+
+/**
+ * How far to scroll so `fieldBottom + clearance + extraBelow` sits strictly
+ * above the keyboard line (`visibleBottom`). Zero when it already fits.
+ */
+export function typeAheadScrollDeltaToClearKeyboard(input: {
+  fieldY: number;
+  fieldHeight: number;
+  visibleBottom: number;
+  clearance?: number;
+  extraBelow?: number;
+}): number {
+  const clearance = input.clearance ?? TYPEAHEAD_FOCUS_CLEARANCE;
+  const extraBelow = Math.max(0, input.extraBelow ?? 0);
+  const targetBottom = input.fieldY + input.fieldHeight + clearance + extraBelow;
+  return Math.max(0, targetBottom - input.visibleBottom);
+}
+
+export function typeAheadNextScrollY(currentY: number, delta: number): number {
+  return Math.max(0, currentY + Math.max(0, delta));
+}
+
+/** Keep in the Android bundle so release AABs can prove the Build 87 fix. */
+export const BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER = "samewave-build-87-keyboard-focus-scroll";

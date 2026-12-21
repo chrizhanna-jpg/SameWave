@@ -49,7 +49,7 @@ test("TopicPicker blur collapse reads customModeRef so Something else stays open
   assert.match(src, /customModeRef\.current\s*=\s*customMode/);
   assert.match(src, /if\s*\(\s*!customModeRef\.current\s*\)\s*collapse\(\)/);
   // Stale `if (!customMode) collapse()` must not remain on the search blur path.
-  const blurIdx = src.indexOf("onBlur={() => {\n            onSearchFocusChange?.(false)");
+  const blurIdx = src.indexOf("onBlur={() => {\n            setFocused(false);\n            onSearchFocusChange?.(false)");
   assert.ok(blurIdx >= 0, "search-field onBlur");
   const blurBlock = src.slice(blurIdx, blurIdx + 700);
   assert.match(blurBlock, /customModeRef\.current/);
@@ -70,9 +70,9 @@ test("TypeAheadList always uses keyboardShouldPersistTaps for Feeling short list
 
 test("Feeling list arms type-ahead fit on typing so it sits above the keyboard", () => {
   const picker = readFileSync(path.join(root, "components/TypeAheadPicker.tsx"), "utf8");
-  // Searching requires a trimmed query — fit must not only run on empty open.
+  // List still waits for typing, but focus alone arms keyboard scroll.
   assert.match(picker, /searching\s*=\s*fieldOpen\s*&&\s*trimmed\.length\s*>\s*0/);
-  assert.match(picker, /layoutKey:\s*trimmed/);
+  assert.match(picker, /active:\s*focused\s*\|\|\s*searching/);
   assert.match(picker, /useTypeAheadFit\(/);
   // Typing / focus re-measures so the panel scrolls above an already-up keyboard.
   assert.match(picker, /setTimeout\(\(\)\s*=>\s*recompute\(\)/);

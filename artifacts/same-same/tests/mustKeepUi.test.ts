@@ -30,6 +30,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 84/);
   assert.match(rules, /Build 85/);
   assert.match(rules, /Build 86/);
+  assert.match(rules, /Build 87/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -178,8 +179,18 @@ test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp
   assert.match(actions, /BUILD_84_BLUR_CLEAR_HANDLER_MARKER/);
   assert.match(actions, /onBottomPhotoBlurClear/);
   assert.match(match, /BUILD_84_BLUR_CLEAR_HANDLER_MARKER/);
-  assert.match(read("app.json"), /"version": "1.3.47"/);
-  assert.match(read("app.json"), /"versionCode": 86/);
+  assert.match(read("app.json"), /"version": "1.3.48"/);
+  assert.match(read("app.json"), /"versionCode": 87/);
+});
+
+test("Build 87 Ripple fields scroll above the keyboard on focus before typing", () => {
+  assert.match(read("core/typeAheadFit.ts"), /samewave-build-87-keyboard-focus-scroll/);
+  assert.match(read("components/ComposeRipple.tsx"), /BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER/);
+  assert.match(read("components/TypeAheadPicker.tsx"), /active:\s*focused\s*\|\|\s*searching/);
+  assert.match(read("components/TopicPicker.tsx"), /active:\s*focused\s*\|\|\s*searching/);
+  assert.match(read("MUST_KEEP_UI.md"), /Keyboard focus-scroll \(Build 87\)/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-build-87-keyboard-focus-scroll/);
 });
 
 test("Build 86 Match buttons appear with the sharp photo as blur disappears", () => {

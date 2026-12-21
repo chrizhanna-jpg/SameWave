@@ -14,11 +14,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ScreenScroll } from "@/components/Screen";
 import {
+  TYPEAHEAD_FOCUS_CLEARANCE,
   TYPEAHEAD_LIST_MARGIN_TOP,
   TYPEAHEAD_MAX_ROWS,
   typeAheadListHeight,
+  typeAheadNextScrollY,
   typeAheadRoomBelowField,
   typeAheadRowsThatFit,
+  typeAheadScrollDeltaToClearKeyboard,
   typeAheadVisibleBottom,
 } from "@/core/typeAheadFit";
 
@@ -32,7 +35,13 @@ type Measurable = {
 };
 
 export function useTypeAheadFit(options: {
+  /** True while the field is focused or the suggestion list is open. */
   active: boolean;
+  /**
+   * True while the suggestion list is showing. Focus alone still scrolls the
+   * input above the keyboard; the list height is added only while typing.
+   */
+  listActive?: boolean;
   /**
    * Bumps when the suggestion list appears or query changes so we re-measure
    * after the panel mounts (Feeling: keyboard often rose before any matches).
@@ -88,16 +97,23 @@ export function useTypeAheadFit(options: {
     field.measureInWindow((_x, y, _w, h) => {
       const roomBelow = typeAheadRoomBelowField(visibleBottom, y, h, INPUT_GAP);
       let rows = typeAheadRowsThatFit(roomBelow, TYPEAHEAD_MAX_ROWS);
-      const listH = typeAheadListHeight(rows);
-      const listBottom = y + h + INPUT_GAP + listH;
+      const listH = options.listActive ? typeAheadListHeight(rows) + INPUT_GAP : 0;
+      const overflow = typeAheadScrollDeltaToClearKeyboard({
+        fieldY: y,
+        fieldHeight: h,
+        visibleBottom,
+        clearance: TYPEAHEAD_FOCUS_CLEARANCE,
+        extraBelow: listH,
+      });
 
-      if (listBottom > visibleBottom && options.scrollRef?.current) {
-        const overflow = listBottom - visibleBottom + TYPEAHEAD_LIST_MARGIN_TOP;
+      if (overflow > 0 && options.scrollRef?.current) {
         const currentY = options.scrollYRef?.current ?? 0;
+        const nextY = typeAheadNextScrollY(currentY, overflow);
         options.scrollRef.current.scrollTo({
-          y: Math.max(0, currentY + overflow),
+          y: nextY,
           animated: true,
         });
+        if (options.scrollYRef) options.scrollYRef.current = nextY;
         // After scrolling, room below the field grows by ~overflow.
         rows = typeAheadRowsThatFit(roomBelow + overflow, TYPEAHEAD_MAX_ROWS);
       }
@@ -105,6 +121,7 @@ export function useTypeAheadFit(options: {
     });
   }, [
     options.active,
+    options.listActive,
     options.fieldRef,
     options.scrollRef,
     options.scrollYRef,
@@ -119,10 +136,13 @@ export function useTypeAheadFit(options: {
       setMaxRows(TYPEAHEAD_MAX_ROWS);
       const restore = scrollBeforeActive.current;
       scrollBeforeActive.current = null;
-      // Clearing the query unmounts the list and used to clamp-scroll the
-      // Ripple title ("Send a ripple") into the top edge for a frame.
+      // Leaving the field restores the pre-focus offset. Clearing text while
+      // still focused must not do this — that dropped the box back onto the
+      // keyboard. The restore also keeps the Send a ripple title from flashing
+      // only after blur, once the keyboard is gone.
       if (restore != null && options.scrollRef?.current) {
         options.scrollRef.current.scrollTo({ y: restore, animated: false });
+        if (options.scrollYRef) options.scrollYRef.current = restore;
       }
       return;
     }
