@@ -23,16 +23,18 @@ test("live idea chips only use catalog topics and feelings", () => {
 
 test("Home welcome popup markers are present", () => {
   const popup = readFileSync(path.join(here, "../components/HomeWelcomePopup.tsx"), "utf8");
-  assert.match(popup, /Capture & upload/);
-  assert.match(popup, /Match & send a Ripple/);
-  assert.match(popup, /Catch a Wave if they match back/);
+  const steps = readFileSync(path.join(here, "../components/homeLoopSteps.tsx"), "utf8");
+  assert.match(steps, /Capture & upload/);
+  assert.match(steps, /Match & send a Ripple/);
+  assert.match(steps, /Catch a Wave if they match back/);
+  assert.match(popup, /HomeLoopStepsList/);
   assert.match(popup, /Got it/);
   assert.match(popup, /Don&apos;t show again/);
   assert.doesNotMatch(popup, /Someone, somewhere may be having a similar moment/);
-  assert.match(popup, /RippleMark/);
+  assert.match(steps, /RippleMark/);
   assert.doesNotMatch(popup, /SoftIconDisc/);
-  assert.match(popup, /stepNum[\s\S]*fontWeight: "700"/);
-  assert.match(popup, /colors\.brandBlue/);
+  assert.match(steps, /stepNum[\s\S]*fontWeight: "700"/);
+  assert.match(steps, /colors\.brandBlue/);
   assert.match(popup, /fill="#F3EFE4"/);
   assert.match(popup, /cardHighlight="transparent"/);
 });

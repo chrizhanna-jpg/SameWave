@@ -145,6 +145,7 @@ test("Build 83: Planet tab focus loop fix; ship marker", () => {
   const mapTab = read("app/(tabs)/map.tsx");
   assert.match(mapTab, /BUILD_83_SHIP_MARKER/);
   assert.match(mapTab, /Intentionally omit waves \/ wavesKnown \/ sync/);
+  assert.match(read("core/planetCountriesReached.ts"), /PLANET_COUNTRY_BOTH_ENDS_MARKER/);
   const help = read("core/homeHelpCopy.ts");
   assert.match(help, /HOME_HELP_COPY_MARKER/);
   assert.match(help, /No names, no profiles, just a shared moment/);
