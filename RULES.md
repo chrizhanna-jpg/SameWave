@@ -21,7 +21,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–82**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–83**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -123,6 +123,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Make a wave accept flow:** tapping **Wave** on a received Ripple goes straight into the Wave ceremony and completed Wave detail — **no** flash of the Waves tab while `/echoes/mine` syncs, and **no** return of Match **Skip / Wave** chrome after the celebration (inbox accept flight + route-aware Wave resolve across echo id remap).
 - **Android versionCode 82** / 1.3.43.
 
+### Build 83 (1.3.44)
+- **Planet tab:** stop `useFocusEffect` refresh loop — omit `waves`, `wavesKnown`, and `sync` from focus deps (same pattern as Waves tab) so `syncNow` churn no longer cancels in-flight `listPlanetWaves()` responses or hammers `GET /api/echoes/planet-waves` ~2×/sec while Planet stays focused.
+- **Android versionCode 83** / 1.3.44.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -139,4 +143,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 82 — clean Waves inbox accept → Wave ceremony navigation.*
+*Last updated: Build 83 — Planet tab focus refresh loop fix.*

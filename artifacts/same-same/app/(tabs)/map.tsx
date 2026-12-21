@@ -14,6 +14,7 @@ import {
   markPlanetHomeFocusDone,
   readPlanetHomeFocusDone,
 } from "@/core/planetCountryPrefs";
+import { BUILD_83_SHIP_MARKER } from "@/core/planetTabFocus";
 import { replacePlanetWaveCatalog } from "@/core/planetWaveCatalog";
 import { countryFromLocale } from "@/device/location";
 import { testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
@@ -28,6 +29,8 @@ import { colors, layout, space } from "@/theme";
 const TOTAL_COUNTRIES = COUNTRIES.length;
 const COUNTRY_CODES = new Set(COUNTRIES.map((c) => c.code));
 type WaveScope = "mine" | "all";
+
+void BUILD_83_SHIP_MARKER;
 
 /** Preview-only demo Waves for "My waves" when account waves are empty. */
 const PREVIEW_DEMO_MY_WAVES: readonly Wave[] = [
@@ -180,7 +183,10 @@ export default function MapScreen() {
       return () => {
         cancelled = true;
       };
-    }, [syncNow, waves, wavesKnown, sync, backend, countryCode]),
+      // Intentionally omit waves / wavesKnown / sync — identity churn re-fired sync
+      // and listPlanetWaves, cancelling in-flight responses (~2 GET/sec loop).
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only refresh
+    }, [syncNow, backend, countryCode]),
   );
 
   const confirmPlanetCountry = useCallback(

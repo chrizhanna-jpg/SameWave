@@ -26,6 +26,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 78/);
   assert.match(rules, /Build 79/);
   assert.match(rules, /Build 80/);
+  assert.match(rules, /Build 83/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -135,8 +136,17 @@ test("Build 82: clean inbox accept → Wave ceremony; ship marker", () => {
   assert.match(read("app/match.tsx"), /beginInboxAcceptFlight/);
   assert.match(read("app/wave/[id].tsx"), /findWaveForInboxRoute/);
   assert.match(read("app/(tabs)/waves.tsx"), /BUILD_82_SHIP_MARKER/);
-  assert.match(read("app.json"), /"version": "1.3.43"/);
-  assert.match(read("app.json"), /"versionCode": 82/);
+});
+
+test("Build 83: Planet tab focus loop fix; ship marker", () => {
+  const focus = read("core/planetTabFocus.ts");
+  assert.match(focus, /BUILD_83_SHIP_MARKER/);
+  assert.match(focus, /samewave-build-83-planet-tab-focus-loop-fix/);
+  const mapTab = read("app/(tabs)/map.tsx");
+  assert.match(mapTab, /BUILD_83_SHIP_MARKER/);
+  assert.match(mapTab, /Intentionally omit waves \/ wavesKnown \/ sync/);
+  assert.match(read("app.json"), /"version": "1.3.44"/);
+  assert.match(read("app.json"), /"versionCode": 83/);
 });
 
 test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
