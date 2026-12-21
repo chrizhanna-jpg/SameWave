@@ -26,6 +26,8 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 78/);
   assert.match(rules, /Build 79/);
   assert.match(rules, /Build 80/);
+  assert.match(rules, /Build 83/);
+  assert.match(rules, /Build 84/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -135,8 +137,22 @@ test("Build 82: clean inbox accept → Wave ceremony; ship marker", () => {
   assert.match(read("app/match.tsx"), /beginInboxAcceptFlight/);
   assert.match(read("app/wave/[id].tsx"), /findWaveForInboxRoute/);
   assert.match(read("app/(tabs)/waves.tsx"), /BUILD_82_SHIP_MARKER/);
-  assert.match(read("app.json"), /"version": "1.3.43"/);
-  assert.match(read("app.json"), /"versionCode": 82/);
+});
+
+test("Build 83: Planet tab focus loop fix; ship marker", () => {
+  const focus = read("core/planetTabFocus.ts");
+  assert.match(focus, /BUILD_83_SHIP_MARKER/);
+  assert.match(focus, /samewave-build-83-planet-tab-focus-loop-fix/);
+  const mapTab = read("app/(tabs)/map.tsx");
+  assert.match(mapTab, /BUILD_83_SHIP_MARKER/);
+  assert.match(mapTab, /Intentionally omit waves \/ wavesKnown \/ sync/);
+  assert.match(read("core/planetCountriesReached.ts"), /PLANET_COUNTRY_BOTH_ENDS_MARKER/);
+  const help = read("core/homeHelpCopy.ts");
+  assert.match(help, /HOME_HELP_COPY_MARKER/);
+  assert.match(help, /No names, no profiles, just a shared moment/);
+  assert.match(read("app/(tabs)/home.tsx"), /HomeHelpPopup/);
+  assert.match(read("components/HomeWelcomePopup.tsx"), /Welcome to SameWave/);
+  assert.doesNotMatch(read("components/HomeWelcomePopup.tsx"), /HOME_HELP_INTRO_COPY/);
 });
 
 test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
@@ -147,6 +163,31 @@ test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
   const capture = read("app/capture.tsx");
   assert.match(capture, /BUILD_80_SHIP_MARKER/);
   assert.match(capture, /LibraryPhotoNoGpsModal/);
+});
+
+test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp delay)", () => {
+  const actions = read("core/matchPassActions.ts");
+  assert.match(actions, /BUILD_84_SHIP_MARKER/);
+  assert.match(actions, /samewave-build-84-match-actions-blur-clear/);
+  const match = read("app/match.tsx");
+  assert.match(match, /onBottomPhotoBlurClear/);
+  assert.match(match, /MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR/);
+  assert.match(match, /BUILD_84_SHIP_MARKER/);
+  assert.match(read("app.json"), /"version": "1.3.45"/);
+  assert.match(read("app.json"), /"versionCode": 84/);
+});
+
+test("Build 84 Wave pair Share discovery uses vibrant Wave blue accent", () => {
+  const chrome = read("core/wavePairShareChrome.ts");
+  assert.match(chrome, /BUILD_84_WAVE_PAIR_SHARE_MARKER/);
+  assert.match(chrome, /samewave-build-84-wave-pair-share-accent/);
+  assert.match(chrome, /WAVE_PAIR_SHARE_ACCENT_FILL/);
+  const wave = read("app/wave/[id].tsx");
+  assert.match(wave, /WAVE_PAIR_SHARE_ACCENT_FILL/);
+  assert.match(wave, /WAVE_PAIR_SHARE_ON_ACCENT/);
+  assert.match(wave, /kind="main"/);
+  assert.match(wave, /name="share"/);
+  assert.match(read("MUST_KEEP_UI.md"), /Share discovery \(Build 84\)/);
 });
 
 test("Build 77 Match actions show Skip / Ripple / Wave labels with capped scaling", () => {

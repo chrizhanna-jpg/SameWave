@@ -24,7 +24,11 @@ import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
-import { MATCH_PASS_ACTIONS_HIDE_MS } from "@/core/matchPassActions";
+import {
+  BUILD_84_SHIP_MARKER,
+  MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
+  MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR,
+} from "@/core/matchPassActions";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
@@ -125,6 +129,8 @@ const ACTION_SIZE = 64;
 /** Offer a Ripple glyph inside the disc — a bit larger, still fully inside. */
 const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Visible labels under Match action discs (Build 77) — keep single-line on small screens. */
+void BUILD_84_SHIP_MARKER;
+
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
 const MATCH_WAVE_LABEL = "Wave";
@@ -315,8 +321,8 @@ export default function MatchScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   /** Pass (X): keep this bottom photo blurred until the next one morphs in. */
   const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
-  /** Pass morph: hide actions until half the outgoing crossfade after preview soft-ready. */
-  const [matchActionsRevealed, setMatchActionsRevealed] = useState(true);
+  /** Hide Skip/Ripple/Wave until the active bottom photo is sharp on-screen. */
+  const [matchActionsRevealed, setMatchActionsRevealed] = useState(false);
   const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
@@ -341,32 +347,45 @@ export default function MatchScreen() {
     }
   }, []);
 
-  const scheduleMatchActionsReveal = useCallback(() => {
+  const revealMatchActions = useCallback(() => {
+    clearMatchActionsRevealTimer();
+    setMatchActionsRevealed(true);
+  }, [clearMatchActionsRevealTimer]);
+
+  const scheduleMatchActionsFallbackReveal = useCallback(() => {
     clearMatchActionsRevealTimer();
     matchActionsRevealTimer.current = setTimeout(() => {
       matchActionsRevealTimer.current = null;
-      setMatchActionsRevealed(true);
-    }, MATCH_PASS_ACTIONS_HIDE_MS);
-  }, [clearMatchActionsRevealTimer]);
+      revealMatchActions();
+    }, MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS);
+  }, [clearMatchActionsRevealTimer, revealMatchActions]);
 
   const beginPassHold = useCallback(
     (current: Candidate) => {
       setMatchActionsRevealed(false);
-      scheduleMatchActionsReveal();
+      scheduleMatchActionsFallbackReveal();
       passMorphing.current = false;
       passOutgoingOpacity.setValue(1);
       setPassOutgoing(current);
     },
-    [passOutgoingOpacity, scheduleMatchActionsReveal],
+    [passOutgoingOpacity, scheduleMatchActionsFallbackReveal],
   );
 
-  const finishPassMorph = useCallback(() => {
-    clearMatchActionsRevealTimer();
-    setMatchActionsRevealed(true);
-    setPassOutgoing(null);
-    passMorphing.current = false;
-    passOutgoingOpacity.setValue(1);
-  }, [clearMatchActionsRevealTimer, passOutgoingOpacity]);
+  const finishPassMorph = useCallback(
+    (opts?: { revealActions?: boolean }) => {
+      clearMatchActionsRevealTimer();
+      if (opts?.revealActions) revealMatchActions();
+      setPassOutgoing(null);
+      passMorphing.current = false;
+      passOutgoingOpacity.setValue(1);
+    },
+    [clearMatchActionsRevealTimer, passOutgoingOpacity, revealMatchActions],
+  );
+
+  const onBottomPhotoBlurClear = useCallback(() => {
+    if (!MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR) return;
+    revealMatchActions();
+  }, [revealMatchActions]);
 
   const onIncomingSoftReady = useCallback(() => {
     if (!passOutgoing || passMorphing.current) return;
@@ -613,7 +632,7 @@ export default function MatchScreen() {
           setIndex(0);
           setLoad("ready");
           // Recycled lead matched the outgoing id — release hold or Match spins.
-          if (more[0]?.id === fromId) finishPassMorph();
+          if (more[0]?.id === fromId) finishPassMorph({ revealActions: true });
         };
         try {
           const emotion = ripple?.emotion ?? null;
@@ -1071,6 +1090,9 @@ export default function MatchScreen() {
         ? asBundledImageSource(bundledSamplePhotoSource(row.id))
         : null;
     const rowUri = row.uri && row.uri.length > 0 ? row.uri : null;
+    const actionsRevealHook = MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR
+      ? { onBlurClear: onBottomPhotoBlurClear }
+      : {};
     const base = sampleOrInbox
       ? {
           uri: rowUri,
@@ -1080,6 +1102,7 @@ export default function MatchScreen() {
             !rowUri && !theirBundled && inboxDecision ? row.id : undefined,
           quiet: true as const,
           accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
+          ...actionsRevealHook,
         }
       : opts.holdBlur
         ? {
@@ -1118,6 +1141,7 @@ export default function MatchScreen() {
         blurPreview: true,
         ...blurResolve,
         onSoftReady: onIncomingSoftReady,
+        onBlurClear: onBottomPhotoBlurClear,
       };
     }
     return {
@@ -1125,6 +1149,7 @@ export default function MatchScreen() {
       blurIn: true,
       blurPreview: true,
       ...blurResolve,
+      ...actionsRevealHook,
     };
   };
 
@@ -1168,14 +1193,14 @@ export default function MatchScreen() {
   // If the next photo never soft-reveals, drop the hold so Match is not stuck.
   useEffect(() => {
     if (!passOutgoing || !candidate || candidate.id === passOutgoing.id) return;
-    const timer = setTimeout(() => finishPassMorph(), 8_000);
+    const timer = setTimeout(() => finishPassMorph({ revealActions: true }), 8_000);
     return () => clearTimeout(timer);
   }, [passOutgoing, candidate, finishPassMorph]);
 
   // Hard failure only — empty deck keeps passOutgoing blur under the empty scrim.
   useEffect(() => {
     if (!passOutgoing) return;
-    if (load === "error") finishPassMorph();
+    if (load === "error") finishPassMorph({ revealActions: true });
   }, [passOutgoing, load, finishPassMorph]);
   if (!ripple && !inboxDecision && load !== "loading") {
     return (

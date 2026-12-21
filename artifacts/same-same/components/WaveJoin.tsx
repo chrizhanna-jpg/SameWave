@@ -55,6 +55,8 @@ interface PhotoSide {
   quiet?: boolean;
   /** Soft frame ready (blurIn) — Match Pass morph. */
   onSoftReady?: () => void;
+  /** Bottom photo sharp on-screen — Match Skip/Ripple/Wave chrome. */
+  onBlurClear?: () => void;
   /** Opacity 0 until onLoad — Ripples-received top must not flash a prior bitmap. */
   holdUntilLoad?: boolean;
   priority?: "low" | "normal" | "high";
@@ -252,6 +254,7 @@ export function WaveJoin({
             quiet={bottom.quiet}
             canvas={bottomCanvas}
             onSoftReady={bottom.onSoftReady}
+            onBlurClear={bottom.onBlurClear}
             style={styles.photo}
             accessibilityLabel={bottom.accessibilityLabel}
           />
@@ -273,6 +276,7 @@ export function WaveJoin({
               quiet={bottom.quiet}
               canvas={bottomCanvas}
               onSoftReady={bottom.onSoftReady}
+              onBlurClear={bottom.onBlurClear}
               style={styles.photo}
               accessibilityLabel={bottom.accessibilityLabel}
             />

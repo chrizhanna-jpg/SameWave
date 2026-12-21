@@ -21,7 +21,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–82**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–83**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -47,7 +47,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Android versionCode 67** / 1.3.28.
 
 ### Build 68
-- **Match: Pass/Ripple actions reveal ~500ms after tap**, not only after photo sharpen.
+- **Match: Pass/Ripple actions reveal ~500ms after tap**, not only after photo sharpen (superseded for button timing by Build 84 blur-clear gate — see below).
 - **Android versionCode 68** / 1.3.29.
 
 ### Build 69
@@ -123,6 +123,17 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Make a wave accept flow:** tapping **Wave** on a received Ripple goes straight into the Wave ceremony and completed Wave detail — **no** flash of the Waves tab while `/echoes/mine` syncs, and **no** return of Match **Skip / Wave** chrome after the celebration (inbox accept flight + route-aware Wave resolve across echo id remap).
 - **Android versionCode 82** / 1.3.43.
 
+### Build 83 (1.3.44)
+- **Planet tab:** stop `useFocusEffect` refresh loop — omit `waves`, `wavesKnown`, and `sync` from focus deps (same pattern as Waves tab) so `syncNow` churn no longer cancels in-flight `listPlanetWaves()` responses or hammers `GET /api/echoes/planet-waves` ~2×/sec while Planet stays focused.
+- **Planet country count:** footer “countries reached” counts **both** `mine` and `theirs` endpoints (same set as `WorldMap` arcs) so All-waves totals match across accounts when the API flips sides (`planetCountriesReached.test.ts`).
+- **Home Help pop-up:** toolbar **?** opens `HomeHelpPopup` with **Welcome to SameWave**, the “same moment / Ripple / Wave / no names, no profiles” intro, then the numbered 1–2–3 loop steps — **not** on the first-run `HomeWelcomePopup` welcome card (`homeHelpPopup.test.ts`).
+- **Android versionCode 83** / 1.3.44.
+
+### Build 84 (1.3.45)
+- **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). Guarded by `artifacts/same-same/tests/matchPassActions.test.ts` and `MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`.
+- **Wave pair screen: Share discovery** uses vibrant **Wave blue** fill with **white** share icon (top chrome) and matching primary **Share discovery** button on the details sheet (`core/wavePairShareChrome.ts`, `BUILD_84_WAVE_PAIR_SHARE_MARKER`).
+- **Android versionCode 84** / 1.3.45.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -131,6 +142,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 |------|-------------------|
 | Must-keep UI + RULES pointers | `artifacts/same-same/tests/mustKeepUi.test.ts` |
 | Match black frame / placeholder | `artifacts/same-same/tests/matchNoBlackFrame.test.ts`, `matchBottomPlaceholder.test.ts`, `matchPassNoBlackGap.test.ts` |
+| Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`) |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
@@ -139,4 +151,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 82 — clean Waves inbox accept → Wave ceremony navigation.*
+*Last updated: Build 84 (1.3.45) — Match blur-clear reveal + Wave pair Share accent.*

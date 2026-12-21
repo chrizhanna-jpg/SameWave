@@ -47,8 +47,13 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - Bottom actions: **`Skip`** under Pass disc, **`Ripple`** or **`Wave`** under the offer disc (small caption, single line, capped font scaling).
 - `RippleMark` on ripple-offer stage; **no `TodaysTopicHeading`** overlay.
 - **No black frames between candidates:** `shouldPaintMatchBottomPlaceholder` + `matchAwaitingDeckBottomSide` keep a blurred mirror of the top photo while the deck loads; Pass uses `bottomOutgoing` + `blurPreview` deck-preview with `onSoftReady` morph.
+- **Skip / Ripple / Wave chrome** hides on pass-tap and returns **as soon as the active bottom photo finishes blur-to-clear** (`Photo.onBlurClear` → `onBottomPhotoBlurClear`) — no extra delay after the photo is sharp; parallel ~1s candidate blur hold unchanged (`matchPassActions.test.ts`).
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
 - **`prefetchMatchDeckLead`** / `prefetchMatchCandidateImages` warm public deck-preview + HD for upcoming bottom photos before Pass.
+
+## Wave pair (`app/wave/[id].tsx`)
+
+- **Share discovery (Build 84):** when share copy is available, top **share** disc and details-sheet **Share discovery** use **Wave blue** fill (`colors.brandBlue`) with **white** icon/label — not soft sage / slate chrome (`wavePairShareChrome.ts`).
 
 ## Planet (`app/(tabs)/map.tsx`, `components/WorldMap.tsx`)
 

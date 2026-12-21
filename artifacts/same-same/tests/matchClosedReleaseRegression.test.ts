@@ -91,13 +91,14 @@ test("no-black: first open covered once preview paints; pass outgoing uses publi
   assert.equal(cov.covered, true);
 });
 
-test("Match UI wires 1000ms parallel blur hold and 500ms pass action hide from tap", () => {
+test("Match UI wires 1000ms parallel blur hold and pass actions on photo blur-clear", () => {
   const match = readFileSync(path.join(root, "app/match.tsx"), "utf8");
   assert.match(match, /blurInHoldMs: MATCH_CANDIDATE_RESOLVE_MS/);
   const showActionsLine = match.match(/const showActions =[^\n]+/)?.[0] ?? "";
   assert.match(showActionsLine, /load === "ready" && !empty/);
   assert.match(showActionsLine, /matchActionsRevealed/);
-  assert.match(match, /MATCH_PASS_ACTIONS_HIDE_MS/);
+  assert.match(match, /onBlurClear: onBottomPhotoBlurClear/);
+  assert.match(match, /MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR/);
   assert.match(match, /matchCandidateBlurHoldSide/);
 });
 
