@@ -149,6 +149,11 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Match buttons — Chris explicit decision, 21 Dec 2026:** restore Builds 67–83 (`c522f4f`) snappy Skip / Ripple / Wave timing. Buttons start visible. Skip hides them during the ~280ms pass morph; `finishPassMorph` shows them again and cancels the timer. The **500ms** safety timer (`MATCH_PASS_ACTIONS_REVEAL_MS`) brings them back if the morph never finishes. Buttons must not wait on `onBlurClear` or the preview crossfade. The **~1 s photo blur** stays untouched. This supersedes the Build 84/86 blur-gated button behavior. Guarded by executable `matchPassActions.test.ts` (`samewave-build-87-match-buttons-snappy`).
 - **Android versionCode 87** / 1.3.48.
 
+### Build 88 (1.3.49)
+- **Match deck does not reload on Skip / Ripple / Wave.** Recording a seen photo updates `offeredIds` but does not re-run the deck fetch or set `load` back to `"loading"`. Buttons stay on the Builds 67–83 timer (~280–500 ms) instead of waiting on a full `/photos/candidates` reload. Guarded by `artifacts/same-same/tests/matchDeckLoad.test.ts`.
+- **Small first candidates batch.** The first foreground request uses `limit` 8 (the live server clamps `?limit=` to 1–50). The deck renders as soon as that page arrives. The rest is appended in the background, and another silent top-up runs when 3 or fewer cards remain. Background fetches do not hide buttons or reset the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
+- **Android versionCode 88** / 1.3.49.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -158,6 +163,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Must-keep UI + RULES pointers | `artifacts/same-same/tests/mustKeepUi.test.ts` |
 | Match black frame / placeholder | `artifacts/same-same/tests/matchNoBlackFrame.test.ts`, `matchBottomPlaceholder.test.ts`, `matchPassNoBlackGap.test.ts` |
 | Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_MS`) |
+| Match deck does not reload on Skip; small first batch | `artifacts/same-same/tests/matchDeckLoad.test.ts` |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
@@ -168,4 +174,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 87 (1.3.48) — keyboard focus-scroll, and Chris restored Builds 67–83 snappy Match buttons on 21 Dec 2026.*
+*Last updated: Build 88 (1.3.49) — Skip does not reload the Match deck, and the first candidates batch is small.*

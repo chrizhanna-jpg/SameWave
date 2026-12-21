@@ -31,6 +31,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 85/);
   assert.match(rules, /Build 86/);
   assert.match(rules, /Build 87/);
+  assert.match(rules, /Build 88/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -172,8 +173,8 @@ test("Build 84 Match blur-clear button gate was superseded by Chris on 21 Dec 20
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /21 Dec 2026/);
   assert.match(rules, /Builds 67–83/);
-  assert.match(read("app.json"), /"version": "1.3.48"/);
-  assert.match(read("app.json"), /"versionCode": 87/);
+  assert.match(read("app.json"), /"version": "1.3.49"/);
+  assert.match(read("app.json"), /"versionCode": 88/);
 });
 
 test("Build 87 Ripple fields scroll above the keyboard on focus before typing", () => {
@@ -198,6 +199,19 @@ test("Build 87 Match buttons use restored Builds 67–83 snappy timing", () => {
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-87-match-buttons-snappy/);
   assert.match(rules, /21 Dec 2026/);
+});
+
+test("Build 88 Skip does not reload the Match deck and the first batch stays small", () => {
+  const match = read("app/match.tsx");
+  assert.match(match, /BUILD_88_NO_SKIP_RELOAD_MARKER/);
+  assert.match(match, /samewave-build-88-no-skip-reload-fast-first-batch/);
+  assert.match(match, /MATCH_FIRST_BATCH_LIMIT/);
+  assert.match(read("core/matchDeckLoad.ts"), /MATCH_FIRST_BATCH_LIMIT = 8/);
+  assert.match(read("MUST_KEEP_UI.md"), /Build 88/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-build-88-no-skip-reload-fast-first-batch/);
+  assert.match(read("app.json"), /"version": "1.3.49"/);
+  assert.match(read("app.json"), /"versionCode": 88/);
 });
 
 test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {
