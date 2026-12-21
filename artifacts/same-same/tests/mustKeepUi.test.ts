@@ -32,6 +32,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 86/);
   assert.match(rules, /Build 87/);
   assert.match(rules, /Build 88/);
+  assert.match(rules, /Build 89/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -173,8 +174,8 @@ test("Build 84 Match blur-clear button gate was superseded by Chris on 21 Dec 20
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /21 Dec 2026/);
   assert.match(rules, /Builds 67–83/);
-  assert.match(read("app.json"), /"version": "1.3.49"/);
-  assert.match(read("app.json"), /"versionCode": 88/);
+  assert.match(read("app.json"), /"version": "1.3.50"/);
+  assert.match(read("app.json"), /"versionCode": 89/);
 });
 
 test("Build 87 Ripple fields scroll above the keyboard on focus before typing", () => {
@@ -210,8 +211,19 @@ test("Build 88 Skip does not reload the Match deck and the first batch stays sma
   assert.match(read("MUST_KEEP_UI.md"), /Build 88/);
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-88-no-skip-reload-fast-first-batch/);
-  assert.match(read("app.json"), /"version": "1.3.49"/);
-  assert.match(read("app.json"), /"versionCode": 88/);
+});
+
+test("Build 89 Skip does not flash black or ghost the previous photo", () => {
+  const match = read("app/match.tsx");
+  assert.match(match, /BUILD_89_NO_SKIP_FLASH_MARKER/);
+  assert.match(match, /samewave-build-89-no-skip-flash/);
+  assert.match(read("components/WaveJoin.tsx"), /BOTTOM_OUTGOING_LAYER_KEY/);
+  assert.match(read("components/WaveJoin.tsx"), /BOTTOM_CURRENT_LAYER_KEY/);
+  assert.match(read("MUST_KEEP_UI.md"), /Build 89/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-build-89-no-skip-flash/);
+  assert.match(read("app.json"), /"version": "1.3.50"/);
+  assert.match(read("app.json"), /"versionCode": 89/);
 });
 
 test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {

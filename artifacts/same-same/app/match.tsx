@@ -28,6 +28,7 @@ import {
   BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER,
   MATCH_PASS_ACTIONS_REVEAL_MS,
 } from "@/core/matchPassActions";
+import { BUILD_89_NO_SKIP_FLASH_MARKER } from "@/core/matchSkipFlash";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
@@ -140,6 +141,8 @@ const MATCH_RIPPLE_MARK_SIZE = 54;
 void BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER;
 /** Bundle marker: samewave-build-88-no-skip-reload-fast-first-batch */
 void BUILD_88_NO_SKIP_RELOAD_MARKER;
+/** Bundle marker: samewave-build-89-no-skip-flash */
+void BUILD_89_NO_SKIP_FLASH_MARKER;
 
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
@@ -387,9 +390,9 @@ export default function MatchScreen() {
       revealMatchActions();
       setPassOutgoing(null);
       passMorphing.current = false;
-      passOutgoingOpacity.setValue(1);
+      // Leave opacity at 0. beginPassHold sets 1 only when the next Skip starts.
     },
-    [passOutgoingOpacity, revealMatchActions],
+    [revealMatchActions],
   );
 
   const onIncomingSoftReady = useCallback(() => {

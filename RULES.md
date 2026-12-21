@@ -154,6 +154,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Small first candidates batch.** The first foreground request uses `limit` 8 (the live server clamps `?limit=` to 1–50). The deck renders as soon as that page arrives. The rest is appended in the background, and another silent top-up runs when 3 or fewer cards remain. Background fetches do not hide buttons or reset the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
 - **Android versionCode 88** / 1.3.49.
 
+### Build 89 (1.3.50)
+- **Skip does not flash black or ghost the previous photo.** The outgoing bottom layer stays mounted (`bottom-outgoing`) and the current bottom keeps a stable key (`bottom-current`) so Skip does not rebuild the photo. `finishPassMorph` leaves outgoing opacity at 0; the next Skip's `beginPassHold` is what sets it back to 1. Button timing, the 1 s blur, and the small first batch are unchanged. Guarded by `artifacts/same-same/tests/matchSkipFlash.test.ts` (`samewave-build-89-no-skip-flash`).
+- **Android versionCode 89** / 1.3.50.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -164,6 +168,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Match black frame / placeholder | `artifacts/same-same/tests/matchNoBlackFrame.test.ts`, `matchBottomPlaceholder.test.ts`, `matchPassNoBlackGap.test.ts` |
 | Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_MS`) |
 | Match deck does not reload on Skip; small first batch | `artifacts/same-same/tests/matchDeckLoad.test.ts` |
+| Skip black flash / ghost previous photo | `artifacts/same-same/tests/matchSkipFlash.test.ts` |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
@@ -174,4 +179,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 88 (1.3.49) — Skip does not reload the Match deck, and the first candidates batch is small.*
+*Last updated: Build 89 (1.3.50) — Skip no longer flashes black or ghosts the previous photo.*
