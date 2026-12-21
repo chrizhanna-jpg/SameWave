@@ -168,17 +168,10 @@ test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
   assert.match(capture, /LibraryPhotoNoGpsModal/);
 });
 
-test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp delay)", () => {
-  const actions = read("core/matchPassActions.ts");
-  assert.match(actions, /BUILD_84_SHIP_MARKER/);
-  assert.match(actions, /samewave-build-84-match-actions-blur-clear/);
-  const match = read("app/match.tsx");
-  assert.match(match, /onBottomPhotoBlurClear/);
-  assert.match(match, /MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR/);
-  assert.match(match, /BUILD_84_SHIP_MARKER/);
-  assert.match(actions, /BUILD_84_BLUR_CLEAR_HANDLER_MARKER/);
-  assert.match(actions, /onBottomPhotoBlurClear/);
-  assert.match(match, /BUILD_84_BLUR_CLEAR_HANDLER_MARKER/);
+test("Build 84 Match blur-clear button gate was superseded by Chris on 21 Dec 2026", () => {
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /21 Dec 2026/);
+  assert.match(rules, /Builds 67–83/);
   assert.match(read("app.json"), /"version": "1.3.48"/);
   assert.match(read("app.json"), /"versionCode": 87/);
 });
@@ -193,15 +186,18 @@ test("Build 87 Ripple fields scroll above the keyboard on focus before typing", 
   assert.match(rules, /samewave-build-87-keyboard-focus-scroll/);
 });
 
-test("Build 86 Match buttons appear with the sharp photo as blur disappears", () => {
+test("Build 87 Match buttons use restored Builds 67–83 snappy timing", () => {
   const actions = read("core/matchPassActions.ts");
-  assert.match(actions, /BUILD_86_MATCH_BUTTONS_SYNC_MARKER/);
-  assert.match(actions, /samewave-build-86-match-buttons-sync/);
+  assert.match(actions, /BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER/);
+  assert.match(actions, /samewave-build-87-match-buttons-snappy/);
   const match = read("app/match.tsx");
-  assert.match(match, /BUILD_86_MATCH_BUTTONS_SYNC_MARKER/);
-  assert.match(read("MUST_KEEP_UI.md"), /Build 86/);
+  assert.match(match, /BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER/);
+  assert.match(match, /useState\(true\)/);
+  assert.doesNotMatch(match, /onBottomPhotoBlurClear/);
+  assert.match(read("MUST_KEEP_UI.md"), /Builds 67–83/);
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
-  assert.match(rules, /samewave-build-86-match-buttons-sync/);
+  assert.match(rules, /samewave-build-87-match-buttons-snappy/);
+  assert.match(rules, /21 Dec 2026/);
 });
 
 test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {

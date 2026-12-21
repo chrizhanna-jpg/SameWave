@@ -25,11 +25,8 @@ import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
 import {
-  BUILD_84_BLUR_CLEAR_HANDLER_MARKER,
-  BUILD_84_SHIP_MARKER,
-  BUILD_86_MATCH_BUTTONS_SYNC_MARKER,
-  MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
-  MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR,
+  BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER,
+  MATCH_PASS_ACTIONS_REVEAL_MS,
 } from "@/core/matchPassActions";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
@@ -131,9 +128,7 @@ const ACTION_SIZE = 64;
 /** Offer a Ripple glyph inside the disc — a bit larger, still fully inside. */
 const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Visible labels under Match action discs (Build 77) — keep single-line on small screens. */
-void BUILD_84_SHIP_MARKER;
-void BUILD_84_BLUR_CLEAR_HANDLER_MARKER;
-void BUILD_86_MATCH_BUTTONS_SYNC_MARKER;
+void BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER;
 
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
@@ -325,8 +320,8 @@ export default function MatchScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   /** Pass (X): keep this bottom photo blurred until the next one morphs in. */
   const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
-  /** Hide Skip/Ripple/Wave until the active bottom photo is sharp on-screen. */
-  const [matchActionsRevealed, setMatchActionsRevealed] = useState(false);
+  /** Builds 67–83: Skip/Ripple/Wave start visible when Match opens. */
+  const [matchActionsRevealed, setMatchActionsRevealed] = useState(true);
   const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
@@ -361,7 +356,7 @@ export default function MatchScreen() {
     matchActionsRevealTimer.current = setTimeout(() => {
       matchActionsRevealTimer.current = null;
       revealMatchActions();
-    }, MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS);
+    }, MATCH_PASS_ACTIONS_REVEAL_MS);
   }, [clearMatchActionsRevealTimer, revealMatchActions]);
 
   const beginPassHold = useCallback(
@@ -376,20 +371,15 @@ export default function MatchScreen() {
   );
 
   const finishPassMorph = useCallback(
-    (opts?: { revealActions?: boolean }) => {
-      clearMatchActionsRevealTimer();
-      if (opts?.revealActions) revealMatchActions();
+    (_opts?: { revealActions?: boolean }) => {
+      // Morph complete (~280ms) always shows the buttons and cancels the 500ms safety timer.
+      revealMatchActions();
       setPassOutgoing(null);
       passMorphing.current = false;
       passOutgoingOpacity.setValue(1);
     },
-    [clearMatchActionsRevealTimer, passOutgoingOpacity, revealMatchActions],
+    [passOutgoingOpacity, revealMatchActions],
   );
-
-  const onBottomPhotoBlurClear = useCallback(() => {
-    if (!MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR) return;
-    revealMatchActions();
-  }, [revealMatchActions]);
 
   const onIncomingSoftReady = useCallback(() => {
     if (!passOutgoing || passMorphing.current) return;
@@ -1094,9 +1084,6 @@ export default function MatchScreen() {
         ? asBundledImageSource(bundledSamplePhotoSource(row.id))
         : null;
     const rowUri = row.uri && row.uri.length > 0 ? row.uri : null;
-    const actionsRevealHook = MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR
-      ? { onBlurClear: onBottomPhotoBlurClear }
-      : {};
     const base = sampleOrInbox
       ? {
           uri: rowUri,
@@ -1106,7 +1093,6 @@ export default function MatchScreen() {
             !rowUri && !theirBundled && inboxDecision ? row.id : undefined,
           quiet: true as const,
           accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
-          ...actionsRevealHook,
         }
       : opts.holdBlur
         ? {
@@ -1145,7 +1131,6 @@ export default function MatchScreen() {
         blurPreview: true,
         ...blurResolve,
         onSoftReady: onIncomingSoftReady,
-        onBlurClear: onBottomPhotoBlurClear,
       };
     }
     return {
@@ -1153,7 +1138,6 @@ export default function MatchScreen() {
       blurIn: true,
       blurPreview: true,
       ...blurResolve,
-      ...actionsRevealHook,
     };
   };
 

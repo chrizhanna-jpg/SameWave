@@ -132,7 +132,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Android versionCode 83** / 1.3.44.
 
 ### Build 84 (1.3.45)
-- **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). Guarded by `artifacts/same-same/tests/matchPassActions.test.ts` and `MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`.
+- **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). **Superseded 21 Dec 2026:** Chris explicitly restored Builds 67–83 snappy button timing (~0.3–0.5 s return after Skip). The ~1 s photo blur stays untouched.
 - **Wave pair screen: Share discovery** uses vibrant **Wave blue** fill with **white** share icon (top chrome) and matching primary **Share discovery** button on the details sheet (`core/wavePairShareChrome.ts`, `BUILD_84_WAVE_PAIR_SHARE_MARKER`).
 - **Android versionCode 84** / 1.3.45.
 
@@ -141,11 +141,12 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Android versionCode 85** / 1.3.46.
 
 ### Build 86 (1.3.47)
-- **Match: Skip / Ripple / Wave appear together with the sharp photo** as the blur disappears (`Photo.onBlurClear` waits until the blur hold is done **and** the blurred deck-preview layer is gone; `useLayoutEffect` so buttons commit with that frame). The pass fallback no longer reveals at 500ms while the ~1s blur is still showing. Buttons still mount immediately — no secondary opacity fade. Instant blurred preview and no black flash unchanged. Guarded by `matchPassActions.test.ts` (`samewave-build-86-match-buttons-sync`).
+- **Match: Skip / Ripple / Wave appear together with the sharp photo** as the blur disappears. **Superseded 21 Dec 2026:** Chris explicitly restored Builds 67–83 snappy button timing. The ~1 s photo blur stays untouched.
 - **Android versionCode 86** / 1.3.47.
 
 ### Build 87 (1.3.48)
 - **Ripple keyboard focus-scroll:** focusing **This feels…** or the topic search lifts that box above the Android keyboard immediately, including `keyboardDidShow`, before any character is typed. Typing and clearing keep the field and suggestion rows above the keyboard. The **Send a ripple** title still does not flash on clear while the field stays focused. Guarded by `keyboardFocusScroll.test.ts` and `keyboardAvoidanceGuard.test.ts` (`samewave-build-87-keyboard-focus-scroll`).
+- **Match buttons — Chris explicit decision, 21 Dec 2026:** restore Builds 67–83 (`c522f4f`) snappy Skip / Ripple / Wave timing. Buttons start visible. Skip hides them during the ~280ms pass morph; `finishPassMorph` shows them again and cancels the timer. The **500ms** safety timer (`MATCH_PASS_ACTIONS_REVEAL_MS`) brings them back if the morph never finishes. Buttons must not wait on `onBlurClear` or the preview crossfade. The **~1 s photo blur** stays untouched. This supersedes the Build 84/86 blur-gated button behavior. Guarded by executable `matchPassActions.test.ts` (`samewave-build-87-match-buttons-snappy`).
 - **Android versionCode 87** / 1.3.48.
 
 ---
@@ -156,7 +157,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 |------|-------------------|
 | Must-keep UI + RULES pointers | `artifacts/same-same/tests/mustKeepUi.test.ts` |
 | Match black frame / placeholder | `artifacts/same-same/tests/matchNoBlackFrame.test.ts`, `matchBottomPlaceholder.test.ts`, `matchPassNoBlackGap.test.ts` |
-| Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`) |
+| Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_MS`) |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
@@ -167,4 +168,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 87 (1.3.48) — Ripple keyboard focus-scroll before typing.*
+*Last updated: Build 87 (1.3.48) — keyboard focus-scroll, and Chris restored Builds 67–83 snappy Match buttons on 21 Dec 2026.*

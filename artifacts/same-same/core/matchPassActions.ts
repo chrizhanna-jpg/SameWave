@@ -1,91 +1,63 @@
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
-  MATCH_PREVIEW_CROSSFADE_MS,
+  MATCH_PASS_MORPH_MS,
 } from "@/core/matchPassTransition";
 
 /**
- * Match Skip/Ripple/Wave buttons hide on pass-tap, then reappear with the
- * sharp photo at the moment the blur disappears.
- *
- * Build 84 gated reveal on Photo `onBlurClear`, but that fired when the HD
- * blur hold ended — even if the blurred deck-preview was still covering the
- * frame — and a 500ms pass fallback brought the buttons back while the ~1s
- * blur hold was still running. Reveal now waits until the preview layer is
- * gone and the hold is done. The fallback is only a safety net after that
- * window, and `revealMatchActions` still mounts the buttons immediately
- * (no secondary opacity fade).
+ * Builds 67–83 snappy Skip / Ripple / Wave timing, restored by Chris on
+ * 21 Dec 2026. Buttons start visible. Skip hides them for the ~280ms pass
+ * morph; `finishPassMorph` shows them again. A 500ms safety timer reveals
+ * them even if the morph never completes. Photo blur stays ~1s and does
+ * not gate the buttons.
  */
-export const MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR = true;
+export const MATCH_PASS_ACTIONS_REVEAL_MS = 500;
+/** @deprecated Use MATCH_PASS_ACTIONS_REVEAL_MS — kept so older imports still resolve. */
+export const MATCH_PASS_ACTIONS_HIDE_MS = MATCH_PASS_ACTIONS_REVEAL_MS;
+export const MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS = MATCH_PASS_ACTIONS_REVEAL_MS;
 
-/** Bundle / Play closed-test regression marker — Build 84 match actions on blur-clear. */
-export const BUILD_84_SHIP_MARKER = "samewave-build-84-match-actions-blur-clear";
-/** Survives Hermes minify so release bundles still contain the blur-clear handler name. */
+/** Photo blur hold — unchanged. Buttons must not wait on this clock. */
+export const MATCH_BLUR_HOLD_MS = MATCH_CANDIDATE_RESOLVE_MS;
+
+/** Bundle marker — Build 87 restored snappy Match buttons. */
+export const BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER = "samewave-build-87-match-buttons-snappy";
+/** Previous blur-clear handler name, kept in the bundle for older AAB checks. */
 export const BUILD_84_BLUR_CLEAR_HANDLER_MARKER = "onBottomPhotoBlurClear";
-/** Build 86 — buttons appear with the sharp photo as the blur disappears. */
-export const BUILD_86_MATCH_BUTTONS_SYNC_MARKER = "samewave-build-86-match-buttons-sync";
 
-/**
- * Safety reveal if Photo never reports visual clear. Must not beat the blur
- * hold + preview crossfade, or Skip shows the buttons while the photo is still soft.
- */
-export const MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS =
-  MATCH_CANDIDATE_RESOLVE_MS + MATCH_PREVIEW_CROSSFADE_MS;
+export type MatchPassActionsModel = {
+  visible: boolean;
+  /** When the 500ms safety reveal is due, or null if no hide is pending. */
+  safetyAtMs: number | null;
+};
 
-export function matchPassActionsRevealAtMs(input: {
-  passTapMs: number;
-  /** When the active bottom photo reports blur clear / sharp on-screen. */
-  photoBlurClearMs: number;
-}): number {
-  return input.photoBlurClearMs;
+export function openMatchPassActions(): MatchPassActionsModel {
+  return { visible: true, safetyAtMs: null };
 }
 
-export type MatchPassActionsVisibilityEvent =
-  | { atMs: number; kind: "pass_tap" }
-  | { atMs: number; kind: "photo_blur_clear" }
-  | { atMs: number; kind: "incoming_soft_ready" }
-  | { atMs: number; kind: "incoming_hd_sharp" };
+export function hideMatchPassActionsOnSkip(
+  atMs: number,
+  revealMs = MATCH_PASS_ACTIONS_REVEAL_MS,
+): MatchPassActionsModel {
+  return { visible: false, safetyAtMs: atMs + revealMs };
+}
 
-export function simulateMatchPassActionsVisibility(input: {
-  passTapMs: number;
-  /** When deck-preview (or inline) fires Photo `onSoftReady` / preview onLoad. */
-  incomingSoftReadyMs: number;
-  /** When blur hold completes (parallel overlap clock). */
-  photoBlurClearMs: number;
-  /** When HD sharpens (max(load, MATCH_CANDIDATE_RESOLVE_MS) from preview paint). */
-  incomingHdSharpMs: number;
-}): { atMs: number; actionsVisible: boolean; gate: string }[] {
-  const revealAt = matchPassActionsRevealAtMs({
-    passTapMs: input.passTapMs,
-    photoBlurClearMs: input.photoBlurClearMs,
-  });
-  const events: MatchPassActionsVisibilityEvent[] = [
-    { atMs: input.passTapMs, kind: "pass_tap" },
-    { atMs: revealAt, kind: "photo_blur_clear" },
-    { atMs: input.incomingSoftReadyMs, kind: "incoming_soft_ready" },
-    { atMs: input.incomingHdSharpMs, kind: "incoming_hd_sharp" },
-  ].sort((a, b) => a.atMs - b.atMs);
+/** Pass morph finished (~280ms) — always show buttons and cancel the safety timer. */
+export function revealMatchPassActionsOnMorph(
+  _model: MatchPassActionsModel,
+): MatchPassActionsModel {
+  return { visible: true, safetyAtMs: null };
+}
 
-  const log: { atMs: number; actionsVisible: boolean; gate: string }[] = [];
-  let visible = true;
-  let gate = "idle";
-
-  for (const event of events) {
-    if (event.kind === "pass_tap") {
-      visible = false;
-      gate = "await_photo_blur_clear";
-    } else if (event.kind === "photo_blur_clear") {
-      visible = true;
-      gate = "photo_blur_clear";
-    }
-    log.push({ atMs: event.atMs, actionsVisible: visible, gate });
+/** Safety tick: if the morph never finished, reveal at 500ms. */
+export function tickMatchPassActions(
+  model: MatchPassActionsModel,
+  nowMs: number,
+): MatchPassActionsModel {
+  if (!model.visible && model.safetyAtMs != null && nowMs >= model.safetyAtMs) {
+    return { visible: true, safetyAtMs: null };
   }
-  return log;
+  return model;
 }
 
-/** Regression guard: actions must not stay hidden long after the photo is sharp. */
-export function matchPassActionsExtraDelayAfterPhotoClearMs(input: {
-  photoBlurClearMs: number;
-  actionsRevealMs: number;
-}): number {
-  return Math.max(0, input.actionsRevealMs - input.photoBlurClearMs);
+export function matchPassMorphRevealMs(): number {
+  return MATCH_PASS_MORPH_MS;
 }

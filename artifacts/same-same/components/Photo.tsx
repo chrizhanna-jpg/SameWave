@@ -19,6 +19,7 @@ import {
   remainingHoldAfterLoadMs,
 } from "@/core/photoBlurPreview";
 import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
+import { startAnimatedWithSettle } from "@/core/animationSettle";
 import { cachedPhotoSource } from "@/core/cachedPhotoSource";
 import { useMotionPreference } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
@@ -310,14 +311,25 @@ export function Photo({
     // Crossfade the HD frame over a deck-preview, including the safety timeout
     // path where onLoad never arrives.
     if (blurPreview && !previewFading.current && !previewFailed) {
-      previewFading.current = true;
-      Animated.timing(previewFade, {
-        toValue: 1,
-        duration: crossfadeMs,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) setPreviewDismissed(true);
-      });
+      const hasPreview = Boolean(
+        (inlinePreviewUri && /^data:/i.test(inlinePreviewUri.trim())) ||
+          deckPreviewUrlFromDisplay(displayUri, ownPhotoId),
+      );
+      // No preview bitmap — drop the layer immediately so it cannot stick.
+      if (!hasPreview) {
+        setPreviewDismissed(true);
+      } else {
+        previewFading.current = true;
+        // Android can end the crossfade with finished:false; still dismiss.
+        startAnimatedWithSettle(
+          Animated.timing(previewFade, {
+            toValue: 1,
+            duration: crossfadeMs,
+            useNativeDriver: true,
+          }),
+          () => setPreviewDismissed(true),
+        );
+      }
     }
     if (!blurIn) return;
     notifySoftReady();
