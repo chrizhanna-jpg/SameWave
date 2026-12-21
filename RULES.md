@@ -129,8 +129,9 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Home Help pop-up:** toolbar **?** opens `HomeHelpPopup` with **Welcome to SameWave**, the “same moment / Ripple / Wave / no names, no profiles” intro, then the numbered 1–2–3 loop steps — **not** on the first-run `HomeWelcomePopup` welcome card (`homeHelpPopup.test.ts`).
 - **Android versionCode 83** / 1.3.44.
 
-### Build 84 (in flight)
+### Build 84 (1.3.45)
 - **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). Guarded by `artifacts/same-same/tests/matchPassActions.test.ts` and `MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`.
+- **Android versionCode 84** / 1.3.45.
 
 ---
 
@@ -149,4 +150,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 84 — Match actions reveal on bottom photo blur-clear.*
+*Last updated: Build 84 (1.3.45) — Match actions reveal on bottom photo blur-clear.*

@@ -12,6 +12,9 @@ import { MATCH_CANDIDATE_RESOLVE_MS } from "@/core/matchPassTransition";
  */
 export const MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR = true;
 
+/** Bundle / Play closed-test regression marker — Build 84 match actions on blur-clear. */
+export const BUILD_84_SHIP_MARKER = "samewave-build-84-match-actions-blur-clear";
+
 /** Legacy halve-resolve knob — still the max brief hide when photo clear is unknown. */
 export const MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS = Math.round(MATCH_CANDIDATE_RESOLVE_MS / 2);
 

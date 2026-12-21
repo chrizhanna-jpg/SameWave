@@ -25,6 +25,7 @@ import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
 import {
+  BUILD_84_SHIP_MARKER,
   MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
   MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR,
 } from "@/core/matchPassActions";
@@ -128,6 +129,8 @@ const ACTION_SIZE = 64;
 /** Offer a Ripple glyph inside the disc — a bit larger, still fully inside. */
 const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Visible labels under Match action discs (Build 77) — keep single-line on small screens. */
+void BUILD_84_SHIP_MARKER;
+
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
 const MATCH_WAVE_LABEL = "Wave";

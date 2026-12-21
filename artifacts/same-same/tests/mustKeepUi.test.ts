@@ -27,6 +27,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 79/);
   assert.match(rules, /Build 80/);
   assert.match(rules, /Build 83/);
+  assert.match(rules, /Build 84/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -152,8 +153,6 @@ test("Build 83: Planet tab focus loop fix; ship marker", () => {
   assert.match(read("app/(tabs)/home.tsx"), /HomeHelpPopup/);
   assert.match(read("components/HomeWelcomePopup.tsx"), /Welcome to SameWave/);
   assert.doesNotMatch(read("components/HomeWelcomePopup.tsx"), /HOME_HELP_INTRO_COPY/);
-  assert.match(read("app.json"), /"version": "1.3.44"/);
-  assert.match(read("app.json"), /"versionCode": 83/);
 });
 
 test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
@@ -167,9 +166,15 @@ test("Build 80: no-EXIF gallery modal, markers, library EXIF policy", () => {
 });
 
 test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp delay)", () => {
+  const actions = read("core/matchPassActions.ts");
+  assert.match(actions, /BUILD_84_SHIP_MARKER/);
+  assert.match(actions, /samewave-build-84-match-actions-blur-clear/);
   const match = read("app/match.tsx");
   assert.match(match, /onBottomPhotoBlurClear/);
   assert.match(match, /MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR/);
+  assert.match(match, /BUILD_84_SHIP_MARKER/);
+  assert.match(read("app.json"), /"version": "1.3.45"/);
+  assert.match(read("app.json"), /"versionCode": 84/);
 });
 
 test("Build 77 Match actions show Skip / Ripple / Wave labels with capped scaling", () => {
