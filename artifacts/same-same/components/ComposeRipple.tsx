@@ -62,10 +62,10 @@ import { defaultMusicForEmotion } from "@/data/emotionMusic";
 import { topicDisplayLabel, topicFor } from "@/data/topics";
 import { coordsHere, warmLocation } from "@/device/location";
 import { BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { BUILD_85_AUTOCOMPLETE_MARKER } from "@/core/typeAheadFit";
 import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary } from "@/device/photos";
 
-void BUILD_80_SHIP_MARKER;
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
 import {
@@ -85,6 +85,9 @@ import {
 } from "@/state/draft";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, radius, space } from "@/theme";
+
+void BUILD_80_SHIP_MARKER;
+void BUILD_85_AUTOCOMPLETE_MARKER;
 
 /** Survives Strict Mode remount so splash dismiss is not fired spuriously. */
 let rippleSentBlurTimer: ReturnType<typeof setTimeout> | null = null;

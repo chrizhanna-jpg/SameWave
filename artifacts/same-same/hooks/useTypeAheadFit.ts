@@ -2,7 +2,7 @@
  * Caps type-ahead rows so the whole suggestion panel fits above the keyboard,
  * and scrolls the compose screen so the list is not clipped.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
   Platform,
@@ -17,6 +17,7 @@ import {
   TYPEAHEAD_LIST_MARGIN_TOP,
   TYPEAHEAD_MAX_ROWS,
   typeAheadListHeight,
+  typeAheadRoomBelowField,
   typeAheadRowsThatFit,
   typeAheadVisibleBottom,
 } from "@/core/typeAheadFit";
@@ -38,7 +39,7 @@ export function useTypeAheadFit(options: {
    */
   layoutKey?: string | number;
   scrollRef?: React.MutableRefObject<ScreenScroll | null>;
-  /** Host view around the TextInput — used to measure space above the keyboard. */
+  /** Host view around the TextInput only — never the open suggestion list. */
   fieldRef?: React.RefObject<Measurable | null> | React.MutableRefObject<Measurable | null>;
   /** Current ScrollView offset — Compose tracks this via Screen onScroll. */
   scrollYRef?: React.MutableRefObject<number>;
@@ -48,6 +49,8 @@ export function useTypeAheadFit(options: {
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [maxRows, setMaxRows] = useState(TYPEAHEAD_MAX_ROWS);
+  /** Scroll offset before the list opened — restore on clear so the title does not flash. */
+  const scrollBeforeActive = useRef<number | null>(null);
 
   useEffect(() => {
     const show = Keyboard.addListener(
@@ -83,7 +86,7 @@ export function useTypeAheadFit(options: {
       return;
     }
     field.measureInWindow((_x, y, _w, h) => {
-      const roomBelow = Math.max(0, visibleBottom - (y + h) - INPUT_GAP);
+      const roomBelow = typeAheadRoomBelowField(visibleBottom, y, h, INPUT_GAP);
       let rows = typeAheadRowsThatFit(roomBelow, TYPEAHEAD_MAX_ROWS);
       const listH = typeAheadListHeight(rows);
       const listBottom = y + h + INPUT_GAP + listH;
@@ -114,7 +117,17 @@ export function useTypeAheadFit(options: {
   useEffect(() => {
     if (!options.active) {
       setMaxRows(TYPEAHEAD_MAX_ROWS);
+      const restore = scrollBeforeActive.current;
+      scrollBeforeActive.current = null;
+      // Clearing the query unmounts the list and used to clamp-scroll the
+      // Ripple title ("Send a ripple") into the top edge for a frame.
+      if (restore != null && options.scrollRef?.current) {
+        options.scrollRef.current.scrollTo({ y: restore, animated: false });
+      }
       return;
+    }
+    if (scrollBeforeActive.current == null) {
+      scrollBeforeActive.current = options.scrollYRef?.current ?? 0;
     }
     // Android Expo Go has no KeyboardAvoidingView padding — scroll is the only
     // way the Feeling list sits above the keyboard. Re-run when the list mounts
@@ -127,7 +140,7 @@ export function useTypeAheadFit(options: {
       clearTimeout(t);
       clearTimeout(t2);
     };
-  }, [options.active, options.layoutKey, keyboardHeight, recompute]);
+  }, [options.active, options.layoutKey, keyboardHeight, recompute, options.scrollRef, options.scrollYRef]);
 
   return { maxRows, recompute, keyboardHeight };
 }

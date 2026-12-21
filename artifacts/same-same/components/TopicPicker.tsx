@@ -10,11 +10,16 @@ import {
 import { TypeAheadList } from "@/components/TypeAheadList";
 import { Txt } from "@/components/Txt";
 import type { ScreenScroll } from "@/components/Screen";
-import { typeAheadListHeight } from "@/core/typeAheadFit";
+import {
+  BUILD_85_AUTOCOMPLETE_MARKER,
+  typeAheadFilterLimit,
+  typeAheadListHeight,
+} from "@/core/typeAheadFit";
 import { useTypeAheadFit } from "@/hooks/useTypeAheadFit";
 import {
   SOMETHING_ELSE_ID,
   SOMETHING_ELSE_LABEL,
+  SUGGESTION_LIMIT,
   encodeTopicSuggestion,
   filterTopics,
   isTopicSuggestion,
@@ -22,6 +27,8 @@ import {
   topicFor,
 } from "@/data/topics";
 import { colors, font, radius, space, type } from "@/theme";
+
+void BUILD_85_AUTOCOMPLETE_MARKER;
 
 interface Props {
   value: string | null;
@@ -116,9 +123,10 @@ export function TopicPicker({
 
   const matches = useMemo(() => {
     if (!searching) return [];
-    // Reserve the last visible row for Something else so it is never only
-    // below the fold under the keyboard.
-    const presetSlots = Math.max(1, maxRows - 1);
+    // Fetch the catalogue cap, not the visible row budget. A collapsed
+    // maxRows of 1 used to leave a single leftover topic after "wo"-style
+    // prefixes and stay stuck after backspace.
+    const presetSlots = Math.max(1, typeAheadFilterLimit(maxRows, SUGGESTION_LIMIT) - 1);
     const rows = filterTopics(trimmedQuery, presetSlots);
     // Something else is always last in the dropdown.
     return [
@@ -177,13 +185,14 @@ export function TopicPicker({
   }
 
   return (
-    <View
-      ref={(node) => {
-        fieldRef.current = node;
-      }}
-      collapsable={false}
-    >
+    <View collapsable={false}>
       {!customMode ? (
+        <View
+          ref={(node) => {
+            fieldRef.current = node;
+          }}
+          collapsable={false}
+        >
         <TextInput
           ref={(node) => {
             inputRef.current = node;
@@ -227,6 +236,7 @@ export function TopicPicker({
             }, 180);
           }}
         />
+        </View>
       ) : null}
 
       {customMode ? (

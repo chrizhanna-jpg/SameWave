@@ -28,6 +28,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 80/);
   assert.match(rules, /Build 83/);
   assert.match(rules, /Build 84/);
+  assert.match(rules, /Build 85/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -173,8 +174,18 @@ test("Build 84 Match actions reveal when bottom photo blur-clears (no post-sharp
   assert.match(match, /onBottomPhotoBlurClear/);
   assert.match(match, /MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR/);
   assert.match(match, /BUILD_84_SHIP_MARKER/);
-  assert.match(read("app.json"), /"version": "1.3.45"/);
-  assert.match(read("app.json"), /"versionCode": 84/);
+  assert.match(read("app.json"), /"version": "1.3.46"/);
+  assert.match(read("app.json"), /"versionCode": 85/);
+});
+
+test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /Feeling and Topic autocomplete/);
+  assert.match(rules, /autocompleteFilterReset\.test\.ts/);
+  assert.match(read("MUST_KEEP_UI.md"), /Feeling and Topic autocomplete \(Build 85\)/);
+  assert.match(read("core/typeAheadFit.ts"), /samewave-build-85-autocomplete-fix/);
+  assert.match(read("components/ComposeRipple.tsx"), /BUILD_85_AUTOCOMPLETE_MARKER/);
+  assert.match(read("tests/autocompleteFilterReset.test.ts"), /wond/);
 });
 
 test("Build 84 Wave pair Share discovery uses vibrant Wave blue accent", () => {

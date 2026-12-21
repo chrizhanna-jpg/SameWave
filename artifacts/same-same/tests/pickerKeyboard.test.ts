@@ -139,7 +139,7 @@ test("Topic list stays closed on focus with empty query (no typing)", () => {
   // Blur still collapses the field (list closes as intended).
   assert.match(src, /if\s*\(\s*!customModeRef\.current\s*\)\s*collapse\(\)/);
   // Something else remains last when the list is open (typing) — not the hang itself.
-  assert.match(src, /const presetSlots = Math\.max\(1,\s*maxRows\s*-\s*1\)/);
+  assert.match(src, /typeAheadFilterLimit\(maxRows,\s*SUGGESTION_LIMIT\)/);
   assert.match(src, /filterTopics\(trimmedQuery,\s*presetSlots\)/);
   assert.match(src, /SOMETHING_ELSE_ID/);
   assert.match(src, /SOMETHING_ELSE_LABEL/);

@@ -40,3 +40,33 @@ export function typeAheadRowsThatFit(availablePx: number, prefer = TYPEAHEAD_MAX
   const fit = Math.floor((availablePx - TYPEAHEAD_LIST_PAD * 2) / TYPEAHEAD_ROW_HEIGHT);
   return Math.max(1, Math.min(prefer, Math.max(1, fit)));
 }
+
+/**
+ * Catalogue fetch size for Feeling / Topic type-ahead.
+ * Visible row budget (`maxRows`) only caps panel height — never the match
+ * list. Passing a collapsed budget (1) hid Wonder for "wo" and stuck the
+ * dropdown on Surprised after backspace (Build 84).
+ */
+export function typeAheadFilterLimit(
+  _visibleRows?: number,
+  catalogLimit = TYPEAHEAD_MAX_ROWS,
+): number {
+  return Math.max(1, catalogLimit);
+}
+
+/**
+ * Space under the text field for the suggestion panel.
+ * `fieldHeight` must be the input only — including the open list makes
+ * roomBelow collapse and the next query paints a single leftover row.
+ */
+export function typeAheadRoomBelowField(
+  visibleBottom: number,
+  fieldY: number,
+  fieldHeight: number,
+  gap = TYPEAHEAD_LIST_MARGIN_TOP,
+): number {
+  return Math.max(0, visibleBottom - (fieldY + fieldHeight) - gap);
+}
+
+/** Keep in the Android bundle so release AABs can prove the Build 85 fix. */
+export const BUILD_85_AUTOCOMPLETE_MARKER = "samewave-build-85-autocomplete-fix";

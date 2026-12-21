@@ -15,9 +15,15 @@ import {
 import { TypeAheadList } from "@/components/TypeAheadList";
 import { Txt } from "@/components/Txt";
 import type { ScreenScroll } from "@/components/Screen";
-import { typeAheadListHeight } from "@/core/typeAheadFit";
+import {
+  BUILD_85_AUTOCOMPLETE_MARKER,
+  typeAheadFilterLimit,
+  typeAheadListHeight,
+} from "@/core/typeAheadFit";
 import { useTypeAheadFit } from "@/hooks/useTypeAheadFit";
 import { colors, font, radius, space, type } from "@/theme";
+
+void BUILD_85_AUTOCOMPLETE_MARKER;
 
 type MeasurableHost = {
   measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
@@ -122,9 +128,12 @@ export function TypeAheadPicker({
     fieldRef,
     scrollYRef,
   });
+  // Visible rows only size the panel. Fetch the catalogue cap so a transient
+  // 1-row budget cannot drop Wonder for "wo" or stick after backspace.
+  const filterLimit = typeAheadFilterLimit(maxRows);
   const matches = useMemo(
-    () => (searching ? filter(trimmed, maxRows) : []),
-    [trimmed, maxRows, filter, searching],
+    () => (searching ? filter(trimmed, filterLimit) : []),
+    [trimmed, filterLimit, filter, searching],
   );
   const active = searching && matches.length > 0;
   const listMaxHeight = typeAheadListHeight(maxRows);
@@ -181,12 +190,14 @@ export function TypeAheadPicker({
   }
 
   return (
-    <View
-      ref={(node) => {
-        fieldRef.current = node;
-      }}
-      collapsable={false}
-    >
+    <View collapsable={false}>
+      {/* Measure the input only — including the list made roomBelow collapse. */}
+      <View
+        ref={(node) => {
+          fieldRef.current = node;
+        }}
+        collapsable={false}
+      >
       <TextInput
         ref={(node) => {
           inputRef.current = node;
@@ -226,6 +237,7 @@ export function TypeAheadPicker({
           }, 180);
         }}
       />
+      </View>
       {active ? (
         <TypeAheadList
           items={matches}
