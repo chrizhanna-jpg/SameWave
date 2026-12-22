@@ -22,6 +22,10 @@ const MaskedView = MaskedViewImport as unknown as ComponentType<
 
 import { Photo } from "@/components/Photo";
 import {
+  BOTTOM_CURRENT_LAYER_KEY,
+  BOTTOM_OUTGOING_LAYER_KEY,
+} from "@/core/matchSkipFlash";
+import {
   joinBandHeight,
   seamMidY,
   seamStrokePath,
@@ -55,8 +59,6 @@ interface PhotoSide {
   quiet?: boolean;
   /** Soft frame ready (blurIn) — Match Pass morph. */
   onSoftReady?: () => void;
-  /** Bottom photo sharp on-screen — Match Skip/Ripple/Wave chrome. */
-  onBlurClear?: () => void;
   /** Opacity 0 until onLoad — Ripples-received top must not flash a prior bitmap. */
   holdUntilLoad?: boolean;
   priority?: "low" | "normal" | "high";
@@ -185,12 +187,16 @@ export function WaveJoin({
       }}
     >
       <View style={[styles.bottomBox, { height: bottomBox }]}>
-        {bottomOutgoing ? (
-          <Animated.View
-            style={[styles.outgoingLayer, { opacity: bottomOutgoingOpacity }]}
-            pointerEvents="none"
-          >
-            {Platform.OS === "web" ? (
+        <Animated.View
+          key={BOTTOM_OUTGOING_LAYER_KEY}
+          style={[
+            styles.outgoingLayer,
+            { opacity: bottomOutgoing ? bottomOutgoingOpacity : 0 },
+          ]}
+          pointerEvents="none"
+        >
+          {bottomOutgoing ? (
+            Platform.OS === "web" ? (
               <Photo
                 uri={bottomOutgoing.uri}
                 localSource={bottomOutgoing.localSource}
@@ -224,11 +230,12 @@ export function WaveJoin({
                   accessibilityLabel={bottomOutgoing.accessibilityLabel}
                 />
               </MaskedClip>
-            )}
-          </Animated.View>
-        ) : null}
+            )
+          ) : null}
+        </Animated.View>
         {bottomUseSvg && bottom.uri ? (
           <ClippedSvgPhoto
+            key={BOTTOM_CURRENT_LAYER_KEY}
             uri={bottom.uri}
             width={width}
             height={bottomBox}
@@ -239,6 +246,7 @@ export function WaveJoin({
         ) : Platform.OS === "web" ? (
           // MaskedView web stub paints only the white mask — show Photo unclipped.
           <Photo
+            key={BOTTOM_CURRENT_LAYER_KEY}
             uri={bottom.uri}
             localSource={bottom.localSource}
             ownPhotoId={bottom.ownPhotoId}
@@ -254,12 +262,16 @@ export function WaveJoin({
             quiet={bottom.quiet}
             canvas={bottomCanvas}
             onSoftReady={bottom.onSoftReady}
-            onBlurClear={bottom.onBlurClear}
             style={styles.photo}
             accessibilityLabel={bottom.accessibilityLabel}
           />
         ) : (
-          <MaskedClip width={width} height={bottomBox} clipD={below}>
+          <MaskedClip
+            key={BOTTOM_CURRENT_LAYER_KEY}
+            width={width}
+            height={bottomBox}
+            clipD={below}
+          >
             <Photo
               uri={bottom.uri}
               localSource={bottom.localSource}
@@ -276,7 +288,6 @@ export function WaveJoin({
               quiet={bottom.quiet}
               canvas={bottomCanvas}
               onSoftReady={bottom.onSoftReady}
-              onBlurClear={bottom.onBlurClear}
               style={styles.photo}
               accessibilityLabel={bottom.accessibilityLabel}
             />

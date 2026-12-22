@@ -10,11 +10,16 @@ import {
 import { TypeAheadList } from "@/components/TypeAheadList";
 import { Txt } from "@/components/Txt";
 import type { ScreenScroll } from "@/components/Screen";
-import { typeAheadListHeight } from "@/core/typeAheadFit";
+import {
+  BUILD_85_AUTOCOMPLETE_MARKER,
+  typeAheadFilterLimit,
+  typeAheadListHeight,
+} from "@/core/typeAheadFit";
 import { useTypeAheadFit } from "@/hooks/useTypeAheadFit";
 import {
   SOMETHING_ELSE_ID,
   SOMETHING_ELSE_LABEL,
+  SUGGESTION_LIMIT,
   encodeTopicSuggestion,
   filterTopics,
   isTopicSuggestion,
@@ -22,6 +27,8 @@ import {
   topicFor,
 } from "@/data/topics";
 import { colors, font, radius, space, type } from "@/theme";
+
+void BUILD_85_AUTOCOMPLETE_MARKER;
 
 interface Props {
   value: string | null;
@@ -64,6 +71,7 @@ export function TopicPicker({
   const selected = Boolean(value && selectedLabel);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [customMode, setCustomMode] = useState(false);
   const [customText, setCustomText] = useState("");
   const fieldRef = useRef<MeasurableHost | null>(null);
@@ -106,9 +114,11 @@ export function TopicPicker({
   // the dropdown open (Chris: stays open on focus with no typing).
   const trimmedQuery = query.trim();
   const searching = !locked && open && !customMode && trimmedQuery.length > 0;
+  // Focus alone must lift the box above the keyboard — do not wait for typing.
   const { maxRows, recompute } = useTypeAheadFit({
-    active: searching,
-    layoutKey: trimmedQuery,
+    active: focused || searching,
+    listActive: searching,
+    layoutKey: `${focused ? "1" : "0"}:${trimmedQuery}`,
     scrollRef,
     fieldRef,
     scrollYRef,
@@ -116,9 +126,10 @@ export function TopicPicker({
 
   const matches = useMemo(() => {
     if (!searching) return [];
-    // Reserve the last visible row for Something else so it is never only
-    // below the fold under the keyboard.
-    const presetSlots = Math.max(1, maxRows - 1);
+    // Fetch the catalogue cap, not the visible row budget. A collapsed
+    // maxRows of 1 used to leave a single leftover topic after "wo"-style
+    // prefixes and stay stuck after backspace.
+    const presetSlots = Math.max(1, typeAheadFilterLimit(maxRows, SUGGESTION_LIMIT) - 1);
     const rows = filterTopics(trimmedQuery, presetSlots);
     // Something else is always last in the dropdown.
     return [
@@ -130,6 +141,7 @@ export function TopicPicker({
   const listMaxHeight = typeAheadListHeight(Math.min(matches.length, Math.max(maxRows, 1)));
 
   const collapse = useCallback(() => {
+    setFocused(false);
     setOpen(false);
     setQuery("");
     customModeRef.current = false;
@@ -177,13 +189,14 @@ export function TopicPicker({
   }
 
   return (
-    <View
-      ref={(node) => {
-        fieldRef.current = node;
-      }}
-      collapsable={false}
-    >
+    <View collapsable={false}>
       {!customMode ? (
+        <View
+          ref={(node) => {
+            fieldRef.current = node;
+          }}
+          collapsable={false}
+        >
         <TextInput
           ref={(node) => {
             inputRef.current = node;
@@ -212,10 +225,12 @@ export function TopicPicker({
             // Keep `open` true for typing, but the list stays hidden until
             // trimmedQuery is non-empty (see `searching`).
             setOpen(true);
+            setFocused(true);
             onSearchFocusChange?.(true);
             setTimeout(() => recompute(), 180);
           }}
           onBlur={() => {
+            setFocused(false);
             onSearchFocusChange?.(false);
             if (blurTimer.current) clearTimeout(blurTimer.current);
             // Delay so a list tap can fire onPick before we collapse.
@@ -227,10 +242,18 @@ export function TopicPicker({
             }, 180);
           }}
         />
+        </View>
       ) : null}
 
       {customMode ? (
-        <View style={styles.customPanel} accessibilityLabel="Something else topic">
+        <View
+          ref={(node) => {
+            fieldRef.current = node;
+          }}
+          collapsable={false}
+          style={styles.customPanel}
+          accessibilityLabel="Something else topic"
+        >
           <Txt variant="quiet" tone="secondary" style={styles.customEyebrow}>
             Something else
           </Txt>
@@ -254,9 +277,12 @@ export function TopicPicker({
                 clearTimeout(blurTimer.current);
                 blurTimer.current = null;
               }
+              setFocused(true);
               onSearchFocusChange?.(true);
+              setTimeout(() => recompute(), 180);
             }}
             onBlur={() => {
+              setFocused(false);
               onSearchFocusChange?.(false);
             }}
           />

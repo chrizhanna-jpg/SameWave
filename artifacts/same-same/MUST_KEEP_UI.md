@@ -28,6 +28,8 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 
 - **Send a ripple** heading with `RippleMark` (not the wave glyph).
 - Feeling / topic / sound pickers; **Upload moment** CTA.
+- **Feeling and Topic autocomplete (Build 85):** typing prefixes such as `w` → `wo` → `wond` keeps label matches (Wonder stays listed); backspace restores the shorter-prefix suggestions; clearing the field resets the list. Do not slice matches to the keyboard row budget (`autocompleteFilterReset.test.ts`).
+- **Keyboard focus-scroll (Build 87):** focusing **This feels…** or the topic field scrolls that box above the keyboard immediately, before typing. Clearing text while focused must not drop the box back onto the keyboard. Every `TextInput` surface keeps keyboard protection (`keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts`).
 - **No top `TodaysTopicHeading` banner** on Ripple, capture, match, or ripple-sent splash.
 - When today's topic is locked: bottom **locked chip** with `ClearTopicPill` only (not a top banner).
 - Location upload blocked for missing region: **front-and-center `GpsAccessModal`** (`upload` variant) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as needed — never scroll-bottom text-only dead ends.
@@ -47,7 +49,9 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - Bottom actions: **`Skip`** under Pass disc, **`Ripple`** or **`Wave`** under the offer disc (small caption, single line, capped font scaling).
 - `RippleMark` on ripple-offer stage; **no `TodaysTopicHeading`** overlay.
 - **No black frames between candidates:** `shouldPaintMatchBottomPlaceholder` + `matchAwaitingDeckBottomSide` keep a blurred mirror of the top photo while the deck loads; Pass uses `bottomOutgoing` + `blurPreview` deck-preview with `onSoftReady` morph.
-- **Skip / Ripple / Wave chrome** hides on pass-tap and returns **as soon as the active bottom photo finishes blur-to-clear** (`Photo.onBlurClear` → `onBottomPhotoBlurClear`) — no extra delay after the photo is sharp; parallel ~1s candidate blur hold unchanged (`matchPassActions.test.ts`).
+- **Skip / Ripple / Wave chrome (Chris, 21 Dec 2026):** restore Builds 67–83 snappy timing. Buttons start **visible**. Skip hides them during the ~280ms pass morph; `finishPassMorph` shows them again. A **500ms** safety timer brings them back if the morph never finishes. Buttons must not wait on blur-clear. Parallel ~1s candidate blur hold unchanged (`matchPassActions.test.ts`, `samewave-build-87-match-buttons-snappy`). This supersedes the Build 84/86 blur-gated reveal.
+- **Build 88:** Skip / Ripple / Wave must not reload `/photos/candidates` or hide the buttons behind `load="loading"`. The first request is a small batch (`limit` 8). Further cards append in the background without resetting the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
+- **Build 89:** Skip must not flash a black frame or ghost the previous blurred photo. The outgoing layer stays mounted and fades to 0; `finishPassMorph` does not snap it back to full opacity. Marker `samewave-build-89-no-skip-flash`.
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
 - **`prefetchMatchDeckLead`** / `prefetchMatchCandidateImages` warm public deck-preview + HD for upcoming bottom photos before Pass.
 

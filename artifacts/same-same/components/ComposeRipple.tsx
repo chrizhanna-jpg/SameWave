@@ -62,10 +62,13 @@ import { defaultMusicForEmotion } from "@/data/emotionMusic";
 import { topicDisplayLabel, topicFor } from "@/data/topics";
 import { coordsHere, warmLocation } from "@/device/location";
 import { BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
+import {
+  BUILD_85_AUTOCOMPLETE_MARKER,
+  BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER,
+} from "@/core/typeAheadFit";
 import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary } from "@/device/photos";
 
-void BUILD_80_SHIP_MARKER;
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
 import {
@@ -85,6 +88,10 @@ import {
 } from "@/state/draft";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, radius, space } from "@/theme";
+
+void BUILD_80_SHIP_MARKER;
+void BUILD_85_AUTOCOMPLETE_MARKER;
+void BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER;
 
 /** Survives Strict Mode remount so splash dismiss is not fired spuriously. */
 let rippleSentBlurTimer: ReturnType<typeof setTimeout> | null = null;
@@ -528,6 +535,8 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
                 value={draft.song}
                 onChange={onSong}
                 previewSeed={photo?.uri ?? draft.emotion}
+                scrollRef={scrollRef}
+                scrollYRef={scrollYRef}
               />
             </View>
 

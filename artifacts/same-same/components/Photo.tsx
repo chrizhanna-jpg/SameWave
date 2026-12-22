@@ -1,5 +1,5 @@
 import { Image, type ImageSource as ExpoImageSource } from "expo-image";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
@@ -19,6 +19,7 @@ import {
   remainingHoldAfterLoadMs,
 } from "@/core/photoBlurPreview";
 import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
+import { startAnimatedWithSettle } from "@/core/animationSettle";
 import { cachedPhotoSource } from "@/core/cachedPhotoSource";
 import { useMotionPreference } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
@@ -310,14 +311,25 @@ export function Photo({
     // Crossfade the HD frame over a deck-preview, including the safety timeout
     // path where onLoad never arrives.
     if (blurPreview && !previewFading.current && !previewFailed) {
-      previewFading.current = true;
-      Animated.timing(previewFade, {
-        toValue: 1,
-        duration: crossfadeMs,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) setPreviewDismissed(true);
-      });
+      const hasPreview = Boolean(
+        (inlinePreviewUri && /^data:/i.test(inlinePreviewUri.trim())) ||
+          deckPreviewUrlFromDisplay(displayUri, ownPhotoId),
+      );
+      // No preview bitmap — drop the layer immediately so it cannot stick.
+      if (!hasPreview) {
+        setPreviewDismissed(true);
+      } else {
+        previewFading.current = true;
+        // Android can end the crossfade with finished:false; still dismiss.
+        startAnimatedWithSettle(
+          Animated.timing(previewFade, {
+            toValue: 1,
+            duration: crossfadeMs,
+            useNativeDriver: true,
+          }),
+          () => setPreviewDismissed(true),
+        );
+      }
     }
     if (!blurIn) return;
     notifySoftReady();
@@ -400,16 +412,30 @@ export function Photo({
     onBlurClearRef.current?.();
   }, []);
 
-  // Match actions: reveal as soon as the bottom photo is sharp (blur hold done).
-  useEffect(() => {
+  // Match actions: reveal with the sharp photo, not while the blurred
+  // deck-preview is still covering it. useLayoutEffect so the buttons commit
+  // in the same frame the blur disappears — no trailing fade.
+  useLayoutEffect(() => {
     if (blurIn) {
       if (blurElapsed < holdMs) return;
+      // Preview stays blurred until its crossfade finishes and the layer drops.
+      if (showPreviewLayer) return;
       notifyBlurClear();
       return;
     }
     if (!revealed || failed || !source) return;
     notifyBlurClear();
-  }, [blurIn, blurElapsed, holdMs, revealed, failed, source, notifyBlurClear, sourceIdentity]);
+  }, [
+    blurIn,
+    blurElapsed,
+    holdMs,
+    revealed,
+    failed,
+    source,
+    notifyBlurClear,
+    sourceIdentity,
+    showPreviewLayer,
+  ]);
 
   const onPreviewLoaded = useCallback(() => {
     if (!blurPreview) return;

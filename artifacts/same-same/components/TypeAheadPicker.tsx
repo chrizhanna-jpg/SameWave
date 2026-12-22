@@ -15,9 +15,15 @@ import {
 import { TypeAheadList } from "@/components/TypeAheadList";
 import { Txt } from "@/components/Txt";
 import type { ScreenScroll } from "@/components/Screen";
-import { typeAheadListHeight } from "@/core/typeAheadFit";
+import {
+  BUILD_85_AUTOCOMPLETE_MARKER,
+  typeAheadFilterLimit,
+  typeAheadListHeight,
+} from "@/core/typeAheadFit";
 import { useTypeAheadFit } from "@/hooks/useTypeAheadFit";
 import { colors, font, radius, space, type } from "@/theme";
+
+void BUILD_85_AUTOCOMPLETE_MARKER;
 
 type MeasurableHost = {
   measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void;
@@ -74,6 +80,7 @@ export function TypeAheadPicker({
   const selected = Boolean(value && selectedLabel);
   const [query, setQuery] = useState(initialQuery ?? "");
   const [open, setOpen] = useState(!selected || Boolean(initialQuery));
+  const [focused, setFocused] = useState(false);
   const fieldRef = useRef<MeasurableHost | null>(null);
   // RN 0.88 TextInput ref typings omit focus(); keep a narrow focusable host.
   const inputRef = useRef<FocusableInput | null>(null);
@@ -115,16 +122,21 @@ export function TypeAheadPicker({
   // arms useTypeAheadFit when the keyboard is already up so the list scrolls
   // above it (regression: fit ran on empty focus, then typing never re-measured).
   const searching = fieldOpen && trimmed.length > 0;
+  // Focus alone must lift the box above the keyboard — do not wait for typing.
   const { maxRows, recompute } = useTypeAheadFit({
-    active: searching,
-    layoutKey: trimmed,
+    active: focused || searching,
+    listActive: searching,
+    layoutKey: `${focused ? "1" : "0"}:${trimmed}`,
     scrollRef,
     fieldRef,
     scrollYRef,
   });
+  // Visible rows only size the panel. Fetch the catalogue cap so a transient
+  // 1-row budget cannot drop Wonder for "wo" or stick after backspace.
+  const filterLimit = typeAheadFilterLimit(maxRows);
   const matches = useMemo(
-    () => (searching ? filter(trimmed, maxRows) : []),
-    [trimmed, maxRows, filter, searching],
+    () => (searching ? filter(trimmed, filterLimit) : []),
+    [trimmed, filterLimit, filter, searching],
   );
   const active = searching && matches.length > 0;
   const listMaxHeight = typeAheadListHeight(maxRows);
@@ -181,12 +193,14 @@ export function TypeAheadPicker({
   }
 
   return (
-    <View
-      ref={(node) => {
-        fieldRef.current = node;
-      }}
-      collapsable={false}
-    >
+    <View collapsable={false}>
+      {/* Measure the input only — including the list made roomBelow collapse. */}
+      <View
+        ref={(node) => {
+          fieldRef.current = node;
+        }}
+        collapsable={false}
+      >
       <TextInput
         ref={(node) => {
           inputRef.current = node;
@@ -212,11 +226,13 @@ export function TypeAheadPicker({
             clearTimeout(blurTimer.current);
             blurTimer.current = null;
           }
+          setFocused(true);
           onSearchFocusChange?.(true);
-          // Keyboard is rising — re-measure once matches exist / after show.
+          // Keyboard is rising — lift the field now, before any typing.
           setTimeout(() => recompute(), 180);
         }}
         onBlur={() => {
+          setFocused(false);
           onSearchFocusChange?.(false);
           // Delay so a list tap can fire onPick before we collapse.
           if (blurTimer.current) clearTimeout(blurTimer.current);
@@ -226,6 +242,7 @@ export function TypeAheadPicker({
           }, 180);
         }}
       />
+      </View>
       {active ? (
         <TypeAheadList
           items={matches}

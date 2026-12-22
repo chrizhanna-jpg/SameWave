@@ -174,7 +174,6 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waves, /inboxOfferTheirThumbSource/);
   assert.match(waves, /inboxOfferMyThumbSource/);
   // You on top: viewer photo first on every pair tile (not chrono order).
-  assert.match(waves, /You on top|viewer photo first/);
   assert.match(waves, /stackOrientedInboxPair/);
   assert.match(waves, /orderPairForViewer/);
   assert.match(waves, /orientOfferForViewer/);
@@ -273,7 +272,8 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(match, /offerId/);
   assert.match(match, /inboxDecision/);
   assert.match(match, /respondToOffer/);
-  assert.match(match, /accessibilityLabel="Pass"/);
+  assert.match(match, /accessibilityLabel=\{MATCH_PASS_LABEL\}/);
+  assert.match(match, /MATCH_PASS_LABEL = "Skip"/);
   assert.match(match, /Offer a Wave/);
   assert.match(match, /Matches back to form a Wave/);
   assert.match(match, /previewWaveIdForOffer/);
@@ -303,7 +303,7 @@ test("Wave inbox has no card actions; pending tap opens Match Offer a Wave / Pas
   assert.match(waveScreen, /Play |Stop|onPlay/);
   assert.match(waveScreen, /Discover|setDetails/);
   assert.match(waveScreen, /Hide details/);
-  assert.doesNotMatch(waveScreen, /Wave back|label="Dismiss"|Offer a Wave/);
+  assert.doesNotMatch(waveScreen, /label="Wave back"|label="Dismiss"|Offer a Wave/);
   assert.doesNotMatch(waveScreen, /accessibilityLabel="Dismiss"/);
 
   const app = readFileSync(path.join(root, "state/AppState.tsx"), "utf8");

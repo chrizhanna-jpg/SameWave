@@ -499,8 +499,10 @@ export function filterEmotions(query: string, limit = SUGGESTION_LIMIT): Emotion
     const id = emotion.id.toLowerCase();
     const description = emotion.description.toLowerCase();
     let score = 0;
-    if (label === q || id === q) score = 100;
-    else if (label.startsWith(q) || id.startsWith(q)) score = 80;
+    if (label === q) score = 100;
+    else if (id === q) score = 96;
+    else if (label.startsWith(q)) score = 82;
+    else if (id.startsWith(q)) score = 78;
     else if (label.includes(q)) score = 55;
     else if (description.includes(q)) score = 35;
     for (const alias of emotion.aliases) {

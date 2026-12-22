@@ -25,10 +25,10 @@ import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
 import {
-  BUILD_84_SHIP_MARKER,
-  MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
-  MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR,
+  BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER,
+  MATCH_PASS_ACTIONS_REVEAL_MS,
 } from "@/core/matchPassActions";
+import { BUILD_89_NO_SKIP_FLASH_MARKER } from "@/core/matchSkipFlash";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
@@ -57,6 +57,15 @@ import {
   matchCandidatePhotoSide,
 } from "@/core/matchCandidatePhotoSide";
 import { cachedPhotoSource } from "@/core/cachedPhotoSource";
+import {
+  BUILD_88_NO_SKIP_RELOAD_MARKER,
+  MATCH_BACKGROUND_BATCH_LIMIT,
+  MATCH_FIRST_BATCH_LIMIT,
+  appendUniqueCandidates,
+  matchShowActions,
+  shouldStartForegroundFetch,
+  shouldTopUpDeck,
+} from "@/core/matchDeckLoad";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
@@ -129,7 +138,11 @@ const ACTION_SIZE = 64;
 /** Offer a Ripple glyph inside the disc — a bit larger, still fully inside. */
 const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Visible labels under Match action discs (Build 77) — keep single-line on small screens. */
-void BUILD_84_SHIP_MARKER;
+void BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER;
+/** Bundle marker: samewave-build-88-no-skip-reload-fast-first-batch */
+void BUILD_88_NO_SKIP_RELOAD_MARKER;
+/** Bundle marker: samewave-build-89-no-skip-flash */
+void BUILD_89_NO_SKIP_FLASH_MARKER;
 
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
@@ -321,8 +334,8 @@ export default function MatchScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   /** Pass (X): keep this bottom photo blurred until the next one morphs in. */
   const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
-  /** Hide Skip/Ripple/Wave until the active bottom photo is sharp on-screen. */
-  const [matchActionsRevealed, setMatchActionsRevealed] = useState(false);
+  /** Builds 67–83: Skip/Ripple/Wave start visible when Match opens. */
+  const [matchActionsRevealed, setMatchActionsRevealed] = useState(true);
   const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
@@ -357,7 +370,7 @@ export default function MatchScreen() {
     matchActionsRevealTimer.current = setTimeout(() => {
       matchActionsRevealTimer.current = null;
       revealMatchActions();
-    }, MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS);
+    }, MATCH_PASS_ACTIONS_REVEAL_MS);
   }, [clearMatchActionsRevealTimer, revealMatchActions]);
 
   const beginPassHold = useCallback(
@@ -372,20 +385,15 @@ export default function MatchScreen() {
   );
 
   const finishPassMorph = useCallback(
-    (opts?: { revealActions?: boolean }) => {
-      clearMatchActionsRevealTimer();
-      if (opts?.revealActions) revealMatchActions();
+    (_opts?: { revealActions?: boolean }) => {
+      // Morph complete (~280ms) always shows the buttons and cancels the 500ms safety timer.
+      revealMatchActions();
       setPassOutgoing(null);
       passMorphing.current = false;
-      passOutgoingOpacity.setValue(1);
+      // Leave opacity at 0. beginPassHold sets 1 only when the next Skip starts.
     },
-    [clearMatchActionsRevealTimer, passOutgoingOpacity, revealMatchActions],
+    [revealMatchActions],
   );
-
-  const onBottomPhotoBlurClear = useCallback(() => {
-    if (!MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR) return;
-    revealMatchActions();
-  }, [revealMatchActions]);
 
   const onIncomingSoftReady = useCallback(() => {
     if (!passOutgoing || passMorphing.current) return;
@@ -416,6 +424,31 @@ export default function MatchScreen() {
     ],
     [ownIds, offeredIds, waves],
   );
+  const rippleRef = useRef(ripple);
+  rippleRef.current = ripple;
+  const excludeBaseRef = useRef(excludeBase);
+  excludeBaseRef.current = excludeBase;
+  const ownIdsRef = useRef(ownIds);
+  ownIdsRef.current = ownIds;
+  const countryCodeRef = useRef(countryCode);
+  countryCodeRef.current = countryCode;
+  const samplesReadyRef = useRef(samplesReady);
+  samplesReadyRef.current = samplesReady;
+  const useSamplesRef = useRef(useSamples);
+  useSamplesRef.current = useSamples;
+  const backendRef = useRef(backend);
+  backendRef.current = backend;
+  const myPhotoIdRef = useRef(myPhotoId);
+  myPhotoIdRef.current = myPhotoId;
+  const offerIdRef = useRef(offerId);
+  offerIdRef.current = offerId;
+  const deckRef = useRef(deck);
+  deckRef.current = deck;
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const fetchedForPhotoId = useRef<string | null>(null);
+  const foregroundInFlight = useRef<string | null>(null);
+  const backgroundInFlight = useRef(false);
 
   /** Pin their moment as the only candidate when deciding a Ripple received. */
   useEffect(() => {
@@ -451,106 +484,192 @@ export default function MatchScreen() {
     setLoad("ready");
   }, [inboxOfferForUi]);
 
-  const loadDeck = useCallback(async () => {
-    // Make-a-wave / Offer-a-Wave route: never fetch the capture→Match deck —
-    // even after accept drops the offer (sticky session / finished).
-    if (
-      shouldSkipMatchCandidateFetch({
-        offerId,
-        finished: finishedRef.current,
-      })
-    ) {
-      return;
-    }
-    if (!samplesReady || useSamples === null) return;
-    if (!myPhotoId || !ripple) {
-      setLoad("empty");
-      setDeck([]);
-      return;
-    }
-    const gen = ++loadGen.current;
-    setLoad("loading");
-    setProblem(null);
-    const samplesOn = useSamples;
-    try {
-      const emotion = ripple.emotion ?? null;
-      const musicGenre = ripple.vibe ?? null;
-      const rawTopic = ripple.topic ?? ripple.theme ?? null;
+  const rankPage = useCallback(
+    async (limit: number, extraExclude: string[]) => {
+      const rippleNow = rippleRef.current;
+      if (!rippleNow) return [] as Candidate[];
+      const excludeNow = [...excludeBaseRef.current, ...seenRef.current, ...extraExclude];
+      const emotion = rippleNow.emotion ?? null;
+      const musicGenre = rippleNow.vibe ?? null;
+      const rawTopic = rippleNow.topic ?? rippleNow.theme ?? null;
       const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
       const [, matching] = await Promise.all([
         fetchDailyTopicOverride(),
         fetchMatchingConfig(),
       ]);
-      const looked: string[] = [];
-      let ranked: Candidate[] = [];
-      for (let page = 0; page < MATCH.maxPages && ranked.length === 0; page++) {
-        const pageRows = await backend.findCandidates({
-          theme: topic ?? "",
-          tags: ripple.tags,
-          subjects: ripple.subjects,
-          emotion,
-          musicGenre,
-          voterPhotoId: myPhotoId || null,
-          limit: MATCH.pageSize,
-          excludeIds: [...excludeBase, ...seenRef.current, ...looked].slice(-200),
-        });
-        ranked = rankMatchCandidates(pageRows, { emotion, topic }, {
-          excludeIds: [...excludeBase, ...seenRef.current],
-          ownPhotoIds: ownIds,
-          countryCode,
-          matching,
-        });
-        if (pageRows.length < MATCH.pageSize) break;
-        looked.push(...pageRows.map((c) => c.id));
-      }
-      if (gen !== loadGen.current) return;
-      const preferTopic = topic ?? ripple.theme ?? null;
+      const pageRows = await backendRef.current.findCandidates({
+        theme: topic ?? "",
+        tags: rippleNow.tags,
+        subjects: rippleNow.subjects,
+        emotion,
+        musicGenre,
+        voterPhotoId: myPhotoIdRef.current || null,
+        limit,
+        excludeIds: excludeNow.slice(-200),
+      });
+      const ranked = rankMatchCandidates(pageRows, { emotion, topic }, {
+        excludeIds: excludeNow,
+        ownPhotoIds: ownIdsRef.current,
+        countryCode: countryCodeRef.current,
+        matching,
+      });
+      const preferTopic = topic ?? rippleNow.theme ?? null;
       const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
-      const withSamples = withOptionalTestPhotos(ranked, {
-        useSamplePhotos: samplesOn,
-        excludeIds: [...excludeBase, ...seenRef.current],
+      return withOptionalTestPhotos(ranked, {
+        useSamplePhotos: useSamplesRef.current === true,
+        excludeIds: excludeNow,
         preferTopic,
         avoidPhotoId: lastSeen,
       });
-      if (withSamples.length > 0) {
-        prefetchMatchDeckLead({
-          deck: withSamples,
-          previewUrl: deckPreviewUrlFromDisplay,
-          warmPublicUrl: prefetchExpoImageUrl,
+    },
+    [],
+  );
+
+  const loadBackground = useCallback(
+    async (limit: number, gen: number, knownIds: readonly string[]) => {
+      if (backgroundInFlight.current) return;
+      backgroundInFlight.current = true;
+      try {
+        const more = await rankPage(limit, [...knownIds]);
+        if (gen !== loadGen.current) return;
+        setDeck((prev) => {
+          const next = appendUniqueCandidates(prev, more);
+          return next.length === prev.length ? prev : next;
         });
+        setLoad((current) => (more.length > 0 && current === "empty" ? "ready" : current));
+      } catch {
+        // Background fill is best-effort. The card on screen stays put.
+      } finally {
+        backgroundInFlight.current = false;
       }
-      setDeck(withSamples);
-      setIndex(0);
-      setLoad(withSamples.length === 0 ? "empty" : "ready");
-    } catch (error) {
-      if (gen !== loadGen.current) return;
-      // Even when the API fails, sample fixtures can still fill the deck.
-      const preferTopic = ripple.topic ?? ripple.theme ?? null;
-      const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
-      const samplesOnly = withOptionalTestPhotos([], {
-        useSamplePhotos: samplesOn,
-        excludeIds: [...excludeBase, ...seenRef.current],
-        preferTopic,
-        avoidPhotoId: lastSeen,
-      });
-      if (samplesOnly.length > 0) {
-        setDeck(samplesOnly);
-        setIndex(0);
-        setLoad("ready");
+    },
+    [rankPage],
+  );
+
+  const loadInitial = useCallback(
+    async (force: boolean) => {
+      const photoId = myPhotoIdRef.current;
+      if (
+        shouldSkipMatchCandidateFetch({
+          offerId: offerIdRef.current,
+          finished: finishedRef.current,
+        })
+      ) {
         return;
       }
-      setLoad("error");
-      setProblem(
-        errorKind(error) === "unreachable"
-          ? "Can't reach SameWave right now. Try again in a moment."
-          : "Couldn't load photos to match. Please try again.",
-      );
-    }
-  }, [backend, countryCode, excludeBase, offerId, myPhotoId, ownIds, ripple, samplesReady, useSamples]);
+      if (!samplesReadyRef.current || useSamplesRef.current === null) return;
+      if (
+        !shouldStartForegroundFetch({
+          myPhotoId: photoId,
+          fetchedForPhotoId: fetchedForPhotoId.current,
+          inFlightPhotoId: foregroundInFlight.current,
+          retry: force,
+        })
+      ) {
+        return;
+      }
+      if (!photoId) {
+        setLoad("empty");
+        setDeck([]);
+        return;
+      }
+      const rippleNow = rippleRef.current;
+      // Ripple row may still be hydrating. Do not mark this photo fetched yet.
+      if (!rippleNow) return;
+      const gen = ++loadGen.current;
+      foregroundInFlight.current = photoId;
+      const showing = loadRef.current === "ready" && deckRef.current.length > 0;
+      if (!showing) {
+        setLoad("loading");
+        setProblem(null);
+      }
+      try {
+        const withSamples = await rankPage(MATCH_FIRST_BATCH_LIMIT, []);
+        if (gen !== loadGen.current) return;
+        if (withSamples.length > 0) {
+          prefetchMatchDeckLead({
+            deck: withSamples,
+            previewUrl: deckPreviewUrlFromDisplay,
+            warmPublicUrl: prefetchExpoImageUrl,
+          });
+        }
+        setDeck(withSamples);
+        setIndex(0);
+        setLoad(withSamples.length === 0 ? "empty" : "ready");
+        fetchedForPhotoId.current = photoId;
+        if (photoId) {
+          void loadBackground(
+            MATCH_BACKGROUND_BATCH_LIMIT,
+            gen,
+            withSamples.map((card) => card.id),
+          );
+        }
+      } catch (error) {
+        if (gen !== loadGen.current) return;
+        const rippleFail = rippleRef.current;
+        const preferTopic = rippleFail?.topic ?? rippleFail?.theme ?? null;
+        const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
+        const samplesOnly = withOptionalTestPhotos([], {
+          useSamplePhotos: useSamplesRef.current === true,
+          excludeIds: [...excludeBaseRef.current, ...seenRef.current],
+          preferTopic,
+          avoidPhotoId: lastSeen,
+        });
+        if (samplesOnly.length > 0) {
+          setDeck(samplesOnly);
+          setIndex(0);
+          setLoad("ready");
+          fetchedForPhotoId.current = photoId;
+          return;
+        }
+        setLoad("error");
+        setProblem(
+          errorKind(error) === "unreachable"
+            ? "Can't reach SameWave right now. Try again in a moment."
+            : "Couldn't load photos to match. Please try again.",
+        );
+      } finally {
+        if (foregroundInFlight.current === photoId) foregroundInFlight.current = null;
+      }
+    },
+    [loadBackground, rankPage],
+  );
+
+  const ripplePhotoId = ripple?.photoId ?? "";
+  // Build 88: recording a seen photo mutates offeredIds on the same ripple.
+  // Key the open fetch on photo id only — not the ripple object. Retry calls loadInitial(true).
+  useEffect(() => {
+    void loadInitial(false);
+  }, [myPhotoId, ripplePhotoId, loadInitial]);
 
   useEffect(() => {
-    void loadDeck();
-  }, [loadDeck]);
+    if (!samplesReady || useSamples === null) return;
+    void loadInitial(false);
+  }, [samplesReady, useSamples, loadInitial]);
+
+  useEffect(() => {
+    if (
+      !shouldTopUpDeck({
+        load,
+        deckLength: deck.length,
+        index,
+        backgroundInFlight: backgroundInFlight.current,
+      })
+    ) {
+      return;
+    }
+    void loadBackground(
+      MATCH.pageSize,
+      loadGen.current,
+      deck.map((card) => card.id),
+    );
+  }, [deck.length, index, load, loadBackground]);
+
+  const retryDeck = useCallback(() => {
+    fetchedForPhotoId.current = null;
+    foregroundInFlight.current = null;
+    void loadInitial(true);
+  }, [loadInitial]);
 
   // If the screen unmounts (close, Wave ceremony, or app background kill path),
   // count the first look and remember photos already shown.
@@ -987,7 +1106,11 @@ export default function MatchScreen() {
   const candidate = deck[index] ?? null;
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
-  const showActions = load === "ready" && !empty && matchActionsRevealed;
+  const showActions = matchShowActions({
+    load,
+    hasCandidate: Boolean(candidate),
+    actionsRevealed: matchActionsRevealed,
+  });
   // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOfferForUi ? inboxOfferMyThumbSource(inboxOfferForUi) : null;
   const myThumbUri =
@@ -1090,9 +1213,6 @@ export default function MatchScreen() {
         ? asBundledImageSource(bundledSamplePhotoSource(row.id))
         : null;
     const rowUri = row.uri && row.uri.length > 0 ? row.uri : null;
-    const actionsRevealHook = MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR
-      ? { onBlurClear: onBottomPhotoBlurClear }
-      : {};
     const base = sampleOrInbox
       ? {
           uri: rowUri,
@@ -1102,7 +1222,6 @@ export default function MatchScreen() {
             !rowUri && !theirBundled && inboxDecision ? row.id : undefined,
           quiet: true as const,
           accessibilityLabel: inboxDecision ? "Their moment" : "Sample photo",
-          ...actionsRevealHook,
         }
       : opts.holdBlur
         ? {
@@ -1141,7 +1260,6 @@ export default function MatchScreen() {
         blurPreview: true,
         ...blurResolve,
         onSoftReady: onIncomingSoftReady,
-        onBlurClear: onBottomPhotoBlurClear,
       };
     }
     return {
@@ -1149,7 +1267,6 @@ export default function MatchScreen() {
       blurIn: true,
       blurPreview: true,
       ...blurResolve,
-      ...actionsRevealHook,
     };
   };
 
@@ -1327,9 +1444,17 @@ export default function MatchScreen() {
         >
           <Scrim kind="light" style={styles.emptyScrim}>
             {load === "error" && problem ? (
-              <Txt center style={styles.emptyText}>
-                {problem}
-              </Txt>
+              <>
+                <Txt center style={styles.emptyText}>
+                  {problem}
+                </Txt>
+                <Button
+                  kind="soft"
+                  label="Retry"
+                  onPress={retryDeck}
+                  style={styles.emptyDone}
+                />
+              </>
             ) : (
               <>
                 <Txt center style={styles.emptyText}>

@@ -46,6 +46,7 @@ export function CountryPicker({ title, initial, confirmLabel, onConfirm }: Props
       <Txt tone="secondary" style={styles.line}>
         Only your country is ever shown, never where you are.
       </Txt>
+      {/* keyboardSafeTopField: search sits at the top of the card, above the keyboard. */}
       <TextInput
         value={search}
         onChangeText={setSearch}

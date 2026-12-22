@@ -9,7 +9,9 @@ import {
   TYPEAHEAD_LIST_MARGIN_TOP,
   TYPEAHEAD_MAX_ROWS,
   TYPEAHEAD_ROW_HEIGHT,
+  typeAheadFilterLimit,
   typeAheadListHeight,
+  typeAheadRoomBelowField,
   typeAheadRowsThatFit,
   typeAheadVisibleBottom,
 } from "../core/typeAheadFit";
@@ -60,6 +62,12 @@ test("list above keyboard: row budget uses room between field and keyboard", () 
   assert.ok(typeAheadListHeight(rows) <= roomBelow + TYPEAHEAD_ROW_HEIGHT);
   const afterScroll = typeAheadRowsThatFit(roomBelow + 200, TYPEAHEAD_MAX_ROWS);
   assert.ok(afterScroll > rows);
+});
+
+test("catalogue fetch ignores a collapsed visible-row budget", () => {
+  assert.equal(typeAheadFilterLimit(1), TYPEAHEAD_MAX_ROWS);
+  const room = typeAheadRoomBelowField(490, 360, 48);
+  assert.ok(room > 0);
 });
 
 test("TypeAheadList always applies maxHeight; fit hook uses keyboard events", () => {

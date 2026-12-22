@@ -1,67 +1,78 @@
+/**
+ * Builds 67–83 snappy Match button timing, restored 21 Dec 2026.
+ * Executable state transitions — not source-string greps.
+ */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 
 import {
-  MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS,
-  MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR,
-  matchPassActionsExtraDelayAfterPhotoClearMs,
-  matchPassActionsRevealAtMs,
-  simulateMatchPassActionsVisibility,
+  BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER,
+  MATCH_BLUR_HOLD_MS,
+  MATCH_PASS_ACTIONS_REVEAL_MS,
+  hideMatchPassActionsOnSkip,
+  matchPassMorphRevealMs,
+  openMatchPassActions,
+  revealMatchPassActionsOnMorph,
+  tickMatchPassActions,
 } from "../core/matchPassActions";
-import { MATCH_CANDIDATE_RESOLVE_MS } from "../core/matchPassTransition";
+import {
+  MATCH_CANDIDATE_RESOLVE_MS,
+  MATCH_PASS_MORPH_MS,
+  MATCH_PREVIEW_CROSSFADE_MS,
+} from "../core/matchPassTransition";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-
-test("Pass actions reappear on bottom photo blur-clear — not on pass-tap timer or HD alone", () => {
-  assert.equal(MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR, true);
-  assert.equal(MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS, 500);
-  assert.equal(MATCH_PASS_ACTIONS_FALLBACK_HIDE_MS, Math.round(MATCH_CANDIDATE_RESOLVE_MS / 2));
-
-  assert.equal(
-    matchPassActionsRevealAtMs({ passTapMs: 0, photoBlurClearMs: 320 }),
-    320,
-  );
-  assert.equal(
-    matchPassActionsExtraDelayAfterPhotoClearMs({
-      photoBlurClearMs: 320,
-      actionsRevealMs: 320,
-    }),
-    0,
-  );
-  assert.ok(
-    matchPassActionsExtraDelayAfterPhotoClearMs({
-      photoBlurClearMs: 320,
-      actionsRevealMs: 900,
-    }) >= 500,
-  );
-
-  const timeline = simulateMatchPassActionsVisibility({
-    passTapMs: 0,
-    incomingSoftReadyMs: 80,
-    photoBlurClearMs: 1000,
-    incomingHdSharpMs: 2200,
-  });
-  const atReveal = timeline.find((s) => s.atMs === 1000);
-  assert.equal(atReveal?.actionsVisible, true);
-  assert.equal(atReveal?.gate, "photo_blur_clear");
-  const afterHd = timeline.find((s) => s.atMs === 2200);
-  assert.equal(afterHd?.actionsVisible, true);
-  assert.ok(timeline.some((s) => s.atMs === 0 && !s.actionsVisible));
+test("Match buttons start visible when Match opens", () => {
+  const opened = openMatchPassActions();
+  assert.equal(opened.visible, true);
+  assert.equal(opened.safetyAtMs, null);
+  assert.equal(BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER, "samewave-build-87-match-buttons-snappy");
 });
 
-test("Match wires photo blur-clear reveal (not onIncomingSoftReady, not fixed pass timer)", () => {
-  const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
-  assert.match(match, /onBottomPhotoBlurClear/);
-  assert.match(match, /onBlurClear: onBottomPhotoBlurClear/);
-  assert.match(match, /revealMatchActions/);
-  assert.match(match, /MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR/);
-  const onSoft = match.slice(match.indexOf("const onIncomingSoftReady"));
-  assert.doesNotMatch(onSoft.slice(0, 600), /setMatchActionsRevealed\(true\)/);
-  assert.doesNotMatch(onSoft.slice(0, 600), /revealMatchActions/);
-  const showActionsLine = match.match(/const showActions =[^\n]+/)?.[0] ?? "";
-  assert.match(showActionsLine, /matchActionsRevealed/);
-  assert.match(match, /scheduleMatchActionsFallbackReveal/);
+test("Skip hides buttons, then finishPassMorph shows them at ~280ms", () => {
+  assert.equal(MATCH_PASS_MORPH_MS, 280);
+  assert.equal(matchPassMorphRevealMs(), 280);
+
+  let state = openMatchPassActions();
+  state = hideMatchPassActionsOnSkip(0);
+  assert.equal(state.visible, false);
+  assert.equal(state.safetyAtMs, 500);
+
+  // Still hidden during the morph.
+  state = tickMatchPassActions(state, 279);
+  assert.equal(state.visible, false);
+
+  // Morph completes at ~280ms — buttons return immediately, safety cancelled.
+  state = revealMatchPassActionsOnMorph(state);
+  assert.equal(state.visible, true);
+  assert.equal(state.safetyAtMs, null);
+
+  // A later safety tick must not hide them again.
+  state = tickMatchPassActions(state, 500);
+  assert.equal(state.visible, true);
+});
+
+test("500ms safety reveals buttons if finishPassMorph never fires", () => {
+  assert.equal(MATCH_PASS_ACTIONS_REVEAL_MS, 500);
+
+  let state = hideMatchPassActionsOnSkip(0);
+  state = tickMatchPassActions(state, 499);
+  assert.equal(state.visible, false);
+
+  // Morph never completed, or the animation settled with finished:false.
+  state = tickMatchPassActions(state, 500);
+  assert.equal(state.visible, true);
+  assert.equal(state.safetyAtMs, null);
+});
+
+test("photo blur hold stays 1000ms and does not gate button reveal", () => {
+  assert.equal(MATCH_BLUR_HOLD_MS, 1000);
+  assert.equal(MATCH_CANDIDATE_RESOLVE_MS, 1000);
+  assert.equal(MATCH_PREVIEW_CROSSFADE_MS, 220);
+
+  let state = hideMatchPassActionsOnSkip(0);
+  state = revealMatchPassActionsOnMorph(state);
+  // Buttons are already back at morph time, well before the 1s blur hold ends.
+  assert.equal(state.visible, true);
+  assert.ok(MATCH_PASS_MORPH_MS < MATCH_BLUR_HOLD_MS);
+  assert.ok(MATCH_PASS_ACTIONS_REVEAL_MS < MATCH_BLUR_HOLD_MS);
 });

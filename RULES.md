@@ -15,13 +15,15 @@
    - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
    - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
 
+5. **Keyboard must not cover focused inputs.** Focusing a text field (Feeling, Topic, song search, sign-in, country search) must keep that field above the keyboard as soon as the keyboard opens — before the first typed character. Guarded by `artifacts/same-same/tests/keyboardFocusScroll.test.ts` and `artifacts/same-same/tests/keyboardAvoidanceGuard.test.ts`.
+
 Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm test` in `artifacts/same-same` after edits (includes `tests/mustKeepUi.test.ts`).
 
 ---
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–83**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–87**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -130,9 +132,31 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Android versionCode 83** / 1.3.44.
 
 ### Build 84 (1.3.45)
-- **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). Guarded by `artifacts/same-same/tests/matchPassActions.test.ts` and `MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`.
+- **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). **Superseded 21 Dec 2026:** Chris explicitly restored Builds 67–83 snappy button timing (~0.3–0.5 s return after Skip). The ~1 s photo blur stays untouched.
 - **Wave pair screen: Share discovery** uses vibrant **Wave blue** fill with **white** share icon (top chrome) and matching primary **Share discovery** button on the details sheet (`core/wavePairShareChrome.ts`, `BUILD_84_WAVE_PAIR_SHARE_MARKER`).
 - **Android versionCode 84** / 1.3.45.
+
+### Build 85 (1.3.46)
+- **Ripple Feeling and Topic autocomplete:** typing multi-character prefixes (`w` → `wo` → `wond`), exact/substring labels, and aliases keeps valid matches; backspacing recovers the shorter-prefix list; clearing the field resets suggestions. Visible keyboard row budget sizes the panel only — it must not slice `filterEmotions` / `filterTopics`. Measure the text input, not the open list. Guarded by `artifacts/same-same/tests/autocompleteFilterReset.test.ts` (`samewave-build-85-autocomplete-fix`).
+- **Android versionCode 85** / 1.3.46.
+
+### Build 86 (1.3.47)
+- **Match: Skip / Ripple / Wave appear together with the sharp photo** as the blur disappears. **Superseded 21 Dec 2026:** Chris explicitly restored Builds 67–83 snappy button timing. The ~1 s photo blur stays untouched.
+- **Android versionCode 86** / 1.3.47.
+
+### Build 87 (1.3.48)
+- **Ripple keyboard focus-scroll:** focusing **This feels…** or the topic search lifts that box above the Android keyboard immediately, including `keyboardDidShow`, before any character is typed. Typing and clearing keep the field and suggestion rows above the keyboard. The **Send a ripple** title still does not flash on clear while the field stays focused. Guarded by `keyboardFocusScroll.test.ts` and `keyboardAvoidanceGuard.test.ts` (`samewave-build-87-keyboard-focus-scroll`).
+- **Match buttons — Chris explicit decision, 21 Dec 2026:** restore Builds 67–83 (`c522f4f`) snappy Skip / Ripple / Wave timing. Buttons start visible. Skip hides them during the ~280ms pass morph; `finishPassMorph` shows them again and cancels the timer. The **500ms** safety timer (`MATCH_PASS_ACTIONS_REVEAL_MS`) brings them back if the morph never finishes. Buttons must not wait on `onBlurClear` or the preview crossfade. The **~1 s photo blur** stays untouched. This supersedes the Build 84/86 blur-gated button behavior. Guarded by executable `matchPassActions.test.ts` (`samewave-build-87-match-buttons-snappy`).
+- **Android versionCode 87** / 1.3.48.
+
+### Build 88 (1.3.49)
+- **Match deck does not reload on Skip / Ripple / Wave.** Recording a seen photo updates `offeredIds` but does not re-run the deck fetch or set `load` back to `"loading"`. Buttons stay on the Builds 67–83 timer (~280–500 ms) instead of waiting on a full `/photos/candidates` reload. Guarded by `artifacts/same-same/tests/matchDeckLoad.test.ts`.
+- **Small first candidates batch.** The first foreground request uses `limit` 8 (the live server clamps `?limit=` to 1–50). The deck renders as soon as that page arrives. The rest is appended in the background, and another silent top-up runs when 3 or fewer cards remain. Background fetches do not hide buttons or reset the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
+- **Android versionCode 88** / 1.3.49.
+
+### Build 89 (1.3.50)
+- **Skip does not flash black or ghost the previous photo.** The outgoing bottom layer stays mounted (`bottom-outgoing`) and the current bottom keeps a stable key (`bottom-current`) so Skip does not rebuild the photo. `finishPassMorph` leaves outgoing opacity at 0; the next Skip's `beginPassHold` is what sets it back to 1. Button timing, the 1 s blur, and the small first batch are unchanged. Guarded by `artifacts/same-same/tests/matchSkipFlash.test.ts` (`samewave-build-89-no-skip-flash`).
+- **Android versionCode 89** / 1.3.50.
 
 ---
 
@@ -142,13 +166,17 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 |------|-------------------|
 | Must-keep UI + RULES pointers | `artifacts/same-same/tests/mustKeepUi.test.ts` |
 | Match black frame / placeholder | `artifacts/same-same/tests/matchNoBlackFrame.test.ts`, `matchBottomPlaceholder.test.ts`, `matchPassNoBlackGap.test.ts` |
-| Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_ON_BLUR_CLEAR`) |
+| Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_MS`) |
+| Match deck does not reload on Skip; small first batch | `artifacts/same-same/tests/matchDeckLoad.test.ts` |
+| Skip black flash / ghost previous photo | `artifacts/same-same/tests/matchSkipFlash.test.ts` |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
 | Library EXIF-only (no live GPS fallback) | `artifacts/same-same/tests/libraryPhotoGpsPolicy.test.ts`, `docs/PHOTO_LOCATION_POLICY.md` |
 | Closed-release Match baseline | `artifacts/same-same/tests/matchClosedReleaseRegression.test.ts` |
+| Feeling / Topic autocomplete filter + backspace recovery | `artifacts/same-same/tests/autocompleteFilterReset.test.ts` |
+| Keyboard focus-scroll + TextInput overlap guard | `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts` |
 
 ---
 
-*Last updated: Build 84 (1.3.45) — Match blur-clear reveal + Wave pair Share accent.*
+*Last updated: Build 89 (1.3.50) — Skip no longer flashes black or ghosts the previous photo.*
