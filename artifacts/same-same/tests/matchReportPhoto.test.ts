@@ -1,5 +1,5 @@
 /**
- * Hidden Report this photo on Matching — same sheet pattern as Wave/pairs.
+ * Hidden Report this photo on Matching — tap the candidate photo to reveal.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,16 +10,12 @@ import { fileURLToPath } from "node:url";
 import {
   MATCH_REPORT_DONE_LABEL,
   MATCH_REPORT_LABEL,
-  MATCH_REPORT_PAN_MOVE_PX,
   MATCH_REPORT_PHOTO_MARKER,
   MATCH_REPORT_REASON,
-  MATCH_REPORT_SWIPE_CLOSE_DY,
-  MATCH_REPORT_SWIPE_OPEN_DY,
   applyMatchReportAdvance,
   matchReportCandidatePhotoId,
-  matchReportPanShouldCapture,
-  matchReportSwipeCloses,
-  matchReportSwipeOpens,
+  matchReportRevealVisible,
+  toggleMatchReportReveal,
 } from "../core/matchReportPhoto";
 import { shouldStartForegroundFetch } from "../core/matchDeckLoad";
 
@@ -40,20 +36,36 @@ test("Match report helpers never target the user's own photo", () => {
   assert.equal(matchReportCandidatePhotoId(null, "mine"), null);
 });
 
-test("Match report swipe thresholds match the Wave/pairs details sheet", () => {
-  const wave = read("app/wave/[id].tsx");
-  assert.match(wave, /Math\.abs\(g\.dy\) > 12 && Math\.abs\(g\.dy\) > Math\.abs\(g\.dx\)/);
-  assert.match(wave, /if \(g\.dy < -40\) setDetails\(true\)/);
-  assert.match(wave, /else if \(g\.dy > 40\) setDetails\(false\)/);
-  assert.equal(MATCH_REPORT_PAN_MOVE_PX, 12);
-  assert.equal(MATCH_REPORT_SWIPE_OPEN_DY, -40);
-  assert.equal(MATCH_REPORT_SWIPE_CLOSE_DY, 40);
-  assert.equal(matchReportPanShouldCapture(0, -13), true);
-  assert.equal(matchReportPanShouldCapture(20, -13), false);
-  assert.equal(matchReportSwipeOpens(-41), true);
-  assert.equal(matchReportSwipeOpens(-40), false);
-  assert.equal(matchReportSwipeCloses(41), true);
-  assert.equal(matchReportSwipeCloses(40), false);
+test("tapping the candidate photo toggles Report this photo", () => {
+  assert.equal(toggleMatchReportReveal(false), true);
+  assert.equal(toggleMatchReportReveal(true), false);
+  assert.equal(
+    matchReportRevealVisible({
+      revealed: false,
+      hasCandidate: true,
+      load: "ready",
+      actionsVisible: true,
+    }),
+    false,
+  );
+  assert.equal(
+    matchReportRevealVisible({
+      revealed: true,
+      hasCandidate: true,
+      load: "ready",
+      actionsVisible: true,
+    }),
+    true,
+  );
+  assert.equal(
+    matchReportRevealVisible({
+      revealed: true,
+      hasCandidate: true,
+      load: "ready",
+      actionsVisible: false,
+    }),
+    false,
+  );
 });
 
 test("reporting a candidate advances the existing deck without a candidates reload", () => {
@@ -88,17 +100,19 @@ test("reporting a candidate advances the existing deck without a candidates relo
   );
 });
 
-test("Match hides Report this photo in the same Discover sheet as Wave/pairs", () => {
+test("Match has no Discover button; tap candidate photo reveals quiet Report", () => {
   const match = read("app/match.tsx");
   const wave = read("app/wave/[id].tsx");
   assert.match(match, /MATCH_REPORT_PHOTO_MARKER/);
   assert.match(match, /samewave-match-hidden-report-photo/);
-  assert.match(match, /PanResponder/);
-  assert.match(match, /matchReportPanShouldCapture/);
-  assert.match(match, /matchReportSwipeOpens/);
-  assert.match(match, /setDetails\(true\)/);
-  assert.match(match, /accessibilityLabel="Discover"/);
-  assert.match(match, /accessibilityLabel="Hide details"/);
+  assert.doesNotMatch(match, /accessibilityLabel="Discover"/);
+  assert.doesNotMatch(match, /⌃ Discover/);
+  assert.doesNotMatch(match, /<Frost kind="card"/);
+  assert.doesNotMatch(match, /PanResponder/);
+  assert.doesNotMatch(match, /setDetails/);
+  assert.match(match, /toggleMatchReportReveal/);
+  assert.match(match, /onCandidatePhotoPress/);
+  assert.match(match, /accessibilityLabel="Their photo"/);
   assert.match(wave, /kind="quiet"/);
   assert.match(wave, /tone="ember"/);
   assert.match(match, /kind="quiet"/);
@@ -125,5 +139,4 @@ test("Match hides Report this photo in the same Discover sheet as Wave/pairs", (
   const actions = match.slice(match.indexOf("{showActions ? ("), match.indexOf("</Animated.View>"));
   assert.doesNotMatch(actions, /Report this photo/);
   assert.doesNotMatch(actions, /MATCH_REPORT_LABEL/);
-  assert.match(match, /<Frost kind="card"/);
 });

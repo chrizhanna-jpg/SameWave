@@ -1,7 +1,7 @@
 /**
- * Hidden Match report — same reveal as Wave/pairs (`app/wave/[id].tsx`):
- * swipe up (dy < -40) or Discover opens a Frost sheet; **Report this photo**
- * stays off the main chrome. Reports only the other person's candidate.
+ * Hidden Match report — tap the candidate photo to reveal
+ * **Report this photo**. Default Match chrome stays Skip / Ripple / Wave
+ * plus the feeling/topic pill. Reports only the other person's candidate.
  */
 
 export const MATCH_REPORT_PHOTO_MARKER = "samewave-match-hidden-report-photo";
@@ -12,21 +12,23 @@ export const MATCH_REPORT_REASON = "inappropriate";
 export const MATCH_REPORT_LABEL = "Report this photo";
 export const MATCH_REPORT_DONE_LABEL = "Reported";
 
-/** Same PanResponder thresholds as `app/wave/[id].tsx`. */
-export const MATCH_REPORT_PAN_MOVE_PX = 12;
-export const MATCH_REPORT_SWIPE_OPEN_DY = -40;
-export const MATCH_REPORT_SWIPE_CLOSE_DY = 40;
-
-export function matchReportPanShouldCapture(dx: number, dy: number): boolean {
-  return Math.abs(dy) > MATCH_REPORT_PAN_MOVE_PX && Math.abs(dy) > Math.abs(dx);
+/** Tap the candidate photo to show Report; tap again to hide. */
+export function toggleMatchReportReveal(revealed: boolean): boolean {
+  return !revealed;
 }
 
-export function matchReportSwipeOpens(dy: number): boolean {
-  return dy < MATCH_REPORT_SWIPE_OPEN_DY;
-}
-
-export function matchReportSwipeCloses(dy: number): boolean {
-  return dy > MATCH_REPORT_SWIPE_CLOSE_DY;
+export function matchReportRevealVisible(input: {
+  revealed: boolean;
+  hasCandidate: boolean;
+  load: "loading" | "ready" | "empty" | "error";
+  actionsVisible: boolean;
+}): boolean {
+  return (
+    input.revealed &&
+    input.hasCandidate &&
+    input.load === "ready" &&
+    input.actionsVisible
+  );
 }
 
 /**

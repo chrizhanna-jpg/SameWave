@@ -6,7 +6,6 @@ import * as SystemUI from "expo-system-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  PanResponder,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -15,7 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
-import { Frost, SoftIconDisc } from "@/components/Frost";
+import { SoftIconDisc } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
@@ -36,9 +35,8 @@ import {
   MATCH_REPORT_PHOTO_MARKER,
   MATCH_REPORT_REASON,
   matchReportCandidatePhotoId,
-  matchReportPanShouldCapture,
-  matchReportSwipeCloses,
-  matchReportSwipeOpens,
+  matchReportRevealVisible,
+  toggleMatchReportReveal,
 } from "@/core/matchReportPhoto";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
@@ -350,13 +348,12 @@ export default function MatchScreen() {
   /** Builds 67–83: Skip/Ripple/Wave start visible when Match opens. */
   const [matchActionsRevealed, setMatchActionsRevealed] = useState(true);
   const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Wave/pairs pattern: swipe up / Discover lifts a sheet; Report stays hidden. */
-  const [details, setDetails] = useState(false);
+  /** Tap the candidate photo to reveal Report this photo; tap again to hide. */
+  const [reportRevealed, setReportRevealed] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reportDone, setReportDone] = useState(false);
   const [reportNote, setReportNote] = useState<string | null>(null);
   const reportingRef = useRef(false);
-  const panel = useRef(new Animated.Value(0)).current;
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
   const loadGen = useRef(0);
@@ -434,26 +431,9 @@ export default function MatchScreen() {
 
   useEffect(() => () => clearMatchActionsRevealTimer(), [clearMatchActionsRevealTimer]);
 
-  useEffect(() => {
-    const anim = Animated.timing(panel, {
-      toValue: details ? 1 : 0,
-      duration: motion.standard,
-      useNativeDriver: NATIVE_DRIVER,
-    });
-    startAnimatedWithSettle(anim, () => {
-      panel.setValue(details ? 1 : 0);
-    });
-  }, [details, panel]);
-
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) => matchReportPanShouldCapture(g.dx, g.dy),
-      onPanResponderRelease: (_e, g) => {
-        if (matchReportSwipeOpens(g.dy)) setDetails(true);
-        else if (matchReportSwipeCloses(g.dy)) setDetails(false);
-      },
-    }),
-  ).current;
+  const onCandidatePhotoPress = useCallback(() => {
+    setReportRevealed((revealed) => toggleMatchReportReveal(revealed));
+  }, []);
 
   useEffect(() => {
     if (!reportNote) return;
@@ -1162,7 +1142,7 @@ export default function MatchScreen() {
         await backend.reportPhoto(photoId, MATCH_REPORT_REASON);
       }
       setReportDone(true);
-      setDetails(false);
+      setReportRevealed(false);
       setReportNote(MATCH_REPORT_DONE_LABEL);
 
       // Inbox: report their photo, then leave this offer the same way Skip does.
@@ -1197,7 +1177,7 @@ export default function MatchScreen() {
   // the bottom to the dark placeholder if we already know the next id.
   const candidate = deck[index] ?? null;
   useEffect(() => {
-    setDetails(false);
+    setReportRevealed(false);
     setReportDone(false);
     setReporting(false);
     reportingRef.current = false;
@@ -1208,6 +1188,12 @@ export default function MatchScreen() {
     load,
     hasCandidate: Boolean(candidate),
     actionsRevealed: matchActionsRevealed,
+  });
+  const showReportReveal = matchReportRevealVisible({
+    revealed: reportRevealed,
+    hasCandidate: Boolean(candidate),
+    load,
+    actionsVisible: showActions,
   });
   // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOfferForUi ? inboxOfferMyThumbSource(inboxOfferForUi) : null;
@@ -1450,7 +1436,6 @@ export default function MatchScreen() {
   return (
     <View
       style={styles.root}
-      {...pan.panHandlers}
       onLayout={(event) => {
         const { width: w, height: h } = event.nativeEvent.layout;
         if (w < 1 || h < 1) return;
@@ -1520,6 +1505,16 @@ export default function MatchScreen() {
           bottomOutgoingOpacity={passOutgoingOpacity}
         />
       </View>
+
+      {candidate && load === "ready" ? (
+        <Pressable
+          onPress={onCandidatePhotoPress}
+          accessibilityRole="button"
+          accessibilityLabel="Their photo"
+          accessibilityHint="Shows or hides Report this photo"
+          style={[styles.candidateTap, { top: height / 2 }]}
+        />
+      ) : null}
 
       <LinearGradient
         pointerEvents="none"
@@ -1609,32 +1604,28 @@ export default function MatchScreen() {
         </Pressable>
       </View>
 
-      {showActions && candidate && !details ? (
+      {showReportReveal ? (
         <View
           pointerEvents="box-none"
           style={[
-            styles.discoverWrap,
+            styles.reportReveal,
             { bottom: ACTION_SIZE + 28 + actionPadBottom + space.md },
           ]}
         >
-          <Pressable
-            onPress={() => setDetails(true)}
-            hitSlop={layout.hitSlop}
-            accessibilityRole="button"
-            accessibilityLabel="Discover"
-            accessibilityHint="Opens photo details"
-            style={styles.discoverTap}
-          >
-            <Scrim kind="light" style={styles.hint}>
-              <Txt variant="quiet" tone="primary" center>
-                ⌃ Discover
-              </Txt>
-            </Scrim>
-          </Pressable>
+          <Scrim kind="light" style={styles.reportScrim}>
+            <Button
+              kind="quiet"
+              tone="ember"
+              label={reportDone ? MATCH_REPORT_DONE_LABEL : MATCH_REPORT_LABEL}
+              onPress={() => void onReportCandidate()}
+              busy={reporting}
+              disabled={reportDone}
+            />
+          </Scrim>
         </View>
       ) : null}
 
-      {showActions && !details ? (
+      {showActions ? (
         <Animated.View
           style={[
             styles.actions,
@@ -1722,46 +1713,6 @@ export default function MatchScreen() {
           </Pressable>
         </Animated.View>
       ) : null}
-
-      {candidate && load === "ready" ? (
-        <Animated.View
-          pointerEvents={details ? "auto" : "none"}
-          style={[
-            styles.panel,
-            {
-              paddingBottom: insets.bottom + space.lg,
-              opacity: panel,
-              transform: [
-                {
-                  translateY: panel.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [48, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          <Frost kind="card" style={styles.panelFrost} contentStyle={styles.panelInner}>
-            <Pressable onPress={() => setDetails(false)}>
-              <View style={styles.panelHandle} accessibilityLabel="Hide details" />
-              <PhotoMetaChip
-                emotion={candidate.emotion}
-                topic={candidate.theme}
-              />
-              <Button
-                kind="quiet"
-                tone="ember"
-                label={reportDone ? MATCH_REPORT_DONE_LABEL : MATCH_REPORT_LABEL}
-                onPress={() => void onReportCandidate()}
-                busy={reporting}
-                disabled={reportDone}
-                style={styles.report}
-              />
-            </Pressable>
-          </Frost>
-        </Animated.View>
-      ) : null}
     </View>
   );
 }
@@ -1839,45 +1790,22 @@ const styles = StyleSheet.create({
   metaSpacer: { flex: 1, minWidth: 0 },
   missing: { marginHorizontal: space.lg, marginTop: space.xxl },
   missingBtn: { alignSelf: "center", marginTop: space.lg, padding: space.md },
-  discoverWrap: {
+  candidateTap: {
     position: "absolute",
     left: 0,
     right: 0,
-    zIndex: 4,
-    alignItems: "center",
-  },
-  hint: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-    alignSelf: "center",
-  },
-  discoverTap: {
-    alignSelf: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 48,
-    paddingHorizontal: space.sm,
-  },
-  panel: {
-    position: "absolute",
-    left: space.md,
-    right: space.md,
     bottom: 0,
-    zIndex: 6,
+    zIndex: 3,
   },
-  panelFrost: {
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
+  reportReveal: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 5,
+    alignItems: "center",
   },
-  panelInner: { paddingHorizontal: space.lg, paddingTop: space.md },
-  panelHandle: {
-    alignSelf: "center",
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.line,
-    marginBottom: space.lg,
+  reportScrim: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
   },
-  report: { marginTop: space.md },
 });
