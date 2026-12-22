@@ -226,6 +226,22 @@ test("Build 89 Skip does not flash black or ghost the previous photo", () => {
   assert.match(read("app.json"), /"versionCode": 89/);
 });
 
+test("Match hides Report this photo in the Wave/pairs Discover sheet", () => {
+  const match = read("app/match.tsx");
+  const wave = read("app/wave/[id].tsx");
+  assert.match(match, /MATCH_REPORT_PHOTO_MARKER/);
+  assert.match(match, /samewave-match-hidden-report-photo/);
+  assert.match(match, /accessibilityLabel="Discover"/);
+  assert.match(match, /MATCH_REPORT_LABEL/);
+  assert.match(match, /backend\.reportPhoto\(/);
+  assert.match(wave, /Report this photo/);
+  assert.match(read("MUST_KEEP_UI.md"), /Hidden Report this photo/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-match-hidden-report-photo/);
+  assert.match(rules, /22 Dec 2026/);
+  assert.match(read("app.json"), /"versionCode": 89/);
+});
+
 test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /Feeling and Topic autocomplete/);

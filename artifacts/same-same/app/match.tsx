@@ -6,6 +6,7 @@ import * as SystemUI from "expo-system-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
+  PanResponder,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -14,7 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/Button";
-import { SoftIconDisc } from "@/components/Frost";
+import { Frost, SoftIconDisc } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
@@ -29,6 +30,16 @@ import {
   MATCH_PASS_ACTIONS_REVEAL_MS,
 } from "@/core/matchPassActions";
 import { BUILD_89_NO_SKIP_FLASH_MARKER } from "@/core/matchSkipFlash";
+import {
+  MATCH_REPORT_DONE_LABEL,
+  MATCH_REPORT_LABEL,
+  MATCH_REPORT_PHOTO_MARKER,
+  MATCH_REPORT_REASON,
+  matchReportCandidatePhotoId,
+  matchReportPanShouldCapture,
+  matchReportSwipeCloses,
+  matchReportSwipeOpens,
+} from "@/core/matchReportPhoto";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
@@ -143,6 +154,8 @@ void BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER;
 void BUILD_88_NO_SKIP_RELOAD_MARKER;
 /** Bundle marker: samewave-build-89-no-skip-flash */
 void BUILD_89_NO_SKIP_FLASH_MARKER;
+/** Bundle marker: samewave-match-hidden-report-photo */
+void MATCH_REPORT_PHOTO_MARKER;
 
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
@@ -337,6 +350,13 @@ export default function MatchScreen() {
   /** Builds 67–83: Skip/Ripple/Wave start visible when Match opens. */
   const [matchActionsRevealed, setMatchActionsRevealed] = useState(true);
   const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Wave/pairs pattern: swipe up / Discover lifts a sheet; Report stays hidden. */
+  const [details, setDetails] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reportDone, setReportDone] = useState(false);
+  const [reportNote, setReportNote] = useState<string | null>(null);
+  const reportingRef = useRef(false);
+  const panel = useRef(new Animated.Value(0)).current;
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
   const loadGen = useRef(0);
@@ -413,6 +433,33 @@ export default function MatchScreen() {
   }, [finishPassMorph, passOutgoing, passOutgoingOpacity]);
 
   useEffect(() => () => clearMatchActionsRevealTimer(), [clearMatchActionsRevealTimer]);
+
+  useEffect(() => {
+    const anim = Animated.timing(panel, {
+      toValue: details ? 1 : 0,
+      duration: motion.standard,
+      useNativeDriver: NATIVE_DRIVER,
+    });
+    startAnimatedWithSettle(anim, () => {
+      panel.setValue(details ? 1 : 0);
+    });
+  }, [details, panel]);
+
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => matchReportPanShouldCapture(g.dx, g.dy),
+      onPanResponderRelease: (_e, g) => {
+        if (matchReportSwipeOpens(g.dy)) setDetails(true);
+        else if (matchReportSwipeCloses(g.dy)) setDetails(false);
+      },
+    }),
+  ).current;
+
+  useEffect(() => {
+    if (!reportNote) return;
+    const timer = setTimeout(() => setReportNote(null), 1600);
+    return () => clearTimeout(timer);
+  }, [reportNote]);
 
   const ownIds = useMemo(() => [...ownedPhotoIds], [ownedPhotoIds]);
   const offeredIds = ripple?.reach.offeredIds;
@@ -1101,9 +1148,60 @@ export default function MatchScreen() {
     router.replace("/ripple");
   };
 
+  const onReportCandidate = async () => {
+    const current = deck[index];
+    if (!current || busy || load !== "ready") return;
+    if (reportingRef.current || reportDone) return;
+    const photoId = matchReportCandidatePhotoId(current.id, myPhotoId);
+    if (!photoId) return;
+    reportingRef.current = true;
+    setReporting(true);
+    setBusy(true);
+    try {
+      if (!isSample(photoId)) {
+        await backend.reportPhoto(photoId, MATCH_REPORT_REASON);
+      }
+      setReportDone(true);
+      setDetails(false);
+      setReportNote(MATCH_REPORT_DONE_LABEL);
+
+      // Inbox: report their photo, then leave this offer the same way Skip does.
+      if (inboxDecision && offerId) {
+        setBusy(false);
+        setReporting(false);
+        reportingRef.current = false;
+        setReportDone(false);
+        await onPass();
+        return;
+      }
+
+      // Same local Skip morph — no /photos/candidates reload, load stays ready.
+      beginPassHold(current);
+      advance(current.id);
+      if (!isSample(current.id)) {
+        void backend.pass(current.id, myPhotoId || undefined).catch(() => undefined);
+      }
+      setBusy(false);
+      setReporting(false);
+      reportingRef.current = false;
+      setReportDone(false);
+    } catch {
+      setBusy(false);
+      setReporting(false);
+      reportingRef.current = false;
+      setProblem("Couldn't report that photo. Please try again.");
+    }
+  };
+
   // Keep painting the deck row while a refresh sets load=loading — never blank
   // the bottom to the dark placeholder if we already know the next id.
   const candidate = deck[index] ?? null;
+  useEffect(() => {
+    setDetails(false);
+    setReportDone(false);
+    setReporting(false);
+    reportingRef.current = false;
+  }, [candidate?.id]);
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
   const showActions = matchShowActions({
@@ -1352,6 +1450,7 @@ export default function MatchScreen() {
   return (
     <View
       style={styles.root}
+      {...pan.panHandlers}
       onLayout={(event) => {
         const { width: w, height: h } = event.nativeEvent.layout;
         if (w < 1 || h < 1) return;
@@ -1484,6 +1583,16 @@ export default function MatchScreen() {
         </View>
       ) : null}
 
+      {reportNote && load === "ready" ? (
+        <View style={[styles.toast, { top: insets.top + space.xl }]} pointerEvents="none">
+          <Scrim kind="light">
+            <Txt center variant="quiet">
+              {reportNote}
+            </Txt>
+          </Scrim>
+        </View>
+      ) : null}
+
       <View
         style={[styles.chrome, { paddingTop: insets.top + space.sm }]}
         pointerEvents="box-none"
@@ -1500,6 +1609,34 @@ export default function MatchScreen() {
         </Pressable>
       </View>
 
+      {showActions && candidate && !details ? (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.discoverWrap,
+            { bottom: ACTION_SIZE + 28 + actionPadBottom + space.md },
+          ]}
+        >
+          <Pressable
+            onPress={() => setDetails(true)}
+            hitSlop={layout.hitSlop}
+            accessibilityRole="button"
+            accessibilityLabel="Discover"
+            accessibilityHint="Opens photo details"
+            style={styles.discoverTap}
+          >
+            <Scrim kind="light" style={styles.hint}>
+              <View style={styles.discoverChevron}>
+                <Icon name="chevron" size={16} color={colors.textSecondary} />
+              </View>
+              <Txt variant="quiet" tone="primary" center>
+                Discover
+              </Txt>
+            </Scrim>
+          </Pressable>
+        </View>
+      ) : null}
+
       {showActions ? (
         <Animated.View
           style={[
@@ -1509,7 +1646,7 @@ export default function MatchScreen() {
               transform: [{ scale: bottomPulse }],
             },
           ]}
-          pointerEvents="box-none"
+          pointerEvents={details ? "none" : "box-none"}
         >
           <Pressable
             onPress={() => void onPass()}
@@ -1586,6 +1723,46 @@ export default function MatchScreen() {
               </Txt>
             </View>
           </Pressable>
+        </Animated.View>
+      ) : null}
+
+      {candidate && load === "ready" ? (
+        <Animated.View
+          pointerEvents={details ? "auto" : "none"}
+          style={[
+            styles.panel,
+            {
+              paddingBottom: insets.bottom + space.lg,
+              opacity: panel,
+              transform: [
+                {
+                  translateY: panel.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [48, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <Frost kind="card" style={styles.panelFrost} contentStyle={styles.panelInner}>
+            <Pressable onPress={() => setDetails(false)}>
+              <View style={styles.panelHandle} accessibilityLabel="Hide details" />
+              <PhotoMetaChip
+                emotion={candidate.emotion}
+                topic={candidate.theme}
+              />
+              <Button
+                kind="quiet"
+                tone="ember"
+                label={reportDone ? MATCH_REPORT_DONE_LABEL : MATCH_REPORT_LABEL}
+                onPress={() => void onReportCandidate()}
+                busy={reporting}
+                disabled={reportDone}
+                style={styles.report}
+              />
+            </Pressable>
+          </Frost>
         </Animated.View>
       ) : null}
     </View>
@@ -1665,4 +1842,46 @@ const styles = StyleSheet.create({
   metaSpacer: { flex: 1, minWidth: 0 },
   missing: { marginHorizontal: space.lg, marginTop: space.xxl },
   missingBtn: { alignSelf: "center", marginTop: space.lg, padding: space.md },
+  discoverWrap: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 4,
+    alignItems: "center",
+  },
+  hint: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    alignSelf: "center",
+  },
+  discoverTap: {
+    alignSelf: "center",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: space.sm,
+  },
+  discoverChevron: { alignItems: "center", justifyContent: "center" },
+  panel: {
+    position: "absolute",
+    left: space.md,
+    right: space.md,
+    bottom: 0,
+    zIndex: 6,
+  },
+  panelFrost: {
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  panelInner: { paddingHorizontal: space.lg, paddingTop: space.md },
+  panelHandle: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.line,
+    marginBottom: space.lg,
+  },
+  report: { marginTop: space.md },
 });

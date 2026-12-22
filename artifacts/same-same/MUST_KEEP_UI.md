@@ -52,12 +52,14 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **Skip / Ripple / Wave chrome (Chris, 21 Dec 2026):** restore Builds 67–83 snappy timing. Buttons start **visible**. Skip hides them during the ~280ms pass morph; `finishPassMorph` shows them again. A **500ms** safety timer brings them back if the morph never finishes. Buttons must not wait on blur-clear. Parallel ~1s candidate blur hold unchanged (`matchPassActions.test.ts`, `samewave-build-87-match-buttons-snappy`). This supersedes the Build 84/86 blur-gated reveal.
 - **Build 88:** Skip / Ripple / Wave must not reload `/photos/candidates` or hide the buttons behind `load="loading"`. The first request is a small batch (`limit` 8). Further cards append in the background without resetting the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
 - **Build 89:** Skip must not flash a black frame or ghost the previous blurred photo. The outgoing layer stays mounted and fades to 0; `finishPassMorph` does not snap it back to full opacity. Marker `samewave-build-89-no-skip-flash`.
+- **Hidden Report this photo (Chris, 22 Dec 2026):** same Wave/pairs pattern — swipe up or **Discover** opens a Frost sheet; **Report this photo** stays off the Skip / Ripple / Wave chrome. Reports only the candidate photo. After report, advance on the existing deck with no candidates reload. Marker `samewave-match-hidden-report-photo`.
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
 - **`prefetchMatchDeckLead`** / `prefetchMatchCandidateImages` warm public deck-preview + HD for upcoming bottom photos before Pass.
 
 ## Wave pair (`app/wave/[id].tsx`)
 
 - **Share discovery (Build 84):** when share copy is available, top **share** disc and details-sheet **Share discovery** use **Wave blue** fill (`colors.brandBlue`) with **white** icon/label — not soft sage / slate chrome (`wavePairShareChrome.ts`).
+- **Report this photo:** hidden until swipe up / **Discover** opens the details sheet; quiet ember control inside the sheet (`Report this photo` / `Reported`).
 
 ## Planet (`app/(tabs)/map.tsx`, `components/WorldMap.tsx`)
 

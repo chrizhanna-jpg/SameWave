@@ -158,6 +158,9 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Skip does not flash black or ghost the previous photo.** The outgoing bottom layer stays mounted (`bottom-outgoing`) and the current bottom keeps a stable key (`bottom-current`) so Skip does not rebuild the photo. `finishPassMorph` leaves outgoing opacity at 0; the next Skip's `beginPassHold` is what sets it back to 1. Button timing, the 1 s blur, and the small first batch are unchanged. Guarded by `artifacts/same-same/tests/matchSkipFlash.test.ts` (`samewave-build-89-no-skip-flash`).
 - **Android versionCode 89** / 1.3.50.
 
+### Unreleased (PR — Chris, 22 Dec 2026; not a Play build yet)
+- **Match: hidden Report this photo.** Same hide/reveal as Wave/pairs (`app/wave/[id].tsx`): swipe up (`dy < -40`) or **Discover** opens a Frost details sheet; **Report this photo** is a quiet ember control inside that sheet, not on the Skip / Ripple / Wave chrome. Reports only the other person's candidate (`backend.reportPhoto(candidateId, "inappropriate")`). After report, the candidate is marked seen and Match advances on the existing deck — no `/photos/candidates` reload, `load` stays `"ready"`, Skip morph / button timing / ~1 s blur / WaveJoin keys unchanged. Guarded by `artifacts/same-same/tests/matchReportPhoto.test.ts` (`samewave-match-hidden-report-photo`). **Do not bump `versionCode` until a shipped build.**
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -169,6 +172,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_MS`) |
 | Match deck does not reload on Skip; small first batch | `artifacts/same-same/tests/matchDeckLoad.test.ts` |
 | Skip black flash / ghost previous photo | `artifacts/same-same/tests/matchSkipFlash.test.ts` |
+| Match hidden Report this photo (Wave/pairs sheet) | `artifacts/same-same/tests/matchReportPhoto.test.ts` |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
@@ -179,4 +183,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Build 89 (1.3.50) — Skip no longer flashes black or ghosts the previous photo.*
+*Last updated: Unreleased Match hidden Report this photo (22 Dec 2026) — Build 89 remains the latest Play `versionCode`.*
