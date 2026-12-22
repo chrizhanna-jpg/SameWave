@@ -1626,18 +1626,15 @@ export default function MatchScreen() {
             style={styles.discoverTap}
           >
             <Scrim kind="light" style={styles.hint}>
-              <View style={styles.discoverChevron}>
-                <Icon name="chevron" size={16} color={colors.textSecondary} />
-              </View>
               <Txt variant="quiet" tone="primary" center>
-                Discover
+                ⌃ Discover
               </Txt>
             </Scrim>
           </Pressable>
         </View>
       ) : null}
 
-      {showActions ? (
+      {showActions && !details ? (
         <Animated.View
           style={[
             styles.actions,
@@ -1646,7 +1643,7 @@ export default function MatchScreen() {
               transform: [{ scale: bottomPulse }],
             },
           ]}
-          pointerEvents={details ? "none" : "box-none"}
+          pointerEvents="box-none"
         >
           <Pressable
             onPress={() => void onPass()}
@@ -1862,7 +1859,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: space.sm,
   },
-  discoverChevron: { alignItems: "center", justifyContent: "center" },
   panel: {
     position: "absolute",
     left: space.md,
