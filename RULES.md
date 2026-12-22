@@ -15,7 +15,7 @@
    - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
    - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
 
-5. **Keyboard must not cover focused inputs.** Focusing a text field (Feeling, Topic, song search, sign-in, country search) must keep that field above the keyboard as soon as the keyboard opens — before the first typed character. Guarded by `artifacts/same-same/tests/keyboardFocusScroll.test.ts` and `artifacts/same-same/tests/keyboardAvoidanceGuard.test.ts`.
+5. **Keyboard must not cover focused inputs.** Focusing a text field (Feeling, Topic, song search, sign-in, country search) must keep that field above the keyboard as soon as the keyboard opens — before the first typed character. Feeling and Topic suggestion dropdowns must also keep **4–5 rows** visible above the keyboard (not clipped to a single row). Guarded by `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `artifacts/same-same/tests/keyboardAvoidanceGuard.test.ts`, and `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts`.
 
 Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm test` in `artifacts/same-same` after edits (includes `tests/mustKeepUi.test.ts`).
 
@@ -23,7 +23,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–90**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–92**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -167,6 +167,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Match: tap-the-photo Report this photo.** Chris approved 22 Dec 2026 for Play Internal testing. Default Matching chrome stays Skip / Ripple / Wave plus the feeling/topic pill — **no Discover button** and **no Frost sheet**. Tap the candidate (bottom) photo to reveal the quiet ember **Report this photo** control (`kind="quiet"`, `tone="ember"`, same as `app/wave/[id].tsx`) above the bottom controls. Tap the photo again, or advance via Skip / Ripple / Wave / Report, to hide it. Reports only the other person's candidate (`backend.reportPhoto(candidateId, "inappropriate")`). After report, the candidate is marked seen and Match advances on the existing deck — no `/photos/candidates` reload, `load` stays `"ready"`, Skip morph / button timing / ~1 s blur / WaveJoin keys / Build 90 auto-return unchanged. Guarded by `artifacts/same-same/tests/matchReportPhoto.test.ts` (`samewave-match-hidden-report-photo`, `samewave-build-91-match-tap-report`).
 - **Android versionCode 91** / 1.3.52.
 
+### Build 92 (1.3.53)
+- **Feeling / Topic dropdown clearance above the keyboard.** Chris reported on Android Build 91 that the suggestion list sat so close to the keyboard that only one row showed. Focusing **This feels…** or the topic field still lifts the box above the keyboard immediately (Build 87). The screen now also reserves **~200px+** under the field (4–5 suggestion rows) and adds keyboard-open ScrollView bottom padding so the list is not clipped to 1 row. Photo preview / layout stay unobstructed. Guarded by `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` (`samewave-build-92-dropdown-suggestions`).
+- **Android versionCode 92** / 1.3.53.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -187,7 +191,8 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Closed-release Match baseline | `artifacts/same-same/tests/matchClosedReleaseRegression.test.ts` |
 | Feeling / Topic autocomplete filter + backspace recovery | `artifacts/same-same/tests/autocompleteFilterReset.test.ts` |
 | Keyboard focus-scroll + TextInput overlap guard | `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts` |
+| Feeling / Topic dropdown shows 4–5 rows above the keyboard | `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` |
 
 ---
 
-*Last updated: Build 91 (1.3.52) — tap the Matching candidate photo to reveal Report this photo.*
+*Last updated: Build 92 (1.3.53) — Feeling and Topic dropdowns show multiple suggestions above the keyboard.*

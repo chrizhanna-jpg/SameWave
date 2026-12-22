@@ -35,6 +35,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 89/);
   assert.match(rules, /Build 90/);
   assert.match(rules, /Build 91/);
+  assert.match(rules, /Build 92/);
   assert.match(rules, /PR #168/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
@@ -177,8 +178,8 @@ test("Build 84 Match blur-clear button gate was superseded by Chris on 21 Dec 20
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /21 Dec 2026/);
   assert.match(rules, /Builds 67–83/);
-  assert.match(read("app.json"), /"version": "1.3.52"/);
-  assert.match(read("app.json"), /"versionCode": 91/);
+  assert.match(read("app.json"), /"version": "1.3.53"/);
+  assert.match(read("app.json"), /"versionCode": 92/);
 });
 
 test("Build 87 Ripple fields scroll above the keyboard on focus before typing", () => {
@@ -225,8 +226,8 @@ test("Build 89 Skip does not flash black or ghost the previous photo", () => {
   assert.match(read("MUST_KEEP_UI.md"), /Build 89/);
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-89-no-skip-flash/);
-  assert.match(read("app.json"), /"version": "1.3.52"/);
-  assert.match(read("app.json"), /"versionCode": 91/);
+  assert.match(read("app.json"), /"version": "1.3.53"/);
+  assert.match(read("app.json"), /"versionCode": 92/);
 });
 
 test("Build 90 a sent Ripple confirms then returns to Matching", () => {
@@ -242,8 +243,8 @@ test("Build 90 a sent Ripple confirms then returns to Matching", () => {
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-90-ripple-auto-return/);
   assert.match(rules, /22 Dec 2026/);
-  assert.match(read("app.json"), /"version": "1.3.52"/);
-  assert.match(read("app.json"), /"versionCode": 91/);
+  assert.match(read("app.json"), /"version": "1.3.53"/);
+  assert.match(read("app.json"), /"versionCode": 92/);
 });
 
 test("Build 91 Match tap-the-photo Report this photo", () => {
@@ -265,8 +266,21 @@ test("Build 91 Match tap-the-photo Report this photo", () => {
   assert.match(rules, /samewave-build-91-match-tap-report/);
   assert.match(rules, /22 Dec 2026/);
   assert.match(rules, /no Discover button/);
-  assert.match(read("app.json"), /"version": "1.3.52"/);
-  assert.match(read("app.json"), /"versionCode": 91/);
+  assert.match(read("app.json"), /"version": "1.3.53"/);
+  assert.match(read("app.json"), /"versionCode": 92/);
+});
+
+test("Build 92 Feeling and Topic dropdowns show multiple suggestions above the keyboard", () => {
+  assert.match(read("core/typeAheadFit.ts"), /samewave-build-92-dropdown-suggestions/);
+  assert.match(read("components/ComposeRipple.tsx"), /BUILD_92_DROPDOWN_SUGGESTIONS_MARKER/);
+  assert.match(read("components/ComposeRipple.tsx"), /typeAheadKeyboardOpenScrollPad/);
+  assert.match(read("hooks/useTypeAheadFit.ts"), /typeAheadReservedExtraBelow/);
+  assert.match(read("MUST_KEEP_UI.md"), /Dropdown clearance \(Build 92\)/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-build-92-dropdown-suggestions/);
+  assert.match(rules, /dropdownKeyboardClearance\.test\.ts/);
+  assert.match(read("app.json"), /"version": "1.3.53"/);
+  assert.match(read("app.json"), /"versionCode": 92/);
 });
 
 test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {
