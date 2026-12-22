@@ -773,7 +773,7 @@ router.post("/admin/reported-photos/:id/remove", async (req, res) => {
       detail: "status=removed",
     });
     res.set("Cache-Control", "private, no-store");
-    res.json(result);
+    res.json({ ok: true, photoId: result.photoId, status: result.status });
   } catch (err) {
     req.log.error({ err }, "admin reported-photos remove failed");
     res.status(500).json({ error: "remove failed" });

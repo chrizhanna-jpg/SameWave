@@ -12,9 +12,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AccountAvatar } from "@/components/AccountAvatar";
 import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/Button";
-import { LibraryGpsProblem } from "@/components/LibraryGpsProblem";
+import { GpsAccessModal } from "@/components/GpsAccessModal";
+import { LibraryPhotoNoGpsModal } from "@/components/LibraryPhotoNoGpsModal";
 import { Frost, FrostIconWell } from "@/components/Frost";
 import { HomeIdeaChips } from "@/components/HomeIdeaChips";
+import { HomeHelpPopup } from "@/components/HomeHelpPopup";
 import { HomeWelcomePopup } from "@/components/HomeWelcomePopup";
 import { InviteFriendPrompt } from "@/components/InviteFriendPrompt";
 import { Screen } from "@/components/Screen";
@@ -23,9 +25,9 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
-import { BUILD_78_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { HOME_HELP_COPY_MARKER } from "@/core/homeHelpCopy";
+import { BUILD_79_SHIP_MARKER, BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
 import { libraryMissingGps } from "@/core/captureCountry";
-import type { CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import {
   fetchDailyTopicOverride,
@@ -41,10 +43,12 @@ import {
 } from "@/device/inviteFriendPrefs";
 import { readHomeWelcomeHidden } from "@/device/homeWelcomePrefs";
 import { warmLocation } from "@/device/location";
-import { presentLibraryGpsFailure } from "@/device/libraryGpsFailure";
+import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary } from "@/device/photos";
 
-void BUILD_78_SHIP_MARKER;
+void BUILD_79_SHIP_MARKER;
+void BUILD_80_SHIP_MARKER;
+void HOME_HELP_COPY_MARKER;
 import { isWaveSwooshPlaying, playOceanSound, shouldPlayHomeOceanOnFocus } from "@/device/sound";
 import { useAppState } from "@/state/AppState";
 import { SplashReadyContext } from "@/state/SplashReady";
@@ -94,13 +98,14 @@ export default function HomeScreen() {
     considerPushPrompt,
   } = useAppState();
   const [problem, setProblem] = useState<string | null>(null);
-  const [libraryGpsAction, setLibraryGpsAction] =
-    useState<CaptureLocationProblemAction>(null);
+  const [gpsModalOpen, setGpsModalOpen] = useState(false);
+  const [noExifGpsModalOpen, setNoExifGpsModalOpen] = useState(false);
   const [today, setToday] = useState(() => dailyTopicFor());
   /** Deferred invite when Wave was left before the post-ceremony delay fired. */
   const [inviteVisible, setInviteVisible] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   /** After "Got it" without "Don't show again" — blocks instant re-open while Home stays focused. */
   const welcomePausedWhileOnHomeRef = useRef(false);
   // Measured tab bar height (incl. safe-area pad) + gap — Android gesture / 3-button.
@@ -227,7 +232,7 @@ export default function HomeScreen() {
 
   const beginFromChip = (chip: IdeaChip) => {
     setProblem(null);
-    setLibraryGpsAction(null);
+    setGpsModalOpen(false);
     setDraftEmotion(chip.emotionId);
     setDraftTopic(chip.topicId);
     router.push("/capture");
@@ -235,7 +240,7 @@ export default function HomeScreen() {
 
   const beginCompose = async (topicId: string | null, locked = false) => {
     setProblem(null);
-    setLibraryGpsAction(null);
+    setGpsModalOpen(false);
     setDraftTopic(topicId, {
       locked: locked && topicId !== null,
       // Only the Today's topic button sets the reinforcing heading gate.
@@ -250,9 +255,9 @@ export default function HomeScreen() {
         }
         if (libraryMissingGps(photo.coords)) {
           setDraftTopic(null);
-          const failure = await presentLibraryGpsFailure();
-          setProblem(failure.message);
-          setLibraryGpsAction(failure.action);
+          const modalKind = await resolveLibraryGpsPickModalKind();
+          if (modalKind === "gps_access") setGpsModalOpen(true);
+          else setNoExifGpsModalOpen(true);
           return;
         }
         setDraftPhoto(photo);
@@ -297,7 +302,7 @@ export default function HomeScreen() {
           accessibilityLabel="Home toolbar"
         >
           <Pressable
-            onPress={() => setWelcomeOpen(true)}
+            onPress={() => setHelpOpen(true)}
             hitSlop={layout.hitSlop}
             accessibilityRole="button"
             accessibilityLabel="How SameWave works"
@@ -362,13 +367,7 @@ export default function HomeScreen() {
                 accessibilityHint={`Starts a Ripple locked to today's topic: ${today.label}`}
               />
 
-              {problem && libraryGpsAction ? (
-                <LibraryGpsProblem
-                  message={problem}
-                  action={libraryGpsAction}
-                  style={styles.actionGap}
-                />
-              ) : problem ? (
+              {problem ? (
                 <Txt variant="quiet" tone="ember" center style={styles.actionGap}>
                   {problem}
                 </Txt>
@@ -389,6 +388,7 @@ export default function HomeScreen() {
           setWelcomeOpen(false);
         }}
       />
+      <HomeHelpPopup visible={helpOpen} onClose={() => setHelpOpen(false)} />
       {inviteUrl ? (
         <InviteFriendPrompt
           visible={inviteVisible}
@@ -396,6 +396,42 @@ export default function HomeScreen() {
           onDone={onInvitePromptDone}
         />
       ) : null}
+      <GpsAccessModal
+        visible={gpsModalOpen}
+        variant="library"
+        onClose={() => setGpsModalOpen(false)}
+      />
+      <LibraryPhotoNoGpsModal
+        visible={noExifGpsModalOpen}
+        onClose={() => setNoExifGpsModalOpen(false)}
+        onChooseAnother={() => {
+          setNoExifGpsModalOpen(false);
+          void (async () => {
+            try {
+              const picked = await chooseFromLibrary();
+              if (!picked) return;
+              if (libraryMissingGps(picked.coords)) {
+                const modalKind = await resolveLibraryGpsPickModalKind();
+                if (modalKind === "gps_access") setGpsModalOpen(true);
+                else setNoExifGpsModalOpen(true);
+                return;
+              }
+              setDraftPhoto(picked);
+              router.replace("/ripple");
+            } catch (error) {
+              setProblem(
+                isAiPhotoRejectedError(error)
+                  ? error.message || AI_PHOTO_REJECT_MESSAGE
+                  : "That photo couldn't be opened. Try another.",
+              );
+            }
+          })();
+        }}
+        onTakePhoto={() => {
+          setNoExifGpsModalOpen(false);
+          router.push("/capture");
+        }}
+      />
     </Screen>
   );
 }

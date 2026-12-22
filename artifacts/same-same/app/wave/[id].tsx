@@ -64,6 +64,11 @@ import {
 import { resolveWaveMineDisplayUri } from "@/core/waveMineUri";
 import { lookupPlanetWave } from "@/core/planetWaveCatalog";
 import {
+  clearInboxAcceptFlight,
+  findWaveForInboxRoute,
+  waveOpenedFromInboxAccept,
+} from "@/core/inboxAcceptFlow";
+import {
   orientWaveForViewer,
   waveOpenClearsNewBadge,
 } from "@/core/waves";
@@ -79,6 +84,11 @@ import {
   ceremonyVibeIdForSide,
   shouldPlayWaveCeremonyAudio,
 } from "@/core/receiverCeremonyAudio";
+import {
+  BUILD_84_WAVE_PAIR_SHARE_MARKER,
+  WAVE_PAIR_SHARE_ACCENT_FILL,
+  WAVE_PAIR_SHARE_ON_ACCENT,
+} from "@/core/wavePairShareChrome";
 import { shareDiscoverCard } from "@/device/discoverShare";
 import {
   markInviteFriendPendingHome,
@@ -110,6 +120,8 @@ const PULSE_MS = 2000;
 const PULSE_RINGS = 340;
 /** Top-left close — same SoftIconDisc as Match. */
 const CLOSE_SIZE = layout.iconButtonSize;
+
+void BUILD_84_WAVE_PAIR_SHARE_MARKER;
 
 /**
  * The Wave ceremony, photography first.
@@ -164,7 +176,8 @@ export default function WaveScreen() {
   const waveFromApp = useMemo(() => {
     const orient = (row: (typeof waves)[number] | null) =>
       row ? orientWaveForViewer(row, ownPhotoIds) : null;
-    const live = orient(waves.find((w) => w.id === id) ?? null);
+    const routeId = typeof id === "string" ? id : "";
+    const live = orient(findWaveForInboxRoute(waves, routeId) ?? null);
     if (live) return live;
     if (typeof id === "string" && demoInboxBuildEnabled()) {
       const demo = orient(demoWaveById(id));
@@ -403,6 +416,11 @@ export default function WaveScreen() {
   /** Map → Wave → Map; Waves → Wave → Waves. Prefer history so map zoom is kept. */
   const closeToOrigin = useCallback(() => {
     haltCeremonyAudio();
+    if (waveOpenedFromInboxAccept(fromTab)) {
+      clearInboxAcceptFlight();
+      router.replace("/(tabs)/waves");
+      return;
+    }
     if (typeof router.canGoBack === "function" && router.canGoBack()) {
       router.back();
       return;
@@ -610,6 +628,12 @@ export default function WaveScreen() {
   }, []);
 
   // After reveal + music start finish (phase "done"), wait ~3s then invite once.
+  useEffect(() => {
+    if (!wave || phase !== "done") return;
+    const routeId = typeof id === "string" ? id : "";
+    clearInboxAcceptFlight(routeId || wave.id);
+  }, [wave, phase, id]);
+
   useEffect(() => {
     if (phase !== "done") return;
     if (shotWaveSplash || shotWaveDiscover) return;
@@ -1060,8 +1084,11 @@ export default function WaveScreen() {
                     accessibilityLabel="Share discovery"
                     accessibilityHint="Opens the system share sheet with Wave photos and discovery text"
                   >
-                    <SoftIconDisc size={CLOSE_SIZE}>
-                      <Icon name="share" color={colors.slate} />
+                    <SoftIconDisc
+                      size={CLOSE_SIZE}
+                      style={{ backgroundColor: WAVE_PAIR_SHARE_ACCENT_FILL }}
+                    >
+                      <Icon name="share" color={WAVE_PAIR_SHARE_ON_ACCENT} />
                     </SoftIconDisc>
                   </Pressable>
                 ) : null}
@@ -1183,11 +1210,15 @@ export default function WaveScreen() {
               ) : null}
               {discoverShareCopy ? (
                 <Button
-                  kind="soft"
+                  kind="main"
+                  tone="white"
                   label={shareBusy ? "Sharing…" : "Share discovery"}
                   onPress={() => void onShareDiscover()}
                   busy={shareBusy}
-                  style={styles.shareDiscover}
+                  style={[
+                    styles.shareDiscover,
+                    { backgroundColor: WAVE_PAIR_SHARE_ACCENT_FILL },
+                  ]}
                   accessibilityHint="Opens the system share sheet with Wave photos and discovery text"
                 />
               ) : null}

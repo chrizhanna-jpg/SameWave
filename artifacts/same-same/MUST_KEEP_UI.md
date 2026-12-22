@@ -28,25 +28,37 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 
 - **Send a ripple** heading with `RippleMark` (not the wave glyph).
 - Feeling / topic / sound pickers; **Upload moment** CTA.
+- **Feeling and Topic autocomplete (Build 85):** typing prefixes such as `w` → `wo` → `wond` keeps label matches (Wonder stays listed); backspace restores the shorter-prefix suggestions; clearing the field resets the list. Do not slice matches to the keyboard row budget (`autocompleteFilterReset.test.ts`).
+- **Keyboard focus-scroll (Build 87):** focusing **This feels…** or the topic field scrolls that box above the keyboard immediately, before typing. Clearing text while focused must not drop the box back onto the keyboard. Every `TextInput` surface keeps keyboard protection (`keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts`).
 - **No top `TodaysTopicHeading` banner** on Ripple, capture, match, or ripple-sent splash.
 - When today's topic is locked: bottom **locked chip** with `ClearTopicPill` only (not a top banner).
-- Location upload failure: red copy + **Open settings** (`OpenSettingsButton`) **only** when `photoLocationPermissionBlocksGps` is true — not while GPS is still warming or permission is granted.
-- Library photo without GPS: short `LIBRARY_GPS_REQUIRED_MESSAGE` plus **Open Settings** (or **Turn on location** when device location is off) via `LibraryGpsProblem` / `presentLibraryGpsFailure` — never text-only.
+- Location upload blocked for missing region: **front-and-center `GpsAccessModal`** (`upload` variant) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as needed — never scroll-bottom text-only dead ends.
+- Library photo without GPS on Ripple, Camera, and Home: **`GpsAccessModal`** (`library` variant) when phone GPS or permissions block reading EXIF; **`LibraryPhotoNoGpsModal`** when access is fine but the file has no embedded coordinates (**Choose another photo** / **Take a photo instead** / **Close**). Upload gate still uses **`GpsAccessModal`** (`upload` variant).
 
 ## Waves (`app/(tabs)/waves.tsx`)
 
+- **Wave badge (Build 81):** tab badge and **Waves caught** new-Wave mark apply only when the other phone completed the mutual Wave (`startedByMe !== false` from API). Accepting a received Ripple on this device must not badge that Wave (see `waveEligibleForUnreadNotification`, `markSelfAcceptedWaveQuiet` in AppState).
+- **Make a wave accept (Build 82):** **Wave** on a received Ripple must navigate straight into the Wave ceremony/detail — no Waves-tab flash during sync and no Match **Skip / Wave** chrome after the celebration (`inboxAcceptFlow`, `findWaveForInboxRoute`, inbox close replaces to Waves tab).
 - **Making Waves** inbox section with received-Ripple pairing rows when non-empty.
 - Empty making-waves state: **Currently no Ripples received. Ripples may arrive in a few days.** plus helper **When someone matches their moment to one of yours, it lands here.** (not legacy “Nothing to make a wave yet” heading).
 - **Waves caught** section with **No Waves caught yet** when empty.
 
 ## Matching (`app/match.tsx`, `backend/http.ts`, prefetch)
 
-- Full-screen match flow; **Offer a Ripple** / pass; post-upload cue (`POST_UPLOAD_MATCH_CUE`).
+- Full-screen match flow; **Offer a Ripple** / pass; **no** post-upload headline overlay on the user's photo (Build 80 — Chris removed `POST_UPLOAD_MATCH_CUE` text, 20 Dec 2026).
 - Bottom actions: **`Skip`** under Pass disc, **`Ripple`** or **`Wave`** under the offer disc (small caption, single line, capped font scaling).
 - `RippleMark` on ripple-offer stage; **no `TodaysTopicHeading`** overlay.
 - **No black frames between candidates:** `shouldPaintMatchBottomPlaceholder` + `matchAwaitingDeckBottomSide` keep a blurred mirror of the top photo while the deck loads; Pass uses `bottomOutgoing` + `blurPreview` deck-preview with `onSoftReady` morph.
+- **Skip / Ripple / Wave chrome (Chris, 21 Dec 2026):** restore Builds 67–83 snappy timing. Buttons start **visible**. Skip hides them during the ~280ms pass morph; `finishPassMorph` shows them again. A **500ms** safety timer brings them back if the morph never finishes. Buttons must not wait on blur-clear. Parallel ~1s candidate blur hold unchanged (`matchPassActions.test.ts`, `samewave-build-87-match-buttons-snappy`). This supersedes the Build 84/86 blur-gated reveal.
+- **Build 88:** Skip / Ripple / Wave must not reload `/photos/candidates` or hide the buttons behind `load="loading"`. The first request is a small batch (`limit` 8). Further cards append in the background without resetting the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
+- **Build 89:** Skip must not flash a black frame or ghost the previous blurred photo. The outgoing layer stays mounted and fades to 0; `finishPassMorph` does not snap it back to full opacity. Marker `samewave-build-89-no-skip-flash`.
+- **Build 90 (Chris, 22 Dec 2026):** after **Ripple** (not Wave), show **Your Ripple is out there** for **2.5s** (`RIPPLE_SENT_CONFIRM_MS`), then return to the **next candidate already in the deck** — no `/photos/candidates` reload and no black-frame Skip regression. **Home** cancels that timer and leaves for Home immediately. If no candidate remains, go **Home** instead of an empty Matching screen. Wave celebration is unchanged. Marker `samewave-build-90-ripple-auto-return`.
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
 - **`prefetchMatchDeckLead`** / `prefetchMatchCandidateImages` warm public deck-preview + HD for upcoming bottom photos before Pass.
+
+## Wave pair (`app/wave/[id].tsx`)
+
+- **Share discovery (Build 84):** when share copy is available, top **share** disc and details-sheet **Share discovery** use **Wave blue** fill (`colors.brandBlue`) with **white** icon/label — not soft sage / slate chrome (`wavePairShareChrome.ts`).
 
 ## Planet (`app/(tabs)/map.tsx`, `components/WorldMap.tsx`)
 
@@ -58,7 +70,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 ## Capture (`app/capture.tsx`)
 
 - **Snap-first shutter:** capture immediately on tap (no blocking **Getting location…**); attach **`peekWarmCoords()`** when ready; **`warmLocation()`** on screen and after snap; region resolves at Ripple upload. Keep blank-capture retry guard and library EXIF GPS requirement.
-- Library pick without embedded GPS: short message **below** the viewfinder (not over the preview) plus **Open Settings** / **Turn on location** via `presentLibraryGpsFailure`.
+- Library pick without embedded GPS: **`GpsAccessModal`** or **`LibraryPhotoNoGpsModal`** over the camera (not buried below the scroll / viewfinder), per Build 80 rules above.
 
 ## Account (`app/account.tsx`)
 
@@ -68,5 +80,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 
 ## Related files
 
+- `docs/PHOTO_LOCATION_POLICY.md` — gallery **EXIF-only** (no live GPS fallback); camera and Planet live GPS
+- `core/libraryPhotoGpsPolicy.ts`, `tests/libraryPhotoGpsPolicy.test.ts`
 - `components/OpenSettingsButton.tsx`, `core/photoLocationPermission.ts` (`photoLocationPermissionBlocksGps`)
 - `components/TodaysTopicHeading.tsx` may remain for legacy/tests but must not mount on main flows above.

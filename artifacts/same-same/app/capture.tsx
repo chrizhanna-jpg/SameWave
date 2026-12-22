@@ -5,7 +5,6 @@ import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AppState as NativeAppState,
   Linking,
   Pressable,
   StyleSheet,
@@ -32,9 +31,10 @@ import {
   AI_PHOTO_REJECT_MESSAGE,
   isAiPhotoRejectedError,
 } from "@/core/aiPhotoReject";
-import { BUILD_78_SHIP_MARKER } from "@/core/libraryGpsUx";
+import { GpsAccessModal } from "@/components/GpsAccessModal";
+import { LibraryPhotoNoGpsModal } from "@/components/LibraryPhotoNoGpsModal";
+import { BUILD_79_SHIP_MARKER, BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
 import { libraryMissingGps } from "@/core/captureCountry";
-import { type CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import {
   ZOOM_1X,
   ZOOM_2X,
@@ -49,18 +49,12 @@ import {
   shouldRetryBlankCapture,
 } from "@/core/cameraCaptureGuard";
 import { wavePhotoSlot } from "@/core/wavePhotoSlot";
-import {
-  foregroundLocationGranted,
-  locationServicesEnabled,
-  openDeviceLocationSettings,
-  peekWarmCoords,
-  stopLocationWarmup,
-  warmLocation,
-} from "@/device/location";
-import { presentLibraryGpsFailure } from "@/device/libraryGpsFailure";
+import { peekWarmCoords, stopLocationWarmup, warmLocation } from "@/device/location";
+import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary, cropToWaveSlot } from "@/device/photos";
 
-void BUILD_78_SHIP_MARKER;
+void BUILD_79_SHIP_MARKER;
+void BUILD_80_SHIP_MARKER;
 import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { clearDraft, setDraftPhoto, setDraftTopic } from "@/state/draft";
 import { colors, layout, radius, space } from "@/theme";
@@ -85,7 +79,8 @@ export default function CaptureScreen() {
   const [restarts, setRestarts] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [locationAction, setLocationAction] = useState<CaptureLocationProblemAction>(null);
+  const [gpsModalOpen, setGpsModalOpen] = useState(false);
+  const [noExifGpsModalOpen, setNoExifGpsModalOpen] = useState(false);
   /** Non-error status while waiting on a cold GPS fix. */
   const [status, setStatus] = useState<string | null>(null);
   const [room, setRoom] = useState<number | null>(null);
@@ -111,7 +106,7 @@ export default function CaptureScreen() {
       fallbackReadyAtMs.current = null;
       setReady(false);
       setProblem(null);
-      setLocationAction(null);
+      setGpsModalOpen(false);
       setStatus(null);
       setZoom(ZOOM_1X);
       // Root layout paints the system background baby-blue; while the camera is
@@ -157,29 +152,14 @@ export default function CaptureScreen() {
     warmLocation();
   }, [live, permission?.granted]);
 
-  useEffect(() => {
-    if (!locationAction) return;
-    const sub = NativeAppState.addEventListener("change", (state) => {
-      if (state !== "active") return;
-      void (async () => {
-        if (!(await foregroundLocationGranted())) return;
-        if (!(await locationServicesEnabled())) return;
-        setProblem(null);
-        setLocationAction(null);
-        warmLocation();
-      })();
-    });
-    return () => sub.remove();
-  }, [locationAction]);
-
   const useLibrary = async () => {
     try {
       const photo = await chooseFromLibrary();
       if (!photo) return;
       if (libraryMissingGps(photo.coords)) {
-        const failure = await presentLibraryGpsFailure();
-        setProblem(failure.message);
-        setLocationAction(failure.action);
+        const modalKind = await resolveLibraryGpsPickModalKind();
+        if (modalKind === "gps_access") setGpsModalOpen(true);
+        else setNoExifGpsModalOpen(true);
         return;
       }
       setDraftPhoto(photo);
@@ -218,7 +198,7 @@ export default function CaptureScreen() {
     if (!camera.current || busy || !ready) return;
     setBusy(true);
     setProblem(null);
-    setLocationAction(null);
+    setGpsModalOpen(false);
     setStatus(null);
     try {
       const cropped = await captureShotUri();
@@ -346,22 +326,6 @@ export default function CaptureScreen() {
             <Txt variant="quiet" tone="ember" center>
               {problem}
             </Txt>
-            {locationAction === "open_app_settings" ? (
-              <Button
-                kind="soft"
-                label="Open Settings"
-                onPress={() => void Linking.openSettings().catch(() => undefined)}
-                style={styles.problemAction}
-              />
-            ) : null}
-            {locationAction === "open_location_settings" ? (
-              <Button
-                kind="soft"
-                label="Turn on location"
-                onPress={() => void openDeviceLocationSettings().catch(() => undefined)}
-                style={styles.problemAction}
-              />
-            ) : null}
           </View>
         ) : null}
         {!problem && status ? (
@@ -440,6 +404,20 @@ export default function CaptureScreen() {
           </Pressable>
         </View>
       </View>
+      <GpsAccessModal
+        visible={gpsModalOpen}
+        variant="library"
+        onClose={() => setGpsModalOpen(false)}
+      />
+      <LibraryPhotoNoGpsModal
+        visible={noExifGpsModalOpen}
+        onClose={() => setNoExifGpsModalOpen(false)}
+        onChooseAnother={() => {
+          setNoExifGpsModalOpen(false);
+          void useLibrary();
+        }}
+        onTakePhoto={() => setNoExifGpsModalOpen(false)}
+      />
     </GestureHandlerRootView>
   );
 }

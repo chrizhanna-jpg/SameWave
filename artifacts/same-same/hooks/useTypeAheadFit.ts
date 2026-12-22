@@ -2,7 +2,7 @@
  * Caps type-ahead rows so the whole suggestion panel fits above the keyboard,
  * and scrolls the compose screen so the list is not clipped.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Keyboard,
   Platform,
@@ -14,10 +14,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ScreenScroll } from "@/components/Screen";
 import {
+  TYPEAHEAD_FOCUS_CLEARANCE,
   TYPEAHEAD_LIST_MARGIN_TOP,
   TYPEAHEAD_MAX_ROWS,
   typeAheadListHeight,
+  typeAheadNextScrollY,
+  typeAheadRoomBelowField,
   typeAheadRowsThatFit,
+  typeAheadScrollDeltaToClearKeyboard,
   typeAheadVisibleBottom,
 } from "@/core/typeAheadFit";
 
@@ -31,14 +35,20 @@ type Measurable = {
 };
 
 export function useTypeAheadFit(options: {
+  /** True while the field is focused or the suggestion list is open. */
   active: boolean;
+  /**
+   * True while the suggestion list is showing. Focus alone still scrolls the
+   * input above the keyboard; the list height is added only while typing.
+   */
+  listActive?: boolean;
   /**
    * Bumps when the suggestion list appears or query changes so we re-measure
    * after the panel mounts (Feeling: keyboard often rose before any matches).
    */
   layoutKey?: string | number;
   scrollRef?: React.MutableRefObject<ScreenScroll | null>;
-  /** Host view around the TextInput — used to measure space above the keyboard. */
+  /** Host view around the TextInput only — never the open suggestion list. */
   fieldRef?: React.RefObject<Measurable | null> | React.MutableRefObject<Measurable | null>;
   /** Current ScrollView offset — Compose tracks this via Screen onScroll. */
   scrollYRef?: React.MutableRefObject<number>;
@@ -48,6 +58,8 @@ export function useTypeAheadFit(options: {
   const insets = useSafeAreaInsets();
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [maxRows, setMaxRows] = useState(TYPEAHEAD_MAX_ROWS);
+  /** Scroll offset before the list opened — restore on clear so the title does not flash. */
+  const scrollBeforeActive = useRef<number | null>(null);
 
   useEffect(() => {
     const show = Keyboard.addListener(
@@ -83,18 +95,25 @@ export function useTypeAheadFit(options: {
       return;
     }
     field.measureInWindow((_x, y, _w, h) => {
-      const roomBelow = Math.max(0, visibleBottom - (y + h) - INPUT_GAP);
+      const roomBelow = typeAheadRoomBelowField(visibleBottom, y, h, INPUT_GAP);
       let rows = typeAheadRowsThatFit(roomBelow, TYPEAHEAD_MAX_ROWS);
-      const listH = typeAheadListHeight(rows);
-      const listBottom = y + h + INPUT_GAP + listH;
+      const listH = options.listActive ? typeAheadListHeight(rows) + INPUT_GAP : 0;
+      const overflow = typeAheadScrollDeltaToClearKeyboard({
+        fieldY: y,
+        fieldHeight: h,
+        visibleBottom,
+        clearance: TYPEAHEAD_FOCUS_CLEARANCE,
+        extraBelow: listH,
+      });
 
-      if (listBottom > visibleBottom && options.scrollRef?.current) {
-        const overflow = listBottom - visibleBottom + TYPEAHEAD_LIST_MARGIN_TOP;
+      if (overflow > 0 && options.scrollRef?.current) {
         const currentY = options.scrollYRef?.current ?? 0;
+        const nextY = typeAheadNextScrollY(currentY, overflow);
         options.scrollRef.current.scrollTo({
-          y: Math.max(0, currentY + overflow),
+          y: nextY,
           animated: true,
         });
+        if (options.scrollYRef) options.scrollYRef.current = nextY;
         // After scrolling, room below the field grows by ~overflow.
         rows = typeAheadRowsThatFit(roomBelow + overflow, TYPEAHEAD_MAX_ROWS);
       }
@@ -102,6 +121,7 @@ export function useTypeAheadFit(options: {
     });
   }, [
     options.active,
+    options.listActive,
     options.fieldRef,
     options.scrollRef,
     options.scrollYRef,
@@ -114,7 +134,20 @@ export function useTypeAheadFit(options: {
   useEffect(() => {
     if (!options.active) {
       setMaxRows(TYPEAHEAD_MAX_ROWS);
+      const restore = scrollBeforeActive.current;
+      scrollBeforeActive.current = null;
+      // Leaving the field restores the pre-focus offset. Clearing text while
+      // still focused must not do this — that dropped the box back onto the
+      // keyboard. The restore also keeps the Send a ripple title from flashing
+      // only after blur, once the keyboard is gone.
+      if (restore != null && options.scrollRef?.current) {
+        options.scrollRef.current.scrollTo({ y: restore, animated: false });
+        if (options.scrollYRef) options.scrollYRef.current = restore;
+      }
       return;
+    }
+    if (scrollBeforeActive.current == null) {
+      scrollBeforeActive.current = options.scrollYRef?.current ?? 0;
     }
     // Android Expo Go has no KeyboardAvoidingView padding — scroll is the only
     // way the Feeling list sits above the keyboard. Re-run when the list mounts
@@ -127,7 +160,7 @@ export function useTypeAheadFit(options: {
       clearTimeout(t);
       clearTimeout(t2);
     };
-  }, [options.active, options.layoutKey, keyboardHeight, recompute]);
+  }, [options.active, options.layoutKey, keyboardHeight, recompute, options.scrollRef, options.scrollYRef]);
 
   return { maxRows, recompute, keyboardHeight };
 }

@@ -41,7 +41,7 @@ import { generalApiRateLimiter } from "./middlewares/rateLimit";
 
 const app: Express = express();
 
-// Render (and other reverse proxies) — rate limits and logs need the client IP.
+// Render (and other reverse proxies) — rate limits, logs, and req.ip need the client IP.
 app.set("trust proxy", 1);
 
 // Liveness only — registered before Clerk, logging, or DB so /api/healthz works

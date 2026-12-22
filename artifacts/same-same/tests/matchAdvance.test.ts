@@ -83,9 +83,10 @@ test("preferTopic leads with coffee then keeps the rest (never exclusive)", () =
 test("Match Pass end-of-deck keeps outgoing blur until empty scrim; morph on same-id recycle", () => {
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
   assert.match(match, /avoidPhotoId:\s*fromId|avoidPhotoId:\s*lastSeen/);
+  assert.match(match, /finishPassMorph\(\{ revealActions: true \}\)/);
   assert.match(match, /finishPassMorph\(\)/);
   assert.match(match, /find-timeout/);
-  assert.match(match, /load === "error"\) finishPassMorph/);
+  assert.match(match, /load === "error"\) finishPassMorph\(\{ revealActions: true \}\)/);
   assert.match(match, /more\[0\]\?\.id === fromId/);
   const emptyDeckBlock = match.slice(
     match.indexOf("if (more.length === 0)"),

@@ -1,5 +1,5 @@
 import { Image, type ImageSource as ExpoImageSource } from "expo-image";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
@@ -19,6 +19,7 @@ import {
   remainingHoldAfterLoadMs,
 } from "@/core/photoBlurPreview";
 import { PHOTO_HOLD_REVEAL_MS, shouldForceRevealHold } from "@/core/photoReveal";
+import { startAnimatedWithSettle } from "@/core/animationSettle";
 import { cachedPhotoSource } from "@/core/cachedPhotoSource";
 import { useMotionPreference } from "@/device/motion";
 import { useAppState } from "@/state/AppState";
@@ -86,6 +87,8 @@ interface Props {
   onUnavailable?: () => void;
   /** Soft blur frame is on-screen (blurIn reveal) — Match Pass morph starts here. */
   onSoftReady?: () => void;
+  /** Blur-in finished or non-blur image is sharp on-screen — Match actions reveal here. */
+  onBlurClear?: () => void;
   style?: StyleProp<ImageStyle>;
   accessibilityLabel?: string;
 }
@@ -112,6 +115,7 @@ export function Photo({
   priority = "normal",
   onUnavailable,
   onSoftReady,
+  onBlurClear,
   style,
   accessibilityLabel,
 }: Props) {
@@ -162,8 +166,11 @@ export function Photo({
   const sharpenArmed = useRef(false);
   const unavailableNotified = useRef(false);
   const softReadyNotified = useRef(false);
+  const blurClearNotified = useRef(false);
   const onSoftReadyRef = useRef(onSoftReady);
   onSoftReadyRef.current = onSoftReady;
+  const onBlurClearRef = useRef(onBlurClear);
+  onBlurClearRef.current = onBlurClear;
   const holding = blurIn || holdUntilLoad;
   const motionPref = useMotionPreference();
   // Reset reveal in the same render as a source identity change so expo-image
@@ -188,6 +195,7 @@ export function Photo({
     previewFade.setValue(0);
     unavailableNotified.current = false;
     softReadyNotified.current = false;
+    blurClearNotified.current = false;
     sharpenArmed.current = false;
     if (sharpenTimer.current) {
       clearTimeout(sharpenTimer.current);
@@ -303,14 +311,25 @@ export function Photo({
     // Crossfade the HD frame over a deck-preview, including the safety timeout
     // path where onLoad never arrives.
     if (blurPreview && !previewFading.current && !previewFailed) {
-      previewFading.current = true;
-      Animated.timing(previewFade, {
-        toValue: 1,
-        duration: crossfadeMs,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) setPreviewDismissed(true);
-      });
+      const hasPreview = Boolean(
+        (inlinePreviewUri && /^data:/i.test(inlinePreviewUri.trim())) ||
+          deckPreviewUrlFromDisplay(displayUri, ownPhotoId),
+      );
+      // No preview bitmap — drop the layer immediately so it cannot stick.
+      if (!hasPreview) {
+        setPreviewDismissed(true);
+      } else {
+        previewFading.current = true;
+        // Android can end the crossfade with finished:false; still dismiss.
+        startAnimatedWithSettle(
+          Animated.timing(previewFade, {
+            toValue: 1,
+            duration: crossfadeMs,
+            useNativeDriver: true,
+          }),
+          () => setPreviewDismissed(true),
+        );
+      }
     }
     if (!blurIn) return;
     notifySoftReady();
@@ -386,6 +405,37 @@ export function Photo({
     softReadyNotified.current = true;
     onSoftReadyRef.current?.();
   }, [blurIn]);
+
+  const notifyBlurClear = useCallback(() => {
+    if (blurClearNotified.current) return;
+    blurClearNotified.current = true;
+    onBlurClearRef.current?.();
+  }, []);
+
+  // Match actions: reveal with the sharp photo, not while the blurred
+  // deck-preview is still covering it. useLayoutEffect so the buttons commit
+  // in the same frame the blur disappears — no trailing fade.
+  useLayoutEffect(() => {
+    if (blurIn) {
+      if (blurElapsed < holdMs) return;
+      // Preview stays blurred until its crossfade finishes and the layer drops.
+      if (showPreviewLayer) return;
+      notifyBlurClear();
+      return;
+    }
+    if (!revealed || failed || !source) return;
+    notifyBlurClear();
+  }, [
+    blurIn,
+    blurElapsed,
+    holdMs,
+    revealed,
+    failed,
+    source,
+    notifyBlurClear,
+    sourceIdentity,
+    showPreviewLayer,
+  ]);
 
   const onPreviewLoaded = useCallback(() => {
     if (!blurPreview) return;

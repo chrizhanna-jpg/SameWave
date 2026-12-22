@@ -6,12 +6,21 @@ import { sendPushToUser } from "../lib/push";
 import { PUSH_COPY } from "../lib/pushCopy";
 import { logger } from "../lib/logger";
 import {
+  isoOrNull,
+  pairPhotoIdsForUser,
+  pairPhotoOwners,
+  startedByMeFromVoteRows,
+  viewerOwnsLowPhoto,
+} from "../lib/echoViewer";
+import {
   loadEchoAudioFields,
   preferredImageKey,
   resolveServedImageUri,
 } from "../lib/r2PhotoStore";
 import { REPORT_HIDE_THRESHOLD } from "../lib/reportedPhotos";
 import { echoWriteRateLimiter } from "../middlewares/rateLimit";
+
+export { startedByMeFromVoteRows } from "../lib/echoViewer";
 
 const router: IRouter = Router();
 
@@ -284,14 +293,14 @@ export async function revokeEchoForUnvote(
     })
     .from(echoesTable)
     .where(
-      or(
-        and(
+      and(
+        or(
           eq(echoesTable.userLowId, unvoterUserId),
-          eq(echoesTable.photoHighId, unvotedPhotoId),
-        ),
-        and(
           eq(echoesTable.userHighId, unvoterUserId),
+        ),
+        or(
           eq(echoesTable.photoLowId, unvotedPhotoId),
+          eq(echoesTable.photoHighId, unvotedPhotoId),
         ),
       ),
     )
@@ -300,10 +309,34 @@ export async function revokeEchoForUnvote(
   let updated = 0;
   let deleted = 0;
   for (const echo of candidates) {
-    const myPhotoId =
-      echo.userLowId === unvoterUserId ? echo.photoLowId : echo.photoHighId;
-    const otherUserId =
-      echo.userLowId === unvoterUserId ? echo.userHighId : echo.userLowId;
+    const ownerRows = await tx
+      .select({ id: photosTable.id, userId: photosTable.userId })
+      .from(photosTable)
+      .where(
+        or(
+          eq(photosTable.id, echo.photoLowId),
+          eq(photosTable.id, echo.photoHighId),
+        ),
+      );
+    const lowPhotoUserId =
+      ownerRows.find((p) => p.id === echo.photoLowId)?.userId ?? null;
+    const highPhotoUserId =
+      ownerRows.find((p) => p.id === echo.photoHighId)?.userId ?? null;
+    const sides = pairPhotoIdsForUser(
+      {
+        photoLowId: echo.photoLowId,
+        photoHighId: echo.photoHighId,
+        userLowId: echo.userLowId,
+        userHighId: echo.userHighId,
+        lowPhotoUserId,
+        highPhotoUserId,
+      },
+      unvoterUserId,
+    );
+    // Unvote applies to the other person's photo in this pair.
+    if (unvotedPhotoId !== sides.theirPhotoId) continue;
+    const myPhotoId = sides.myPhotoId;
+    const otherUserId = sides.otherUserId;
 
     // Does the other side still have a standing "same" vote on MY
     // photo in this pair? If so, the echo should revert to a pending
@@ -351,8 +384,9 @@ type EchoCard = {
   /** True when this user sent the first Ripple on the pair. */
   youSentFirst?: boolean;
   /**
-   * Mutual Waves only: true when this user's same-vote came first, false when
-   * the other person's did, null when either vote is missing.
+   * Mutual Waves only: true when this user sent the first Ripple, false when
+   * the other person did. Null only when neither pair vote nor first-ripple
+   * voter can be resolved.
    */
   startedByMe?: boolean | null;
   mine: {
@@ -415,12 +449,45 @@ function photoObjectKeySql(alias: "pl" | "ph", prefix: "low" | "high") {
     ${table}.audio_key AS ${sql.raw(`"${prefix}AudioKey"`)}`;
 }
 
-/** Normalise a DB timestamp to an ISO string (or null) for JSON transport. */
-function isoOrNull(v: unknown): string | null {
-  if (v == null) return null;
-  const d = v instanceof Date ? v : new Date(String(v));
-  const ms = d.getTime();
-  return Number.isFinite(ms) ? d.toISOString() : null;
+/** Pair-scoped same-votes, using photo owners rather than denormalised user slots. */
+function pairVoteSql(userId: string) {
+  return sql`
+        (
+          SELECT v.voter_user_id
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND (
+              (v.voter_user_id = pl.user_id AND v.photo_id = e.photo_high_id)
+              OR (v.voter_user_id = ph.user_id AND v.photo_id = e.photo_low_id)
+            )
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "firstRippleUserId",
+        (
+          SELECT v.created_at
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.voter_user_id = ${userId}
+            AND v.photo_id = CASE
+              WHEN pl.user_id = ${userId} THEN e.photo_high_id
+              ELSE e.photo_low_id
+            END
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "mySameVoteAt",
+        (
+          SELECT v.created_at
+          FROM votes v
+          WHERE v.verdict = 'same'
+            AND v.voter_user_id <> ${userId}
+            AND v.voter_user_id IN (pl.user_id, ph.user_id)
+            AND v.photo_id = CASE
+              WHEN pl.user_id = ${userId} THEN e.photo_low_id
+              ELSE e.photo_high_id
+            END
+          ORDER BY v.created_at ASC
+          LIMIT 1
+        ) AS "theirSameVoteAt"`;
 }
 
 function photoSideFromRow(
@@ -481,33 +548,15 @@ function photoSideFromRow(
   };
 }
 
-/** Read-only: who offered the first same-vote on this pair (no schema change). */
-export function startedByMeFromVoteRows(
-  row: Record<string, unknown>,
-  meId: string,
-  firstRippleUserId?: string | null,
-): boolean | null {
-  const myAt = isoOrNull(row.mySameVoteAt);
-  const theirAt = isoOrNull(row.theirSameVoteAt);
-  if (!myAt || !theirAt) return null;
-  const tMine = Date.parse(myAt);
-  const tTheirs = Date.parse(theirAt);
-  if (!Number.isFinite(tMine) || !Number.isFinite(tTheirs)) return null;
-  if (tMine < tTheirs) return true;
-  if (tTheirs < tMine) return false;
-  if (firstRippleUserId) return firstRippleUserId === meId;
-  return null;
-}
-
 function buildEchoCard(
   row: Record<string, unknown>,
   meId: string,
 ): EchoCard {
-  const lowId = String(row.userLowId);
   const lowSide = photoSideFromRow(row, "low");
   const highSide = photoSideFromRow(row, "high");
-  const mine = lowId === meId ? lowSide : highSide;
-  const theirs = lowId === meId ? highSide : lowSide;
+  const mineIsLow = viewerOwnsLowPhoto(row, meId);
+  const mine = mineIsLow ? lowSide : highSide;
+  const theirs = mineIsLow ? highSide : lowSide;
   const stateRaw = String(row.state);
   const firstRippleUserId =
     typeof row.firstRippleUserId === "string" ? row.firstRippleUserId : null;
@@ -549,6 +598,8 @@ router.get("/echoes/inbox", async (req, res) => {
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
         e.user_high_id AS "userHighId",
+        pl.user_id AS "lowPhotoUserId",
+        ph.user_id AS "highPhotoUserId",
         ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
         pl.country_code AS "lowCountry",
         pl.capture_country_code AS "lowCaptureCountry",
@@ -606,6 +657,8 @@ router.get("/echoes/outbox", async (req, res) => {
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
         e.user_high_id AS "userHighId",
+        pl.user_id AS "lowPhotoUserId",
+        ph.user_id AS "highPhotoUserId",
         ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
         pl.country_code AS "lowCountry",
         pl.capture_country_code AS "lowCaptureCountry",
@@ -664,6 +717,8 @@ router.get("/echoes/mine", async (req, res) => {
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
         e.user_high_id AS "userHighId",
+        pl.user_id AS "lowPhotoUserId",
+        ph.user_id AS "highPhotoUserId",
         ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
         pl.country_code AS "lowCountry",
         pl.capture_country_code AS "lowCaptureCountry",
@@ -682,39 +737,7 @@ router.get("/echoes/mine", async (req, res) => {
         ph.created_at AS "highCreatedAt",
         ph.theme AS "highTheme",
         ph.emotion AS "highEmotion",
-        (
-          SELECT v.voter_user_id
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.photo_id IN (e.photo_low_id, e.photo_high_id)
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "firstRippleUserId",
-        (
-          SELECT v.created_at
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.voter_user_id = ${user.id}
-            AND v.photo_id = CASE
-              WHEN e.user_low_id = ${user.id} THEN e.photo_high_id
-              ELSE e.photo_low_id
-            END
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "mySameVoteAt",
-        (
-          SELECT v.created_at
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.voter_user_id <> ${user.id}
-            AND v.voter_user_id IN (e.user_low_id, e.user_high_id)
-            AND v.photo_id = CASE
-              WHEN e.user_low_id = ${user.id} THEN e.photo_low_id
-              ELSE e.photo_high_id
-            END
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "theirSameVoteAt"
+        ${pairVoteSql(user.id)}
       FROM echoes e
       JOIN photos pl ON pl.id = e.photo_low_id
       JOIN photos ph ON ph.id = e.photo_high_id
@@ -785,21 +808,63 @@ router.post("/echoes/:id/respond", echoWriteRateLimiter, async (req, res) => {
       return;
     }
 
-    await db
-      .update(echoesTable)
-      .set({
-        state: "mutual",
-        pendingFromUserId: null,
-        mutualAt: new Date(),
-      })
-      .where(eq(echoesTable.id, echoId));
+    const pairPhotos = await db
+      .select({ id: photosTable.id, userId: photosTable.userId })
+      .from(photosTable)
+      .where(
+        or(
+          eq(photosTable.id, echo.photoLowId),
+          eq(photosTable.id, echo.photoHighId),
+        ),
+      );
+    const sides = pairPhotoIdsForUser(
+      {
+        photoLowId: echo.photoLowId,
+        photoHighId: echo.photoHighId,
+        userLowId: echo.userLowId,
+        userHighId: echo.userHighId,
+        lowPhotoUserId:
+          pairPhotos.find((p) => p.id === echo.photoLowId)?.userId ?? null,
+        highPhotoUserId:
+          pairPhotos.find((p) => p.id === echo.photoHighId)?.userId ?? null,
+      },
+      user.id,
+    );
+
+    // Flip to mutual and record the responder's same-vote so new Waves
+    // have both vote rows. Historical inbox accepts still resolve
+    // startedByMe from the initiator's remaining vote.
+    await db.transaction(async (tx) => {
+      await tx
+        .update(echoesTable)
+        .set({
+          state: "mutual",
+          pendingFromUserId: null,
+          mutualAt: new Date(),
+        })
+        .where(eq(echoesTable.id, echoId));
+      await tx
+        .insert(votesTable)
+        .values({
+          voterUserId: user.id,
+          photoId: sides.theirPhotoId,
+          verdict: "same",
+          voterPhotoId: sides.myPhotoId,
+        })
+        .onConflictDoUpdate({
+          target: [votesTable.voterUserId, votesTable.photoId],
+          set: {
+            verdict: "same",
+            voterPhotoId: sides.myPhotoId,
+          },
+        });
+    });
 
     // The OTHER side of the pair (whoever made the original offer) is
     // the one who needs to know — the responder is already in-app. Fire
     // a "it's mutual!" push at them. Deep-link straight to the pair
     // view since the row is now mutual. Best-effort, never blocks.
-    const otherUserId =
-      echo.userLowId === user.id ? echo.userHighId : echo.userLowId;
+    const otherUserId = sides.otherUserId;
     const waveLink = `/wave/${encodeURIComponent(echoId)}?reveal=1`;
     const pairLink = `/echo-pair?a=${encodeURIComponent(
       echo.photoLowId,
@@ -876,12 +941,31 @@ router.post("/echoes/:id/undo", echoWriteRateLimiter, async (req, res) => {
         return { status: 403 as const, error: "not your echo" };
       }
 
-      const otherUserId =
-        echo.userLowId === user.id ? echo.userHighId : echo.userLowId;
-      const myPhotoId =
-        echo.userLowId === user.id ? echo.photoLowId : echo.photoHighId;
-      const theirPhotoId =
-        echo.userLowId === user.id ? echo.photoHighId : echo.photoLowId;
+      const ownerRows = await tx
+        .select({ id: photosTable.id, userId: photosTable.userId })
+        .from(photosTable)
+        .where(
+          or(
+            eq(photosTable.id, echo.photoLowId),
+            eq(photosTable.id, echo.photoHighId),
+          ),
+        );
+      const sides = pairPhotoIdsForUser(
+        {
+          photoLowId: echo.photoLowId,
+          photoHighId: echo.photoHighId,
+          userLowId: echo.userLowId,
+          userHighId: echo.userHighId,
+          lowPhotoUserId:
+            ownerRows.find((p) => p.id === echo.photoLowId)?.userId ?? null,
+          highPhotoUserId:
+            ownerRows.find((p) => p.id === echo.photoHighId)?.userId ?? null,
+        },
+        user.id,
+      );
+      const otherUserId = sides.otherUserId;
+      const myPhotoId = sides.myPhotoId;
+      const theirPhotoId = sides.theirPhotoId;
 
       // Already pending with the other side as offerer — idempotent keep-Ripple.
       if (echo.state === "pending") {
@@ -1325,6 +1409,8 @@ router.get("/echoes/planet-waves", async (req, res) => {
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
         e.user_high_id AS "userHighId",
+        pl.user_id AS "lowPhotoUserId",
+        ph.user_id AS "highPhotoUserId",
         ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
         pl.country_code AS "lowCountry",
         pl.capture_country_code AS "lowCaptureCountry",
@@ -1343,39 +1429,7 @@ router.get("/echoes/planet-waves", async (req, res) => {
         ph.created_at AS "highCreatedAt",
         ph.theme AS "highTheme",
         ph.emotion AS "highEmotion",
-        (
-          SELECT v.voter_user_id
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.photo_id IN (e.photo_low_id, e.photo_high_id)
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "firstRippleUserId",
-        (
-          SELECT v.created_at
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.voter_user_id = ${user.id}
-            AND v.photo_id = CASE
-              WHEN e.user_low_id = ${user.id} THEN e.photo_high_id
-              ELSE e.photo_low_id
-            END
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "mySameVoteAt",
-        (
-          SELECT v.created_at
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.voter_user_id <> ${user.id}
-            AND v.voter_user_id IN (e.user_low_id, e.user_high_id)
-            AND v.photo_id = CASE
-              WHEN e.user_low_id = ${user.id} THEN e.photo_low_id
-              ELSE e.photo_high_id
-            END
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "theirSameVoteAt"
+        ${pairVoteSql(user.id)}
       FROM echoes e
       JOIN photos pl ON pl.id = e.photo_low_id
       JOIN photos ph ON ph.id = e.photo_high_id
@@ -1391,10 +1445,9 @@ router.get("/echoes/planet-waves", async (req, res) => {
     `);
 
     const echoes = (rows.rows as Array<Record<string, unknown>>).map((row) => {
-      const lowUser = String(row.userLowId ?? "");
-      const highUser = String(row.userHighId ?? "");
-      const viewerInvolved = lowUser === user.id || highUser === user.id;
-      const frameUser = viewerInvolved ? user.id : lowUser;
+      const { lowOwner, highOwner } = pairPhotoOwners(row);
+      const viewerInvolved = lowOwner === user.id || highOwner === user.id;
+      const frameUser = viewerInvolved ? user.id : lowOwner;
       const card = buildEchoCard(row, frameUser);
       return {
         ...card,
@@ -1437,6 +1490,8 @@ router.get("/echoes/mutual/:echoId", async (req, res) => {
         e.photo_high_id AS "photoHighId",
         e.user_low_id AS "userLowId",
         e.user_high_id AS "userHighId",
+        pl.user_id AS "lowPhotoUserId",
+        ph.user_id AS "highPhotoUserId",
         ${displayOrOriginalSql("pl", "lowBytes", "lowMime")},
         pl.country_code AS "lowCountry",
         pl.capture_country_code AS "lowCaptureCountry",
@@ -1455,39 +1510,7 @@ router.get("/echoes/mutual/:echoId", async (req, res) => {
         ph.created_at AS "highCreatedAt",
         ph.theme AS "highTheme",
         ph.emotion AS "highEmotion",
-        (
-          SELECT v.voter_user_id
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.photo_id IN (e.photo_low_id, e.photo_high_id)
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "firstRippleUserId",
-        (
-          SELECT v.created_at
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.voter_user_id = ${user.id}
-            AND v.photo_id = CASE
-              WHEN e.user_low_id = ${user.id} THEN e.photo_high_id
-              ELSE e.photo_low_id
-            END
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "mySameVoteAt",
-        (
-          SELECT v.created_at
-          FROM votes v
-          WHERE v.verdict = 'same'
-            AND v.voter_user_id <> ${user.id}
-            AND v.voter_user_id IN (e.user_low_id, e.user_high_id)
-            AND v.photo_id = CASE
-              WHEN e.user_low_id = ${user.id} THEN e.photo_low_id
-              ELSE e.photo_high_id
-            END
-          ORDER BY v.created_at ASC
-          LIMIT 1
-        ) AS "theirSameVoteAt"
+        ${pairVoteSql(user.id)}
       FROM echoes e
       JOIN photos pl ON pl.id = e.photo_low_id
       JOIN photos ph ON ph.id = e.photo_high_id
@@ -1506,10 +1529,9 @@ router.get("/echoes/mutual/:echoId", async (req, res) => {
       res.status(404).json({ error: "wave not found" });
       return;
     }
-    const lowUser = String(row.userLowId ?? "");
-    const highUser = String(row.userHighId ?? "");
-    const viewerInvolved = lowUser === user.id || highUser === user.id;
-    const frameUser = viewerInvolved ? user.id : lowUser;
+    const { lowOwner, highOwner } = pairPhotoOwners(row);
+    const viewerInvolved = lowOwner === user.id || highOwner === user.id;
+    const frameUser = viewerInvolved ? user.id : lowOwner;
     const card = buildEchoCard(row, frameUser);
     res.setHeader("Cache-Control", "private, no-store, max-age=0");
     res.json({

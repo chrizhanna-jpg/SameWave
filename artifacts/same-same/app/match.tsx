@@ -17,6 +17,8 @@ import { Button } from "@/components/Button";
 import { SoftIconDisc } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
+import { RippleSentSplash } from "@/components/RippleSentSplash";
+import { Screen } from "@/components/Screen";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
@@ -24,8 +26,18 @@ import { WaveJoin } from "@/components/WaveJoin";
 import { WaveMark } from "@/components/WaveMark";
 import { errorKind } from "@/backend/types";
 import { parseMatchStage } from "@/core/matchAdvance";
-import { MATCH_PASS_ACTIONS_HIDE_MS } from "@/core/matchPassActions";
-import { POST_UPLOAD_MATCH_CUE } from "@/core/matchUploadCue";
+import {
+  BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER,
+  MATCH_PASS_ACTIONS_REVEAL_MS,
+} from "@/core/matchPassActions";
+import { BUILD_89_NO_SKIP_FLASH_MARKER } from "@/core/matchSkipFlash";
+import {
+  BUILD_90_RIPPLE_AUTO_RETURN_MARKER,
+  RIPPLE_SENT_CONFIRM_MS,
+  applyRippleConfirmTimeout,
+  createRippleConfirmController,
+} from "@/core/rippleAutoReturn";
+import { sceneFor } from "@/data/scenes";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
@@ -54,6 +66,15 @@ import {
   matchCandidatePhotoSide,
 } from "@/core/matchCandidatePhotoSide";
 import { cachedPhotoSource } from "@/core/cachedPhotoSource";
+import {
+  BUILD_88_NO_SKIP_RELOAD_MARKER,
+  MATCH_BACKGROUND_BATCH_LIMIT,
+  MATCH_FIRST_BATCH_LIMIT,
+  appendUniqueCandidates,
+  matchShowActions,
+  shouldStartForegroundFetch,
+  shouldTopUpDeck,
+} from "@/core/matchDeckLoad";
 import { MATCH } from "@/core/reach";
 import { rankMatchCandidates } from "@/core/matchDeck";
 import { fetchDailyTopicOverride } from "@/core/dailyTopicOverrideClient";
@@ -83,8 +104,13 @@ import {
   testPhotosBuildEnabled,
   withOptionalTestPhotos,
 } from "@/core/testPhotos";
-import type { Candidate } from "@/core/types";
+import type { Candidate, Wave } from "@/core/types";
 import { startAnimatedWithSettle } from "@/core/animationSettle";
+import {
+  beginInboxAcceptFlight,
+  BUILD_82_SHIP_MARKER,
+  isInboxAcceptInFlight,
+} from "@/core/inboxAcceptFlow";
 import {
   isInboxDecisionRoute,
   resolveStickyInboxOffer,
@@ -92,6 +118,8 @@ import {
   waveIdAfterInboxAccept,
   type InboxOfferSnapshot,
 } from "@/core/inboxDecisionSession";
+
+void BUILD_82_SHIP_MARKER;
 import { resolveInboxTopPhoto } from "@/core/inboxTopPhoto";
 import { shouldPlayRippleReceiveCue } from "@/core/receiverCeremonyAudio";
 import { pinMineUriForRemember } from "@/core/waveMineUri";
@@ -119,6 +147,14 @@ const ACTION_SIZE = 64;
 /** Offer a Ripple glyph inside the disc — a bit larger, still fully inside. */
 const MATCH_RIPPLE_MARK_SIZE = 54;
 /** Visible labels under Match action discs (Build 77) — keep single-line on small screens. */
+void BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER;
+/** Bundle marker: samewave-build-88-no-skip-reload-fast-first-batch */
+void BUILD_88_NO_SKIP_RELOAD_MARKER;
+/** Bundle marker: samewave-build-89-no-skip-flash */
+void BUILD_89_NO_SKIP_FLASH_MARKER;
+/** Bundle marker: samewave-build-90-ripple-auto-return */
+void BUILD_90_RIPPLE_AUTO_RETURN_MARKER;
+
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
 const MATCH_WAVE_LABEL = "Wave";
@@ -177,6 +213,7 @@ export default function MatchScreen() {
     syncNow,
     recordMatchSeen,
     finishMatchLook,
+    considerPushPrompt,
     markPostSendRippleOffered,
     postSendRippleOffered,
     postSendWaiting,
@@ -309,11 +346,26 @@ export default function MatchScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   /** Pass (X): keep this bottom photo blurred until the next one morphs in. */
   const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
-  /** Pass morph: hide actions until half the outgoing crossfade after preview soft-ready. */
+  /** Builds 67–83: Skip/Ripple/Wave start visible when Match opens. */
   const [matchActionsRevealed, setMatchActionsRevealed] = useState(true);
+  /** Build 90: "Your Ripple is out there" while the deck stays mounted. */
+  const [rippleConfirmOn, setRippleConfirmOn] = useState(false);
   const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
+  const rippleConfirmIndexRef = useRef(0);
+  const rippleConfirmCtrl = useRef<ReturnType<typeof createRippleConfirmController> | null>(
+    null,
+  );
+  if (rippleConfirmCtrl.current === null) {
+    rippleConfirmCtrl.current = createRippleConfirmController(
+      {
+        setTimeout: (fn, ms) => setTimeout(fn, ms),
+        clearTimeout: (id) => clearTimeout(id as number),
+      },
+      RIPPLE_SENT_CONFIRM_MS,
+    );
+  }
   const loadGen = useRef(0);
   const bottomPulse = useRef(new Animated.Value(1)).current;
   const passOutgoingOpacity = useRef(new Animated.Value(1)).current;
@@ -335,32 +387,44 @@ export default function MatchScreen() {
     }
   }, []);
 
-  const scheduleMatchActionsReveal = useCallback(() => {
+  const revealMatchActions = useCallback(() => {
+    clearMatchActionsRevealTimer();
+    setMatchActionsRevealed(true);
+  }, [clearMatchActionsRevealTimer]);
+
+  const scheduleMatchActionsFallbackReveal = useCallback(() => {
     clearMatchActionsRevealTimer();
     matchActionsRevealTimer.current = setTimeout(() => {
       matchActionsRevealTimer.current = null;
-      setMatchActionsRevealed(true);
-    }, MATCH_PASS_ACTIONS_HIDE_MS);
-  }, [clearMatchActionsRevealTimer]);
+      revealMatchActions();
+    }, MATCH_PASS_ACTIONS_REVEAL_MS);
+  }, [clearMatchActionsRevealTimer, revealMatchActions]);
 
   const beginPassHold = useCallback(
     (current: Candidate) => {
       setMatchActionsRevealed(false);
-      scheduleMatchActionsReveal();
+      scheduleMatchActionsFallbackReveal();
       passMorphing.current = false;
       passOutgoingOpacity.setValue(1);
       setPassOutgoing(current);
     },
-    [passOutgoingOpacity, scheduleMatchActionsReveal],
+    [passOutgoingOpacity, scheduleMatchActionsFallbackReveal],
   );
+  const beginPassHoldRef = useRef(beginPassHold);
+  beginPassHoldRef.current = beginPassHold;
+  const pulseBottomRef = useRef(pulseBottom);
+  pulseBottomRef.current = pulseBottom;
 
-  const finishPassMorph = useCallback(() => {
-    clearMatchActionsRevealTimer();
-    setMatchActionsRevealed(true);
-    setPassOutgoing(null);
-    passMorphing.current = false;
-    passOutgoingOpacity.setValue(1);
-  }, [clearMatchActionsRevealTimer, passOutgoingOpacity]);
+  const finishPassMorph = useCallback(
+    (_opts?: { revealActions?: boolean }) => {
+      // Morph complete (~280ms) always shows the buttons and cancels the 500ms safety timer.
+      revealMatchActions();
+      setPassOutgoing(null);
+      passMorphing.current = false;
+      // Leave opacity at 0. beginPassHold sets 1 only when the next Skip starts.
+    },
+    [revealMatchActions],
+  );
 
   const onIncomingSoftReady = useCallback(() => {
     if (!passOutgoing || passMorphing.current) return;
@@ -380,6 +444,7 @@ export default function MatchScreen() {
   }, [finishPassMorph, passOutgoing, passOutgoingOpacity]);
 
   useEffect(() => () => clearMatchActionsRevealTimer(), [clearMatchActionsRevealTimer]);
+  useEffect(() => () => rippleConfirmCtrl.current?.cancel(), []);
 
   const ownIds = useMemo(() => [...ownedPhotoIds], [ownedPhotoIds]);
   const offeredIds = ripple?.reach.offeredIds;
@@ -391,6 +456,31 @@ export default function MatchScreen() {
     ],
     [ownIds, offeredIds, waves],
   );
+  const rippleRef = useRef(ripple);
+  rippleRef.current = ripple;
+  const excludeBaseRef = useRef(excludeBase);
+  excludeBaseRef.current = excludeBase;
+  const ownIdsRef = useRef(ownIds);
+  ownIdsRef.current = ownIds;
+  const countryCodeRef = useRef(countryCode);
+  countryCodeRef.current = countryCode;
+  const samplesReadyRef = useRef(samplesReady);
+  samplesReadyRef.current = samplesReady;
+  const useSamplesRef = useRef(useSamples);
+  useSamplesRef.current = useSamples;
+  const backendRef = useRef(backend);
+  backendRef.current = backend;
+  const myPhotoIdRef = useRef(myPhotoId);
+  myPhotoIdRef.current = myPhotoId;
+  const offerIdRef = useRef(offerId);
+  offerIdRef.current = offerId;
+  const deckRef = useRef(deck);
+  deckRef.current = deck;
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const fetchedForPhotoId = useRef<string | null>(null);
+  const foregroundInFlight = useRef<string | null>(null);
+  const backgroundInFlight = useRef(false);
 
   /** Pin their moment as the only candidate when deciding a Ripple received. */
   useEffect(() => {
@@ -426,106 +516,192 @@ export default function MatchScreen() {
     setLoad("ready");
   }, [inboxOfferForUi]);
 
-  const loadDeck = useCallback(async () => {
-    // Make-a-wave / Offer-a-Wave route: never fetch the capture→Match deck —
-    // even after accept drops the offer (sticky session / finished).
-    if (
-      shouldSkipMatchCandidateFetch({
-        offerId,
-        finished: finishedRef.current,
-      })
-    ) {
-      return;
-    }
-    if (!samplesReady || useSamples === null) return;
-    if (!myPhotoId || !ripple) {
-      setLoad("empty");
-      setDeck([]);
-      return;
-    }
-    const gen = ++loadGen.current;
-    setLoad("loading");
-    setProblem(null);
-    const samplesOn = useSamples;
-    try {
-      const emotion = ripple.emotion ?? null;
-      const musicGenre = ripple.vibe ?? null;
-      const rawTopic = ripple.topic ?? ripple.theme ?? null;
+  const rankPage = useCallback(
+    async (limit: number, extraExclude: string[]) => {
+      const rippleNow = rippleRef.current;
+      if (!rippleNow) return [] as Candidate[];
+      const excludeNow = [...excludeBaseRef.current, ...seenRef.current, ...extraExclude];
+      const emotion = rippleNow.emotion ?? null;
+      const musicGenre = rippleNow.vibe ?? null;
+      const rawTopic = rippleNow.topic ?? rippleNow.theme ?? null;
       const topic = isTopicSuggestion(rawTopic) ? null : rawTopic;
       const [, matching] = await Promise.all([
         fetchDailyTopicOverride(),
         fetchMatchingConfig(),
       ]);
-      const looked: string[] = [];
-      let ranked: Candidate[] = [];
-      for (let page = 0; page < MATCH.maxPages && ranked.length === 0; page++) {
-        const pageRows = await backend.findCandidates({
-          theme: topic ?? "",
-          tags: ripple.tags,
-          subjects: ripple.subjects,
-          emotion,
-          musicGenre,
-          voterPhotoId: myPhotoId || null,
-          limit: MATCH.pageSize,
-          excludeIds: [...excludeBase, ...seenRef.current, ...looked].slice(-200),
-        });
-        ranked = rankMatchCandidates(pageRows, { emotion, topic }, {
-          excludeIds: [...excludeBase, ...seenRef.current],
-          ownPhotoIds: ownIds,
-          countryCode,
-          matching,
-        });
-        if (pageRows.length < MATCH.pageSize) break;
-        looked.push(...pageRows.map((c) => c.id));
-      }
-      if (gen !== loadGen.current) return;
-      const preferTopic = topic ?? ripple.theme ?? null;
+      const pageRows = await backendRef.current.findCandidates({
+        theme: topic ?? "",
+        tags: rippleNow.tags,
+        subjects: rippleNow.subjects,
+        emotion,
+        musicGenre,
+        voterPhotoId: myPhotoIdRef.current || null,
+        limit,
+        excludeIds: excludeNow.slice(-200),
+      });
+      const ranked = rankMatchCandidates(pageRows, { emotion, topic }, {
+        excludeIds: excludeNow,
+        ownPhotoIds: ownIdsRef.current,
+        countryCode: countryCodeRef.current,
+        matching,
+      });
+      const preferTopic = topic ?? rippleNow.theme ?? null;
       const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
-      const withSamples = withOptionalTestPhotos(ranked, {
-        useSamplePhotos: samplesOn,
-        excludeIds: [...excludeBase, ...seenRef.current],
+      return withOptionalTestPhotos(ranked, {
+        useSamplePhotos: useSamplesRef.current === true,
+        excludeIds: excludeNow,
         preferTopic,
         avoidPhotoId: lastSeen,
       });
-      if (withSamples.length > 0) {
-        prefetchMatchDeckLead({
-          deck: withSamples,
-          previewUrl: deckPreviewUrlFromDisplay,
-          warmPublicUrl: prefetchExpoImageUrl,
+    },
+    [],
+  );
+
+  const loadBackground = useCallback(
+    async (limit: number, gen: number, knownIds: readonly string[]) => {
+      if (backgroundInFlight.current) return;
+      backgroundInFlight.current = true;
+      try {
+        const more = await rankPage(limit, [...knownIds]);
+        if (gen !== loadGen.current) return;
+        setDeck((prev) => {
+          const next = appendUniqueCandidates(prev, more);
+          return next.length === prev.length ? prev : next;
         });
+        setLoad((current) => (more.length > 0 && current === "empty" ? "ready" : current));
+      } catch {
+        // Background fill is best-effort. The card on screen stays put.
+      } finally {
+        backgroundInFlight.current = false;
       }
-      setDeck(withSamples);
-      setIndex(0);
-      setLoad(withSamples.length === 0 ? "empty" : "ready");
-    } catch (error) {
-      if (gen !== loadGen.current) return;
-      // Even when the API fails, sample fixtures can still fill the deck.
-      const preferTopic = ripple.topic ?? ripple.theme ?? null;
-      const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
-      const samplesOnly = withOptionalTestPhotos([], {
-        useSamplePhotos: samplesOn,
-        excludeIds: [...excludeBase, ...seenRef.current],
-        preferTopic,
-        avoidPhotoId: lastSeen,
-      });
-      if (samplesOnly.length > 0) {
-        setDeck(samplesOnly);
-        setIndex(0);
-        setLoad("ready");
+    },
+    [rankPage],
+  );
+
+  const loadInitial = useCallback(
+    async (force: boolean) => {
+      const photoId = myPhotoIdRef.current;
+      if (
+        shouldSkipMatchCandidateFetch({
+          offerId: offerIdRef.current,
+          finished: finishedRef.current,
+        })
+      ) {
         return;
       }
-      setLoad("error");
-      setProblem(
-        errorKind(error) === "unreachable"
-          ? "Can't reach SameWave right now. Try again in a moment."
-          : "Couldn't load photos to match. Please try again.",
-      );
-    }
-  }, [backend, countryCode, excludeBase, offerId, myPhotoId, ownIds, ripple, samplesReady, useSamples]);
+      if (!samplesReadyRef.current || useSamplesRef.current === null) return;
+      if (
+        !shouldStartForegroundFetch({
+          myPhotoId: photoId,
+          fetchedForPhotoId: fetchedForPhotoId.current,
+          inFlightPhotoId: foregroundInFlight.current,
+          retry: force,
+        })
+      ) {
+        return;
+      }
+      if (!photoId) {
+        setLoad("empty");
+        setDeck([]);
+        return;
+      }
+      const rippleNow = rippleRef.current;
+      // Ripple row may still be hydrating. Do not mark this photo fetched yet.
+      if (!rippleNow) return;
+      const gen = ++loadGen.current;
+      foregroundInFlight.current = photoId;
+      const showing = loadRef.current === "ready" && deckRef.current.length > 0;
+      if (!showing) {
+        setLoad("loading");
+        setProblem(null);
+      }
+      try {
+        const withSamples = await rankPage(MATCH_FIRST_BATCH_LIMIT, []);
+        if (gen !== loadGen.current) return;
+        if (withSamples.length > 0) {
+          prefetchMatchDeckLead({
+            deck: withSamples,
+            previewUrl: deckPreviewUrlFromDisplay,
+            warmPublicUrl: prefetchExpoImageUrl,
+          });
+        }
+        setDeck(withSamples);
+        setIndex(0);
+        setLoad(withSamples.length === 0 ? "empty" : "ready");
+        fetchedForPhotoId.current = photoId;
+        if (photoId) {
+          void loadBackground(
+            MATCH_BACKGROUND_BATCH_LIMIT,
+            gen,
+            withSamples.map((card) => card.id),
+          );
+        }
+      } catch (error) {
+        if (gen !== loadGen.current) return;
+        const rippleFail = rippleRef.current;
+        const preferTopic = rippleFail?.topic ?? rippleFail?.theme ?? null;
+        const lastSeen = seenRef.current[seenRef.current.length - 1] ?? null;
+        const samplesOnly = withOptionalTestPhotos([], {
+          useSamplePhotos: useSamplesRef.current === true,
+          excludeIds: [...excludeBaseRef.current, ...seenRef.current],
+          preferTopic,
+          avoidPhotoId: lastSeen,
+        });
+        if (samplesOnly.length > 0) {
+          setDeck(samplesOnly);
+          setIndex(0);
+          setLoad("ready");
+          fetchedForPhotoId.current = photoId;
+          return;
+        }
+        setLoad("error");
+        setProblem(
+          errorKind(error) === "unreachable"
+            ? "Can't reach SameWave right now. Try again in a moment."
+            : "Couldn't load photos to match. Please try again.",
+        );
+      } finally {
+        if (foregroundInFlight.current === photoId) foregroundInFlight.current = null;
+      }
+    },
+    [loadBackground, rankPage],
+  );
+
+  const ripplePhotoId = ripple?.photoId ?? "";
+  // Build 88: recording a seen photo mutates offeredIds on the same ripple.
+  // Key the open fetch on photo id only — not the ripple object. Retry calls loadInitial(true).
+  useEffect(() => {
+    void loadInitial(false);
+  }, [myPhotoId, ripplePhotoId, loadInitial]);
 
   useEffect(() => {
-    void loadDeck();
-  }, [loadDeck]);
+    if (!samplesReady || useSamples === null) return;
+    void loadInitial(false);
+  }, [samplesReady, useSamples, loadInitial]);
+
+  useEffect(() => {
+    if (
+      !shouldTopUpDeck({
+        load,
+        deckLength: deck.length,
+        index,
+        backgroundInFlight: backgroundInFlight.current,
+      })
+    ) {
+      return;
+    }
+    void loadBackground(
+      MATCH.pageSize,
+      loadGen.current,
+      deck.map((card) => card.id),
+    );
+  }, [deck.length, index, load, loadBackground]);
+
+  const retryDeck = useCallback(() => {
+    fetchedForPhotoId.current = null;
+    foregroundInFlight.current = null;
+    void loadInitial(true);
+  }, [loadInitial]);
 
   // If the screen unmounts (close, Wave ceremony, or app background kill path),
   // count the first look and remember photos already shown.
@@ -539,6 +715,8 @@ export default function MatchScreen() {
   }, [finishMatchLook, myPhotoId]);
 
   const close = useCallback(async () => {
+    rippleConfirmCtrl.current?.cancel();
+    setRippleConfirmOn(false);
     if (!finishedRef.current && myPhotoId) {
       finishedRef.current = true;
       finishMatchLook(myPhotoId, seenRef.current);
@@ -607,7 +785,7 @@ export default function MatchScreen() {
           setIndex(0);
           setLoad("ready");
           // Recycled lead matched the outgoing id — release hold or Match spins.
-          if (more[0]?.id === fromId) finishPassMorph();
+          if (more[0]?.id === fromId) finishPassMorph({ revealActions: true });
         };
         try {
           const emotion = ripple?.emotion ?? null;
@@ -676,6 +854,7 @@ export default function MatchScreen() {
   };
 
   const onPass = async () => {
+    if (rippleConfirmOn) return;
     const current = deck[index];
     if (!current || busy || load !== "ready") return;
     setBusy(true);
@@ -733,7 +912,60 @@ export default function MatchScreen() {
     setBusy(false);
   };
 
+  const goHomeFromRippleConfirm = useCallback(() => {
+    if (!finishedRef.current && myPhotoIdRef.current) {
+      finishedRef.current = true;
+      finishMatchLook(myPhotoIdRef.current, seenRef.current);
+    }
+    clearDraft();
+    router.replace("/home");
+  }, [finishMatchLook, router]);
+  const goHomeRef = useRef(goHomeFromRippleConfirm);
+  goHomeRef.current = goHomeFromRippleConfirm;
+
+  const showRippleSentConfirm = useCallback((atIndex: number) => {
+    rippleConfirmIndexRef.current = atIndex;
+    setRippleConfirmOn(true);
+    rippleConfirmCtrl.current?.arm(() => {
+      const at = rippleConfirmIndexRef.current;
+      const latest = deckRef.current;
+      const plan = applyRippleConfirmTimeout({
+        cancelled: false,
+        deckLength: latest.length,
+        index: at,
+      });
+      setRippleConfirmOn(false);
+      if (plan.navigate !== "matching" || plan.nextIndex == null) {
+        goHomeRef.current();
+        return;
+      }
+      const current = latest[at];
+      if (!current) {
+        goHomeRef.current();
+        return;
+      }
+      // Next card is already in this deck. Do not refetch or set load to loading.
+      beginPassHoldRef.current(current);
+      pulseBottomRef.current();
+      setIndex(plan.nextIndex);
+    });
+  }, []);
+
+  const onRippleConfirmHome = useCallback(() => {
+    rippleConfirmCtrl.current?.dismiss(() => {
+      setRippleConfirmOn(false);
+      goHomeFromRippleConfirm();
+    });
+  }, [goHomeFromRippleConfirm]);
+
+  useEffect(() => {
+    if (!rippleConfirmOn) return;
+    const timer = setTimeout(() => void considerPushPrompt("post-ripple"), 1200);
+    return () => clearTimeout(timer);
+  }, [rippleConfirmOn, considerPushPrompt]);
+
   const onMatch = async () => {
+    if (rippleConfirmOn) return;
     const current = deck[index];
     if (!current || busy || load !== "ready" || !myPhotoId) return;
     setBusy(true);
@@ -762,56 +994,71 @@ export default function MatchScreen() {
         return;
       }
       finishMatchLook(myPhotoId, seenRef.current);
+      beginInboxAcceptFlight({
+        offerId,
+        myPhotoId,
+        theirPhotoId,
+      });
       const previewWaveId = isPreviewOfferId(offerId)
         ? previewWaveIdForOffer(offerId)
         : isDemoOfferId(offerId)
           ? demoWaveIdForOffer(offerId)
           : null;
-      // Optimistic accept uses offerId as Wave id; prefer that over waiting on
-      // sync so Match never sits on the empty deck after Offer a Wave.
+      // Use optimistic/local Wave immediately — never block on sync (Waves tab flash).
       let formed = findWaveByPhotos(waves, myPhotoId, theirPhotoId);
-      if (!previewWaveId) {
-        try {
-          await syncNow({ force: true });
-          const fresh = await backend.listWaves();
-          formed = findWaveByPhotos(fresh, myPhotoId, theirPhotoId) ?? formed;
-        } catch {
-          // Offer already accepted; optimistic Wave / Waves tab will catch up.
-        }
-        if (formed) {
-          // Pin the mutual Wave before any later stale listWaves can drop it.
-          // pinMineUriForRemember rejects a Match-top uri owned by another Ripple.
-          const pinnedMine = pinMineUriForRemember(
-            formed.mine.photoId,
-            myPhotoId && formed.mine.photoId === myPhotoId ? myUri : null,
-            formed.mine.uri,
-            ripples,
-          );
-          traceWavePhoto("match.offer.remember", {
-            waveId: formed.id,
-            minePhotoId: formed.mine.photoId,
+      const pinnedMine = pinMineUriForRemember(
+        formed?.mine.photoId ?? myPhotoId,
+        myPhotoId ? myUri : null,
+        formed?.mine.uri ?? myUri,
+        ripples,
+      );
+      const pinnedTheirsUri =
+        theirPhotoId && current.uri
+          ? current.uri
+          : formed?.theirs.uri ?? inboxOfferForUi?.theirUri ?? null;
+      const optimistic: Wave =
+        formed ??
+        ({
+          id: offerId,
+          formedAt: new Date().toISOString(),
+          startedByMe: false,
+          mine: {
+            photoId: myPhotoId,
             uri: pinnedMine,
-            detail: `myUri=${myUri ? "set" : "null"} myPhotoId=${myPhotoId}`,
-            rejected: Boolean(myUri && pinnedMine !== myUri),
-          });
-          rememberWave({
-            ...formed,
-            mine: {
-              ...formed.mine,
-              uri: pinnedMine,
-            },
-            theirs: {
-              ...formed.theirs,
-              uri:
-                theirPhotoId &&
-                formed.theirs.photoId === theirPhotoId &&
-                current.uri
-                  ? current.uri
-                  : formed.theirs.uri,
-            },
-          });
-        }
-      }
+            countryCode: null,
+            captureCountryCode: null,
+            countrySource: null,
+            takenAt: null,
+            theme: null,
+            emotion: null,
+          },
+          theirs: {
+            photoId: theirPhotoId,
+            uri: pinnedTheirsUri,
+            countryCode: inboxOfferForUi?.theirCountryCode ?? null,
+            captureCountryCode: inboxOfferForUi?.theirCountryCode ?? null,
+            countrySource: null,
+            takenAt: null,
+            theme: inboxOfferForUi?.theirTopic ?? null,
+            emotion: inboxOfferForUi?.theirEmotion ?? null,
+          },
+        } satisfies Wave);
+      const pinned: Wave = {
+        ...optimistic,
+        mine: { ...optimistic.mine, uri: pinnedMine },
+        theirs: {
+          ...optimistic.theirs,
+          uri: pinnedTheirsUri ?? optimistic.theirs.uri,
+        },
+      };
+      traceWavePhoto("match.inboxAccept.remember", {
+        waveId: pinned.id,
+        minePhotoId: pinned.mine.photoId,
+        uri: pinnedMine,
+        detail: `myPhotoId=${myPhotoId} formed=${Boolean(formed)}`,
+      });
+      rememberWave(pinned);
+      formed = pinned;
       const waveId = waveIdAfterInboxAccept({
         offerId,
         previewWaveId,
@@ -822,19 +1069,47 @@ export default function MatchScreen() {
         pathname: "/wave/[id]",
         params: { id: waveId, from: "" },
       });
+      if (!previewWaveId) {
+        void (async () => {
+          try {
+            await syncNow({ force: true });
+            const fresh = await backend.listWaves();
+            const synced = findWaveByPhotos(fresh, myPhotoId, theirPhotoId);
+            if (!synced) return;
+            const mineUri = pinMineUriForRemember(
+              synced.mine.photoId,
+              myPhotoId && synced.mine.photoId === myPhotoId ? myUri : null,
+              synced.mine.uri,
+              ripples,
+            );
+            rememberWave({
+              ...synced,
+              mine: { ...synced.mine, uri: mineUri },
+              theirs: {
+                ...synced.theirs,
+                uri:
+                  theirPhotoId &&
+                  synced.theirs.photoId === theirPhotoId &&
+                  current.uri
+                    ? current.uri
+                    : synced.theirs.uri,
+              },
+            });
+          } catch {
+            // Optimistic Wave + next sync will catch up.
+          }
+        })();
+      }
       return;
     }
 
-    // Sample fixtures: no server offer (won't land in Waves caught), but Offer
-    // still counts as a Ripple send for the Ripple-tab rings confirmation.
+    // Sample fixtures: no server offer, but Offer still counts as a Ripple send.
+    // Build 90: confirm on Match, then the next candidate. Do not leave the deck.
     if (isSample(current.id)) {
-      markPostSendRippleOffered();
       seenRef.current = [...new Set([...seenRef.current, current.id])];
       recordMatchSeen(myPhotoId, [current.id]);
-      finishedRef.current = true;
-      finishMatchLook(myPhotoId, seenRef.current);
       setBusy(false);
-      router.replace("/ripple");
+      showRippleSentConfirm(index);
       return;
     }
 
@@ -850,14 +1125,14 @@ export default function MatchScreen() {
       );
       return;
     }
-    // Offer = send a Ripple — leave Match for Ripple-tab "Your Ripple is out there".
-    markPostSendRippleOffered();
-    seenRef.current = [...new Set([...seenRef.current, current.id])];
-    recordMatchSeen(myPhotoId, [current.id]);
-    finishedRef.current = true;
-    finishMatchLook(myPhotoId, seenRef.current);
-
+    // A Wave keeps the celebration. A Ripple stays on this deck (Build 90).
     if (result === "wave") {
+      // Offer = send a Ripple — leave Match for the Wave ceremony.
+      markPostSendRippleOffered();
+      seenRef.current = [...new Set([...seenRef.current, current.id])];
+      recordMatchSeen(myPhotoId, [current.id]);
+      finishedRef.current = true;
+      finishMatchLook(myPhotoId, seenRef.current);
       let formed = findWaveByPhotos(waves, myPhotoId, current.id);
       try {
         await syncNow({ force: true });
@@ -908,7 +1183,9 @@ export default function MatchScreen() {
     }
 
     setBusy(false);
-    router.replace("/ripple");
+    seenRef.current = [...new Set([...seenRef.current, current.id])];
+    recordMatchSeen(myPhotoId, [current.id]);
+    showRippleSentConfirm(index);
   };
 
   // Keep painting the deck row while a refresh sets load=loading — never blank
@@ -916,7 +1193,11 @@ export default function MatchScreen() {
   const candidate = deck[index] ?? null;
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
-  const showActions = load === "ready" && !empty && matchActionsRevealed;
+  const showActions = matchShowActions({
+    load,
+    hasCandidate: Boolean(candidate),
+    actionsRevealed: matchActionsRevealed,
+  });
   // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOfferForUi ? inboxOfferMyThumbSource(inboxOfferForUi) : null;
   const myThumbUri =
@@ -1116,14 +1397,14 @@ export default function MatchScreen() {
   // If the next photo never soft-reveals, drop the hold so Match is not stuck.
   useEffect(() => {
     if (!passOutgoing || !candidate || candidate.id === passOutgoing.id) return;
-    const timer = setTimeout(() => finishPassMorph(), 8_000);
+    const timer = setTimeout(() => finishPassMorph({ revealActions: true }), 8_000);
     return () => clearTimeout(timer);
   }, [passOutgoing, candidate, finishPassMorph]);
 
   // Hard failure only — empty deck keeps passOutgoing blur under the empty scrim.
   useEffect(() => {
     if (!passOutgoing) return;
-    if (load === "error") finishPassMorph();
+    if (load === "error") finishPassMorph({ revealActions: true });
   }, [passOutgoing, load, finishPassMorph]);
   if (!ripple && !inboxDecision && load !== "loading") {
     return (
@@ -1150,7 +1431,10 @@ export default function MatchScreen() {
   // Full-bleed pair: photos fill the root edge-to-edge; SoftIconDisc chrome floats over.
   const actionPadBottom = Math.max(insets.bottom, space.md) + space.sm;
 
-  const showUploadCue = sentThisSession && !inboxDecision && load === "ready" && !offerId;
+  // Accept → Wave replace is in flight; hide Match chrome so it cannot stack under Wave.
+  if (offerId && isInboxAcceptInFlight(offerId)) {
+    return <View style={[styles.root, styles.inboxAcceptExit]} />;
+  }
 
   return (
     <View
@@ -1162,16 +1446,6 @@ export default function MatchScreen() {
       }}
     >
       <StatusBar style="light" />
-      {showUploadCue ? (
-        <View
-          style={[styles.uploadCue, { top: insets.top + space.sm + 44 }]}
-          pointerEvents="none"
-        >
-          <Txt variant="quiet" tone="white" center>
-            {POST_UPLOAD_MATCH_CUE}
-          </Txt>
-        </View>
-      ) : null}
       <View style={styles.bleed} pointerEvents="none">
           <WaveJoin
           key={offerId ? `inbox-top:${offerId}:${myPhotoId}` : `match-top:${myPhotoId}`}
@@ -1257,9 +1531,17 @@ export default function MatchScreen() {
         >
           <Scrim kind="light" style={styles.emptyScrim}>
             {load === "error" && problem ? (
-              <Txt center style={styles.emptyText}>
-                {problem}
-              </Txt>
+              <>
+                <Txt center style={styles.emptyText}>
+                  {problem}
+                </Txt>
+                <Button
+                  kind="soft"
+                  label="Retry"
+                  onPress={retryDeck}
+                  style={styles.emptyDone}
+                />
+              </>
             ) : (
               <>
                 <Txt center style={styles.emptyText}>
@@ -1393,6 +1675,14 @@ export default function MatchScreen() {
           </Pressable>
         </Animated.View>
       ) : null}
+
+      {rippleConfirmOn ? (
+        <View style={styles.rippleConfirm} pointerEvents="auto">
+          <Screen scene={sceneFor.home} style={styles.rippleConfirmScreen}>
+            <RippleSentSplash onHome={onRippleConfirmHome} />
+          </Screen>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1400,19 +1690,21 @@ export default function MatchScreen() {
 const styles = StyleSheet.create({
   // Black fill so any residual system-bar strip isn't baby-blue / white.
   root: { flex: 1, backgroundColor: MATCH_CHROME },
+  rippleConfirm: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 40,
+    elevation: 40,
+  },
+  rippleConfirmScreen: { flex: 1 },
+  inboxAcceptExit: {
+    backgroundColor: MATCH_CHROME,
+  },
   topicBanner: {
     position: "absolute",
     left: 0,
     right: 0,
     top: 0,
     zIndex: 5,
-  },
-  uploadCue: {
-    position: "absolute",
-    left: space.lg,
-    right: space.lg,
-    zIndex: 6,
-    paddingHorizontal: space.md,
   },
   bleed: {
     ...StyleSheet.absoluteFill,

@@ -14,20 +14,27 @@ import {
   markPlanetHomeFocusDone,
   readPlanetHomeFocusDone,
 } from "@/core/planetCountryPrefs";
+import { BUILD_83_SHIP_MARKER } from "@/core/planetTabFocus";
+import {
+  countriesReachedFromWaves,
+  PLANET_COUNTRY_BOTH_ENDS_MARKER,
+} from "@/core/planetCountriesReached";
 import { replacePlanetWaveCatalog } from "@/core/planetWaveCatalog";
 import { countryFromLocale } from "@/device/location";
 import { testPhotosBuildEnabled, withOptionalSampleWaves } from "@/core/testPhotos";
 import type { Wave } from "@/core/types";
 import { traceWaveMap } from "@/core/waveLoopTrace";
-import { COUNTRIES, normalizeCountryCode } from "@/data/countries";
+import { COUNTRIES } from "@/data/countries";
 import { useAppState } from "@/state/AppState";
 import { useSession } from "@/state/session";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, layout, space } from "@/theme";
 
 const TOTAL_COUNTRIES = COUNTRIES.length;
-const COUNTRY_CODES = new Set(COUNTRIES.map((c) => c.code));
 type WaveScope = "mine" | "all";
+
+void BUILD_83_SHIP_MARKER;
+void PLANET_COUNTRY_BOTH_ENDS_MARKER;
 
 /** Preview-only demo Waves for "My waves" when account waves are empty. */
 const PREVIEW_DEMO_MY_WAVES: readonly Wave[] = [
@@ -121,16 +128,6 @@ const PREVIEW_GLOBAL_OTHER_WAVES: readonly Wave[] = [
   },
 ];
 
-/** Distinct countries a Wave arrived from (their side), known in the app set. */
-function countriesReachedFromWaves(waves: Wave[]): number {
-  const codes = new Set<string>();
-  for (const wave of waves) {
-    const code = normalizeCountryCode(wave.theirs.countryCode);
-    if (code && COUNTRY_CODES.has(code)) codes.add(code);
-  }
-  return codes.size;
-}
-
 /**
  * Planet tab (route `map`): keepsake map of past Waves.
  * Preview sample Waves land here only after a local match-back (or live sync)
@@ -180,7 +177,10 @@ export default function MapScreen() {
       return () => {
         cancelled = true;
       };
-    }, [syncNow, waves, wavesKnown, sync, backend, countryCode]),
+      // Intentionally omit waves / wavesKnown / sync — identity churn re-fired sync
+      // and listPlanetWaves, cancelling in-flight responses (~2 GET/sec loop).
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only refresh
+    }, [syncNow, backend, countryCode]),
   );
 
   const confirmPlanetCountry = useCallback(

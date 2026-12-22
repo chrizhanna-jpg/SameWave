@@ -124,19 +124,26 @@ test("app.json declares ACCESS_MEDIA_LOCATION and READ_MEDIA via media-library p
   assert.doesNotMatch(appJson, /blockedPermissions/);
 });
 
-test("library UI surfaces GPS copy with settings action, not bare no-GPS", () => {
+test("library UI opens GPS modals on missing EXIF, not bare no-GPS", () => {
   const capture = readFileSync(path.join(here, "../app/capture.tsx"), "utf8");
   const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
   const home = readFileSync(path.join(here, "../app/(tabs)/home.tsx"), "utf8");
+  const modal = readFileSync(path.join(here, "../components/GpsAccessModal.tsx"), "utf8");
+  const noExif = readFileSync(path.join(here, "../components/LibraryPhotoNoGpsModal.tsx"), "utf8");
   for (const src of [capture, compose, home]) {
-    assert.match(src, /presentLibraryGpsFailure/);
+    assert.match(src, /GpsAccessModal/);
+    assert.match(src, /LibraryPhotoNoGpsModal/);
     assert.match(src, /libraryMissingGps/);
+    assert.match(src, /resolveLibraryGpsPickModalKind/);
   }
-  assert.match(capture, /label="Open Settings"/);
+  assert.match(noExif, /LIBRARY_PHOTO_NO_GPS_HEADLINE/);
+  const core = readFileSync(path.join(here, "../core/gpsAccessModal.ts"), "utf8");
+  assert.match(modal, /GPS_ACCESS_BUTTON_LABEL/);
+  assert.match(core, /open_app_permissions/);
+  assert.match(core, /Open app permissions/);
   assert.match(capture, /peekWarmCoords\(\)/);
   assert.doesNotMatch(capture, /resolveCountryForCameraCapture/);
   assert.match(compose, /UPLOAD_FINDING_REGION_MESSAGE/);
   assert.match(compose, /UPLOAD_LOCATION_NEEDED_MESSAGE/);
-  assert.match(compose, /photoLocationPermissionBlocksGps/);
-  assert.match(compose, /OpenSettingsButton/);
+  assert.match(compose, /openGpsModal\("upload"\)/);
 });

@@ -3,6 +3,9 @@
  * Hide at 0; display caps at 99+.
  */
 
+/** Bundle / Play closed-test regression marker — Build 81. */
+export const BUILD_81_SHIP_MARKER = "samewave-build-81-no-self-wave-badge";
+
 export function wavesTabBadgeCount(
   pendingRipples: number,
   unseenCaughtWaves: number,

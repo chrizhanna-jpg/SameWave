@@ -32,5 +32,12 @@ test("removeOwnerUpload clears inbound same votes but protects mutual Waves", ()
 
 test("remove-upload purges R2 object keys after owner_removed", () => {
   assert.match(removeLib, /purgedKeys/);
+  assert.match(removeLib, /originalKey: photosTable\.originalKey/);
   assert.match(photosRoute, /bestEffortPurgePhotoObjects/);
+  assert.match(photosRoute, /result\.purgedKeys/);
+});
+
+test("hard DELETE /photos/:id still deletes R2 objects directly", () => {
+  assert.match(photosRoute, /router\.delete\(\s*"\/photos\/:id"/);
+  assert.match(photosRoute, /await deletePhotoObjects\(\[/);
 });

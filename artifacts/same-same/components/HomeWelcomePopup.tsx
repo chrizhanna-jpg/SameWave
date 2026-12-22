@@ -10,10 +10,9 @@ import {
 
 import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
+import { HomeLoopStepsList, HOME_LOOP_STEPS } from "@/components/homeLoopSteps";
 import { Icon } from "@/components/Icon";
-import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
 import { Txt } from "@/components/Txt";
-import { WaveMark } from "@/components/WaveMark";
 import {
   markHomeWelcomeDismissedThisSession,
   setHomeWelcomeHidden,
@@ -26,35 +25,6 @@ type Props = {
   onClose: () => void;
 };
 
-const STEPS = [
-  {
-    icon: "camera" as const,
-    text: "Capture & upload",
-  },
-  {
-    mark: "ripple" as const,
-    text: "Match & send a Ripple",
-  },
-  {
-    mark: "wave" as const,
-    text: "Catch a Wave if they match back",
-  },
-] as const;
-
-function StepIcon({ index, size }: { index: number; size: number }) {
-  if (index === 0) {
-    return <Icon name="camera" size={size} color={colors.brandBlue} />;
-  }
-  if (index === 1) {
-    const rippleSize = Math.round(size * 1.5);
-    return (
-      <RippleMark size={rippleSize} animated={false} color={MATCH_RIPPLE_INK} />
-    );
-  }
-  const waveWidth = Math.round(size * 1.4);
-  return <WaveMark width={waveWidth} />;
-}
-
 /**
  * One-time Home welcome — calm frosted card explaining the loop.
  */
@@ -62,7 +32,7 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
   const reduced = useReducedMotion();
   const [dontShow, setDontShow] = useState(false);
   const opacities = useMemo(
-    () => STEPS.map(() => new Animated.Value(reduced ? 1 : 0)),
+    () => HOME_LOOP_STEPS.map(() => new Animated.Value(reduced ? 1 : 0)),
     [reduced],
   );
   const ran = useRef(false);
@@ -82,7 +52,7 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
   useEffect(() => {
     if (!visible || reduced) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
-    STEPS.forEach((_, index) => {
+    HOME_LOOP_STEPS.forEach((_, index) => {
       const opacity = opacities[index];
       if (!opacity) return;
       timers.push(
@@ -129,22 +99,7 @@ export function HomeWelcomePopup({ visible, onClose }: Props) {
             <Txt variant="title" center style={styles.title}>
               Welcome to SameWave
             </Txt>
-            <View style={styles.steps}>
-              {STEPS.map((step, index) => (
-                <Animated.View
-                  key={step.text}
-                  style={[styles.stepRow, { opacity: opacities[index] }]}
-                >
-                  <Txt variant="heading" tone="primary" style={styles.stepNum}>
-                    {index + 1}
-                  </Txt>
-                  <View style={styles.stepIcon}>
-                    <StepIcon index={index} size={28} />
-                  </View>
-                  <Txt style={styles.stepText}>{step.text}</Txt>
-                </Animated.View>
-              ))}
-            </View>
+            <HomeLoopStepsList opacities={opacities} />
             <Button kind="soft" label="Got it" onPress={finish} style={styles.gotIt} />
             <View style={styles.toggleRow}>
               <Txt variant="quiet" tone="secondary">
@@ -186,21 +141,6 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   title: { fontFamily: font.bold },
-  steps: { gap: space.md, marginVertical: space.sm },
-  stepRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  stepNum: {
-    width: 18,
-    textAlign: "center",
-    fontFamily: font.bold,
-    fontWeight: "700",
-    color: colors.ink,
-  },
-  stepIcon: {
-    width: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepText: { flex: 1 },
   gotIt: { marginTop: space.sm },
   toggleRow: {
     flexDirection: "row",

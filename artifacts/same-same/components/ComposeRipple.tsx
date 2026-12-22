@@ -9,7 +9,6 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
-  AppState,
   Platform,
   StyleSheet,
   useWindowDimensions,
@@ -29,8 +28,9 @@ import {
 } from "@/components/SectionHelp";
 import { SongPicker } from "@/components/SongPicker";
 import { SoundRecorder } from "@/components/SoundRecorder";
-import { LibraryGpsProblem } from "@/components/LibraryGpsProblem";
-import { OpenSettingsButton } from "@/components/OpenSettingsButton";
+import { GpsAccessModal } from "@/components/GpsAccessModal";
+import { LibraryPhotoNoGpsModal } from "@/components/LibraryPhotoNoGpsModal";
+import type { GpsAccessModalVariant } from "@/core/gpsAccessModal";
 import { TopicPicker } from "@/components/TopicPicker";
 import { Txt } from "@/components/Txt";
 import { RippleMark } from "@/components/RippleMark";
@@ -46,7 +46,6 @@ import {
   isPhotoGpsRequiredError,
   libraryMissingGps,
 } from "@/core/captureCountry";
-import type { CaptureLocationProblemAction } from "@/core/captureLocationMessages";
 import { CAPTURE_FIX_TIMEOUT_MS } from "@/core/locationFix";
 import { dailyTopicFor } from "@/core/dailyTopic";
 import {
@@ -61,14 +60,15 @@ import { waveLayoutMetrics } from "@/device/waveLayoutMetrics";
 import { sceneFor } from "@/data/scenes";
 import { defaultMusicForEmotion } from "@/data/emotionMusic";
 import { topicDisplayLabel, topicFor } from "@/data/topics";
-import {
-  photoLocationPermissionBlocksGps,
-  type PhotoLocationPermissionSnapshot,
-} from "@/core/photoLocationPermission";
 import { coordsHere, warmLocation } from "@/device/location";
-import { readPhotoLocationPermissionSnapshot } from "@/device/photoLocationStatus";
-import { presentLibraryGpsFailure } from "@/device/libraryGpsFailure";
+import { BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
+import {
+  BUILD_85_AUTOCOMPLETE_MARKER,
+  BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER,
+} from "@/core/typeAheadFit";
+import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary } from "@/device/photos";
+
 import { onScrollY } from "@/hooks/useTypeAheadFit";
 import { useAppState } from "@/state/AppState";
 import {
@@ -88,6 +88,10 @@ import {
 } from "@/state/draft";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, radius, space } from "@/theme";
+
+void BUILD_80_SHIP_MARKER;
+void BUILD_85_AUTOCOMPLETE_MARKER;
+void BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER;
 
 /** Survives Strict Mode remount so splash dismiss is not fired spuriously. */
 let rippleSentBlurTimer: ReturnType<typeof setTimeout> | null = null;
@@ -159,31 +163,16 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const [findingRegion, setFindingRegion] = useState(false);
   const [sent, setSent] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [libraryGpsAction, setLibraryGpsAction] =
-    useState<CaptureLocationProblemAction>(null);
+  const [gpsModalOpen, setGpsModalOpen] = useState(false);
+  const [gpsModalVariant, setGpsModalVariant] = useState<GpsAccessModalVariant>("library");
+  const [noExifGpsModalOpen, setNoExifGpsModalOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [soundHelpOpen, setSoundHelpOpen] = useState(false);
-  const [photoLocation, setPhotoLocation] = useState<PhotoLocationPermissionSnapshot | null>(
-    null,
-  );
 
-  const refreshPhotoLocation = useCallback(() => {
-    if (Platform.OS === "web") {
-      setPhotoLocation(null);
-      return;
-    }
-    void readPhotoLocationPermissionSnapshot().then(setPhotoLocation);
+  const openGpsModal = useCallback((variant: GpsAccessModalVariant) => {
+    setGpsModalVariant(variant);
+    setGpsModalOpen(true);
   }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      refreshPhotoLocation();
-      const sub = AppState.addEventListener("change", (state) => {
-        if (state === "active") refreshPhotoLocation();
-      });
-      return () => sub.remove();
-    }, [refreshPhotoLocation]),
-  );
 
   /** UI-shot only: force Ripple-sent waiting chrome for headless screenshots. */
   const shotRippleSent =
@@ -304,15 +293,16 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
 
   const addPhotoLibrary = async () => {
     setProblem(null);
-    setLibraryGpsAction(null);
+    setGpsModalOpen(false);
+    setNoExifGpsModalOpen(false);
     setPicking(true);
     try {
       const chosen = await chooseFromLibrary();
       if (!chosen) return;
       if (libraryMissingGps(chosen.coords)) {
-        const failure = await presentLibraryGpsFailure();
-        setProblem(failure.message);
-        setLibraryGpsAction(failure.action);
+        const modalKind = await resolveLibraryGpsPickModalKind();
+        if (modalKind === "gps_access") openGpsModal("library");
+        else setNoExifGpsModalOpen(true);
         return;
       }
       setDraftPhoto(chosen);
@@ -332,9 +322,9 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     const topicToSend = topicLocked ? dailyTopicFor().id : draft.topic;
     if (!canSend || !photo || !draft.emotion || !topicToSend || !draft.song) return;
     setSending(true);
-    setFindingRegion(draft.photo.source === "camera" && !draft.photo.coords);
+    setFindingRegion(photo.source === "camera" && !photo.coords);
     setProblem(null);
-    setLibraryGpsAction(null);
+    setGpsModalOpen(false);
     // Upload moment is silent — Match owns ripple/wave cues; splash owns the swell.
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
 
@@ -361,13 +351,16 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
     } catch (error) {
       setSending(false);
       setFindingRegion(false);
-      if (isPhotoGpsRequiredError(error) || isAiPhotoRejectedError(error)) {
-        setProblem(
-          isPhotoGpsRequiredError(error) &&
-            error.message === UPLOAD_LOCATION_NEEDED_MESSAGE
-            ? UPLOAD_LOCATION_NEEDED_MESSAGE
-            : error.message,
-        );
+      if (isPhotoGpsRequiredError(error)) {
+        if (error.message === UPLOAD_LOCATION_NEEDED_MESSAGE) {
+          openGpsModal("upload");
+        } else {
+          setProblem(error.message);
+        }
+        return;
+      }
+      if (isAiPhotoRejectedError(error)) {
+        setProblem(error.message);
         return;
       }
       const kind = errorKind(error);
@@ -542,6 +535,8 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
                 value={draft.song}
                 onChange={onSong}
                 previewSeed={photo?.uri ?? draft.emotion}
+                scrollRef={scrollRef}
+                scrollYRef={scrollYRef}
               />
             </View>
 
@@ -599,31 +594,28 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
         ) : null}
       </View>
 
-      {problem && libraryGpsAction ? (
-        <LibraryGpsProblem
-          message={problem}
-          action={libraryGpsAction}
-          style={styles.problem}
-        />
-      ) : problem ? (
-        <Txt
-          variant="quiet"
-          tone={
-            problem === UPLOAD_LOCATION_NEEDED_MESSAGE &&
-            !photoLocationPermissionBlocksGps(photoLocation)
-              ? "secondary"
-              : "ember"
-          }
-          center
-          style={styles.problem}
-        >
+      {problem ? (
+        <Txt variant="quiet" tone="ember" center style={styles.problem}>
           {problem}
         </Txt>
       ) : null}
-      {problem === UPLOAD_LOCATION_NEEDED_MESSAGE &&
-      photoLocationPermissionBlocksGps(photoLocation) ? (
-        <OpenSettingsButton style={styles.problem} />
-      ) : null}
+      <GpsAccessModal
+        visible={gpsModalOpen}
+        variant={gpsModalVariant}
+        onClose={() => setGpsModalOpen(false)}
+      />
+      <LibraryPhotoNoGpsModal
+        visible={noExifGpsModalOpen}
+        onClose={() => setNoExifGpsModalOpen(false)}
+        onChooseAnother={() => {
+          setNoExifGpsModalOpen(false);
+          void addPhotoLibrary();
+        }}
+        onTakePhoto={() => {
+          setNoExifGpsModalOpen(false);
+          addPhotoCamera();
+        }}
+      />
     </Screen>
   );
 }

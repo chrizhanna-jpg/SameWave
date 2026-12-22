@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { liveIdeaChips } from "../core/homeIdeaChips";
-import { POST_UPLOAD_MATCH_CUE } from "../core/matchUploadCue";
+import { POST_UPLOAD_MATCH_CUE_REMOVED_BUILD_80 } from "../core/matchUploadCue";
 import {
   UPLOAD_COUNTRY_PRIVACY_LINE,
   UPLOAD_FINDING_REGION_MESSAGE,
@@ -23,16 +23,18 @@ test("live idea chips only use catalog topics and feelings", () => {
 
 test("Home welcome popup markers are present", () => {
   const popup = readFileSync(path.join(here, "../components/HomeWelcomePopup.tsx"), "utf8");
-  assert.match(popup, /Capture & upload/);
-  assert.match(popup, /Match & send a Ripple/);
-  assert.match(popup, /Catch a Wave if they match back/);
+  const steps = readFileSync(path.join(here, "../components/homeLoopSteps.tsx"), "utf8");
+  assert.match(steps, /Capture & upload/);
+  assert.match(steps, /Match & send a Ripple/);
+  assert.match(steps, /Catch a Wave if they match back/);
+  assert.match(popup, /HomeLoopStepsList/);
   assert.match(popup, /Got it/);
   assert.match(popup, /Don&apos;t show again/);
   assert.doesNotMatch(popup, /Someone, somewhere may be having a similar moment/);
-  assert.match(popup, /RippleMark/);
+  assert.match(steps, /RippleMark/);
   assert.doesNotMatch(popup, /SoftIconDisc/);
-  assert.match(popup, /stepNum[\s\S]*fontWeight: "700"/);
-  assert.match(popup, /colors\.brandBlue/);
+  assert.match(steps, /stepNum[\s\S]*fontWeight: "700"/);
+  assert.match(steps, /colors\.brandBlue/);
   assert.match(popup, /fill="#F3EFE4"/);
   assert.match(popup, /cardHighlight="transparent"/);
 });
@@ -49,13 +51,14 @@ test("upload privacy and match cue copy", () => {
     "Only your country is shown — never your exact location.",
   );
   assert.equal(
-    POST_UPLOAD_MATCH_CUE,
+    POST_UPLOAD_MATCH_CUE_REMOVED_BUILD_80,
     "Your Ripple is out — now pick a photo to match with",
   );
   const compose = readFileSync(path.join(here, "../components/ComposeRipple.tsx"), "utf8");
   assert.match(compose, /UPLOAD_COUNTRY_PRIVACY_LINE/);
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
-  assert.match(match, /POST_UPLOAD_MATCH_CUE/);
+  assert.doesNotMatch(match, /POST_UPLOAD_MATCH_CUE/);
+  assert.doesNotMatch(match, /Your Ripple is out — now pick a photo to match with/);
 });
 
 test("Today's topic can be cleared on compose", () => {

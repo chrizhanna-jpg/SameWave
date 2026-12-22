@@ -369,6 +369,7 @@ export function previewWaveAfterAccept(offerId?: string): Wave | null {
     // Catch time = now so Waves caught inserts far left. Fixture createdAt is
     // kinship/demo chronology only (photo takenAt), not strip order.
     formedAt: new Date().toISOString(),
+    startedByMe: false,
     mine: {
       photoId: spec.minePhotoId,
       uri: mineUri,

@@ -67,7 +67,7 @@ test("camera capture wiring: warm after permission, snap-first shutter, cleanup"
   assert.match(capture, /peekWarmCoords\(\)/);
   assert.match(capture, /captureShotUri/);
   assert.doesNotMatch(capture, /resolveCountryForCameraCapture/);
-  assert.match(capture, /label="Open Settings"/);
+  assert.match(capture, /GpsAccessModal/);
   assert.doesNotMatch(capture, /countryFromLocale|countryHere/);
 
   assert.match(loc, /warmFixReadyForShutter/);

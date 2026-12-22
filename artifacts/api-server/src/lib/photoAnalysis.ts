@@ -2,9 +2,9 @@ import { createOpenAIClient } from "./openaiEnv";
 import { resolveChallengeThemeId } from "./challengeTheme";
 import { enrichSubjects } from "./subjectMatch";
 
-// Photo analysis (theme + tags + shapes + subjects) was previously inline
-// in routes/analyze.ts. We extract it here so the upload endpoint can
-// reuse it and stay DRY.
+// Photo analysis (theme + tags + shapes + subjects) for upload-time labeling.
+// createOpenAIClient() returns null when OPENAI_API_KEY is empty, and callers
+// degrade to empty labels instead of failing the upload.
 const ALLOWED_TAGS = [
   "coffee", "tea", "breakfast", "lunch", "dinner", "snack",
   "drink", "meal", "bread", "dessert", "cooking", "baking", "warm", "cafe",

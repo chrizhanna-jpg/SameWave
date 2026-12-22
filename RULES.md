@@ -8,18 +8,22 @@
 
 2. **Main must track the latest shipped build.** Every shipped Android `versionCode` / Play closed-test build branch must be **merged into `main` before branching new work**, so `main` never lags behind the app build users are testing. (Build 74 regressed because builds 63–73 lived only on `cursor/camera-gps-warmup` while `main` stayed at build 62/74 without that merge.)
 
-3. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–77) list must **in the same PR**:
+3. **Gallery EXIF GPS only — never live phone GPS for library uploads.** Choosing a photo from the device gallery or library **must** use GPS coordinates **embedded in the file** (EXIF / MediaLibrary metadata). **Never** substitute the phone’s **live** GPS at pick time, on Ripple compose, or at upload for a library photo. Live device GPS is allowed for **in-app camera** capture (`peekWarmCoords`, `coordsHere` / `countryHere` on the camera path) and for **Planet** globe / region context — not for gallery picks. Full spec: [`docs/PHOTO_LOCATION_POLICY.md`](docs/PHOTO_LOCATION_POLICY.md). Guarded by `artifacts/same-same/tests/libraryPhotoGpsPolicy.test.ts` and `libraryPhotoGpsPolicy.ts`.
+
+4. **Change the guardrails with the product.** Any pull request that **alters or removes** an item in the [Shipped improvements](#shipped-improvements-builds-63–77) list must **in the same PR**:
    - update this `RULES.md` entry (and approval note if removing), and
    - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
    - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
+
+5. **Keyboard must not cover focused inputs.** Focusing a text field (Feeling, Topic, song search, sign-in, country search) must keep that field above the keyboard as soon as the keyboard opens — before the first typed character. Guarded by `artifacts/same-same/tests/keyboardFocusScroll.test.ts` and `artifacts/same-same/tests/keyboardAvoidanceGuard.test.ts`.
 
 Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm test` in `artifacts/same-same` after edits (includes `tests/mustKeepUi.test.ts`).
 
 ---
 
-## Shipped improvements (Builds 63–77)
+## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–77**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–90**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -45,7 +49,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Android versionCode 67** / 1.3.28.
 
 ### Build 68
-- **Match: Pass/Ripple actions reveal ~500ms after tap**, not only after photo sharpen.
+- **Match: Pass/Ripple actions reveal ~500ms after tap**, not only after photo sharpen (superseded for button timing by Build 84 blur-clear gate — see below).
 - **Android versionCode 68** / 1.3.29.
 
 ### Build 69
@@ -105,6 +109,60 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Feelings:** **Delicious** (`delicious`, joy music) and **Laughing** (`laughing`, joy music) with full type-ahead food/comedy aliases; legacy **Funny** (`funny`) unchanged for stored ripples.
 - **Android versionCode 78** / 1.3.39.
 
+### Build 79 (1.3.40)
+- **GPS access modal:** Ripple, Camera, and Home gallery / upload paths use one shared **front-and-center** `GpsAccessModal` (never scroll-bottom dead ends) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as appropriate; auto-dismiss when device GPS and foreground permission are on after returning from Settings. Strict library EXIF GPS unchanged.
+- **Android versionCode 79** / 1.3.40.
+
+### Build 80 (1.3.41)
+- **Gallery photos without EXIF GPS:** when permissions and phone GPS are already fine but the picked file has no embedded coordinates, show dedicated **`LibraryPhotoNoGpsModal`** (Choose another photo / Take a photo instead / Close) instead of `GpsAccessModal`. **`GpsAccessModal` unchanged** for GPS-off or permission-missing cases (Ripple, Camera, Home, upload gate). No live phone-GPS fallback for gallery.
+- **Match:** remove top overlay **`Your Ripple is out — now pick a photo to match with`** — **Chris explicitly requested removal, 20 Dec 2026** (close button and rest of Match UI unchanged).
+- **Android versionCode 80** / 1.3.41.
+
+### Build 81 (1.3.42)
+- **Waves badge:** mutual Waves you form by accepting a received Ripple on this phone **do not** increment the Waves tab badge or show the new-Wave mark (`startedByMe === false` from `/echoes/mine`, plus persisted seen tokens on self-accept). **Remote** completions (other phone accepted your Ripple, `startedByMe === true`) keep badge + new-Wave behavior.
+- **Android versionCode 81** / 1.3.42.
+
+### Build 82 (1.3.43)
+- **Make a wave accept flow:** tapping **Wave** on a received Ripple goes straight into the Wave ceremony and completed Wave detail — **no** flash of the Waves tab while `/echoes/mine` syncs, and **no** return of Match **Skip / Wave** chrome after the celebration (inbox accept flight + route-aware Wave resolve across echo id remap).
+- **Android versionCode 82** / 1.3.43.
+
+### Build 83 (1.3.44)
+- **Planet tab:** stop `useFocusEffect` refresh loop — omit `waves`, `wavesKnown`, and `sync` from focus deps (same pattern as Waves tab) so `syncNow` churn no longer cancels in-flight `listPlanetWaves()` responses or hammers `GET /api/echoes/planet-waves` ~2×/sec while Planet stays focused.
+- **Planet country count:** footer “countries reached” counts **both** `mine` and `theirs` endpoints (same set as `WorldMap` arcs) so All-waves totals match across accounts when the API flips sides (`planetCountriesReached.test.ts`).
+- **Home Help pop-up:** toolbar **?** opens `HomeHelpPopup` with **Welcome to SameWave**, the “same moment / Ripple / Wave / no names, no profiles” intro, then the numbered 1–2–3 loop steps — **not** on the first-run `HomeWelcomePopup` welcome card (`homeHelpPopup.test.ts`).
+- **Android versionCode 83** / 1.3.44.
+
+### Build 84 (1.3.45)
+- **Match: Skip / Ripple / Wave buttons reappear as soon as the active bottom photo finishes appearing** (blur-to-clear complete via `Photo.onBlurClear`) — hide on pass-tap only until that moment; **no extra delay after the photo is sharp** and no gating on HD `onSoftReady` alone. Parallel **~1s** candidate blur hold unchanged (`MATCH_CANDIDATE_RESOLVE_MS`). **Superseded 21 Dec 2026:** Chris explicitly restored Builds 67–83 snappy button timing (~0.3–0.5 s return after Skip). The ~1 s photo blur stays untouched.
+- **Wave pair screen: Share discovery** uses vibrant **Wave blue** fill with **white** share icon (top chrome) and matching primary **Share discovery** button on the details sheet (`core/wavePairShareChrome.ts`, `BUILD_84_WAVE_PAIR_SHARE_MARKER`).
+- **Android versionCode 84** / 1.3.45.
+
+### Build 85 (1.3.46)
+- **Ripple Feeling and Topic autocomplete:** typing multi-character prefixes (`w` → `wo` → `wond`), exact/substring labels, and aliases keeps valid matches; backspacing recovers the shorter-prefix list; clearing the field resets suggestions. Visible keyboard row budget sizes the panel only — it must not slice `filterEmotions` / `filterTopics`. Measure the text input, not the open list. Guarded by `artifacts/same-same/tests/autocompleteFilterReset.test.ts` (`samewave-build-85-autocomplete-fix`).
+- **Android versionCode 85** / 1.3.46.
+
+### Build 86 (1.3.47)
+- **Match: Skip / Ripple / Wave appear together with the sharp photo** as the blur disappears. **Superseded 21 Dec 2026:** Chris explicitly restored Builds 67–83 snappy button timing. The ~1 s photo blur stays untouched.
+- **Android versionCode 86** / 1.3.47.
+
+### Build 87 (1.3.48)
+- **Ripple keyboard focus-scroll:** focusing **This feels…** or the topic search lifts that box above the Android keyboard immediately, including `keyboardDidShow`, before any character is typed. Typing and clearing keep the field and suggestion rows above the keyboard. The **Send a ripple** title still does not flash on clear while the field stays focused. Guarded by `keyboardFocusScroll.test.ts` and `keyboardAvoidanceGuard.test.ts` (`samewave-build-87-keyboard-focus-scroll`).
+- **Match buttons — Chris explicit decision, 21 Dec 2026:** restore Builds 67–83 (`c522f4f`) snappy Skip / Ripple / Wave timing. Buttons start visible. Skip hides them during the ~280ms pass morph; `finishPassMorph` shows them again and cancels the timer. The **500ms** safety timer (`MATCH_PASS_ACTIONS_REVEAL_MS`) brings them back if the morph never finishes. Buttons must not wait on `onBlurClear` or the preview crossfade. The **~1 s photo blur** stays untouched. This supersedes the Build 84/86 blur-gated button behavior. Guarded by executable `matchPassActions.test.ts` (`samewave-build-87-match-buttons-snappy`).
+- **Android versionCode 87** / 1.3.48.
+
+### Build 88 (1.3.49)
+- **Match deck does not reload on Skip / Ripple / Wave.** Recording a seen photo updates `offeredIds` but does not re-run the deck fetch or set `load` back to `"loading"`. Buttons stay on the Builds 67–83 timer (~280–500 ms) instead of waiting on a full `/photos/candidates` reload. Guarded by `artifacts/same-same/tests/matchDeckLoad.test.ts`.
+- **Small first candidates batch.** The first foreground request uses `limit` 8 (the live server clamps `?limit=` to 1–50). The deck renders as soon as that page arrives. The rest is appended in the background, and another silent top-up runs when 3 or fewer cards remain. Background fetches do not hide buttons or reset the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
+- **Android versionCode 88** / 1.3.49.
+
+### Build 89 (1.3.50)
+- **Skip does not flash black or ghost the previous photo.** The outgoing bottom layer stays mounted (`bottom-outgoing`) and the current bottom keeps a stable key (`bottom-current`) so Skip does not rebuild the photo. `finishPassMorph` leaves outgoing opacity at 0; the next Skip's `beginPassHold` is what sets it back to 1. Button timing, the 1 s blur, and the small first batch are unchanged. Guarded by `artifacts/same-same/tests/matchSkipFlash.test.ts` (`samewave-build-89-no-skip-flash`).
+- **Android versionCode 89** / 1.3.50.
+
+### Build 90 (1.3.51)
+- **Ripple confirmation returns to Matching.** Chris approved 22 Dec 2026. After a Ripple that does **not** become a Wave, Match shows **Your Ripple is out there** for **2.5 seconds**, then advances to the next candidate already in the deck. The deck stays mounted: no `/photos/candidates` reload and no change to the Build 89 Skip transition. **Home** on that screen cancels the timer immediately and opens Home (no later jump back to Matching). If that Ripple was the last candidate, the same 2.5s confirmation opens **Home** instead of an empty Matching screen. The Wave celebration screen is unchanged. Guarded by `artifacts/same-same/tests/rippleAutoReturn.test.ts` (`samewave-build-90-ripple-auto-return`).
+- **Android versionCode 90** / 1.3.51.
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -113,11 +171,18 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 |------|-------------------|
 | Must-keep UI + RULES pointers | `artifacts/same-same/tests/mustKeepUi.test.ts` |
 | Match black frame / placeholder | `artifacts/same-same/tests/matchNoBlackFrame.test.ts`, `matchBottomPlaceholder.test.ts`, `matchPassNoBlackGap.test.ts` |
+| Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_MS`) |
+| Match deck does not reload on Skip; small first batch | `artifacts/same-same/tests/matchDeckLoad.test.ts` |
+| Skip black flash / ghost previous photo | `artifacts/same-same/tests/matchSkipFlash.test.ts` |
+| Ripple confirmation auto-return to Matching | `artifacts/same-same/tests/rippleAutoReturn.test.ts` |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
+| Library EXIF-only (no live GPS fallback) | `artifacts/same-same/tests/libraryPhotoGpsPolicy.test.ts`, `docs/PHOTO_LOCATION_POLICY.md` |
 | Closed-release Match baseline | `artifacts/same-same/tests/matchClosedReleaseRegression.test.ts` |
+| Feeling / Topic autocomplete filter + backspace recovery | `artifacts/same-same/tests/autocompleteFilterReset.test.ts` |
+| Keyboard focus-scroll + TextInput overlap guard | `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts` |
 
 ---
 
-*Last updated: Build 78 — library GPS settings UX + S25 Home spacing.*
+*Last updated: Build 90 (1.3.51) — after a Ripple, the confirmation returns to the next Matching candidate.*

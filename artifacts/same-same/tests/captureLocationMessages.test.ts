@@ -38,11 +38,8 @@ test("camera capture snap-first; location helpers remain in device module", () =
   const capture = readFileSync(path.join(root, "app/capture.tsx"), "utf8");
   assert.match(capture, /peekWarmCoords\(\)/);
   assert.doesNotMatch(capture, /resolveCountryForCameraCapture/);
-  assert.match(capture, /label="Open Settings"/);
-  assert.match(capture, /Linking\.openSettings/);
-  assert.match(capture, /openDeviceLocationSettings/);
-  assert.match(capture, /foregroundLocationGranted/);
-  assert.match(capture, /NativeAppState\.addEventListener/);
+  assert.match(capture, /GpsAccessModal/);
+  assert.doesNotMatch(capture, /presentLibraryGpsFailure/);
   assert.doesNotMatch(capture, /PHOTO_GPS_REQUIRED_MESSAGE/);
 
   const loc = readFileSync(path.join(root, "device/location.ts"), "utf8");
