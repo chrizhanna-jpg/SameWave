@@ -17,6 +17,8 @@ import { Button } from "@/components/Button";
 import { SoftIconDisc } from "@/components/Frost";
 import { Icon } from "@/components/Icon";
 import { MATCH_RIPPLE_INK, RippleMark } from "@/components/RippleMark";
+import { RippleSentSplash } from "@/components/RippleSentSplash";
+import { Screen } from "@/components/Screen";
 import { PhotoMetaChip } from "@/components/PhotoMetaChip";
 import { Scrim } from "@/components/Scrim";
 import { Txt } from "@/components/Txt";
@@ -29,6 +31,13 @@ import {
   MATCH_PASS_ACTIONS_REVEAL_MS,
 } from "@/core/matchPassActions";
 import { BUILD_89_NO_SKIP_FLASH_MARKER } from "@/core/matchSkipFlash";
+import {
+  BUILD_90_RIPPLE_AUTO_RETURN_MARKER,
+  RIPPLE_SENT_CONFIRM_MS,
+  applyRippleConfirmTimeout,
+  createRippleConfirmController,
+} from "@/core/rippleAutoReturn";
+import { sceneFor } from "@/data/scenes";
 import {
   MATCH_CANDIDATE_RESOLVE_MS,
   MATCH_PASS_BLUR_RADIUS,
@@ -143,6 +152,8 @@ void BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER;
 void BUILD_88_NO_SKIP_RELOAD_MARKER;
 /** Bundle marker: samewave-build-89-no-skip-flash */
 void BUILD_89_NO_SKIP_FLASH_MARKER;
+/** Bundle marker: samewave-build-90-ripple-auto-return */
+void BUILD_90_RIPPLE_AUTO_RETURN_MARKER;
 
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
@@ -202,6 +213,7 @@ export default function MatchScreen() {
     syncNow,
     recordMatchSeen,
     finishMatchLook,
+    considerPushPrompt,
     markPostSendRippleOffered,
     postSendRippleOffered,
     postSendWaiting,
@@ -336,9 +348,24 @@ export default function MatchScreen() {
   const [passOutgoing, setPassOutgoing] = useState<Candidate | null>(null);
   /** Builds 67–83: Skip/Ripple/Wave start visible when Match opens. */
   const [matchActionsRevealed, setMatchActionsRevealed] = useState(true);
+  /** Build 90: "Your Ripple is out there" while the deck stays mounted. */
+  const [rippleConfirmOn, setRippleConfirmOn] = useState(false);
   const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
+  const rippleConfirmIndexRef = useRef(0);
+  const rippleConfirmCtrl = useRef<ReturnType<typeof createRippleConfirmController> | null>(
+    null,
+  );
+  if (rippleConfirmCtrl.current === null) {
+    rippleConfirmCtrl.current = createRippleConfirmController(
+      {
+        setTimeout: (fn, ms) => setTimeout(fn, ms),
+        clearTimeout: (id) => clearTimeout(id as number),
+      },
+      RIPPLE_SENT_CONFIRM_MS,
+    );
+  }
   const loadGen = useRef(0);
   const bottomPulse = useRef(new Animated.Value(1)).current;
   const passOutgoingOpacity = useRef(new Animated.Value(1)).current;
@@ -383,6 +410,10 @@ export default function MatchScreen() {
     },
     [passOutgoingOpacity, scheduleMatchActionsFallbackReveal],
   );
+  const beginPassHoldRef = useRef(beginPassHold);
+  beginPassHoldRef.current = beginPassHold;
+  const pulseBottomRef = useRef(pulseBottom);
+  pulseBottomRef.current = pulseBottom;
 
   const finishPassMorph = useCallback(
     (_opts?: { revealActions?: boolean }) => {
@@ -413,6 +444,7 @@ export default function MatchScreen() {
   }, [finishPassMorph, passOutgoing, passOutgoingOpacity]);
 
   useEffect(() => () => clearMatchActionsRevealTimer(), [clearMatchActionsRevealTimer]);
+  useEffect(() => () => rippleConfirmCtrl.current?.cancel(), []);
 
   const ownIds = useMemo(() => [...ownedPhotoIds], [ownedPhotoIds]);
   const offeredIds = ripple?.reach.offeredIds;
@@ -683,6 +715,8 @@ export default function MatchScreen() {
   }, [finishMatchLook, myPhotoId]);
 
   const close = useCallback(async () => {
+    rippleConfirmCtrl.current?.cancel();
+    setRippleConfirmOn(false);
     if (!finishedRef.current && myPhotoId) {
       finishedRef.current = true;
       finishMatchLook(myPhotoId, seenRef.current);
@@ -820,6 +854,7 @@ export default function MatchScreen() {
   };
 
   const onPass = async () => {
+    if (rippleConfirmOn) return;
     const current = deck[index];
     if (!current || busy || load !== "ready") return;
     setBusy(true);
@@ -877,7 +912,60 @@ export default function MatchScreen() {
     setBusy(false);
   };
 
+  const goHomeFromRippleConfirm = useCallback(() => {
+    if (!finishedRef.current && myPhotoIdRef.current) {
+      finishedRef.current = true;
+      finishMatchLook(myPhotoIdRef.current, seenRef.current);
+    }
+    clearDraft();
+    router.replace("/home");
+  }, [finishMatchLook, router]);
+  const goHomeRef = useRef(goHomeFromRippleConfirm);
+  goHomeRef.current = goHomeFromRippleConfirm;
+
+  const showRippleSentConfirm = useCallback((atIndex: number) => {
+    rippleConfirmIndexRef.current = atIndex;
+    setRippleConfirmOn(true);
+    rippleConfirmCtrl.current?.arm(() => {
+      const at = rippleConfirmIndexRef.current;
+      const latest = deckRef.current;
+      const plan = applyRippleConfirmTimeout({
+        cancelled: false,
+        deckLength: latest.length,
+        index: at,
+      });
+      setRippleConfirmOn(false);
+      if (plan.navigate !== "matching" || plan.nextIndex == null) {
+        goHomeRef.current();
+        return;
+      }
+      const current = latest[at];
+      if (!current) {
+        goHomeRef.current();
+        return;
+      }
+      // Next card is already in this deck. Do not refetch or set load to loading.
+      beginPassHoldRef.current(current);
+      pulseBottomRef.current();
+      setIndex(plan.nextIndex);
+    });
+  }, []);
+
+  const onRippleConfirmHome = useCallback(() => {
+    rippleConfirmCtrl.current?.dismiss(() => {
+      setRippleConfirmOn(false);
+      goHomeFromRippleConfirm();
+    });
+  }, [goHomeFromRippleConfirm]);
+
+  useEffect(() => {
+    if (!rippleConfirmOn) return;
+    const timer = setTimeout(() => void considerPushPrompt("post-ripple"), 1200);
+    return () => clearTimeout(timer);
+  }, [rippleConfirmOn, considerPushPrompt]);
+
   const onMatch = async () => {
+    if (rippleConfirmOn) return;
     const current = deck[index];
     if (!current || busy || load !== "ready" || !myPhotoId) return;
     setBusy(true);
@@ -1015,16 +1103,13 @@ export default function MatchScreen() {
       return;
     }
 
-    // Sample fixtures: no server offer (won't land in Waves caught), but Offer
-    // still counts as a Ripple send for the Ripple-tab rings confirmation.
+    // Sample fixtures: no server offer, but Offer still counts as a Ripple send.
+    // Build 90: confirm on Match, then the next candidate. Do not leave the deck.
     if (isSample(current.id)) {
-      markPostSendRippleOffered();
       seenRef.current = [...new Set([...seenRef.current, current.id])];
       recordMatchSeen(myPhotoId, [current.id]);
-      finishedRef.current = true;
-      finishMatchLook(myPhotoId, seenRef.current);
       setBusy(false);
-      router.replace("/ripple");
+      showRippleSentConfirm(index);
       return;
     }
 
@@ -1040,14 +1125,14 @@ export default function MatchScreen() {
       );
       return;
     }
-    // Offer = send a Ripple — leave Match for Ripple-tab "Your Ripple is out there".
-    markPostSendRippleOffered();
-    seenRef.current = [...new Set([...seenRef.current, current.id])];
-    recordMatchSeen(myPhotoId, [current.id]);
-    finishedRef.current = true;
-    finishMatchLook(myPhotoId, seenRef.current);
-
+    // A Wave keeps the celebration. A Ripple stays on this deck (Build 90).
     if (result === "wave") {
+      // Offer = send a Ripple — leave Match for the Wave ceremony.
+      markPostSendRippleOffered();
+      seenRef.current = [...new Set([...seenRef.current, current.id])];
+      recordMatchSeen(myPhotoId, [current.id]);
+      finishedRef.current = true;
+      finishMatchLook(myPhotoId, seenRef.current);
       let formed = findWaveByPhotos(waves, myPhotoId, current.id);
       try {
         await syncNow({ force: true });
@@ -1098,7 +1183,9 @@ export default function MatchScreen() {
     }
 
     setBusy(false);
-    router.replace("/ripple");
+    seenRef.current = [...new Set([...seenRef.current, current.id])];
+    recordMatchSeen(myPhotoId, [current.id]);
+    showRippleSentConfirm(index);
   };
 
   // Keep painting the deck row while a refresh sets load=loading — never blank
@@ -1588,6 +1675,14 @@ export default function MatchScreen() {
           </Pressable>
         </Animated.View>
       ) : null}
+
+      {rippleConfirmOn ? (
+        <View style={styles.rippleConfirm} pointerEvents="auto">
+          <Screen scene={sceneFor.home} style={styles.rippleConfirmScreen}>
+            <RippleSentSplash onHome={onRippleConfirmHome} />
+          </Screen>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1595,6 +1690,12 @@ export default function MatchScreen() {
 const styles = StyleSheet.create({
   // Black fill so any residual system-bar strip isn't baby-blue / white.
   root: { flex: 1, backgroundColor: MATCH_CHROME },
+  rippleConfirm: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 40,
+    elevation: 40,
+  },
+  rippleConfirmScreen: { flex: 1 },
   inboxAcceptExit: {
     backgroundColor: MATCH_CHROME,
   },

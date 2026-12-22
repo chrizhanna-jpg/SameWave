@@ -2,9 +2,13 @@
  * Post-send confirmation copy and gates.
  *
  * Chris (29 Nov): the two-button splash ("Your Ripple is out there" +
- * Upload a new moment / Send more ripples) is the only waiting chrome —
- * on the Ripple tab after a Match Offer a Ripple (not after photo upload).
+ * Upload a new moment / Send more ripples) is the Ripple-tab waiting chrome.
  * Upload opens Match first. Home never shows the old one-button waiting card.
+ *
+ * Chris (22 Dec 2026, Build 90): Offer a Ripple that does not become a Wave
+ * shows this confirmation on Match for 2.5s, then the next candidate.
+ * Home on that screen cancels the timer. The Ripple tab still mounts the
+ * two-button splash when postSendWaiting is armed (ui shots / legacy).
  *
  * Waiting is only for the offer that just happened (`postSendWaiting`),
  * until the user dismisses it. A travelling Ripple alone must not keep

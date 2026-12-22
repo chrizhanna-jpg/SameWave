@@ -10,17 +10,21 @@ import { Frost } from "@/components/Frost";
 import { RippleRings } from "@/components/RippleRings";
 import { Txt } from "@/components/Txt";
 import { homeWaitingCopy } from "@/core/homeWaiting";
+import { RIPPLE_SENT_HOME_LABEL } from "@/core/rippleAutoReturn";
 import { font, space } from "@/theme";
 
 type Props = {
-  onUploadNewMoment: () => void;
-  onSendMoreRipples: () => void;
+  onUploadNewMoment?: () => void;
+  onSendMoreRipples?: () => void;
+  /** Build 90: leave Matching for Home and cancel the auto-return timer. */
+  onHome?: () => void;
   style?: StyleProp<ViewStyle>;
 };
 
 export function RippleSentSplash({
   onUploadNewMoment,
   onSendMoreRipples,
+  onHome,
   style,
 }: Props) {
   const copy = homeWaitingCopy({ rippleOffered: true });
@@ -44,19 +48,30 @@ export function RippleSentSplash({
         ) : null}
       </Frost>
       <Frost kind="card" style={styles.actions} contentStyle={styles.actionsPad}>
-        <Button
-          kind="soft"
-          label="Upload a new moment"
-          onPress={onUploadNewMoment}
-          accessibilityHint="Clears this confirmation so you can upload a new moment"
-        />
-        <Button
-          kind="soft"
-          label="Send more ripples"
-          onPress={onSendMoreRipples}
-          accessibilityHint="Opens matching so you can send more Ripples"
-          style={styles.secondBtn}
-        />
+        {onHome ? (
+          <Button
+            kind="main"
+            label={RIPPLE_SENT_HOME_LABEL}
+            onPress={onHome}
+            accessibilityHint="Cancels the return to Matching and goes Home"
+          />
+        ) : (
+          <>
+            <Button
+              kind="soft"
+              label="Upload a new moment"
+              onPress={() => onUploadNewMoment?.()}
+              accessibilityHint="Clears this confirmation so you can upload a new moment"
+            />
+            <Button
+              kind="soft"
+              label="Send more ripples"
+              onPress={() => onSendMoreRipples?.()}
+              accessibilityHint="Opens matching so you can send more Ripples"
+              style={styles.secondBtn}
+            />
+          </>
+        )}
       </Frost>
     </View>
   );
