@@ -39,6 +39,7 @@
     "dotenv": "^16.4.7",
     "drizzle-orm": "catalog:",
     "express": "^5",
+    "helmet": "^9.0.0",
     "http-proxy-middleware": "^3.0.5",
     "openai": "^6.35.0",
     "pino": "^9",
