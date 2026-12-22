@@ -118,33 +118,38 @@ test("Home has no one-button waiting; redirects waiting to Ripple", () => {
   assert.match(home, /postSendWaiting/);
 });
 
-test("Match lands on Ripple tab after offering a Ripple; close never dumps to Home after upload", () => {
+test("Match confirms a sent Ripple on the deck; close never dumps to Home after upload", () => {
   const match = readFileSync(path.join(here, "../app/match.tsx"), "utf8");
   assert.match(match, /router\.replace\("\/ripple"\)/);
   assert.match(match, /markPostSendRippleOffered/);
-  assert.match(match, /Offer = send a Ripple — leave Match for Ripple-tab/);
+  assert.match(match, /showRippleSentConfirm/);
+  assert.match(match, /RIPPLE_SENT_CONFIRM_MS/);
   // Close after upload/offer must not fall through to /home.
   assert.match(match, /preferRippleOverHome/);
   assert.match(match, /sentThisSession/);
   assert.match(match, /Chris's "sends me home" bug/);
-  // Offer must leave Match immediately — not advance the deck and hide rings.
   const onMatchStart = match.indexOf("const onMatch = async");
   assert.ok(onMatchStart >= 0);
   const onMatchBody = match.slice(onMatchStart);
   const sampleBranch = onMatchBody.indexOf("if (isSample(current.id))");
   assert.ok(sampleBranch >= 0);
   const sampleBlock = onMatchBody.slice(sampleBranch, sampleBranch + 500);
-  assert.match(sampleBlock, /markPostSendRippleOffered/);
-  assert.match(sampleBlock, /router\.replace\("\/ripple"\)/);
+  assert.match(sampleBlock, /showRippleSentConfirm/);
+  assert.doesNotMatch(sampleBlock, /router\.replace\("\/ripple"\)/);
   assert.doesNotMatch(sampleBlock, /advance\(current\.id\)/);
-  // After a real offer (non-wave), replace to Ripple — do not advance.
   const afterWave = onMatchBody.indexOf('if (result === "wave")');
   assert.ok(afterWave >= 0, "wave result branch must follow inbox accept block");
   const afterWaveTail = onMatchBody.slice(afterWave);
+  const confirmAt = afterWaveTail.indexOf("showRippleSentConfirm");
+  assert.ok(confirmAt >= 0);
+  const waveBlock = afterWaveTail.slice(0, confirmAt);
+  assert.match(waveBlock, /pathname:\s*"\/wave\/\[id\]"/);
+  assert.doesNotMatch(waveBlock, /showRippleSentConfirm/);
   const endOfOnMatch = afterWaveTail.indexOf("\n  };");
-  const waitingTail = afterWaveTail.slice(0, endOfOnMatch);
-  assert.match(waitingTail, /router\.replace\("\/ripple"\)/);
-  assert.doesNotMatch(waitingTail, /advance\(current\.id\)/);
+  const nonWave = afterWaveTail.slice(confirmAt, endOfOnMatch);
+  assert.match(nonWave, /showRippleSentConfirm/);
+  assert.doesNotMatch(nonWave, /setLoad\("loading"\)/);
+  assert.doesNotMatch(nonWave, /loadInitial\(/);
 });
 
 test("tabs backBehavior keeps Ripple splash from snapping to Home", () => {

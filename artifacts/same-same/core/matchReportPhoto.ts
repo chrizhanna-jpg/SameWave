@@ -6,6 +6,9 @@
 
 export const MATCH_REPORT_PHOTO_MARKER = "samewave-match-hidden-report-photo";
 
+/** Build 91 Play Internal testing marker — tap the candidate photo to report. */
+export const BUILD_91_MATCH_TAP_REPORT_MARKER = "samewave-build-91-match-tap-report";
+
 /** Same reason string as Wave pair `onReport`. */
 export const MATCH_REPORT_REASON = "inappropriate";
 

@@ -52,7 +52,8 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **Skip / Ripple / Wave chrome (Chris, 21 Dec 2026):** restore Builds 67–83 snappy timing. Buttons start **visible**. Skip hides them during the ~280ms pass morph; `finishPassMorph` shows them again. A **500ms** safety timer brings them back if the morph never finishes. Buttons must not wait on blur-clear. Parallel ~1s candidate blur hold unchanged (`matchPassActions.test.ts`, `samewave-build-87-match-buttons-snappy`). This supersedes the Build 84/86 blur-gated reveal.
 - **Build 88:** Skip / Ripple / Wave must not reload `/photos/candidates` or hide the buttons behind `load="loading"`. The first request is a small batch (`limit` 8). Further cards append in the background without resetting the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
 - **Build 89:** Skip must not flash a black frame or ghost the previous blurred photo. The outgoing layer stays mounted and fades to 0; `finishPassMorph` does not snap it back to full opacity. Marker `samewave-build-89-no-skip-flash`.
-- **Hidden Report this photo (Chris, 22 Dec 2026):** default Match chrome stays Skip / Ripple / Wave + feeling/topic pill — **no Discover button**. Tap the candidate photo to reveal quiet ember **Report this photo**; tap again or advance to hide. Reports only the candidate photo. After report, advance on the existing deck with no candidates reload. Marker `samewave-match-hidden-report-photo`.
+- **Build 90 (Chris, 22 Dec 2026):** after **Ripple** (not Wave), show **Your Ripple is out there** for **2.5s** (`RIPPLE_SENT_CONFIRM_MS`), then return to the **next candidate already in the deck** — no `/photos/candidates` reload and no black-frame Skip regression. **Home** cancels that timer and leaves for Home immediately. If no candidate remains, go **Home** instead of an empty Matching screen. Wave celebration is unchanged. Marker `samewave-build-90-ripple-auto-return`.
+- **Build 91 tap-the-photo Report (Chris, 22 Dec 2026):** default Match chrome stays Skip / Ripple / Wave + feeling/topic pill — **no Discover button**. Tap the candidate photo to reveal quiet ember **Report this photo**; tap again or advance to hide. Reports only the candidate photo. After report, advance on the existing deck with no candidates reload. Markers `samewave-match-hidden-report-photo`, `samewave-build-91-match-tap-report`.
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
 - **`prefetchMatchDeckLead`** / `prefetchMatchCandidateImages` warm public deck-preview + HD for upcoming bottom photos before Pass.
 
@@ -78,6 +79,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - Country, notifications, legal links, version, sign out / delete account.
 - **Signed in as &lt;email&gt;** above version when signed in (`useUser()` primary email).
 - Photo location row with **Open settings** styled button (`OpenSettingsButton` + settings icon) when not allowed — not plain `kind="quiet"` text.
+- **Account Waves lists (PR #168):** **Waves you made** and **Waves other people sent you** stay split; server `startedByMe` uses the initiator and photo owner.
 
 ## Related files
 

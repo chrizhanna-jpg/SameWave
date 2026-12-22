@@ -23,7 +23,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–87**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–90**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -158,8 +158,14 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Skip does not flash black or ghost the previous photo.** The outgoing bottom layer stays mounted (`bottom-outgoing`) and the current bottom keeps a stable key (`bottom-current`) so Skip does not rebuild the photo. `finishPassMorph` leaves outgoing opacity at 0; the next Skip's `beginPassHold` is what sets it back to 1. Button timing, the 1 s blur, and the small first batch are unchanged. Guarded by `artifacts/same-same/tests/matchSkipFlash.test.ts` (`samewave-build-89-no-skip-flash`).
 - **Android versionCode 89** / 1.3.50.
 
-### Unreleased (PR — Chris, 22 Dec 2026; not a Play build yet)
-- **Match: hidden Report this photo.** Default Matching chrome stays Skip / Ripple / Wave plus the feeling/topic pill — **no Discover button** and **no Frost sheet**. Tap the candidate (bottom) photo to reveal the quiet ember **Report this photo** control (`kind="quiet"`, `tone="ember"`, same as `app/wave/[id].tsx`) above the bottom controls. Tap the photo again, or advance via Skip / Ripple / Wave / Report, to hide it. Reports only the other person's candidate (`backend.reportPhoto(candidateId, "inappropriate")`). After report, the candidate is marked seen and Match advances on the existing deck — no `/photos/candidates` reload, `load` stays `"ready"`, Skip morph / button timing / ~1 s blur / WaveJoin keys unchanged. Guarded by `artifacts/same-same/tests/matchReportPhoto.test.ts` (`samewave-match-hidden-report-photo`). **Do not bump `versionCode` until a shipped build.**
+### Build 90 (1.3.51)
+- **Ripple confirmation returns to Matching.** Chris approved 22 Dec 2026. After a Ripple that does **not** become a Wave, Match shows **Your Ripple is out there** for **2.5 seconds**, then advances to the next candidate already in the deck. The deck stays mounted: no `/photos/candidates` reload and no change to the Build 89 Skip transition. **Home** on that screen cancels the timer immediately and opens Home (no later jump back to Matching). If that Ripple was the last candidate, the same 2.5s confirmation opens **Home** instead of an empty Matching screen. The Wave celebration screen is unchanged. Guarded by `artifacts/same-same/tests/rippleAutoReturn.test.ts` (`samewave-build-90-ripple-auto-return`).
+- **Account Waves split (PR #168):** server `GET /echoes/mine` assigns `startedByMe` from the initiator and photo owner, so Account Your Waves lists stay split correctly.
+- **Android versionCode 90** / 1.3.51.
+
+### Build 91 (1.3.52)
+- **Match: tap-the-photo Report this photo.** Chris approved 22 Dec 2026 for Play Internal testing. Default Matching chrome stays Skip / Ripple / Wave plus the feeling/topic pill — **no Discover button** and **no Frost sheet**. Tap the candidate (bottom) photo to reveal the quiet ember **Report this photo** control (`kind="quiet"`, `tone="ember"`, same as `app/wave/[id].tsx`) above the bottom controls. Tap the photo again, or advance via Skip / Ripple / Wave / Report, to hide it. Reports only the other person's candidate (`backend.reportPhoto(candidateId, "inappropriate")`). After report, the candidate is marked seen and Match advances on the existing deck — no `/photos/candidates` reload, `load` stays `"ready"`, Skip morph / button timing / ~1 s blur / WaveJoin keys / Build 90 auto-return unchanged. Guarded by `artifacts/same-same/tests/matchReportPhoto.test.ts` (`samewave-match-hidden-report-photo`, `samewave-build-91-match-tap-report`).
+- **Android versionCode 91** / 1.3.52.
 
 ---
 
@@ -172,6 +178,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Match action button reveal timing | `artifacts/same-same/tests/matchPassActions.test.ts` (`MATCH_PASS_ACTIONS_REVEAL_MS`) |
 | Match deck does not reload on Skip; small first batch | `artifacts/same-same/tests/matchDeckLoad.test.ts` |
 | Skip black flash / ghost previous photo | `artifacts/same-same/tests/matchSkipFlash.test.ts` |
+| Ripple confirmation auto-return to Matching | `artifacts/same-same/tests/rippleAutoReturn.test.ts` |
 | Match hidden Report this photo (tap candidate photo) | `artifacts/same-same/tests/matchReportPhoto.test.ts` |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
@@ -183,4 +190,4 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ---
 
-*Last updated: Unreleased Match hidden Report this photo (22 Dec 2026) — Build 89 remains the latest Play `versionCode`.*
+*Last updated: Build 91 (1.3.52) — tap the Matching candidate photo to reveal Report this photo.*

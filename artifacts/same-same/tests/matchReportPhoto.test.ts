@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import {
   MATCH_REPORT_DONE_LABEL,
   MATCH_REPORT_LABEL,
+  BUILD_91_MATCH_TAP_REPORT_MARKER,
   MATCH_REPORT_PHOTO_MARKER,
   MATCH_REPORT_REASON,
   applyMatchReportAdvance,
@@ -27,6 +28,7 @@ function read(rel: string): string {
 
 test("Match report helpers never target the user's own photo", () => {
   assert.equal(MATCH_REPORT_PHOTO_MARKER, "samewave-match-hidden-report-photo");
+  assert.equal(BUILD_91_MATCH_TAP_REPORT_MARKER, "samewave-build-91-match-tap-report");
   assert.equal(MATCH_REPORT_REASON, "inappropriate");
   assert.equal(MATCH_REPORT_LABEL, "Report this photo");
   assert.equal(MATCH_REPORT_DONE_LABEL, "Reported");
@@ -105,6 +107,8 @@ test("Match has no Discover button; tap candidate photo reveals quiet Report", (
   const wave = read("app/wave/[id].tsx");
   assert.match(match, /MATCH_REPORT_PHOTO_MARKER/);
   assert.match(match, /samewave-match-hidden-report-photo/);
+  assert.match(match, /samewave-build-91-match-tap-report/);
+  assert.match(match, /samewave-build-90-ripple-auto-return/);
   assert.doesNotMatch(match, /accessibilityLabel="Discover"/);
   assert.doesNotMatch(match, /⌃ Discover/);
   assert.doesNotMatch(match, /<Frost kind="card"/);
