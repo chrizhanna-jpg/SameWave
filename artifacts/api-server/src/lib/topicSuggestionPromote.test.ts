@@ -12,8 +12,8 @@ import {
 } from "./topicSuggestionWord";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const apiServerRoot = existsSync(path.join(here, "package.json"))
-  ? here
+const apiServerRoot = existsSync(path.join(here, "../../package.json"))
+  ? path.resolve(here, "../..")
   : path.resolve(here, "..");
 const apiRoutes = (...parts: string[]) =>
   path.join(apiServerRoot, "src", "routes", ...parts);
