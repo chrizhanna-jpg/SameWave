@@ -12,19 +12,28 @@ import {
 } from "./removeOwnerUploadHelpers";
 import { queueRippleRemovedNotices } from "./rippleRemovedNotices";
 import { revokeEchoForUnvote } from "../routes/echoes";
+import type { PhotoObjectKeys } from "./bestEffortPurgePhotoObjects";
 
 export const OWNER_REMOVED_PHOTO_STATUS = "owner_removed";
 
 export async function removeOwnerUpload(
   userId: string,
   photoId: string,
-): Promise<{ ok: true } | { ok: false; status: 404 | 403 }> {
+): Promise<
+  | { ok: true; purgedKeys: PhotoObjectKeys | null }
+  | { ok: false; status: 404 | 403 }
+> {
+  let purgeKeys: PhotoObjectKeys | null = null;
   const result = await db.transaction(async (tx) => {
     const rows = await tx
       .select({
         id: photosTable.id,
         userId: photosTable.userId,
         status: photosTable.status,
+        originalKey: photosTable.originalKey,
+        displayKey: photosTable.displayKey,
+        deckPreviewKey: photosTable.deckPreviewKey,
+        audioKey: photosTable.audioKey,
       })
       .from(photosTable)
       .where(eq(photosTable.id, photoId))
@@ -34,7 +43,7 @@ export async function removeOwnerUpload(
     if (!row) return { kind: "missing" as const };
     if (row.userId !== userId) return { kind: "forbidden" as const };
     if (row.status === OWNER_REMOVED_PHOTO_STATUS) {
-      return { kind: "done" as const, noticeUserIds: [] as string[] };
+      return { kind: "done" as const, noticeUserIds: [] as string[], purge: false as const };
     }
     if (row.status !== "active") return { kind: "missing" as const };
 
@@ -149,7 +158,17 @@ export async function removeOwnerUpload(
       .update(photosTable)
       .set({ status: OWNER_REMOVED_PHOTO_STATUS })
       .where(eq(photosTable.id, photoId));
-    return { kind: "done" as const, noticeUserIds: [...noticeUserIds] };
+    return {
+      kind: "done" as const,
+      noticeUserIds: [...noticeUserIds],
+      purge: true as const,
+      keys: {
+        originalKey: row.originalKey,
+        displayKey: row.displayKey,
+        deckPreviewKey: row.deckPreviewKey,
+        audioKey: row.audioKey,
+      },
+    };
   });
 
   if (result.kind === "missing") return { ok: false, status: 404 };
@@ -157,6 +176,9 @@ export async function removeOwnerUpload(
   if ("noticeUserIds" in result && result.noticeUserIds.length > 0) {
     await queueRippleRemovedNotices(result.noticeUserIds);
   }
+  if ("purge" in result && result.purge && "keys" in result) {
+    purgeKeys = result.keys;
+  }
   invalidateCachedDisplayBytes(photoId);
-  return { ok: true };
+  return { ok: true, purgedKeys: purgeKeys };
 }

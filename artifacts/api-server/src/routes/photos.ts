@@ -50,6 +50,7 @@ import { sendPhotoImageBytes } from "../lib/photoImageHeaders";
 import { photoContentHashSql } from "../lib/photoContentHash";
 import { fetchMyJourneyRows } from "../lib/myJourney";
 import { fetchPastMomentRows } from "../lib/fetchPastMoments";
+import { bestEffortPurgePhotoObjects } from "../lib/bestEffortPurgePhotoObjects";
 import {
   contentPrefixMd5,
   deletePhotoObjects,
@@ -2916,6 +2917,9 @@ router.post("/photos/:id/remove-upload", async (req, res) => {
     if (!result.ok) {
       res.status(result.status).json({ error: result.status === 403 ? "forbidden" : "not found" });
       return;
+    }
+    if (result.purgedKeys) {
+      await bestEffortPurgePhotoObjects(result.purgedKeys, req.log, { photoId });
     }
     res.json({ ok: true });
   } catch (err) {
