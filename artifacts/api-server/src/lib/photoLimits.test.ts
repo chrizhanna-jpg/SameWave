@@ -62,7 +62,7 @@ describe("photo upload limits", () => {
       const body = req.body as { imageBase64?: string };
       res.status(201).json({ ok: body.imageBase64 === "YQ==" });
     });
-    app.post("/api/analyze-photo", express.json({ limit: "12mb" }), (_req, res) => {
+    app.post("/api/other", express.json({ limit: "12mb" }), (_req, res) => {
       res.status(200).json({ ok: true });
     });
     const server = app.listen(0, "127.0.0.1");
@@ -86,7 +86,7 @@ describe("photo upload limits", () => {
       assert.equal(over.status, 413);
       assert.deepEqual(await over.json(), { error: PHOTO_TOO_LARGE_ERROR });
 
-      const other = await fetch(`http://127.0.0.1:${port}/api/analyze-photo`, {
+      const other = await fetch(`http://127.0.0.1:${port}/api/other`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageBase64: "YQ==" }),

@@ -37,6 +37,12 @@ test("admin reported-photos routes and moderation UI are wired", () => {
   assert.match(admin, /report-keep/);
   assert.match(admin, /report-remove/);
   assert.match(admin, /reported-photos\/:id\/thumb/);
+  assert.match(admin, /bestEffortPurgePhotoObjects/);
+  assert.match(admin, /result\.purgedKeys/);
+
+  const reportedLib = readFileSync(path.join(here, "reportedPhotos.ts"), "utf8");
+  assert.match(reportedLib, /purgedKeys/);
+  assert.match(reportedLib, /originalKey: photosTable\.originalKey/);
 
   const page = readFileSync(path.join(here, "../routes/moderationPage.ts"), "utf8");
   assert.match(page, /Reported photos/);
