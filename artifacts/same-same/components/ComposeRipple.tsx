@@ -9,6 +9,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import {
+  Keyboard,
   Platform,
   StyleSheet,
   useWindowDimensions,
@@ -65,6 +66,8 @@ import { BUILD_80_SHIP_MARKER } from "@/core/libraryGpsUx";
 import {
   BUILD_85_AUTOCOMPLETE_MARKER,
   BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER,
+  BUILD_92_DROPDOWN_SUGGESTIONS_MARKER,
+  typeAheadKeyboardOpenScrollPad,
 } from "@/core/typeAheadFit";
 import { resolveLibraryGpsPickModalKind } from "@/device/libraryGpsPickModal";
 import { chooseFromLibrary } from "@/device/photos";
@@ -92,6 +95,7 @@ import { colors, font, radius, space } from "@/theme";
 void BUILD_80_SHIP_MARKER;
 void BUILD_85_AUTOCOMPLETE_MARKER;
 void BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER;
+void BUILD_92_DROPDOWN_SUGGESTIONS_MARKER;
 
 /** Survives Strict Mode remount so splash dismiss is not fired spuriously. */
 let rippleSentBlurTimer: ReturnType<typeof setTimeout> | null = null;
@@ -154,6 +158,24 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
   const scrollRef = useRef<ScreenScroll | null>(null);
   const scrollYRef = useRef(0);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [keyboardScrollPad, setKeyboardScrollPad] = useState(0);
+
+  // Keyboard-open bottom pad so Feeling / Topic can scroll high enough for a
+  // multi-row suggestion dropdown instead of stopping at the ScrollView end.
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      (event) => setKeyboardScrollPad(typeAheadKeyboardOpenScrollPad(event.endCoordinates.height)),
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => setKeyboardScrollPad(0),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const topicLocked = isDraftTopicLocked();
   const lockedTopicId = topicLocked ? draft.topic : null;
@@ -406,8 +428,8 @@ export function ComposeRipple({ embeddedInTab = true }: { embeddedInTab?: boolea
       scroll
       scrollRef={scrollRef}
       onScroll={(event) => onScrollY(scrollYRef, event)}
-      reserveBottom={embeddedInTab ? tabClearance : undefined}
-      contentBottomPad={embeddedInTab ? undefined : 48}
+      reserveBottom={embeddedInTab ? tabClearance + keyboardScrollPad : undefined}
+      contentBottomPad={embeddedInTab ? undefined : 48 + keyboardScrollPad}
       // Ripple tab: same Home lake scene (not deep ocean + white marks). Compose
       // outside the tab may still wash the chosen photo behind the form.
       photoUri={embeddedInTab ? null : (photo?.uri ?? null)}
