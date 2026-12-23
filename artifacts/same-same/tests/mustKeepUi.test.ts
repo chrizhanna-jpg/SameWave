@@ -36,6 +36,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 90/);
   assert.match(rules, /Build 91/);
   assert.match(rules, /Build 92/);
+  assert.match(rules, /23 Dec 2026/);
   assert.match(rules, /PR #168/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
@@ -63,6 +64,23 @@ test("MUST_KEEP_UI.md documents all five primary surfaces", () => {
     assert.match(doc, new RegExp(heading));
   }
   assert.match(doc, /mustKeepUi\.test\.ts/);
+});
+
+test("Sign-in requires 18+ confirmation before creating an account", () => {
+  const signIn = read("app/sign-in.tsx");
+  assert.match(signIn, /AGE_CONFIRM_LABEL/);
+  assert.match(signIn, /PRIVACY_POLICY_URL/);
+  assert.match(signIn, /canCreateAccount\(ageConfirmed\)/);
+  assert.match(signIn, /Continue with Google/);
+  assert.match(signIn, /Use email instead/);
+  assert.match(read("core/ageConfirm.ts"), /samewave-18-plus-signup/);
+  assert.match(read("core/ageConfirm.ts"), /I confirm I am 18 or older/);
+  assert.match(read("core/ageConfirm.ts"), /https:\/\/samewave\.onrender\.com\/privacy/);
+  assert.match(read("MUST_KEEP_UI.md"), /I confirm I am 18 or older/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /Adults only \(18\+\)/);
+  assert.match(rules, /23 Dec 2026/);
+  assert.match(rules, /samewave-18-plus-signup/);
 });
 
 test("Home keeps capture actions and welcome chrome", () => {

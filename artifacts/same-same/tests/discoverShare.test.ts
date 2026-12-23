@@ -250,7 +250,7 @@ test("Terms include Sharing Wave discoveries section", () => {
   assert.match(legal, /does not include your name, account details or exact location/);
   assert.match(legal, /Once a Wave is made, it stays until one of you uses Undo wave/);
   assert.match(legal, /To stop a Wave and its discovery being shared, use Undo wave/);
-  assert.match(legal, /Last updated: 3 December 2026/);
+  assert.match(legal, /Last updated: December 2026/);
 });
 
 test("Account past moments can remove an upload", () => {

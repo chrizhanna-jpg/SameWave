@@ -17,6 +17,8 @@
 
 5. **Keyboard must not cover focused inputs.** Focusing a text field (Feeling, Topic, song search, sign-in, country search) must keep that field above the keyboard as soon as the keyboard opens — before the first typed character. Feeling and Topic suggestion dropdowns must also keep **4–5 rows** visible above the keyboard (not clipped to a single row). Guarded by `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `artifacts/same-same/tests/keyboardAvoidanceGuard.test.ts`, and `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts`.
 
+6. **Adults only (18+).** Chris approved 23 Dec 2026. SameWave is strictly for users aged 18 and over. Creating an account requires the confirmation **I confirm I am 18 or older** and a link to the Privacy Policy at `https://samewave.onrender.com/privacy`. Returning sign-in for an existing email account stays available. Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`) and `artifacts/api-server/src/routes/legalPrivacy.test.ts`.
+
 Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm test` in `artifacts/same-same` after edits (includes `tests/mustKeepUi.test.ts`).
 
 ---
@@ -171,6 +173,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Feeling / Topic dropdown clearance above the keyboard.** Chris reported on Android Build 91 that the suggestion list sat so close to the keyboard that only one row showed. Focusing **This feels…** or the topic field still lifts the box above the keyboard immediately (Build 87). The screen now also reserves **~200px+** under the field (4–5 suggestion rows) and adds keyboard-open ScrollView bottom padding so the list is not clipped to 1 row. Photo preview / layout stay unobstructed. Guarded by `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` (`samewave-build-92-dropdown-suggestions`).
 - **Android versionCode 92** / 1.3.53.
 
+### Approved 23 Dec 2026 (Chris) — 18+ only, not yet a version bump
+- **Privacy Policy:** live `/privacy` is a SameWave policy dated December 2026. Adults only (18+). Account sign-in via Clerk; photos with EXIF/GPS stripped and country code only; optional ~10s audio; Feelings, topics, Ripples, Waves, seen history; optional push token. Safety contact `samewaveripple@gmail.com` for UK Online Safety Act / EU DSA. In-app photo removal and account deletion. UK/EU GDPR lawful bases: contract, consent for optional audio/notifications, legitimate interest for safety.
+- **Sign-up:** the sign-in / account creation screen requires **I confirm I am 18 or older** before creating an account, plus a Privacy Policy link. Returning email sign-in is unchanged. Clerk configuration is unchanged. Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`).
+
 ---
 
 ## Automated regression tests (must stay green)
@@ -192,7 +198,9 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Feeling / Topic autocomplete filter + backspace recovery | `artifacts/same-same/tests/autocompleteFilterReset.test.ts` |
 | Keyboard focus-scroll + TextInput overlap guard | `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts` |
 | Feeling / Topic dropdown shows 4–5 rows above the keyboard | `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` |
+| 18+ sign-up confirmation | `artifacts/same-same/tests/ageConfirmSignUp.test.ts` |
+| Live Privacy Policy 18+ SameWave copy | `artifacts/api-server/src/routes/legalPrivacy.test.ts` |
 
 ---
 
-*Last updated: Build 92 (1.3.53) — Feeling and Topic dropdowns show multiple suggestions above the keyboard.*
+*Last updated: 23 Dec 2026 — SameWave is 18+ only; Privacy Policy and sign-up confirmation (Chris approved). Build 92 remains the latest versionCode.*

@@ -9,16 +9,24 @@ import { useSSO } from "@clerk/expo";
 import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import * as AuthSession from "expo-auth-session";
 import Constants from "expo-constants";
+import * as ExpoLinking from "expo-linking";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, Platform, StyleSheet, TextInput, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { Button } from "@/components/Button";
 import { Frost } from "@/components/Frost";
 import { Screen, type ScreenScroll } from "@/components/Screen";
 import { Txt } from "@/components/Txt";
 import { isExpoGo } from "@/config/env";
+import {
+  AGE_CONFIRM_LABEL,
+  AGE_CONFIRM_MARKER,
+  AGE_CONFIRM_REQUIRED,
+  PRIVACY_POLICY_URL,
+  canCreateAccount,
+} from "@/core/ageConfirm";
 import {
   completeOAuthSession,
   markOAuthFlowFinished,
@@ -88,6 +96,7 @@ export default function SignInScreen() {
   const [emailStep, setEmailStep] = useState<EmailStep>("email");
   const [emailFlow, setEmailFlow] = useState<EmailFlow>("signIn");
   const [showEmail, setShowEmail] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   /** Android Expo Go ignores app.json adjustResize — pad the bottom-pinned card up. */
   const [androidKeyboardPad, setAndroidKeyboardPad] = useState(0);
   const scrollRef = useRef<ScreenScroll | null>(null);
@@ -148,6 +157,10 @@ export default function SignInScreen() {
 
   const signInWithGoogle = async () => {
     if (busy) return;
+    if (!canCreateAccount(ageConfirmed)) {
+      setProblem(AGE_CONFIRM_REQUIRED);
+      return;
+    }
     setBusy(true);
     setProblem(null);
     const oauthRedirect = redirectUrl();
@@ -187,6 +200,9 @@ export default function SignInScreen() {
   };
 
   const beginSignUpWithEmailCode = async (identifier: string) => {
+    if (!canCreateAccount(ageConfirmed)) {
+      throw new Error(AGE_CONFIRM_REQUIRED);
+    }
     if (!signUp) throw new Error("Sign-up is not ready yet.");
     // This Clerk instance requires a password at sign-up. Email code is still
     // the first factor for sign-in; we mint a one-time password the person
@@ -239,6 +255,10 @@ export default function SignInScreen() {
         /Couldn't find your account/i.test(clerkErrorMessage(err, ""))
       ) {
         try {
+          if (!canCreateAccount(ageConfirmed)) {
+            setProblem(AGE_CONFIRM_REQUIRED);
+            return;
+          }
           console.log("[sign-in] falling back to sign-up email_code for", identifier);
           await beginSignUpWithEmailCode(identifier);
           return;
@@ -321,6 +341,39 @@ export default function SignInScreen() {
             {problem}
           </Txt>
         ) : null}
+
+        <Pressable
+          onPress={() => {
+            setAgeConfirmed((current) => !current);
+            setProblem(null);
+          }}
+          style={styles.ageRow}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: ageConfirmed }}
+          accessibilityLabel={AGE_CONFIRM_LABEL}
+          testID={AGE_CONFIRM_MARKER}
+        >
+          <View style={[styles.ageBox, ageConfirmed ? styles.ageBoxOn : null]}>
+            {ageConfirmed ? (
+              <Txt variant="quiet" tone="white" center>
+                ✓
+              </Txt>
+            ) : null}
+          </View>
+          <Txt variant="quiet" tone="secondary" style={styles.ageLabel}>
+            {AGE_CONFIRM_LABEL}
+          </Txt>
+        </Pressable>
+        <Pressable
+          onPress={() => void ExpoLinking.openURL(PRIVACY_POLICY_URL)}
+          accessibilityRole="link"
+          accessibilityLabel="Privacy Policy"
+          style={styles.privacyLink}
+        >
+          <Txt variant="quiet" tone="secondary" center style={styles.privacyLinkText}>
+            Privacy Policy
+          </Txt>
+        </Pressable>
 
         <Button label="Continue with Google" onPress={() => void signInWithGoogle()} busy={busy} />
 
@@ -425,6 +478,29 @@ const styles = StyleSheet.create({
   formPad: { paddingHorizontal: space.lg, paddingVertical: space.lg },
   heading: { marginBottom: space.lg },
   problem: { marginBottom: space.md },
+  ageRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    marginBottom: space.sm,
+  },
+  ageBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ageBoxOn: {
+    backgroundColor: colors.brandBlue,
+    borderColor: colors.brandBlue,
+  },
+  ageLabel: { flex: 1 },
+  privacyLink: { marginBottom: space.md },
+  privacyLinkText: { textDecorationLine: "underline" },
   /** Same pill chrome as Google (soft base = main height/radius); white fill. */
   emailInstead: {
     marginTop: space.md,
