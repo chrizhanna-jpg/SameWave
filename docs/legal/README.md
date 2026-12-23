@@ -7,6 +7,6 @@
 | [TRADE_SECRET_STATUS.md](./TRADE_SECRET_STATUS.md) | Checklist vs your 4-step protection plan |
 | [CONFIDENTIAL_DOC_HEADER.txt](./CONFIDENTIAL_DOC_HEADER.txt) | Paste at top of design docs |
 
-**Public** (users / Play Console): served from the API — `/api/privacy`, `/api/terms`, `/api/csae`, `/api/data-deletion`.
+**Public** (users / Play Console): served from the API — `/privacy`, `/api/privacy`, `/terms`, `/api/terms`, `/api/csae`, `/delete-account`, `/api/data-deletion`. SameWave is 18+ only (Chris approved 23 Dec 2026).
 
 These internal files are **not** linked from the app. Keep `docs/legal/` in the private repo only.

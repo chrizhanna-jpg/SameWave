@@ -235,6 +235,9 @@ app.get("/account-deletion", (_req, res) => {
 app.get("/delete-account-data", (_req, res) => {
   sendDataDeletionPage(res);
 });
+app.get("/delete-account", (_req, res) => {
+  sendDataDeletionPage(res);
+});
 app.get("/robots.txt", (_req, res) => {
   res.type("text/plain");
   res.send("User-agent: *\nAllow: /\n");

@@ -87,71 +87,123 @@ function sendPublicHtml(res: Response, html: string): void {
 function buildPrivacyHtml(): string {
   const retentionDays = getPhotoRetentionDays();
   return layout(
-  "Privacy Policy",
-  `
+    "Privacy Policy",
+    `
   <h1>Privacy Policy</h1>
-  <p class="meta">Echo (the "App"). Last updated: April 2026.</p>
+  <p class="meta">${APP_NAME} (the "App"). Last updated: December 2026.</p>
 
-  <p>Echo is an anonymous photo-matching app. We collect the minimum amount of
-  information needed to make the App work, we do not sell your data, and we do
-  not use third-party advertising or tracking SDKs.</p>
+  <p>SameWave is an anonymous photo-matching app for adults. You share a moment,
+  we look for someone whose photo feels similar, and a Ripple or a Wave can form.
+  There are no public profiles and no usernames. We collect only what the App
+  needs to run, we do not sell your data, and we do not use third-party
+  advertising or tracking SDKs.</p>
+
+  <h2>Adults only (18+)</h2>
+  <p>SameWave is strictly for users aged 18 and over. We do not knowingly collect
+  data from anyone under 18. If you believe someone under 18 has used the App,
+  contact <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> and we will
+  delete the account and data.</p>
 
   <h2>What we collect</h2>
   <ul>
-    <li><strong>Photos you upload.</strong> Only the photos you choose to share are sent to our server.</li>
-    <li><strong>Audio recordings you choose to attach</strong> to a photo. The "record your own vibe" feature is opt-in: nothing is recorded unless you tap the record button. Recordings are short (capped at ~10 seconds) and stored alongside the photo, so other users hear them when they see your photo. They are deleted when the photo is deleted.</li>
-    <li><strong>Theme and tags</strong> derived from each photo (e.g. "morning coffee", "outdoors", "warm"). These power the matching.</li>
-    <li><strong>Country</strong> you select during onboarding (country only — not your precise location). Location permission is requested only to suggest your country, and you can decline and pick manually.</li>
-    <li><strong>An anonymous device identifier</strong> generated on first launch and stored on your device. We use it to recognise your device across sessions. It is not linked to your name, email, phone number, or any other personally identifying account.</li>
-    <li><strong>Your interactions</strong> — which photos you marked as "Same Same" or passed on, and the resulting matches ("Echoes").</li>
-    <li><strong>A push notification token</strong>, only if you opt in to notifications.</li>
+    <li><strong>Account sign-in via Clerk.</strong> You sign in with an email
+      address (or Google, through Clerk). We use that email and the Clerk
+      authentication ID only to sign you in and keep your account working.
+      Your email and Clerk ID are never displayed to other users. SameWave has
+      no public profiles and no usernames.</li>
+    <li><strong>Photos you choose to upload.</strong> Only photos you pick or
+      take in the App are sent to our server. EXIF and GPS metadata is stripped
+      from the photo file. We store only the country code for matching — never
+      precise GPS coordinates.</li>
+    <li><strong>Optional short voice or audio notes.</strong> You can opt in to
+      attach a short recording (about 10 seconds maximum) to a photo. Nothing
+      is recorded unless you choose to record. The note is stored alongside the
+      photo as personal data only. We do not extract a voiceprint or any other
+      biometric identifier. The recording is deleted when the photo is deleted.</li>
+    <li><strong>Feelings, topics, Ripples, Waves, and seen-photo history.</strong>
+      We store the Feeling and topic you attach to a moment, the Ripples you
+      send or receive, the Waves you form, and which photos you have already
+      seen so we do not show them again.</li>
+    <li><strong>Optional push notification token</strong>, only if you opt in
+      to notifications.</li>
   </ul>
 
-  <p>We do <strong>not</strong> collect: your name, email, phone number, contacts, calendar, microphone, precise location, or browsing history. The App requires no account or sign-up.</p>
+  <p>We may also derive theme and tags from a photo (for example "morning
+  coffee" or "outdoors") so matching can work. We do not collect your contacts,
+  calendar, or browsing history.</p>
 
   <h2>How we use it</h2>
   <ul>
-    <li>To show your photo to other users whose photos share a similar theme or vibe, and to show you theirs.</li>
-    <li>To remember which photos you have already seen so we don't show them again.</li>
-    <li>To send you a push notification when you have a new Echo, if you opted in.</li>
-    <li>To detect and remove abusive content reported by other users.</li>
+    <li>To provide the App: sign-in, matching, Ripples, and Waves.</li>
+    <li>To show your photo to other users in the matching feed, and to show
+      you theirs. Other users may see your photo, Feeling, topic, country, and
+      optional audio note. They never see your email, Clerk ID, or precise
+      location.</li>
+    <li>To remember photos you have already seen.</li>
+    <li>To send a push notification when something happens in the App, if you
+      opted in.</li>
+    <li>To keep the service safe: review reports, remove content, and protect
+      users.</li>
   </ul>
 
-  <h2>Who can see your photos</h2>
-  <p>Photos you upload are shown to other Echo users in the matching feed. They
-  are shown anonymously — other users see your photo and your country, but never
-  your device identifier or any personal information. You should only upload
-  photos you are comfortable sharing publicly.</p>
+  <h2>Lawful basis (UK / EU GDPR)</h2>
+  <ul>
+    <li><strong>Contract</strong> — we process account, photo, matching, Ripple,
+      and Wave data as needed to provide the service you signed up for.</li>
+    <li><strong>Consent</strong> — optional audio notes and optional push
+      notifications. You can skip audio, and you can turn notifications off.</li>
+    <li><strong>Legitimate interest</strong> — safety and moderation, including
+      reviewing reports and removing content that breaks our rules or the law.</li>
+  </ul>
+
+  <h2>Safety and moderation</h2>
+  <p>You can report an inappropriate photo from inside the App. We review
+  reports and may remove content or close an account. For illegal-content
+  reports under the UK Online Safety Act or the EU Digital Services Act (DSA),
+  contact <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
 
   <h2>How long we keep it</h2>
   <ul>
-    <li><strong>Free users:</strong> photos are automatically deleted ${retentionDays} days after upload.</li>
-    <li><strong>Pro users:</strong> photos remain until you delete them or your account is removed.</li>
-    <li>Match history (your Echoes) and the seen-photo log are retained while your device identifier is active so the App can show you your past matches.</li>
+    <li>Photos that are not part of a Ripple or a Wave may be removed
+      ${retentionDays} days after upload.</li>
+    <li>Photos attached to a Ripple or a Wave stay while that Ripple or Wave
+      exists, unless you remove the photo or delete your account.</li>
+    <li>Optional audio is deleted when the photo is deleted.</li>
+    <li>Account, Ripple, Wave, and seen-photo history stay while your account
+      is open, then are deleted when you delete the account.</li>
   </ul>
 
-  <h2>Your rights</h2>
+  <h2>Your rights and deletion</h2>
   <ul>
-    <li><strong>Delete a photo</strong> — remove any of your photos from inside the App.</li>
-    <li><strong>Delete everything</strong> — uninstall the App and email us at the address below to request full deletion of your photos and matches.</li>
-    <li><strong>Opt out of notifications</strong> — turn off notifications in your device settings at any time.</li>
+    <li><strong>Remove a photo</strong> — delete any of your uploads from
+      inside the App (Past moments).</li>
+    <li><strong>Delete your account and data</strong> — use Delete account in
+      the App, or email
+      <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. You can also
+      read the steps at <a href="/delete-account-data">/delete-account-data</a>.</li>
+    <li><strong>Access, correction, restriction, objection, and portability</strong>
+      — email us and we will respond as UK / EU GDPR requires.</li>
+    <li><strong>Opt out of notifications</strong> — turn them off in the App
+      or in your device settings at any time.</li>
   </ul>
-
-  <h2>Children</h2>
-  <p>Echo is not intended for users under 13 (or the minimum age in your country, whichever is higher). We do not knowingly collect data from children. If you believe a child has used the App, contact us and we will delete the related data.</p>
 
   <h2>Security</h2>
-  <p>Photos and metadata are transmitted over HTTPS and stored on managed cloud infrastructure. No system is perfectly secure, so do not upload anything you would not want a stranger to see.</p>
+  <p>Photos and metadata are transmitted over HTTPS and stored on managed cloud
+  infrastructure. No system is perfectly secure, so do not upload anything you
+  would not want another person using SameWave to see.</p>
 
   <h2>Changes</h2>
-  <p>If we change this policy in any material way we will update the date at the top of the page and, where appropriate, surface a notice inside the App.</p>
+  <p>If we change this policy in any material way we will update the date at
+  the top of the page and, where appropriate, surface a notice inside the App.</p>
 
   <h2>Contact</h2>
-  <p>Questions or deletion requests: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
+  <p>Questions, safety reports, or deletion requests:
+  <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
 
   <hr />
-  <p class="meta"><a href="/api/terms">Terms of Service</a></p>
+  <p class="meta"><a href="/api/terms">Terms of Service</a> · <a href="/api/data-deletion">Delete your data</a></p>
   `,
+    "Privacy Policy for SameWave. Adults only (18+). Last updated December 2026.",
   );
 }
 
@@ -159,39 +211,44 @@ const TERMS_HTML = layout(
   "Terms of Service",
   `
   <h1>Terms of Service</h1>
-  <p class="meta">Echo (the "App"). Last updated: 3 December 2026.</p>
+  <p class="meta">${APP_NAME} (the "App"). Last updated: December 2026.</p>
 
-  <p>By using Echo you agree to these terms. If you do not agree, do not use the App.</p>
+  <p>By using SameWave you agree to these terms. If you do not agree, do not use the App.</p>
 
-  <h2>What Echo is</h2>
-  <p>Echo is an anonymous photo-matching service. You upload a photo, we match it with photos from other users, and if you both mark each other "Same Same" you create an "Echo".</p>
+  <h2>Adults only (18+)</h2>
+  <p>SameWave is strictly for users aged 18 and over. You must confirm that you
+  are 18 or older before creating an account. If we learn that an account belongs
+  to someone under 18, we will delete the account and data.</p>
+
+  <h2>What SameWave is</h2>
+  <p>SameWave is an anonymous photo-matching service. You upload a photo, we match it with photos from other users, and if you both choose to connect you can form a Ripple and then a Wave. There are no public profiles and no usernames.</p>
 
   <h2>Your photos</h2>
   <ul>
     <li>You must own the rights to every photo you upload, or have permission from the people in it.</li>
-    <li>You give Echo a worldwide, non-exclusive, royalty-free licence to host your photo and show it to other Echo users for the purpose of matching. This licence ends when you delete the photo or it expires under our retention policy.</li>
+    <li>You give SameWave a worldwide, non-exclusive, royalty-free licence to host your photo and show it to other SameWave users for the purpose of matching. This licence ends when you delete the photo or it expires under our retention policy.</li>
     <li><strong>Removing a moment:</strong> if you remove an upload from Past moments, it stops being matched and any Ripples linked to it, including ones from other people, are cleared. Waves you've already made aren't affected and can't be removed this way. Use Undo wave for those.</li>
     <li>You agree not to upload: photos of other people without their consent, sexually explicit material, content depicting minors in any sexual context, hate speech, harassment, violence, illegal content, copyrighted material you do not own, scams, spam, advertising, QR codes, or contact information.</li>
   </ul>
 
   <h2>Behaviour</h2>
-  <p>Do not use Echo to harass, threaten, or attempt to identify other users. Do not attempt to scrape, reverse-engineer, or overload the service. We may remove content and block devices that violate these terms, with or without notice.</p>
+  <p>Do not use SameWave to harass, threaten, or attempt to identify other users. Do not attempt to scrape, reverse-engineer, or overload the service. We may remove content and close accounts that violate these terms, with or without notice.</p>
 
   <h2>Reporting</h2>
-  <p>Every photo can be reported from inside the App. Photos that exceed a moderation threshold are hidden automatically while we review.</p>
+  <p>Every photo can be reported from inside the App. Photos that exceed a moderation threshold are hidden automatically while we review. For illegal-content reports under the UK Online Safety Act or the EU Digital Services Act, contact <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
 
   <h2>Sharing Wave discoveries</h2>
   <p>When you share a Wave discovery from SameWave, the shared content may include both photos from that Wave, including the photo taken by the other person, together with the discovery text. By choosing to share, you agree to this and accept responsibility for where you share it.</p>
   <p>By taking part in a Wave, you agree that the other person in that Wave may share the discovery, including your photo, in this way. Shared content does not include your name, account details or exact location. Once a Wave is made, it stays until one of you uses Undo wave. Removing a moment clears its Ripples but doesn't remove a Wave. To stop a Wave and its discovery being shared, use Undo wave.</p>
 
   <h2>No guarantees</h2>
-  <p>Echo is provided "as is". We make no guarantee that matches will appear, that photos will be retained, or that the service will be available without interruption.</p>
+  <p>SameWave is provided "as is". We make no guarantee that matches will appear, that photos will be retained, or that the service will be available without interruption.</p>
 
   <h2>Liability</h2>
-  <p>To the maximum extent permitted by law, Echo and its operators are not liable for any indirect, incidental, or consequential damages arising from your use of the App.</p>
+  <p>To the maximum extent permitted by law, SameWave and its operators are not liable for any indirect, incidental, or consequential damages arising from your use of the App.</p>
 
   <h2>Termination</h2>
-  <p>You can stop using Echo at any time by uninstalling the App. We can suspend or terminate access for any user who breaches these terms.</p>
+  <p>You can stop using SameWave at any time by deleting your account in the App or uninstalling. We can suspend or terminate access for any user who breaches these terms.</p>
 
   <h2>Changes</h2>
   <p>We may update these terms; the "last updated" date above will reflect the most recent version. Continued use of the App after a change constitutes acceptance.</p>
@@ -227,9 +284,8 @@ const CSAE_HTML = layout(
 
   <h2>Our standards</h2>
   <ul>
-    <li>The App is not directed at children. Our Terms of Service prohibit use
-      by anyone under 13, or under the minimum age in their country if that age
-      is higher.</li>
+    <li>The App is not directed at children. SameWave is strictly for users
+      aged 18 and over. Our Terms of Service prohibit use by anyone under 18.</li>
     <li>It is strictly forbidden to upload, share, request, or solicit any
       content that sexualises, endangers, or exploits a child, including
       computer-generated or animated depictions of minors in a sexual
@@ -298,28 +354,30 @@ const DATA_DELETION_HTML = layout(
   "Delete your data",
   `
   <h1>Request deletion of your SameWave account and data</h1>
-  <p class="meta">${APP_NAME} (Android package <code>${ANDROID_PACKAGE}</code>). Last updated: June 2026.</p>
+  <p class="meta">${APP_NAME} (Android package <code>${ANDROID_PACKAGE}</code>). Last updated: December 2026.</p>
 
-  <p>Use this page to request deletion of your <strong>SameWave</strong> account
-  and associated personal data (photos, ripples/waves, votes, country, Google
-  sign-in linkage via Clerk, and push tokens). You do not need to stay signed in
-  to read this page or submit a request.</p>
+  <p>SameWave is strictly for users aged 18 and over. Use this page to request
+  deletion of your <strong>SameWave</strong> account and associated personal
+  data (photos, optional audio notes, Ripples, Waves, votes, country, Clerk
+  sign-in linkage, and push tokens). You do not need to stay signed in to read
+  this page or submit a request.</p>
 
   <p><a class="btn" href="${DATA_DELETION_MAILTO}">Email a deletion request</a></p>
   <p class="meta">Opens your email app with our address and subject line pre-filled.</p>
 
   <h2>Option 1 — Delete some data (keep your account)</h2>
   <p>Signed-in users can remove individual photos in the App under
-  <strong>My Path → My Photos</strong>. That deletes those photos from our servers
+  <strong>Past moments</strong>. That deletes those photos from our servers
   without closing your account. See our <a href="/api/privacy">Privacy Policy</a>.</p>
 
   <h2>Option 2 — Delete your account and all associated data</h2>
-  <p>Email us to request complete deletion of your account and all data we hold
-  about you:</p>
+  <p>Signed-in users can delete the account in the App from
+  <strong>Account → Delete account</strong>. You can also email us to request
+  complete deletion of your account and all data we hold about you:</p>
   <p><strong><a href="${DATA_DELETION_MAILTO}">${CONTACT_EMAIL}</a></strong></p>
   <p>Please use the subject line: <code>SameWave data deletion request</code>.
-  Include the Google account email you use to sign in (if helpful) so we can
-  locate your account.</p>
+  Include the email you use to sign in (if helpful) so we can locate your
+  account.</p>
   <p>We confirm receipt and complete verifiable requests within
   <strong>30 days</strong> (or longer only where the law requires). We may ask a
   short verification step to prevent fraudulent requests.</p>
@@ -374,6 +432,9 @@ router.get("/account-deletion", (_req, res) => {
   sendDataDeletionPage(res);
 });
 router.get("/delete-account-data", (_req, res) => {
+  sendDataDeletionPage(res);
+});
+router.get("/delete-account", (_req, res) => {
   sendDataDeletionPage(res);
 });
 

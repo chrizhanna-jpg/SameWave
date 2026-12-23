@@ -75,6 +75,11 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **Snap-first shutter:** capture immediately on tap (no blocking **Getting location…**); attach **`peekWarmCoords()`** when ready; **`warmLocation()`** on screen and after snap; region resolves at Ripple upload. Keep blank-capture retry guard and library EXIF GPS requirement.
 - Library pick without embedded GPS: **`GpsAccessModal`** or **`LibraryPhotoNoGpsModal`** over the camera (not buried below the scroll / viewfinder), per Build 80 rules above.
 
+## Sign-in / account creation (`app/sign-in.tsx`)
+
+- **18+ confirmation (Chris, 23 Dec 2026):** before creating an account, the screen shows **I confirm I am 18 or older** and a **Privacy Policy** link to `https://samewave.onrender.com/privacy`. Google account creation and email sign-up require that confirmation. Returning email sign-in for an existing account stays available. Marker `samewave-18-plus-signup` (`ageConfirmSignUp.test.ts`).
+- Keep **Continue with Google**, **Use email instead**, email code, and the existing keyboard lift for the sign-in card.
+
 ## Account (`app/account.tsx`)
 
 - Country, notifications, legal links, version, sign out / delete account.
