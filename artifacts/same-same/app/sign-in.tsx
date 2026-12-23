@@ -350,6 +350,7 @@ export default function SignInScreen() {
           style={styles.ageRow}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: ageConfirmed }}
+          aria-checked={ageConfirmed}
           accessibilityLabel={AGE_CONFIRM_LABEL}
           testID={AGE_CONFIRM_MARKER}
         >

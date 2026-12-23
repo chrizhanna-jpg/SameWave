@@ -33,6 +33,7 @@ test("sign-in screen shows 18+ confirmation and Privacy Policy before account cr
   assert.match(signIn, /AGE_CONFIRM_LABEL/);
   assert.match(signIn, /PRIVACY_POLICY_URL/);
   assert.match(signIn, /accessibilityRole="checkbox"/);
+  assert.match(signIn, /aria-checked=\{ageConfirmed\}/);
   assert.match(signIn, /canCreateAccount\(ageConfirmed\)/);
   assert.match(signIn, /signInWithGoogle/);
   assert.match(signIn, /beginSignUpWithEmailCode/);
