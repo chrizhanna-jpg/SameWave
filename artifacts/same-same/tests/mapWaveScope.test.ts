@@ -31,8 +31,9 @@ test("All waves can include extra sample/global waves while My waves remains acc
   assert.match(mapTab, /const allWaves = useMemo/);
   assert.match(mapTab, /scope === "all" \? allWaves : scopedMineWaves/);
   assert.match(mapTab, /useState<WaveScope>\("all"\)/);
-  assert.match(mapTab, /listPlanetWaves/);
+  assert.match(mapTab, /refreshPlanetWaves/);
   assert.match(mapTab, /planetWaves/);
+  assert.match(mapTab, /selectPlanetAllWaves/);
   assert.match(mapTab, /replacePlanetWaveCatalog/);
 });
 

@@ -36,6 +36,7 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 90/);
   assert.match(rules, /Build 91/);
   assert.match(rules, /Build 92/);
+  assert.match(rules, /Build 93/);
   assert.match(rules, /23 Dec 2026/);
   assert.match(rules, /PR #168/);
   assert.match(rules, /Gallery EXIF GPS only/);
@@ -196,8 +197,8 @@ test("Build 84 Match blur-clear button gate was superseded by Chris on 21 Dec 20
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /21 Dec 2026/);
   assert.match(rules, /Builds 67–83/);
-  assert.match(read("app.json"), /"version": "1.3.53"/);
-  assert.match(read("app.json"), /"versionCode": 92/);
+  assert.match(read("app.json"), /"version": "1.3.54"/);
+  assert.match(read("app.json"), /"versionCode": 93/);
 });
 
 test("Build 87 Ripple fields scroll above the keyboard on focus before typing", () => {
@@ -244,8 +245,8 @@ test("Build 89 Skip does not flash black or ghost the previous photo", () => {
   assert.match(read("MUST_KEEP_UI.md"), /Build 89/);
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-89-no-skip-flash/);
-  assert.match(read("app.json"), /"version": "1.3.53"/);
-  assert.match(read("app.json"), /"versionCode": 92/);
+  assert.match(read("app.json"), /"version": "1.3.54"/);
+  assert.match(read("app.json"), /"versionCode": 93/);
 });
 
 test("Build 90 a sent Ripple confirms then returns to Matching", () => {
@@ -261,8 +262,8 @@ test("Build 90 a sent Ripple confirms then returns to Matching", () => {
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-90-ripple-auto-return/);
   assert.match(rules, /22 Dec 2026/);
-  assert.match(read("app.json"), /"version": "1.3.53"/);
-  assert.match(read("app.json"), /"versionCode": 92/);
+  assert.match(read("app.json"), /"version": "1.3.54"/);
+  assert.match(read("app.json"), /"versionCode": 93/);
 });
 
 test("Build 91 Match tap-the-photo Report this photo", () => {
@@ -284,8 +285,22 @@ test("Build 91 Match tap-the-photo Report this photo", () => {
   assert.match(rules, /samewave-build-91-match-tap-report/);
   assert.match(rules, /22 Dec 2026/);
   assert.match(rules, /no Discover button/);
-  assert.match(read("app.json"), /"version": "1.3.53"/);
-  assert.match(read("app.json"), /"versionCode": 92/);
+  assert.match(read("app.json"), /"version": "1.3.54"/);
+  assert.match(read("app.json"), /"versionCode": 93/);
+});
+
+test("Build 93 Planet All Waves hydrates from cache and prefetches at boot", () => {
+  assert.match(read("core/planetAllWavesCache.ts"), /samewave-build-93-planet-all-waves-cache/);
+  assert.match(read("state/AppState.tsx"), /refreshPlanetWaves/);
+  assert.match(read("state/AppState.tsx"), /PLANET_WAVES_STORAGE_NAME/);
+  assert.match(read("app/(tabs)/map.tsx"), /selectPlanetAllWaves/);
+  assert.match(read("MUST_KEEP_UI.md"), /All Waves cache \(Build 93\)/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-build-93-planet-all-waves-cache/);
+  assert.match(rules, /PR #171/);
+  assert.match(rules, /PR #172/);
+  assert.match(read("app.json"), /"version": "1.3.54"/);
+  assert.match(read("app.json"), /"versionCode": 93/);
 });
 
 test("Build 92 Feeling and Topic dropdowns show multiple suggestions above the keyboard", () => {
@@ -297,8 +312,8 @@ test("Build 92 Feeling and Topic dropdowns show multiple suggestions above the k
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-92-dropdown-suggestions/);
   assert.match(rules, /dropdownKeyboardClearance\.test\.ts/);
-  assert.match(read("app.json"), /"version": "1.3.53"/);
-  assert.match(read("app.json"), /"versionCode": 92/);
+  assert.match(read("app.json"), /"version": "1.3.54"/);
+  assert.match(read("app.json"), /"versionCode": 93/);
 });
 
 test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {

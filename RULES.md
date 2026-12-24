@@ -25,7 +25,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–92**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–93**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -173,6 +173,12 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **Feeling / Topic dropdown clearance above the keyboard.** Chris reported on Android Build 91 that the suggestion list sat so close to the keyboard that only one row showed. Focusing **This feels…** or the topic field still lifts the box above the keyboard immediately (Build 87). The screen now also reserves **~200px+** under the field (4–5 suggestion rows) and adds keyboard-open ScrollView bottom padding so the list is not clipped to 1 row. Photo preview / layout stay unobstructed. Guarded by `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` (`samewave-build-92-dropdown-suggestions`).
 - **Android versionCode 92** / 1.3.53.
 
+### Build 93 (1.3.54)
+- **Planet All Waves boot prefetch + AsyncStorage cache.** Hydrate `planetWaves` from account-scoped AsyncStorage (`accountKey(accountId, "planetWaves")`) at boot so Planet → All Waves paints immediately (stale-while-revalidate). Prefetch `backend.listPlanetWaves()` during boot / `runSync` without blocking inbox or My Waves, so Render can wake while the user is on Home. `AppState` exposes `planetWaves`, `planetWavesKnown`, and `refreshPlanetWaves()` and keeps `planetWaveCatalog` in sync for Wave detail opens. Sign-out and account switch clear the catalog the same way as `waves`.
+- **Planet All Waves error resilience.** Planet focus refreshes in the background without wiping cached All Waves. Leaving Planet does not cancel an in-flight `listPlanetWaves()`. On fetch error, 401, or timeout, keep any previous non-empty cache and do not set `planetWavesKnown = true` with an empty list. New users with zero My Waves still see global All Waves as soon as cache/prefetch lands. Build 75 teal lines, gold vs teal ownership, Build 83 focus-loop guards, Builds 88–92 Match/Ripple rules, PR #171 18+ sign-up confirmation, and PR #172 Home Help copy stay unchanged. Guarded by `artifacts/same-same/tests/planetAllWavesCache.test.ts` (`samewave-build-93-planet-all-waves-cache`).
+- **PR #171 18+ sign-up check** and **PR #172 Home Help copy** (`A fleeting glance through a window into someone else's life`) ship in this build.
+- **Android versionCode 93** / 1.3.54.
+
 ### Approved 23 Dec 2026 (Chris) — 18+ only, not yet a version bump
 - **Privacy Policy:** live `/privacy` is a SameWave policy dated December 2026. Adults only (18+). Account sign-in via Clerk; photos with EXIF/GPS stripped and country code only; optional ~10s audio; Feelings, topics, Ripples, Waves, seen history; optional push token. Safety contact `samewaveripple@gmail.com` for UK Online Safety Act / EU DSA. In-app photo removal and account deletion. UK/EU GDPR lawful bases: contract, consent for optional audio/notifications, legitimate interest for safety.
 - **Sign-up:** the sign-in / account creation screen requires **I confirm I am 18 or older** before creating an account, plus a Privacy Policy link. Returning email sign-in is unchanged. Clerk configuration is unchanged. Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`).
@@ -199,8 +205,9 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Keyboard focus-scroll + TextInput overlap guard | `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts` |
 | Feeling / Topic dropdown shows 4–5 rows above the keyboard | `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` |
 | 18+ sign-up confirmation | `artifacts/same-same/tests/ageConfirmSignUp.test.ts` |
+| Planet All Waves boot prefetch + cache + error resilience | `artifacts/same-same/tests/planetAllWavesCache.test.ts` |
 | Live Privacy Policy 18+ SameWave copy | `artifacts/api-server/src/routes/legalPrivacy.test.ts` |
 
 ---
 
-*Last updated: 23 Dec 2026 — SameWave is 18+ only; Privacy Policy and sign-up confirmation (Chris approved). Build 92 remains the latest versionCode.*
+*Last updated: 24 Dec 2026 — Build 93 (1.3.54): Planet All Waves boot prefetch, AsyncStorage cache, and error resilience; includes PR #171 18+ sign-up check and PR #172 Home Help copy.*
