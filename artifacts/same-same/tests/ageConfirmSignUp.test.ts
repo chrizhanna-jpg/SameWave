@@ -54,6 +54,23 @@ test("sign-in screen shows 18+ confirmation and Privacy Policy before account cr
   assert.match(signIn, /Send code/);
 });
 
+test("18+ tickbox uses high-contrast unchecked and checked styles", () => {
+  const signIn = readFileSync(path.join(root, "app/sign-in.tsx"), "utf8");
+  const ageBox = signIn.slice(signIn.indexOf("ageBox:"), signIn.indexOf("ageBoxOn:"));
+  const ageBoxOn = signIn.slice(signIn.indexOf("ageBoxOn:"), signIn.indexOf("ageCheck:"));
+  assert.match(ageBox, /backgroundColor:\s*"#FFFFFF"/);
+  assert.match(ageBox, /borderColor:\s*"#1F2937"/);
+  assert.match(ageBox, /borderWidth:\s*2/);
+  assert.match(ageBox, /borderRadius:\s*6/);
+  assert.match(ageBox, /width:\s*22/);
+  assert.match(ageBox, /height:\s*22/);
+  assert.match(ageBoxOn, /backgroundColor:\s*"#28A0F8"/);
+  assert.match(ageBoxOn, /borderColor:\s*"#28A0F8"/);
+  assert.match(signIn, /ageCheck:\s*\{\s*color:\s*"#FFFFFF"\s*\}/);
+  assert.match(signIn, /tone="white"/);
+  assert.match(signIn, /I confirm I am 18 or older|AGE_CONFIRM_LABEL/);
+});
+
 test("RULES and MUST_KEEP record Chris 18+ approval", () => {
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   const must = readFileSync(path.join(root, "MUST_KEEP_UI.md"), "utf8");

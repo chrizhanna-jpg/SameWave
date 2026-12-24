@@ -79,6 +79,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 ## Sign-in / account creation (`app/sign-in.tsx`)
 
 - **18+ confirmation (Chris, 23 Dec 2026):** before creating an account, the screen shows **I confirm I am 18 or older** and a **Privacy Policy** link to `https://samewave.onrender.com/privacy`. Google account creation and email sign-up require that confirmation. Returning email sign-in for an existing account stays available. Marker `samewave-18-plus-signup` (`ageConfirmSignUp.test.ts`).
+- **18+ tickbox contrast (Chris, 24 Dec 2026, Build 94):** unchecked box is pure white (`#FFFFFF`) with a bold dark slate border (`#1F2937`, width 2); checked box is SameWave blue (`#28A0F8`) with a white checkmark (`#FFFFFF`). Size, label, Privacy Policy link, and Clerk auth stay unchanged.
 - Keep **Continue with Google**, **Use email instead**, email code, and the existing keyboard lift for the sign-in card.
 
 ## Account (`app/account.tsx`)

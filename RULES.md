@@ -25,7 +25,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–93**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–94**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -179,6 +179,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **PR #171 18+ sign-up check** and **PR #172 Home Help copy** (`A fleeting glance through a window into someone else's life`) ship in this build.
 - **Android versionCode 93** / 1.3.54.
 
+### Build 94 (1.3.55)
+- **18+ sign-up tickbox high-contrast styling.** Chris approved 24 Dec 2026. The **I confirm I am 18 or older** checkbox on Sign-in / Sign-up keeps size 22×22, rounded corners, hit target, label, Privacy Policy link, and Clerk auth. Unchecked: pure-white fill (`#FFFFFF`), bold dark slate border (`#1F2937`), `borderWidth: 2`. Checked: SameWave blue fill and border (`#28A0F8`) with a crisp white checkmark (`#FFFFFF`). Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`).
+- **Android versionCode 94** / 1.3.55. Includes Build 93 Planet All Waves cache/prefetch, PR #171 18+ sign-up confirmation, and PR #172 Home Help copy.
+
 ### Approved 23 Dec 2026 (Chris) — 18+ only, not yet a version bump
 - **Privacy Policy:** live `/privacy` is a SameWave policy dated December 2026. Adults only (18+). Account sign-in via Clerk; photos with EXIF/GPS stripped and country code only; optional ~10s audio; Feelings, topics, Ripples, Waves, seen history; optional push token. Safety contact `samewaveripple@gmail.com` for UK Online Safety Act / EU DSA. In-app photo removal and account deletion. UK/EU GDPR lawful bases: contract, consent for optional audio/notifications, legitimate interest for safety.
 - **Sign-up:** the sign-in / account creation screen requires **I confirm I am 18 or older** before creating an account, plus a Privacy Policy link. Returning email sign-in is unchanged. Clerk configuration is unchanged. Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`).
@@ -204,10 +208,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Feeling / Topic autocomplete filter + backspace recovery | `artifacts/same-same/tests/autocompleteFilterReset.test.ts` |
 | Keyboard focus-scroll + TextInput overlap guard | `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts` |
 | Feeling / Topic dropdown shows 4–5 rows above the keyboard | `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` |
-| 18+ sign-up confirmation | `artifacts/same-same/tests/ageConfirmSignUp.test.ts` |
+| 18+ sign-up confirmation + Build 94 high-contrast tickbox | `artifacts/same-same/tests/ageConfirmSignUp.test.ts` |
 | Planet All Waves boot prefetch + cache + error resilience | `artifacts/same-same/tests/planetAllWavesCache.test.ts` |
 | Live Privacy Policy 18+ SameWave copy | `artifacts/api-server/src/routes/legalPrivacy.test.ts` |
 
 ---
 
-*Last updated: 24 Dec 2026 — Build 93 (1.3.54): Planet All Waves boot prefetch, AsyncStorage cache, and error resilience; includes PR #171 18+ sign-up check and PR #172 Home Help copy.*
+*Last updated: 24 Dec 2026 — Build 94 (1.3.55): high-contrast 18+ sign-up tickbox; includes Build 93 Planet All Waves cache/prefetch.*
