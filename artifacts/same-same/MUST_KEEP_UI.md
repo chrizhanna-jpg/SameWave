@@ -69,6 +69,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - Map threads: **gold** (`ownedByMe`) vs **teal** (others) stroke colors.
 - Draw-in animation (`drawingIds`) **only for owned (gold) lines** — other users' teal lines render immediately.
 - Tapping another user's Wave on **All waves** opens Wave detail (not "This Wave isn't here"); **Undo Wave** in details only when the viewer is in the pair.
+- **All Waves cache (Build 93):** hydrate global Waves from account-scoped AsyncStorage and boot prefetch so All Waves paints before the network returns. A failed refresh must keep the cached listing. New users with empty My Waves still see global All Waves (`planetAllWavesCache.test.ts`, `samewave-build-93-planet-all-waves-cache`).
 
 ## Capture (`app/capture.tsx`)
 
