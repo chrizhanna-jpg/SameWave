@@ -356,7 +356,7 @@ export default function SignInScreen() {
         >
           <View style={[styles.ageBox, ageConfirmed ? styles.ageBoxOn : null]}>
             {ageConfirmed ? (
-              <Txt variant="quiet" tone="white" center>
+              <Txt variant="quiet" tone="white" center style={styles.ageCheck}>
                 ✓
               </Txt>
             ) : null}
@@ -489,16 +489,17 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
-    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: "#1F2937",
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
   ageBoxOn: {
-    backgroundColor: colors.brandBlue,
-    borderColor: colors.brandBlue,
+    backgroundColor: "#28A0F8",
+    borderColor: "#28A0F8",
   },
+  ageCheck: { color: "#FFFFFF" },
   ageLabel: { flex: 1 },
   privacyLink: { marginBottom: space.md },
   privacyLinkText: { textDecorationLine: "underline" },
