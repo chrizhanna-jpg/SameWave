@@ -60,6 +60,9 @@ let writeLimiter = makeLimiter(envInt("RATE_LIMIT_WRITE_MAX", 240));
 let uploadLimiter = makeLimiter(envInt("RATE_LIMIT_UPLOAD_MAX", 40));
 let reportLimiter = makeLimiter(envInt("RATE_LIMIT_REPORT_MAX", 60));
 let moderationAuthLimiter = makeLimiter(envInt("RATE_LIMIT_MODERATION_MAX", 30));
+// Dashboard auto-refresh is ~9 /api/admin calls every 8s (~1,012 / 15 min)
+// plus thumbnails. Keep this well above that so Reported/Removed lists stay up.
+let adminDashboardLimiter = makeLimiter(envInt("RATE_LIMIT_ADMIN_MAX", 2000));
 
 export function rebuildApiRateLimitersForTests(): void {
   generalLimiter = makeLimiter(envInt("RATE_LIMIT_MAX", 2000));
@@ -67,6 +70,7 @@ export function rebuildApiRateLimitersForTests(): void {
   uploadLimiter = makeLimiter(envInt("RATE_LIMIT_UPLOAD_MAX", 40));
   reportLimiter = makeLimiter(envInt("RATE_LIMIT_REPORT_MAX", 60));
   moderationAuthLimiter = makeLimiter(envInt("RATE_LIMIT_MODERATION_MAX", 30));
+  adminDashboardLimiter = makeLimiter(envInt("RATE_LIMIT_ADMIN_MAX", 2000));
 }
 
 function requestPath(req: Request): string {
@@ -86,13 +90,12 @@ function isReportPath(path: string): boolean {
   return /\/(?:api\/)?photos\/[^/]+\/report$/.test(path);
 }
 
-function isModerationAuthPath(path: string): boolean {
-  return (
-    path === "/api/moderation/login" ||
-    path === "/moderation/login" ||
-    path.startsWith("/api/admin/") ||
-    path.startsWith("/admin/")
-  );
+function isModerationLoginPath(path: string): boolean {
+  return path === "/api/moderation/login" || path === "/moderation/login";
+}
+
+function isAdminDashboardPath(path: string): boolean {
+  return path.startsWith("/api/admin/") || path.startsWith("/admin/");
 }
 
 export function apiRateLimitMiddleware(
@@ -126,8 +129,12 @@ export function apiRateLimitMiddleware(
       run(reportLimiter, () => next());
       return;
     }
-    if (isModerationAuthPath(path) || path.includes("/moderation/login")) {
+    if (isModerationLoginPath(path) || path.includes("/moderation/login")) {
       run(moderationAuthLimiter, () => next());
+      return;
+    }
+    if (isAdminDashboardPath(path)) {
+      run(adminDashboardLimiter, () => next());
       return;
     }
     if (isWriteMethod(req.method)) {
