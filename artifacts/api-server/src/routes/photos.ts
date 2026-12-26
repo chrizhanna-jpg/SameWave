@@ -5,7 +5,6 @@ import {
   photosTable,
   usersTable,
   votesTable,
-  reportsTable,
   seenPhotosTable,
 } from "@workspace/db";
 import { getOpenAIEnv } from "../lib/openaiEnv";
@@ -84,6 +83,13 @@ import {
 } from "../lib/topicThemeMatch";
 import { expandSubjectsForQuery } from "../lib/subjectMatch";
 import { parseCaptureCountrySource } from "../lib/captureCountrySource";
+import {
+  AUDIO_MAGIC_REJECT_ERROR,
+  PHOTO_MAGIC_REJECT_ERROR,
+  validateAudioUploadBytes,
+  validatePhotoUploadBytes,
+} from "../lib/magicBytes";
+import { recordPhotoReport } from "../lib/reportedPhotos";
 
 const bannedPrefixMd5Expr =
   BANNED_PHOTO_PREFIX_MD5.length > 0
@@ -100,7 +106,6 @@ const router: IRouter = Router();
 // even if the encoder picks a higher bitrate or the user records a
 // little long.
 const MAX_AUDIO_BYTES = 1 * 1024 * 1024;
-const ALLOWED_AUDIO_MIME_PREFIXES = ["audio/"];
 // Free-tier retention — see `PHOTO_RETENTION_DAYS` (default 7). Pro: null expiresAt.
 // Echo-attached photos are skipped by purge even after expires_at.
 // Hide any photo flagged by ≥ this many distinct reports — pulled from the
@@ -316,6 +321,11 @@ router.post("/photos", async (req, res) => {
       res.status(413).json({ error: PHOTO_TOO_LARGE_ERROR });
       return;
     }
+    const originalMagic = validatePhotoUploadBytes(b64);
+    if (!originalMagic.ok) {
+      res.status(400).json({ error: PHOTO_MAGIC_REJECT_ERROR });
+      return;
+    }
     // Real moments only — reject clear AI Software / DigitalSourceType tags
     // still present in the upload. Missing Make/Model alone never rejects.
     {
@@ -336,10 +346,7 @@ router.post("/photos", async (req, res) => {
         return;
       }
     }
-    const mimeType =
-      typeof body.mimeType === "string" && body.mimeType.startsWith("image/")
-        ? body.mimeType
-        : "image/jpeg";
+    const mimeType = originalMagic.mimeType;
     const countryCode =
       typeof body.countryCode === "string" && body.countryCode.length === 2
         ? body.countryCode.toUpperCase()
@@ -470,27 +477,29 @@ router.post("/photos", async (req, res) => {
     // receiving side).
     const musicGenre = normalizeMusicGenre(body.musicGenre);
 
-    // Optional user-recorded vibe clip. Only persist when both fields
-    // are valid and the size fits — otherwise silently drop so a
-    // misbehaving client never blocks the photo upload itself.
+    // Optional user-recorded vibe clip. Magic bytes must match a supported
+    // container; spoofed Content-Type / mime strings are rejected.
     let customAudioBase64: string | null = null;
     let customAudioMime: string | null = null;
     if (
       typeof body.customAudioBase64 === "string" &&
-      body.customAudioBase64.length > 0 &&
-      typeof body.customAudioMime === "string" &&
-      ALLOWED_AUDIO_MIME_PREFIXES.some((p) =>
-        (body.customAudioMime as string).startsWith(p),
-      )
+      body.customAudioBase64.length > 0
     ) {
+      const audioMagic = validateAudioUploadBytes(body.customAudioBase64);
+      if (!audioMagic.ok) {
+        res.status(400).json({ error: AUDIO_MAGIC_REJECT_ERROR });
+        return;
+      }
       const audioStripped = body.customAudioBase64.replace(
         /^data:[^;]+;base64,/,
         "",
       );
-      if (approxBase64Bytes(audioStripped) <= MAX_AUDIO_BYTES) {
-        customAudioBase64 = audioStripped;
-        customAudioMime = body.customAudioMime;
+      if (approxBase64Bytes(audioStripped) > MAX_AUDIO_BYTES) {
+        res.status(400).json({ error: "audio clip is too large" });
+        return;
       }
+      customAudioBase64 = audioStripped;
+      customAudioMime = audioMagic.mimeType;
     }
 
     let deckEncoded: Awaited<ReturnType<typeof encodeDeckPhotoSizes>> | null =
@@ -502,16 +511,19 @@ router.post("/photos", async (req, res) => {
         ? body.deckPreviewBase64.trim()
         : "";
     if (clientDisplay && clientPreview) {
+      const displayMagic = validatePhotoUploadBytes(clientDisplay);
+      const previewMagic = validatePhotoUploadBytes(clientPreview);
+      if (!displayMagic.ok || !previewMagic.ok) {
+        res.status(400).json({ error: PHOTO_MAGIC_REJECT_ERROR });
+        return;
+      }
       try {
-        const displayBuf = Buffer.from(
-          clientDisplay.replace(/^data:[^;]+;base64,/, ""),
-          "base64",
-        );
+        const displayBuf = displayMagic.buf;
         deckEncoded = {
           displayB64: clientDisplay.replace(/^data:[^;]+;base64,/, ""),
-          displayMime: "image/jpeg",
+          displayMime: displayMagic.mimeType,
           previewB64: clientPreview.replace(/^data:[^;]+;base64,/, ""),
-          previewMime: "image/jpeg",
+          previewMime: previewMagic.mimeType,
           displayBuf,
         };
       } catch (clientEncodeErr) {
@@ -2991,24 +3003,19 @@ router.post("/photos/:id/report", async (req, res) => {
         ? String((req.body ?? {}).reason).slice(0, 500)
         : null;
 
-    // Race-safe duplicate suppression: rely on the (reporter, photo) unique
-    // index. If the user already reported this photo, we silently no-op AND
-    // skip the report-count bump so the threshold can only be reached by
-    // distinct reporters.
-    const inserted = await db
-      .insert(reportsTable)
-      .values({ reporterUserId: user.id, photoId, reason })
-      .onConflictDoNothing({
-        target: [reportsTable.reporterUserId, reportsTable.photoId],
-      })
-      .returning({ id: reportsTable.id });
-    if (inserted.length > 0) {
-      const [countRow] = await db
-        .update(photosTable)
-        .set({ reportCount: sql`${photosTable.reportCount} + 1` })
-        .where(eq(photosTable.id, photoId))
-        .returning({ reportCount: photosTable.reportCount });
-      const reportCount = countRow?.reportCount ?? 0;
+    // Persist the report row first, then recompute report_count from the
+    // reports table so the moderation dashboard cannot miss a flag.
+    const recorded = await recordPhotoReport({
+      reporterUserId: user.id,
+      photoId,
+      reason,
+    });
+    if (!recorded.ok) {
+      res.status(recorded.status).json({ error: recorded.error });
+      return;
+    }
+    if (recorded.inserted) {
+      const reportCount = recorded.reportCount;
       // Once the photo crosses the hide threshold the image route's WHERE
       // clause stops returning it, but a cached display buffer would keep
       // streaming until TTL — drop it now so a reported photo disappears
@@ -3026,7 +3033,7 @@ router.post("/photos/:id/report", async (req, res) => {
       }
     }
 
-    res.json({ ok: true });
+    res.json({ ok: true, reportCount: recorded.reportCount });
   } catch (err) {
     req.log.error({ err }, "report failed");
     res.status(500).json({ error: "report failed" });

@@ -38,6 +38,11 @@ export interface HttpBackendOptions {
 export const DIRECT_IMAGES_CAPABILITY_HEADER = "X-SameWave-Direct-Images";
 export const DIRECT_IMAGES_CAPABILITY_VALUE = "1";
 
+/** Bundle marker — Build 95 Clerk Bearer + 401 token refresh. */
+export const BUILD_95_CLERK_TOKEN_REFRESH_MARKER =
+  "samewave-build-95-clerk-token-refresh";
+export const BUILD_95_AUTH_HEADERS_MARKER = "samewave-build-95-auth-headers";
+
 interface RequestOptions {
   body?: unknown;
   timeoutMs?: number;
@@ -261,13 +266,19 @@ function vibeDetail(raw: unknown): VibeDetail {
 }
 
 export function createHttpBackend(options: HttpBackendOptions): Backend {
+  void BUILD_95_CLERK_TOKEN_REFRESH_MARKER;
+  void BUILD_95_AUTH_HEADERS_MARKER;
   const origin = options.origin.replace(/\/+$/, "");
   const doFetch = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 45_000;
   const uploadTimeoutMs = options.uploadTimeoutMs ?? 120_000;
 
   async function headers(fresh: boolean): Promise<Record<string, string>> {
-    const token = await options.getToken({ fresh }).catch(() => null);
+    let token = await options.getToken({ fresh }).catch(() => null);
+    // After an app update the cached Clerk JWT can be missing or stale.
+    if (!token && !fresh) {
+      token = await options.getToken({ fresh: true }).catch(() => null);
+    }
     if (!token) throw new BackendError("signed-out", "No session");
     const out: Record<string, string> = { Authorization: `Bearer ${token}` };
     const deviceId = await options.getDeviceId?.().catch(() => null);
@@ -568,10 +579,20 @@ export function createHttpBackend(options: HttpBackendOptions): Backend {
     },
 
     async photoSource(photoId): Promise<ImageSource> {
-      return {
-        uri: `${origin}/api/photos/${id(photoId)}/image`,
-        headers: await headers(false),
-      };
+      try {
+        return {
+          uri: `${origin}/api/photos/${id(photoId)}/image`,
+          headers: await headers(false),
+        };
+      } catch (error) {
+        if (!(error instanceof BackendError) || error.kind !== "signed-out") {
+          throw error;
+        }
+        return {
+          uri: `${origin}/api/photos/${id(photoId)}/image`,
+          headers: await headers(true),
+        };
+      }
     },
 
     async listPastMoments() {

@@ -79,6 +79,7 @@ import {
   sortWaves,
 } from "@/core/waves";
 import { useAppState } from "@/state/AppState";
+import { useSession } from "@/state/session";
 import { useTabBarClearance } from "@/state/TabBarHeight";
 import { colors, font, radius, space } from "@/theme";
 
@@ -218,6 +219,7 @@ export default function WavesScreen() {
     considerPushPrompt,
     ownedPhotoIds,
   } = useAppState();
+  const { getToken } = useSession();
   const ownPhotoIds = ownedPhotoIds;
   const tabClearance = useTabBarClearance(space.md);
   const [useSampleData, setUseSampleData] = useState(
@@ -245,10 +247,10 @@ export default function WavesScreen() {
         detail: `wavesKnown=${wavesKnown} sync=${sync} caughtBeforeSync=${waves.length}`,
       });
       void syncNow({ force: true });
-      void refreshRippleRemovedNotice();
+      void refreshRippleRemovedNotice(getToken);
       // Intentionally omit waves / sync from deps — identity churn re-fired sync.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only sync
-    }, [syncNow, purgePreviewOnlyWaves]),
+    }, [syncNow, purgePreviewOnlyWaves, getToken]),
   );
 
   // Denied-permission settings nudge when inbox / new Wave needs attention.

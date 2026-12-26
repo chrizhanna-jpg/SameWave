@@ -15,7 +15,9 @@ import { colors, space } from "@/theme";
 /** Shown once when a pending Ripple was cleared by an owner remove-upload. */
 export function RippleRemovedNoticeBanner() {
   const insets = useSafeAreaInsets();
-  const { signedIn } = useSession();
+  const session = useSession();
+  const signedIn = session.status === "signedIn";
+  const getToken = session.getToken;
   const [visible, setVisible] = useState(() => peekRippleRemovedNotice().pending);
   const [message, setMessage] = useState(() => peekRippleRemovedNotice().message);
 
@@ -24,10 +26,10 @@ export function RippleRemovedNoticeBanner() {
       setVisible(false);
       return;
     }
-    const next = await refreshRippleRemovedNotice();
+    const next = await refreshRippleRemovedNotice(getToken);
     setVisible(next.pending);
     setMessage(next.message);
-  }, [signedIn]);
+  }, [getToken, signedIn]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -59,7 +61,7 @@ export function RippleRemovedNoticeBanner() {
           {message}
         </Txt>
         <Pressable
-          onPress={() => void dismissRippleRemovedNotice().then(() => setVisible(false))}
+          onPress={() => void dismissRippleRemovedNotice(getToken).then(() => setVisible(false))}
           accessibilityRole="button"
           accessibilityLabel="Dismiss notice"
           hitSlop={10}

@@ -19,6 +19,7 @@ import {
   selectPlanetAllWaves,
 } from "@/core/planetAllWavesCache";
 import { BUILD_83_SHIP_MARKER } from "@/core/planetTabFocus";
+import { BUILD_95_CLERK_TOKEN_REFRESH_MARKER } from "@/backend/http";
 import {
   countriesReachedFromWaves,
   PLANET_COUNTRY_BOTH_ENDS_MARKER,
@@ -40,6 +41,7 @@ type WaveScope = "mine" | "all";
 void BUILD_83_SHIP_MARKER;
 void BUILD_93_PLANET_ALL_WAVES_MARKER;
 void PLANET_COUNTRY_BOTH_ENDS_MARKER;
+void BUILD_95_CLERK_TOKEN_REFRESH_MARKER;
 
 /** Preview-only demo Waves for "My waves" when account waves are empty. */
 const PREVIEW_DEMO_MY_WAVES: readonly Wave[] = [

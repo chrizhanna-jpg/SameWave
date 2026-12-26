@@ -25,7 +25,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–94**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–95**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -183,6 +183,14 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 - **18+ sign-up tickbox high-contrast styling.** Chris approved 24 Dec 2026. The **I confirm I am 18 or older** checkbox on Sign-in / Sign-up keeps size 22×22, rounded corners, hit target, label, Privacy Policy link, and Clerk auth. Unchecked: pure-white fill (`#FFFFFF`), bold dark slate border (`#1F2937`), `borderWidth: 2`. Checked: SameWave blue fill and border (`#28A0F8`) with a crisp white checkmark (`#FFFFFF`). Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`).
 - **Android versionCode 94** / 1.3.55. Includes Build 93 Planet All Waves cache/prefetch, PR #171 18+ sign-up confirmation, and PR #172 Home Help copy.
 
+### Build 95 (1.3.56)
+- **API rate limiting (`express-rate-limit`).** `/api` routes share generous IP limits so Match deck fetch, background top-up, Planet, Past moments, Ripples, and sign-in stay usable. `/api/health`, `/api/healthz`, and public boot config (`/api/public/app-config`, clerk-config, matching/daily-topic/catalog) stay exempt. Writes, `POST /api/photos`, `POST /api/photos/:id/report`, and moderation login/admin paths use tighter caps. 429 responses are JSON with `standardHeaders`. Security Patch 1 `helmet` + `trust proxy` stay in place.
+- **Clerk auth + photo-hygiene on theme / recent Waves.** `GET /api/echoes/theme/:theme` and `GET /api/echoes/recent-waves` require a verified Clerk session and return only active, non-removed, non-over-reported, non-expired photos.
+- **Magic-byte upload validation.** `POST /api/photos` inspects JPEG / PNG / WebP / HEIC magic bytes (and display/preview buffers). Optional voice clips must match M4A/MP4 `ftyp`, WebM, WAV, OGG, or MP3 magic bytes. Spoofed Content-Type or HTML/EXE payloads are rejected with HTTP 400 JSON.
+- **Moderation Reported / Removed photos.** User reports are stored in `reports` and `photos.report_count` is recomputed from that table. The dashboard lists Reported photos from the reports join (status, count, reasons, timestamps, Keep / Remove). Removed photos (`removed` and `owner_removed`) appear in a Removed list with Restore for moderator take-downs. Patch 1 R2 purge on Remove is unchanged.
+- **Startup / Planet Clerk token refresh.** Boot and resume request a fresh Clerk token (`getToken({ fresh: true })`). API calls retry once on 401 with a fresh token. Planet All Waves boot prefetch waits for that token and still keeps Build 93 AsyncStorage cache and error resilience. Authenticated `/api/*` client calls attach the Clerk Bearer header, including ripple-removed notices.
+- **Android versionCode 95** / 1.3.56. Includes Builds 88–94 matching, Report, Planet cache, 18+ tickbox, EXIF-only gallery GPS, and Security Patch 1.
+
 ### Approved 23 Dec 2026 (Chris) — 18+ only, not yet a version bump
 - **Privacy Policy:** live `/privacy` is a SameWave policy dated December 2026. Adults only (18+). Account sign-in via Clerk; photos with EXIF/GPS stripped and country code only; optional ~10s audio; Feelings, topics, Ripples, Waves, seen history; optional push token. Safety contact `samewaveripple@gmail.com` for UK Online Safety Act / EU DSA. In-app photo removal and account deletion. UK/EU GDPR lawful bases: contract, consent for optional audio/notifications, legitimate interest for safety.
 - **Sign-up:** the sign-in / account creation screen requires **I confirm I am 18 or older** before creating an account, plus a Privacy Policy link. Returning email sign-in is unchanged. Clerk configuration is unchanged. Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`).
@@ -211,7 +219,10 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | 18+ sign-up confirmation + Build 94 high-contrast tickbox | `artifacts/same-same/tests/ageConfirmSignUp.test.ts` |
 | Planet All Waves boot prefetch + cache + error resilience | `artifacts/same-same/tests/planetAllWavesCache.test.ts` |
 | Live Privacy Policy 18+ SameWave copy | `artifacts/api-server/src/routes/legalPrivacy.test.ts` |
+| Security Patch 2 rate limit, magic bytes, echoes auth | `artifacts/api-server/src/lib/apiRateLimit.test.ts`, `magicBytes.test.ts`, `artifacts/api-server/src/routes/echoesThemeRecentAuth.test.ts` |
+| Moderation Reported / Removed photos | `artifacts/api-server/src/lib/reportedPhotos.test.ts` |
+| Mobile Clerk Bearer headers + 401 refresh | `artifacts/same-same/tests/clerkTokenRefresh.test.ts` |
 
 ---
 
-*Last updated: 24 Dec 2026 — Build 94 (1.3.55): high-contrast 18+ sign-up tickbox; includes Build 93 Planet All Waves cache/prefetch.*
+*Last updated: 26 Dec 2026 — Build 95 (1.3.56): Security Patch 2 rate limiting, Clerk echoes auth, magic-byte uploads, moderation Reported/Removed fix, Clerk token refresh.*
