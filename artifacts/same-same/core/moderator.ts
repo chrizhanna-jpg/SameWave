@@ -108,15 +108,26 @@ export async function refreshModeratorStatus(options: {
 
   let viaUser = false;
   try {
-    const bearer = await options.getToken();
+    let bearer = await options.getToken();
     if (bearer) {
       const origin = apiOrigin().replace(/\/+$/, "");
-      const response = await fetch(`${origin}/api/users/me`, {
+      let response = await fetch(`${origin}/api/users/me`, {
         headers: {
           Accept: "application/json",
           Authorization: `Bearer ${bearer}`,
         },
       });
+      if (response.status === 401) {
+        bearer = await options.getToken({ fresh: true });
+        if (bearer) {
+          response = await fetch(`${origin}/api/users/me`, {
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${bearer}`,
+            },
+          });
+        }
+      }
       if (response.ok) {
         const body = (await response.json()) as { isModerator?: unknown };
         viaUser = body.isModerator === true;

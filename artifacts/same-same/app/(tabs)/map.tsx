@@ -14,7 +14,12 @@ import {
   markPlanetHomeFocusDone,
   readPlanetHomeFocusDone,
 } from "@/core/planetCountryPrefs";
+import {
+  BUILD_93_PLANET_ALL_WAVES_MARKER,
+  selectPlanetAllWaves,
+} from "@/core/planetAllWavesCache";
 import { BUILD_83_SHIP_MARKER } from "@/core/planetTabFocus";
+import { BUILD_95_CLERK_TOKEN_REFRESH_MARKER } from "@/backend/http";
 import {
   countriesReachedFromWaves,
   PLANET_COUNTRY_BOTH_ENDS_MARKER,
@@ -34,7 +39,9 @@ const TOTAL_COUNTRIES = COUNTRIES.length;
 type WaveScope = "mine" | "all";
 
 void BUILD_83_SHIP_MARKER;
+void BUILD_93_PLANET_ALL_WAVES_MARKER;
 void PLANET_COUNTRY_BOTH_ENDS_MARKER;
+void BUILD_95_CLERK_TOKEN_REFRESH_MARKER;
 
 /** Preview-only demo Waves for "My waves" when account waves are empty. */
 const PREVIEW_DEMO_MY_WAVES: readonly Wave[] = [
@@ -137,12 +144,20 @@ export default function MapScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const session = useSession();
-  const { waves, wavesKnown, countryCode, setCountry, sync, syncNow, backend } = useAppState();
+  const {
+    waves,
+    wavesKnown,
+    planetWaves,
+    planetWavesKnown,
+    refreshPlanetWaves,
+    countryCode,
+    setCountry,
+    sync,
+    syncNow,
+  } = useAppState();
   const accountId = session.status === "signedIn" ? session.accountId : "";
   const { height: windowHeight } = useWindowDimensions();
   const [scope, setScope] = useState<WaveScope>("all");
-  const [planetWaves, setPlanetWaves] = useState<Wave[]>([]);
-  const [planetWavesKnown, setPlanetWavesKnown] = useState(false);
   const [drawingIds, setDrawingIds] = useState<string[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [countryPromptOpen, setCountryPromptOpen] = useState(false);
@@ -162,25 +177,13 @@ export default function MapScreen() {
         detail: `wavesKnown=${wavesKnown} sync=${sync}`,
       });
       void syncNow({ force: true });
-      let cancelled = false;
-      void (async () => {
-        try {
-          const remote = await backend.listPlanetWaves();
-          if (cancelled) return;
-          setPlanetWaves(remote);
-          setPlanetWavesKnown(true);
-        } catch {
-          if (!cancelled) setPlanetWavesKnown(true);
-        }
-      })();
+      // AppState owns listPlanetWaves — leaving Planet must not cancel the fetch.
+      void refreshPlanetWaves({ force: true });
       if (!countryCode) setCountryPromptOpen(true);
-      return () => {
-        cancelled = true;
-      };
       // Intentionally omit waves / wavesKnown / sync — identity churn re-fired sync
       // and listPlanetWaves, cancelling in-flight responses (~2 GET/sec loop).
       // eslint-disable-next-line react-hooks/exhaustive-deps -- focus-only refresh
-    }, [syncNow, backend, countryCode]),
+    }, [syncNow, refreshPlanetWaves, countryCode]),
   );
 
   const confirmPlanetCountry = useCallback(
@@ -224,8 +227,11 @@ export default function MapScreen() {
       }
       return out;
     }
-    if (planetWavesKnown && planetWaves.length > 0) return planetWaves;
-    return scopedMineWaves;
+    return selectPlanetAllWaves({
+      planetWaves,
+      planetWavesKnown,
+      mineWaves: scopedMineWaves,
+    });
   }, [scopedMineWaves, planetWaves, planetWavesKnown]);
 
   useEffect(() => {
@@ -260,7 +266,8 @@ export default function MapScreen() {
     return () => clearTimeout(timer);
   }, [mapWaves]);
 
-  const wavesCatalogKnown = scope === "all" ? planetWavesKnown && wavesKnown : wavesKnown;
+  const wavesCatalogKnown =
+    scope === "all" ? planetWavesKnown || planetWaves.length > 0 : wavesKnown;
   const empty = wavesCatalogKnown && waveCount === 0;
   const unreachable =
     !wavesCatalogKnown && (sync === "offline" || sync === "failed");

@@ -17,7 +17,7 @@ import {
   preferredImageKey,
   resolveServedImageUri,
 } from "../lib/r2PhotoStore";
-import { REPORT_HIDE_THRESHOLD } from "../lib/reportedPhotos";
+import { activePhotoSql } from "../lib/activePhotoSql";
 import { echoWriteRateLimiter } from "../middlewares/rateLimit";
 
 export { startedByMeFromVoteRows } from "../lib/echoViewer";
@@ -1114,12 +1114,8 @@ router.get("/echoes/theme/:theme", async (req, res) => {
         INNER JOIN photos ph0 ON ph0.id = e.photo_high_id
         WHERE e.state = 'mutual'
           AND e.theme = ${theme}
-          AND pl0.status = 'active'
-          AND ph0.status = 'active'
-          AND pl0.report_count < ${REPORT_HIDE_THRESHOLD}
-          AND ph0.report_count < ${REPORT_HIDE_THRESHOLD}
-          AND (pl0.expires_at IS NULL OR pl0.expires_at > now())
-          AND (ph0.expires_at IS NULL OR ph0.expires_at > now())
+          AND ${sql.raw(activePhotoSql("pl0"))}
+          AND ${sql.raw(activePhotoSql("ph0"))}
         ORDER BY e.mutual_at DESC NULLS LAST
         LIMIT 500
       )
@@ -1146,6 +1142,8 @@ router.get("/echoes/theme/:theme", async (req, res) => {
       FROM pair_rows pr
       JOIN photos pl ON pl.id = pr.photo_low_id
       JOIN photos ph ON ph.id = pr.photo_high_id
+      WHERE ${sql.raw(activePhotoSql("pl"))}
+        AND ${sql.raw(activePhotoSql("ph"))}
     `);
 
     const photos: Array<{
@@ -1272,7 +1270,11 @@ router.get("/echoes/recent-waves", async (req, res) => {
       ? Math.min(60, Math.max(1, limitRaw))
       : 30;
     const viewer = await resolveUserFromRequest(req);
-    const viewerId = viewer?.id ?? null;
+    if (!viewer) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const viewerId = viewer.id;
 
     const rows = await db.execute(sql`
       SELECT
@@ -1297,12 +1299,8 @@ router.get("/echoes/recent-waves", async (req, res) => {
       JOIN photos pl ON pl.id = e.photo_low_id
       JOIN photos ph ON ph.id = e.photo_high_id
       WHERE e.state = 'mutual'
-        AND pl.status = 'active'
-        AND ph.status = 'active'
-        AND pl.report_count < ${REPORT_HIDE_THRESHOLD}
-        AND ph.report_count < ${REPORT_HIDE_THRESHOLD}
-        AND (pl.expires_at IS NULL OR pl.expires_at > now())
-        AND (ph.expires_at IS NULL OR ph.expires_at > now())
+        AND ${sql.raw(activePhotoSql("pl"))}
+        AND ${sql.raw(activePhotoSql("ph"))}
       ORDER BY e.mutual_at DESC NULLS LAST, e.created_at DESC
       LIMIT ${limit * 2}
     `);

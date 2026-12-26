@@ -30,6 +30,7 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - Feeling / topic / sound pickers; **Upload moment** CTA.
 - **Feeling and Topic autocomplete (Build 85):** typing prefixes such as `w` → `wo` → `wond` keeps label matches (Wonder stays listed); backspace restores the shorter-prefix suggestions; clearing the field resets the list. Do not slice matches to the keyboard row budget (`autocompleteFilterReset.test.ts`).
 - **Keyboard focus-scroll (Build 87):** focusing **This feels…** or the topic field scrolls that box above the keyboard immediately, before typing. Clearing text while focused must not drop the box back onto the keyboard. Every `TextInput` surface keeps keyboard protection (`keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts`).
+- **Dropdown clearance (Build 92):** with the keyboard open, Feeling and Topic suggestion lists keep **4–5 rows** visible (about 200px+ of dropdown space). Scroll the focused field high enough and keep extra ScrollView bottom padding so the list is not clipped to a single row (`dropdownKeyboardClearance.test.ts`, `samewave-build-92-dropdown-suggestions`).
 - **No top `TodaysTopicHeading` banner** on Ripple, capture, match, or ripple-sent splash.
 - When today's topic is locked: bottom **locked chip** with `ClearTopicPill` only (not a top banner).
 - Location upload blocked for missing region: **front-and-center `GpsAccessModal`** (`upload` variant) with **Allow GPS permission**, **Turn on phone GPS**, and **Open app permissions** as needed — never scroll-bottom text-only dead ends.
@@ -53,12 +54,14 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - **Build 88:** Skip / Ripple / Wave must not reload `/photos/candidates` or hide the buttons behind `load="loading"`. The first request is a small batch (`limit` 8). Further cards append in the background without resetting the current card. Marker `samewave-build-88-no-skip-reload-fast-first-batch`.
 - **Build 89:** Skip must not flash a black frame or ghost the previous blurred photo. The outgoing layer stays mounted and fades to 0; `finishPassMorph` does not snap it back to full opacity. Marker `samewave-build-89-no-skip-flash`.
 - **Build 90 (Chris, 22 Dec 2026):** after **Ripple** (not Wave), show **Your Ripple is out there** for **2.5s** (`RIPPLE_SENT_CONFIRM_MS`), then return to the **next candidate already in the deck** — no `/photos/candidates` reload and no black-frame Skip regression. **Home** cancels that timer and leaves for Home immediately. If no candidate remains, go **Home** instead of an empty Matching screen. Wave celebration is unchanged. Marker `samewave-build-90-ripple-auto-return`.
+- **Build 91 tap-the-photo Report (Chris, 22 Dec 2026):** default Match chrome stays Skip / Ripple / Wave + feeling/topic pill — **no Discover button**. Tap the candidate photo to reveal quiet ember **Report this photo**; tap again or advance to hide. Reports only the candidate photo. After report, advance on the existing deck with no candidates reload. Markers `samewave-match-hidden-report-photo`, `samewave-build-91-match-tap-report`.
 - **`X-SameWave-Direct-Images`** on candidate fetch (`DIRECT_IMAGES_CAPABILITY_HEADER`) so R2 display URIs resolve without per-card auth stalls.
 - **`prefetchMatchDeckLead`** / `prefetchMatchCandidateImages` warm public deck-preview + HD for upcoming bottom photos before Pass.
 
 ## Wave pair (`app/wave/[id].tsx`)
 
 - **Share discovery (Build 84):** when share copy is available, top **share** disc and details-sheet **Share discovery** use **Wave blue** fill (`colors.brandBlue`) with **white** icon/label — not soft sage / slate chrome (`wavePairShareChrome.ts`).
+- **Report this photo:** hidden until swipe up / **Discover** opens the details sheet; quiet ember control inside the sheet (`Report this photo` / `Reported`).
 
 ## Planet (`app/(tabs)/map.tsx`, `components/WorldMap.tsx`)
 
@@ -66,17 +69,25 @@ Guarded in `tests/mustKeepUi.test.ts` — run `pnpm test` in `artifacts/same-sam
 - Map threads: **gold** (`ownedByMe`) vs **teal** (others) stroke colors.
 - Draw-in animation (`drawingIds`) **only for owned (gold) lines** — other users' teal lines render immediately.
 - Tapping another user's Wave on **All waves** opens Wave detail (not "This Wave isn't here"); **Undo Wave** in details only when the viewer is in the pair.
+- **All Waves cache (Build 93):** hydrate global Waves from account-scoped AsyncStorage and boot prefetch so All Waves paints before the network returns. A failed refresh must keep the cached listing. New users with empty My Waves still see global All Waves (`planetAllWavesCache.test.ts`, `samewave-build-93-planet-all-waves-cache`).
 
 ## Capture (`app/capture.tsx`)
 
 - **Snap-first shutter:** capture immediately on tap (no blocking **Getting location…**); attach **`peekWarmCoords()`** when ready; **`warmLocation()`** on screen and after snap; region resolves at Ripple upload. Keep blank-capture retry guard and library EXIF GPS requirement.
 - Library pick without embedded GPS: **`GpsAccessModal`** or **`LibraryPhotoNoGpsModal`** over the camera (not buried below the scroll / viewfinder), per Build 80 rules above.
 
+## Sign-in / account creation (`app/sign-in.tsx`)
+
+- **18+ confirmation (Chris, 23 Dec 2026):** before creating an account, the screen shows **I confirm I am 18 or older** and a **Privacy Policy** link to `https://samewave.onrender.com/privacy`. Google account creation and email sign-up require that confirmation. Returning email sign-in for an existing account stays available. Marker `samewave-18-plus-signup` (`ageConfirmSignUp.test.ts`).
+- **18+ tickbox contrast (Chris, 24 Dec 2026, Build 94):** unchecked box is pure white (`#FFFFFF`) with a bold dark slate border (`#1F2937`, width 2); checked box is SameWave blue (`#28A0F8`) with a white checkmark (`#FFFFFF`). Size, label, Privacy Policy link, and Clerk auth stay unchanged.
+- Keep **Continue with Google**, **Use email instead**, email code, and the existing keyboard lift for the sign-in card.
+
 ## Account (`app/account.tsx`)
 
 - Country, notifications, legal links, version, sign out / delete account.
 - **Signed in as &lt;email&gt;** above version when signed in (`useUser()` primary email).
 - Photo location row with **Open settings** styled button (`OpenSettingsButton` + settings icon) when not allowed — not plain `kind="quiet"` text.
+- **Account Waves lists (PR #168):** **Waves you made** and **Waves other people sent you** stay split; server `startedByMe` uses the initiator and photo owner.
 
 ## Related files
 

@@ -14,7 +14,11 @@ import React, {
 } from "react";
 import { AppState as NativeAppState, Platform } from "react-native";
 
-import { clearGetJsonCache, createHttpBackend } from "@/backend/http";
+import {
+  BUILD_95_CLERK_TOKEN_REFRESH_MARKER,
+  clearGetJsonCache,
+  createHttpBackend,
+} from "@/backend/http";
 import { errorKind, type Backend, type BackendErrorKind } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
 import {
@@ -80,6 +84,17 @@ import {
   withRevealedWaveId,
 } from "@/core/waves";
 import { createBootDiagnostics } from "@/core/bootDiagnostics";
+import {
+  applyPlanetWavesFetchFailure,
+  applyPlanetWavesFetchSuccess,
+  BUILD_93_PLANET_ALL_WAVES_MARKER,
+  hydratePlanetWavesFromStorage,
+  PLANET_WAVES_STORAGE_NAME,
+} from "@/core/planetAllWavesCache";
+import {
+  clearPlanetWaveCatalog,
+  replacePlanetWaveCatalog,
+} from "@/core/planetWaveCatalog";
 import { normalizeCountryCode } from "@/data/countries";
 import { countryAt, countryHere } from "@/device/location";
 import {
@@ -171,6 +186,10 @@ interface Data {
   waves: Wave[];
   /** True once Waves have been read from the device or the server. */
   wavesKnown: boolean;
+  /** Global Planet All Waves listing (cached + prefetched). */
+  planetWaves: Wave[];
+  /** True once All Waves have been read from the device or a successful fetch. */
+  planetWavesKnown: boolean;
   /** Pending inbox offers waiting for the user's Wave-back / Dismiss. */
   offers: Offer[];
   offersKnown: boolean;
@@ -199,6 +218,11 @@ export interface AppStateValue {
   /** Waves on the map, newest first. */
   waves: Wave[];
   wavesKnown: boolean;
+  /** Planet All Waves listing, hydrated from cache and refreshed in the background. */
+  planetWaves: Wave[];
+  planetWavesKnown: boolean;
+  /** Refresh Planet All Waves without wiping a cached listing on error. */
+  refreshPlanetWaves(options?: { force?: boolean }): Promise<void>;
   /**
    * Pending inbox offers (other people's Ripples aimed at my photos).
    * Not auto-accepted — the Wave tab lets the user Wave back or Dismiss.
@@ -347,11 +371,11 @@ async function waitForBootToken(
   getToken: (options?: { fresh?: boolean }) => Promise<string | null>,
 ): Promise<boolean> {
   const deadline = Date.now() + BOOT_TOKEN_WAIT_MS;
-  let fresh = false;
+  // Always skip the Clerk cache on boot so a post-update stale JWT cannot
+  // make the first /users/me or Planet prefetch look signed-out.
   while (Date.now() < deadline) {
-    const token = await getToken({ fresh }).catch(() => null);
+    const token = await getToken({ fresh: true }).catch(() => null);
     if (token) return true;
-    fresh = true;
     await new Promise((resolve) => setTimeout(resolve, BOOT_TOKEN_POLL_MS));
   }
   return false;
@@ -376,6 +400,8 @@ function emptyData(): Data {
     ripples: [],
     waves: [],
     wavesKnown: false,
+    planetWaves: [],
+    planetWavesKnown: false,
     offers: [],
     offersKnown: false,
     sentRipples: [],
@@ -483,7 +509,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const save = useCallback(
-    (name: "profile" | "ripples" | "seen" | "revealed" | "hidden" | "waves") => {
+    (
+      name:
+        | "profile"
+        | "ripples"
+        | "seen"
+        | "revealed"
+        | "hidden"
+        | "waves"
+        | "planetWaves",
+    ) => {
       const current = dataRef.current;
       if (!current.accountId) return;
       const key = accountKey(current.accountId, name);
@@ -492,13 +527,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       else if (name === "seen") void writeJson(key, current.seenWaveIds);
       else if (name === "revealed") void writeJson(key, current.revealedWaveIds);
       else if (name === "hidden") void writeJson(key, current.hidden);
-      else void writeJson(key, wavesForStorage(current.waves));
+      else if (name === "planetWaves") {
+        void writeJson(key, wavesForStorage(current.planetWaves));
+      } else void writeJson(key, wavesForStorage(current.waves));
     },
     [],
   );
 
   const syncing = useRef<Promise<void> | null>(null);
   const lastSyncAt = useRef(0);
+  const planetWavesInFlight = useRef<Promise<void> | null>(null);
+  void BUILD_93_PLANET_ALL_WAVES_MARKER;
+  void BUILD_95_CLERK_TOKEN_REFRESH_MARKER;
   /** rememberWave / view timestamps — mergeWaves keeps these through stale listWaves. */
   const rememberedWaveAtRef = useRef<Map<string, number>>(new Map());
   /** Photo-pair keys of just-made Waves — survive server id remaps. */
@@ -637,11 +677,57 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
   }, [persistRememberedWaves, save]);
 
+  const refreshPlanetWaves = useCallback(async (options?: { force?: boolean }) => {
+    const forAccount = dataRef.current.accountId;
+    if (!forAccount || !dataRef.current.ready) return;
+    if (planetWavesInFlight.current) {
+      await planetWavesInFlight.current;
+      if (!options?.force) return;
+      if (dataRef.current.accountId !== forAccount || !dataRef.current.ready) return;
+    }
+    const stillCurrent = () => dataRef.current.accountId === forAccount;
+    const run = (async () => {
+      try {
+        const remote = await backend.listPlanetWaves();
+        if (!stillCurrent()) return;
+        const next = applyPlanetWavesFetchSuccess(
+          stripPreviewOnlyWaves(remote, testPhotosBuildEnabled()),
+        );
+        commit((current) => ({
+          ...current,
+          planetWaves: next.planetWaves,
+          planetWavesKnown: next.planetWavesKnown,
+        }));
+        save("planetWaves");
+        replacePlanetWaveCatalog(next.planetWaves);
+      } catch {
+        if (!stillCurrent()) return;
+        const kept = applyPlanetWavesFetchFailure({
+          planetWaves: dataRef.current.planetWaves,
+          planetWavesKnown: dataRef.current.planetWavesKnown,
+        });
+        commit((current) => ({
+          ...current,
+          planetWaves: kept.planetWaves,
+          planetWavesKnown: kept.planetWavesKnown,
+        }));
+      }
+    })().finally(() => {
+      if (planetWavesInFlight.current === run) planetWavesInFlight.current = null;
+    });
+    planetWavesInFlight.current = run;
+    await run;
+  }, [backend, commit, save]);
+  const refreshPlanetWavesRef = useRef(refreshPlanetWaves);
+  refreshPlanetWavesRef.current = refreshPlanetWaves;
+
   const runSync = useCallback(async () => {
     const forAccount = dataRef.current.accountId;
     if (!forAccount || !dataRef.current.ready) return;
     const stillCurrent = () => dataRef.current.accountId === forAccount;
     commit((current) => ({ ...current, sync: "syncing" }));
+    // Wake Render and fill All Waves without blocking inbox / My Waves.
+    void refreshPlanetWaves();
     try {
       const profile = dataRef.current.profile;
       if (profile.countryCode && !profile.countrySaved) {
@@ -699,7 +785,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setNow(Date.now());
     }
-  }, [backend, commit, mergeIncomingWaves, save]);
+  }, [backend, commit, mergeIncomingWaves, refreshPlanetWaves, save]);
 
   const syncNow = useCallback(
     async (options?: { force?: boolean }) => {
@@ -730,6 +816,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     lastSyncAt.current = 0;
     if (!accountId) {
       clearGetJsonCache();
+      clearPlanetWaveCatalog();
+      planetWavesInFlight.current = null;
       commit(() => emptyData());
       setBoot("idle");
       setBootDetail(null);
@@ -782,7 +870,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
     void (async () => {
       try {
-        const [savedProfile, savedRipples, seenWaveIds, revealedWaveIds, hidden, savedWaves, savedRemembered] =
+        const [savedProfile, savedRipples, seenWaveIds, revealedWaveIds, hidden, savedWaves, savedRemembered, savedPlanetWaves] =
           await Promise.all([
             readJson<Profile | null>(accountKey(accountId, "profile"), null),
             readJson<Ripple[]>(accountKey(accountId, "ripples"), []),
@@ -794,6 +882,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               rememberedAt?: Record<string, number>;
               pairKeys?: string[];
             } | null>(accountKey(accountId, "rememberedWaves"), null),
+            readJson<Wave[] | null>(accountKey(accountId, PLANET_WAVES_STORAGE_NAME), null),
             // Warm promoted Topics into the picker before compose mounts.
             loadPromotedTopics().catch(() => []),
           ]);
@@ -833,6 +922,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         rememberedWaveAtRef.current = pruned.rememberedAt;
         rememberedPairKeysRef.current = pruned.pairKeys;
         const bootWaves = pruned.waves;
+        const bootPlanet = hydratePlanetWavesFromStorage(
+          Array.isArray(savedPlanetWaves)
+            ? stripPreviewOnlyWaves(savedPlanetWaves, samplesOn)
+            : savedPlanetWaves,
+        );
         let bootSeen = stripPreviewOnlyIds(
           Array.isArray(seenWaveIds) ? seenWaveIds : [],
           samplesOn,
@@ -897,12 +991,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           },
           waves: bootWaves,
           wavesKnown: Array.isArray(savedWaves),
+          planetWaves: bootPlanet.planetWaves,
+          planetWavesKnown: bootPlanet.planetWavesKnown,
         }));
+        if (bootPlanet.planetWavesKnown) {
+          replacePlanetWaveCatalog(bootPlanet.planetWaves);
+        }
         save("profile");
         if (seedExistingWavesAsOpened) save("seen");
         save("ripples");
         save("revealed");
         diagnostics.mark("ready_committed");
+        // Prefetch All Waves as soon as local cache is on screen — do not wait
+        // for Planet tab focus or for inbox / My Waves sync to finish.
+        // Wait for a fresh Clerk token first so a stale post-update JWT cannot
+        // 401 the listing and look like an empty globe.
+        void waitForBootToken(getToken).then((hasToken) => {
+          if (hasToken && stillCurrent()) void refreshPlanetWavesRef.current();
+        });
 
         if (profile.countryCode) {
           if (stillCurrent()) {
@@ -1038,7 +1144,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       void import("@/core/dailyTopicOverrideClient").then(({ refreshDailyTopicOverrideOnForeground }) => {
         refreshDailyTopicOverrideOnForeground();
       });
-      void syncNow();
+      void getToken({ fresh: true }).finally(() => {
+        void syncNow();
+      });
       void (async () => {
         try {
           const { readNotificationsEnabled } = await import(
@@ -1057,7 +1165,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       })();
     });
     return () => subscription.remove();
-  }, [backend, syncNow]);
+  }, [backend, getToken, syncNow]);
 
   useEffect(() => {
     configureForegroundPushes();
@@ -1792,6 +1900,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ...current,
       ripples: [],
       waves: [],
+      planetWaves: [],
+      planetWavesKnown: true,
       offers: [],
       sentRipples: [],
       wavesKnown: true,
@@ -1805,9 +1915,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }));
     save("ripples");
     save("waves");
+    save("planetWaves");
     save("seen");
     save("revealed");
     save("hidden");
+    clearPlanetWaveCatalog();
     await Promise.all(localUris.map((uri) => removeRipplePhoto(uri ?? null)));
   }, [backend, commit, save]);
 
@@ -1940,6 +2052,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       retryBoot,
       waves: visibleWaves,
       wavesKnown: data.wavesKnown,
+      planetWaves: data.planetWaves,
+      planetWavesKnown: data.planetWavesKnown,
+      refreshPlanetWaves,
       offers: data.offers,
       offersKnown: data.offersKnown,
       sentRipples: data.sentRipples,
@@ -2003,6 +2118,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       dismissHomePhotoWaiting,
       dismissRippleSentWaiting,
       data.wavesKnown,
+      data.planetWaves,
+      data.planetWavesKnown,
+      refreshPlanetWaves,
       data.offers,
       data.offersKnown,
       data.sentRipples,

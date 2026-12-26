@@ -15,7 +15,9 @@
    - update `artifacts/same-same/MUST_KEEP_UI.md` when the change is UI-facing, and
    - update `artifacts/same-same/tests/mustKeepUi.test.ts` (or other regression tests named here) so CI catches future drops.
 
-5. **Keyboard must not cover focused inputs.** Focusing a text field (Feeling, Topic, song search, sign-in, country search) must keep that field above the keyboard as soon as the keyboard opens — before the first typed character. Guarded by `artifacts/same-same/tests/keyboardFocusScroll.test.ts` and `artifacts/same-same/tests/keyboardAvoidanceGuard.test.ts`.
+5. **Keyboard must not cover focused inputs.** Focusing a text field (Feeling, Topic, song search, sign-in, country search) must keep that field above the keyboard as soon as the keyboard opens — before the first typed character. Feeling and Topic suggestion dropdowns must also keep **4–5 rows** visible above the keyboard (not clipped to a single row). Guarded by `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `artifacts/same-same/tests/keyboardAvoidanceGuard.test.ts`, and `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts`.
+
+6. **Adults only (18+).** Chris approved 23 Dec 2026. SameWave is strictly for users aged 18 and over. Creating an account requires the confirmation **I confirm I am 18 or older** and a link to the Privacy Policy at `https://samewave.onrender.com/privacy`. Returning sign-in for an existing email account stays available. Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`) and `artifacts/api-server/src/routes/legalPrivacy.test.ts`.
 
 Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm test` in `artifacts/same-same` after edits (includes `tests/mustKeepUi.test.ts`).
 
@@ -23,7 +25,7 @@ Detail for mobile UI lives in `artifacts/same-same/MUST_KEEP_UI.md`. Run `pnpm t
 
 ## Shipped improvements (Builds 63–79)
 
-Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–90**.
+Each line is a committed, user-visible or stability fix tied to Play / Expo closed testing. Build numbers match Android `versionCode` in `artifacts/same-same/app.json` at ship time unless noted. Inventory covers **Builds 63–95**.
 
 ### Build 63
 - **Inbox wave pairs oriented for the viewer** (your photo on top in Making Waves preview rows).
@@ -161,7 +163,38 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 
 ### Build 90 (1.3.51)
 - **Ripple confirmation returns to Matching.** Chris approved 22 Dec 2026. After a Ripple that does **not** become a Wave, Match shows **Your Ripple is out there** for **2.5 seconds**, then advances to the next candidate already in the deck. The deck stays mounted: no `/photos/candidates` reload and no change to the Build 89 Skip transition. **Home** on that screen cancels the timer immediately and opens Home (no later jump back to Matching). If that Ripple was the last candidate, the same 2.5s confirmation opens **Home** instead of an empty Matching screen. The Wave celebration screen is unchanged. Guarded by `artifacts/same-same/tests/rippleAutoReturn.test.ts` (`samewave-build-90-ripple-auto-return`).
+- **Account Waves split (PR #168):** server `GET /echoes/mine` assigns `startedByMe` from the initiator and photo owner, so Account Your Waves lists stay split correctly.
 - **Android versionCode 90** / 1.3.51.
+
+### Build 91 (1.3.52)
+- **Match: tap-the-photo Report this photo.** Chris approved 22 Dec 2026 for Play Internal testing. Default Matching chrome stays Skip / Ripple / Wave plus the feeling/topic pill — **no Discover button** and **no Frost sheet**. Tap the candidate (bottom) photo to reveal the quiet ember **Report this photo** control (`kind="quiet"`, `tone="ember"`, same as `app/wave/[id].tsx`) above the bottom controls. Tap the photo again, or advance via Skip / Ripple / Wave / Report, to hide it. Reports only the other person's candidate (`backend.reportPhoto(candidateId, "inappropriate")`). After report, the candidate is marked seen and Match advances on the existing deck — no `/photos/candidates` reload, `load` stays `"ready"`, Skip morph / button timing / ~1 s blur / WaveJoin keys / Build 90 auto-return unchanged. Guarded by `artifacts/same-same/tests/matchReportPhoto.test.ts` (`samewave-match-hidden-report-photo`, `samewave-build-91-match-tap-report`).
+- **Android versionCode 91** / 1.3.52.
+
+### Build 92 (1.3.53)
+- **Feeling / Topic dropdown clearance above the keyboard.** Chris reported on Android Build 91 that the suggestion list sat so close to the keyboard that only one row showed. Focusing **This feels…** or the topic field still lifts the box above the keyboard immediately (Build 87). The screen now also reserves **~200px+** under the field (4–5 suggestion rows) and adds keyboard-open ScrollView bottom padding so the list is not clipped to 1 row. Photo preview / layout stay unobstructed. Guarded by `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` (`samewave-build-92-dropdown-suggestions`).
+- **Android versionCode 92** / 1.3.53.
+
+### Build 93 (1.3.54)
+- **Planet All Waves boot prefetch + AsyncStorage cache.** Hydrate `planetWaves` from account-scoped AsyncStorage (`accountKey(accountId, "planetWaves")`) at boot so Planet → All Waves paints immediately (stale-while-revalidate). Prefetch `backend.listPlanetWaves()` during boot / `runSync` without blocking inbox or My Waves, so Render can wake while the user is on Home. `AppState` exposes `planetWaves`, `planetWavesKnown`, and `refreshPlanetWaves()` and keeps `planetWaveCatalog` in sync for Wave detail opens. Sign-out and account switch clear the catalog the same way as `waves`.
+- **Planet All Waves error resilience.** Planet focus refreshes in the background without wiping cached All Waves. Leaving Planet does not cancel an in-flight `listPlanetWaves()`. On fetch error, 401, or timeout, keep any previous non-empty cache and do not set `planetWavesKnown = true` with an empty list. New users with zero My Waves still see global All Waves as soon as cache/prefetch lands. Build 75 teal lines, gold vs teal ownership, Build 83 focus-loop guards, Builds 88–92 Match/Ripple rules, PR #171 18+ sign-up confirmation, and PR #172 Home Help copy stay unchanged. Guarded by `artifacts/same-same/tests/planetAllWavesCache.test.ts` (`samewave-build-93-planet-all-waves-cache`).
+- **PR #171 18+ sign-up check** and **PR #172 Home Help copy** (`A fleeting glance through a window into someone else's life`) ship in this build.
+- **Android versionCode 93** / 1.3.54.
+
+### Build 94 (1.3.55)
+- **18+ sign-up tickbox high-contrast styling.** Chris approved 24 Dec 2026. The **I confirm I am 18 or older** checkbox on Sign-in / Sign-up keeps size 22×22, rounded corners, hit target, label, Privacy Policy link, and Clerk auth. Unchecked: pure-white fill (`#FFFFFF`), bold dark slate border (`#1F2937`), `borderWidth: 2`. Checked: SameWave blue fill and border (`#28A0F8`) with a crisp white checkmark (`#FFFFFF`). Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`).
+- **Android versionCode 94** / 1.3.55. Includes Build 93 Planet All Waves cache/prefetch, PR #171 18+ sign-up confirmation, and PR #172 Home Help copy.
+
+### Build 95 (1.3.56)
+- **API rate limiting (`express-rate-limit`).** `/api` routes share generous IP limits so Match deck fetch, background top-up, Planet, Past moments, Ripples, and sign-in stay usable. `/api/health`, `/api/healthz`, and public boot config (`/api/public/app-config`, clerk-config, matching/daily-topic/catalog) stay exempt. Writes, `POST /api/photos`, and `POST /api/photos/:id/report` use tighter caps. `/api/moderation/login` stays at 30 requests / 15 min; `/api/admin/*` dashboard refreshes and thumbnails use a separate generous cap (2,000 / 15 min) so 8-second auto-refresh cannot 429 the Reported / Removed lists. 429 responses are JSON with `standardHeaders`. Security Patch 1 `helmet` + `trust proxy` stay in place.
+- **Clerk auth + photo-hygiene on theme / recent Waves.** `GET /api/echoes/theme/:theme` and `GET /api/echoes/recent-waves` require a verified Clerk session and return only active, non-removed, non-over-reported, non-expired photos.
+- **Magic-byte upload validation.** `POST /api/photos` inspects JPEG / PNG / WebP / HEIC magic bytes (and display/preview buffers). Optional voice clips must match M4A/MP4 `ftyp`, WebM, WAV, OGG, or MP3 magic bytes. Spoofed Content-Type or HTML/EXE payloads are rejected with HTTP 400 JSON.
+- **Moderation Reported / Removed photos.** User reports are stored in `reports` and `photos.report_count` is recomputed from that table. The dashboard lists Reported photos from the reports join (status, count, reasons, timestamps, Keep / Remove). Removed photos (`removed` and `owner_removed`) appear in a Removed list with Restore for moderator take-downs. Patch 1 R2 purge on Remove is unchanged.
+- **Startup / Planet Clerk token refresh.** Boot and resume request a fresh Clerk token (`getToken({ fresh: true })`). API calls retry once on 401 with a fresh token. Planet All Waves boot prefetch waits for that token and still keeps Build 93 AsyncStorage cache and error resilience. Authenticated `/api/*` client calls attach the Clerk Bearer header, including ripple-removed notices.
+- **Android versionCode 95** / 1.3.56. Includes Builds 88–94 matching, Report, Planet cache, 18+ tickbox, EXIF-only gallery GPS, and Security Patch 1.
+
+### Approved 23 Dec 2026 (Chris) — 18+ only, not yet a version bump
+- **Privacy Policy:** live `/privacy` is a SameWave policy dated December 2026. Adults only (18+). Account sign-in via Clerk; photos with EXIF/GPS stripped and country code only; optional ~10s audio; Feelings, topics, Ripples, Waves, seen history; optional push token. Safety contact `samewaveripple@gmail.com` for UK Online Safety Act / EU DSA. In-app photo removal and account deletion. UK/EU GDPR lawful bases: contract, consent for optional audio/notifications, legitimate interest for safety.
+- **Sign-up:** the sign-in / account creation screen requires **I confirm I am 18 or older** before creating an account, plus a Privacy Policy link. Returning email sign-in is unchanged. Clerk configuration is unchanged. Guarded by `artifacts/same-same/tests/ageConfirmSignUp.test.ts` (`samewave-18-plus-signup`).
 
 ---
 
@@ -175,6 +208,7 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Match deck does not reload on Skip; small first batch | `artifacts/same-same/tests/matchDeckLoad.test.ts` |
 | Skip black flash / ghost previous photo | `artifacts/same-same/tests/matchSkipFlash.test.ts` |
 | Ripple confirmation auto-return to Matching | `artifacts/same-same/tests/rippleAutoReturn.test.ts` |
+| Match hidden Report this photo (tap candidate photo) | `artifacts/same-same/tests/matchReportPhoto.test.ts` |
 | Direct images header | `artifacts/same-same/tests/mustKeepUi.test.ts`, `backend.test.ts` |
 | Account email | `artifacts/same-same/tests/accountSignedInEmail.test.ts` |
 | Camera GPS warmup | `artifacts/same-same/tests/cameraGpsWarmup.test.ts`, `mustKeepUi.test.ts` |
@@ -182,7 +216,14 @@ Each line is a committed, user-visible or stability fix tied to Play / Expo clos
 | Closed-release Match baseline | `artifacts/same-same/tests/matchClosedReleaseRegression.test.ts` |
 | Feeling / Topic autocomplete filter + backspace recovery | `artifacts/same-same/tests/autocompleteFilterReset.test.ts` |
 | Keyboard focus-scroll + TextInput overlap guard | `artifacts/same-same/tests/keyboardFocusScroll.test.ts`, `keyboardAvoidanceGuard.test.ts` |
+| Feeling / Topic dropdown shows 4–5 rows above the keyboard | `artifacts/same-same/tests/dropdownKeyboardClearance.test.ts` |
+| 18+ sign-up confirmation + Build 94 high-contrast tickbox | `artifacts/same-same/tests/ageConfirmSignUp.test.ts` |
+| Planet All Waves boot prefetch + cache + error resilience | `artifacts/same-same/tests/planetAllWavesCache.test.ts` |
+| Live Privacy Policy 18+ SameWave copy | `artifacts/api-server/src/routes/legalPrivacy.test.ts` |
+| Security Patch 2 rate limit, magic bytes, echoes auth | `artifacts/api-server/src/lib/apiRateLimit.test.ts`, `magicBytes.test.ts`, `artifacts/api-server/src/routes/echoesThemeRecentAuth.test.ts` |
+| Moderation Reported / Removed photos | `artifacts/api-server/src/lib/reportedPhotos.test.ts` |
+| Mobile Clerk Bearer headers + 401 refresh | `artifacts/same-same/tests/clerkTokenRefresh.test.ts` |
 
 ---
 
-*Last updated: Build 90 (1.3.51) — after a Ripple, the confirmation returns to the next Matching candidate.*
+*Last updated: 26 Dec 2026 — Build 95 (1.3.56): Security Patch 2 rate limiting, Clerk echoes auth, magic-byte uploads, moderation Reported/Removed fix, Clerk token refresh.*

@@ -387,6 +387,14 @@ const PAGE = `<!doctype html>
         <div id="reportedPhotos" class="card-list"></div>
       </section>
 
+      <section class="panel" id="removedPanel">
+        <div class="meta" style="margin-bottom:8px">
+          <h2 style="margin:0">Removed photos</h2>
+        </div>
+        <p class="sub" id="removedMeta">Moderator take-downs and owner removals. Restore returns a moderator-removed photo to the pool.</p>
+        <div id="removedPhotos" class="card-list"></div>
+      </section>
+
       <section class="panel new-posts">
         <div class="meta" style="margin-bottom:8px">
           <h2 style="margin:0">New posts</h2>
@@ -458,10 +466,13 @@ const PAGE = `<!doctype html>
     const suggestMeta = document.getElementById("suggestMeta");
     const reportedPhotosEl = document.getElementById("reportedPhotos");
     const reportedMeta = document.getElementById("reportedMeta");
+    const removedPhotosEl = document.getElementById("removedPhotos");
+    const removedMeta = document.getElementById("removedMeta");
     let timer = null;
     let busy = false;
     let me = null;
     let reportedBusy = false;
+    let removedBusy = false;
     let postFilter = "new";
     let latestPosts = [];
     let latestByUser = [];
@@ -1525,10 +1536,65 @@ const PAGE = `<!doctype html>
       });
     }
 
+    async function removedRestore(photoId) {
+      if (removedBusy) return;
+      removedBusy = true;
+      try {
+        await api("/api/admin/removed-photos/" + encodeURIComponent(photoId) + "/restore", {
+          method: "POST",
+          body: "{}",
+        });
+        await refresh();
+      } catch (e) {
+        removedMeta.textContent = e.message || "restore failed";
+        removedMeta.className = "sub status err";
+      } finally {
+        removedBusy = false;
+      }
+    }
+
+    function renderRemoved(photos) {
+      removedMeta.className = "sub";
+      removedMeta.textContent = (photos || []).length
+        ? ((photos || []).length + " removed")
+        : "No removed photos";
+      if (!(photos || []).length) {
+        removedPhotosEl.innerHTML = '<div class="item"><strong>Queue empty</strong><div class="hint">Removed photos appear here after a moderator take-down or owner removal.</div></div>';
+        return;
+      }
+      removedPhotosEl.innerHTML = (photos || []).map((p) => {
+        const reasons = (p.reasons || []).filter(Boolean);
+        const reasonLine = reasons.length ? reasons.map(esc).join(" · ") : "No reason given";
+        const thumb = p.thumbAvailable
+          ? '<img class="reported-thumb" alt="" src="/api/admin/removed-photos/' + encodeURIComponent(p.photoId) + '/thumb" />'
+          : '<div class="reported-thumb missing">No thumb</div>';
+        const restoreBtn = p.status === "removed"
+          ? '<button type="button" data-restore="' + esc(p.photoId) + '">Restore</button>'
+          : "";
+        return '<div class="item">'
+          + '<div class="reported-row">'
+          + thumb
+          + '<div>'
+          + '<strong>' + esc(p.status) + '</strong>'
+          + ' · ' + esc(p.reportCount) + ' report' + (p.reportCount === 1 ? "" : "s")
+          + '<div class="hint mono">' + esc(p.photoId) + '</div>'
+          + '<div class="hint">' + esc(reasonLine) + '</div>'
+          + '<div class="hint">Uploaded ' + when(p.createdAt) + '</div>'
+          + '</div>'
+          + '<div class="row">'
+          + restoreBtn
+          + '</div>'
+          + '</div></div>';
+      }).join("");
+      removedPhotosEl.querySelectorAll("[data-restore]").forEach((btn) => {
+        btn.addEventListener("click", () => removedRestore(btn.getAttribute("data-restore")));
+      });
+    }
+
     async function refresh() {
       liveStatus.textContent = "Refreshing…";
       liveStatus.className = "status";
-      const [activity, suggestions, audit, matching, presentation, dailyTopic, androidLatest, catalog, reported, topicPushStatus] = await Promise.all([
+      const [activity, suggestions, audit, matching, presentation, dailyTopic, androidLatest, catalog, reported, removed, topicPushStatus] = await Promise.all([
         api("/api/admin/activity"),
         api("/api/admin/topic-suggestions"),
         api("/api/moderation/audit"),
@@ -1537,7 +1603,8 @@ const PAGE = `<!doctype html>
         api("/api/admin/daily-topic"),
         api("/api/admin/android-latest"),
         api("/api/admin/catalog"),
-        api("/api/admin/reported-photos"),
+        api("/api/admin/reported-photos").catch((err) => ({ photos: [], hideThreshold: 3, error: err })),
+        api("/api/admin/removed-photos").catch((err) => ({ photos: [], error: err })),
         api("/api/moderation/push/topic-status"),
       ]);
       latestPosts = activity.posts || [];
@@ -1546,6 +1613,7 @@ const PAGE = `<!doctype html>
       renderSuggestions(suggestions.suggestions || []);
       renderAudit(audit.entries || []);
       renderReported(reported.photos || [], reported.hideThreshold);
+      renderRemoved(removed.photos || []);
       if (matching && matching.defaults) matchDefaults = matching.defaults;
       fillMatching(matching);
       renderPresentation(presentation);

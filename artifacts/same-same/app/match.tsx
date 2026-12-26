@@ -32,6 +32,16 @@ import {
 } from "@/core/matchPassActions";
 import { BUILD_89_NO_SKIP_FLASH_MARKER } from "@/core/matchSkipFlash";
 import {
+  MATCH_REPORT_DONE_LABEL,
+  MATCH_REPORT_LABEL,
+  MATCH_REPORT_PHOTO_MARKER,
+  MATCH_REPORT_REASON,
+  BUILD_91_MATCH_TAP_REPORT_MARKER,
+  matchReportCandidatePhotoId,
+  matchReportRevealVisible,
+  toggleMatchReportReveal,
+} from "@/core/matchReportPhoto";
+import {
   BUILD_90_RIPPLE_AUTO_RETURN_MARKER,
   RIPPLE_SENT_CONFIRM_MS,
   applyRippleConfirmTimeout,
@@ -152,8 +162,12 @@ void BUILD_87_MATCH_BUTTONS_SNAPPY_MARKER;
 void BUILD_88_NO_SKIP_RELOAD_MARKER;
 /** Bundle marker: samewave-build-89-no-skip-flash */
 void BUILD_89_NO_SKIP_FLASH_MARKER;
+/** Bundle marker: samewave-match-hidden-report-photo */
+void MATCH_REPORT_PHOTO_MARKER;
 /** Bundle marker: samewave-build-90-ripple-auto-return */
 void BUILD_90_RIPPLE_AUTO_RETURN_MARKER;
+/** Bundle marker: samewave-build-91-match-tap-report */
+void BUILD_91_MATCH_TAP_REPORT_MARKER;
 
 const MATCH_PASS_LABEL = "Skip";
 const MATCH_RIPPLE_LABEL = "Ripple";
@@ -351,6 +365,12 @@ export default function MatchScreen() {
   /** Build 90: "Your Ripple is out there" while the deck stays mounted. */
   const [rippleConfirmOn, setRippleConfirmOn] = useState(false);
   const matchActionsRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Tap the candidate photo to reveal Report this photo; tap again to hide. */
+  const [reportRevealed, setReportRevealed] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reportDone, setReportDone] = useState(false);
+  const [reportNote, setReportNote] = useState<string | null>(null);
+  const reportingRef = useRef(false);
   const seenRef = useRef<string[]>([]);
   const finishedRef = useRef(false);
   const rippleConfirmIndexRef = useRef(0);
@@ -445,6 +465,16 @@ export default function MatchScreen() {
 
   useEffect(() => () => clearMatchActionsRevealTimer(), [clearMatchActionsRevealTimer]);
   useEffect(() => () => rippleConfirmCtrl.current?.cancel(), []);
+
+  const onCandidatePhotoPress = useCallback(() => {
+    setReportRevealed((revealed) => toggleMatchReportReveal(revealed));
+  }, []);
+
+  useEffect(() => {
+    if (!reportNote) return;
+    const timer = setTimeout(() => setReportNote(null), 1600);
+    return () => clearTimeout(timer);
+  }, [reportNote]);
 
   const ownIds = useMemo(() => [...ownedPhotoIds], [ownedPhotoIds]);
   const offeredIds = ripple?.reach.offeredIds;
@@ -1188,15 +1218,72 @@ export default function MatchScreen() {
     showRippleSentConfirm(index);
   };
 
+  const onReportCandidate = async () => {
+    const current = deck[index];
+    if (!current || busy || load !== "ready" || rippleConfirmOn) return;
+    if (reportingRef.current || reportDone) return;
+    const photoId = matchReportCandidatePhotoId(current.id, myPhotoId);
+    if (!photoId) return;
+    reportingRef.current = true;
+    setReporting(true);
+    setBusy(true);
+    try {
+      if (!isSample(photoId)) {
+        await backend.reportPhoto(photoId, MATCH_REPORT_REASON);
+      }
+      setReportDone(true);
+      setReportRevealed(false);
+      setReportNote(MATCH_REPORT_DONE_LABEL);
+
+      // Inbox: report their photo, then leave this offer the same way Skip does.
+      if (inboxDecision && offerId) {
+        setBusy(false);
+        setReporting(false);
+        reportingRef.current = false;
+        setReportDone(false);
+        await onPass();
+        return;
+      }
+
+      // Same local Skip morph — no /photos/candidates reload, load stays ready.
+      beginPassHold(current);
+      advance(current.id);
+      if (!isSample(current.id)) {
+        void backend.pass(current.id, myPhotoId || undefined).catch(() => undefined);
+      }
+      setBusy(false);
+      setReporting(false);
+      reportingRef.current = false;
+      setReportDone(false);
+    } catch {
+      setBusy(false);
+      setReporting(false);
+      reportingRef.current = false;
+      setProblem("Couldn't report that photo. Please try again.");
+    }
+  };
+
   // Keep painting the deck row while a refresh sets load=loading — never blank
   // the bottom to the dark placeholder if we already know the next id.
   const candidate = deck[index] ?? null;
+  useEffect(() => {
+    setReportRevealed(false);
+    setReportDone(false);
+    setReporting(false);
+    reportingRef.current = false;
+  }, [candidate?.id]);
   const empty = load === "empty" || (load === "ready" && !candidate);
   // Hide match/skip when there's nothing to act on — dead buttons confuse people.
   const showActions = matchShowActions({
     load,
     hasCandidate: Boolean(candidate),
     actionsRevealed: matchActionsRevealed,
+  });
+  const showReportReveal = matchReportRevealVisible({
+    revealed: reportRevealed,
+    hasCandidate: Boolean(candidate),
+    load,
+    actionsVisible: showActions && !rippleConfirmOn,
   });
   // Prefer on-device photo first — Ripples received top must not flash black.
   const myThumb = inboxOfferForUi ? inboxOfferMyThumbSource(inboxOfferForUi) : null;
@@ -1509,6 +1596,16 @@ export default function MatchScreen() {
         />
       </View>
 
+      {candidate && load === "ready" && !rippleConfirmOn ? (
+        <Pressable
+          onPress={onCandidatePhotoPress}
+          accessibilityRole="button"
+          accessibilityLabel="Their photo"
+          accessibilityHint="Shows or hides Report this photo"
+          style={[styles.candidateTap, { top: height / 2 }]}
+        />
+      ) : null}
+
       <LinearGradient
         pointerEvents="none"
         colors={["rgba(25, 34, 36, 0)", "rgba(25, 34, 36, 0.32)"]}
@@ -1571,6 +1668,16 @@ export default function MatchScreen() {
         </View>
       ) : null}
 
+      {reportNote && load === "ready" ? (
+        <View style={[styles.toast, { top: insets.top + space.xl }]} pointerEvents="none">
+          <Scrim kind="light">
+            <Txt center variant="quiet">
+              {reportNote}
+            </Txt>
+          </Scrim>
+        </View>
+      ) : null}
+
       <View
         style={[styles.chrome, { paddingTop: insets.top + space.sm }]}
         pointerEvents="box-none"
@@ -1586,6 +1693,27 @@ export default function MatchScreen() {
           </SoftIconDisc>
         </Pressable>
       </View>
+
+      {showReportReveal ? (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.reportReveal,
+            { bottom: ACTION_SIZE + 28 + actionPadBottom + space.md },
+          ]}
+        >
+          <Scrim kind="light" style={styles.reportScrim}>
+            <Button
+              kind="quiet"
+              tone="ember"
+              label={reportDone ? MATCH_REPORT_DONE_LABEL : MATCH_REPORT_LABEL}
+              onPress={() => void onReportCandidate()}
+              busy={reporting}
+              disabled={reportDone}
+            />
+          </Scrim>
+        </View>
+      ) : null}
 
       {showActions ? (
         <Animated.View
@@ -1766,4 +1894,22 @@ const styles = StyleSheet.create({
   metaSpacer: { flex: 1, minWidth: 0 },
   missing: { marginHorizontal: space.lg, marginTop: space.xxl },
   missingBtn: { alignSelf: "center", marginTop: space.lg, padding: space.md },
+  candidateTap: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 3,
+  },
+  reportReveal: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 5,
+    alignItems: "center",
+  },
+  reportScrim: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
 });

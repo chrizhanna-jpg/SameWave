@@ -15,8 +15,8 @@ test("GET /echoes/theme/:theme requires auth and active photos only", () => {
     echoes.indexOf('router.get("/echoes/recent-waves"'),
   );
   assert.match(themeBlock, /authentication required/);
-  assert.match(themeBlock, /pl0\.status = 'active'/);
-  assert.match(themeBlock, /expires_at IS NULL OR pl0\.expires_at > now\(\)/);
+  assert.match(themeBlock, /activePhotoSql\("pl0"\)/);
+  assert.match(themeBlock, /activePhotoSql\("ph0"\)/);
 });
 
 test("legacy analyze-photo route is not mounted", () => {

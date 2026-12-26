@@ -17,8 +17,12 @@ import {
   TYPEAHEAD_FOCUS_CLEARANCE,
   TYPEAHEAD_LIST_MARGIN_TOP,
   TYPEAHEAD_MAX_ROWS,
+  TYPEAHEAD_MIN_VISIBLE_ROWS,
+  typeAheadDropdownReserveHeight,
+  typeAheadKeyboardOverlap,
   typeAheadListHeight,
   typeAheadNextScrollY,
+  typeAheadReservedExtraBelow,
   typeAheadRoomBelowField,
   typeAheadRowsThatFit,
   typeAheadScrollDeltaToClearKeyboard,
@@ -60,6 +64,14 @@ export function useTypeAheadFit(options: {
   const [maxRows, setMaxRows] = useState(TYPEAHEAD_MAX_ROWS);
   /** Scroll offset before the list opened — restore on clear so the title does not flash. */
   const scrollBeforeActive = useRef<number | null>(null);
+  /** Full window height before the keyboard — detect Android adjustResize. */
+  const windowHeightBeforeKeyboard = useRef(windowHeight);
+
+  useEffect(() => {
+    if (keyboardHeight <= 0) {
+      windowHeightBeforeKeyboard.current = windowHeight;
+    }
+  }, [keyboardHeight, windowHeight]);
 
   useEffect(() => {
     const show = Keyboard.addListener(
@@ -78,9 +90,14 @@ export function useTypeAheadFit(options: {
 
   const recompute = useCallback(() => {
     const field = options.fieldRef?.current;
-    const visibleBottom = typeAheadVisibleBottom(
+    const overlap = typeAheadKeyboardOverlap(
       windowHeight,
       keyboardHeight,
+      windowHeightBeforeKeyboard.current,
+    );
+    const visibleBottom = typeAheadVisibleBottom(
+      windowHeight,
+      overlap,
       insets.bottom,
     );
     if (!field || !options.active) {
@@ -97,13 +114,21 @@ export function useTypeAheadFit(options: {
     field.measureInWindow((_x, y, _w, h) => {
       const roomBelow = typeAheadRoomBelowField(visibleBottom, y, h, INPUT_GAP);
       let rows = typeAheadRowsThatFit(roomBelow, TYPEAHEAD_MAX_ROWS);
-      const listH = options.listActive ? typeAheadListHeight(rows) + INPUT_GAP : 0;
+      const fittedListH = options.listActive ? typeAheadListHeight(rows) + INPUT_GAP : 0;
+      // Reserve 4–5 suggestion rows on focus and while typing. Sizing extraBelow
+      // from a collapsed 1-row fit only scrolled far enough to keep that one row.
+      const extraBelow = typeAheadReservedExtraBelow({
+        keyboardOpen: keyboardHeight > 0,
+        active: options.active,
+        listActive: Boolean(options.listActive),
+        fittedListHeight: fittedListH,
+      });
       const overflow = typeAheadScrollDeltaToClearKeyboard({
         fieldY: y,
         fieldHeight: h,
         visibleBottom,
         clearance: TYPEAHEAD_FOCUS_CLEARANCE,
-        extraBelow: listH,
+        extraBelow,
       });
 
       if (overflow > 0 && options.scrollRef?.current) {
@@ -116,6 +141,14 @@ export function useTypeAheadFit(options: {
         if (options.scrollYRef) options.scrollYRef.current = nextY;
         // After scrolling, room below the field grows by ~overflow.
         rows = typeAheadRowsThatFit(roomBelow + overflow, TYPEAHEAD_MAX_ROWS);
+      }
+      if (keyboardHeight > 0 && options.active) {
+        const reservedRoom = Math.max(roomBelow, typeAheadDropdownReserveHeight() - INPUT_GAP);
+        const reservedRows = typeAheadRowsThatFit(
+          overflow > 0 ? roomBelow + overflow : reservedRoom,
+          TYPEAHEAD_MAX_ROWS,
+        );
+        rows = Math.max(rows, Math.min(TYPEAHEAD_MIN_VISIBLE_ROWS, reservedRows, TYPEAHEAD_MAX_ROWS));
       }
       setMaxRows(rows);
     });
@@ -156,9 +189,13 @@ export function useTypeAheadFit(options: {
     const t = setTimeout(recompute, delay);
     // Second pass after layout settles (list just appeared under an open keyboard).
     const t2 = setTimeout(recompute, delay + 120);
+    // Third pass after keyboard-open ScrollView padding lands so Topic can
+    // still scroll high enough for a multi-row dropdown.
+    const t3 = setTimeout(recompute, delay + 280);
     return () => {
       clearTimeout(t);
       clearTimeout(t2);
+      clearTimeout(t3);
     };
   }, [options.active, options.layoutKey, keyboardHeight, recompute, options.scrollRef, options.scrollYRef]);
 

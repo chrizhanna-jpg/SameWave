@@ -4,6 +4,13 @@ export const TYPEAHEAD_ROW_HEIGHT = 48;
 export const TYPEAHEAD_LIST_PAD = 4;
 export const TYPEAHEAD_MAX_ROWS = 6;
 export const TYPEAHEAD_MIN_ROWS = 3;
+/**
+ * Keyboard-open floor: keep 4–5 Feeling / Topic suggestions visible at once
+ * instead of collapsing the panel to a single row above the Android keyboard.
+ */
+export const TYPEAHEAD_MIN_VISIBLE_ROWS = 5;
+/** Visible dropdown floor (~4 rows). Build 92 asks for ~180–220px of clearance. */
+export const TYPEAHEAD_DROPDOWN_MIN_HEIGHT = 200;
 /** Matches TypeAheadList `marginTop` (theme space.sm) — must leave room above keyboard. */
 export const TYPEAHEAD_LIST_MARGIN_TOP = 8;
 /** Small gap between suggestion panel bottom and the top of the keyboard. */
@@ -97,3 +104,71 @@ export function typeAheadNextScrollY(currentY: number, delta: number): number {
 
 /** Keep in the Android bundle so release AABs can prove the Build 87 fix. */
 export const BUILD_87_KEYBOARD_FOCUS_SCROLL_MARKER = "samewave-build-87-keyboard-focus-scroll";
+
+/** Keep in the Android bundle so release AABs can prove the Build 92 fix. */
+export const BUILD_92_DROPDOWN_SUGGESTIONS_MARKER = "samewave-build-92-dropdown-suggestions";
+
+/**
+ * Height reserved under the focused field so 4–5 suggestion rows can sit
+ * above the keyboard (list body + the list's marginTop).
+ */
+export function typeAheadDropdownReserveHeight(
+  rows = TYPEAHEAD_MIN_VISIBLE_ROWS,
+): number {
+  return (
+    Math.max(TYPEAHEAD_DROPDOWN_MIN_HEIGHT, typeAheadListHeight(rows)) +
+    TYPEAHEAD_LIST_MARGIN_TOP
+  );
+}
+
+/**
+ * Keyboard overlap still covering the layout window.
+ * Android `adjustResize` already shrinks `windowHeight`; subtracting the full
+ * keyboard height again made `visibleBottom` tiny and clipped the dropdown
+ * to one row. Overlay keyboards (no resize) still use the reported height.
+ */
+export function typeAheadKeyboardOverlap(
+  windowHeight: number,
+  keyboardHeight: number,
+  windowHeightBeforeKeyboard: number,
+): number {
+  if (keyboardHeight <= 0) return 0;
+  const shrunk = Math.max(0, windowHeightBeforeKeyboard - windowHeight);
+  if (shrunk >= keyboardHeight * 0.5) {
+    return Math.max(0, keyboardHeight - shrunk);
+  }
+  return keyboardHeight;
+}
+
+/**
+ * Extra ScrollView bottom padding while the keyboard is open so focusing
+ * Feeling / Topic can scroll the field (and a 4–5 row dropdown) up instead of
+ * hitting the end of the content.
+ */
+export function typeAheadKeyboardOpenScrollPad(keyboardHeight: number): number {
+  if (keyboardHeight <= 0) return 0;
+  return (
+    keyboardHeight +
+    typeAheadDropdownReserveHeight() +
+    TYPEAHEAD_FOCUS_CLEARANCE
+  );
+}
+
+/**
+ * Space to keep under the field when computing focus-scroll.
+ * On focus and while typing with the keyboard up, reserve a multi-row
+ * dropdown — do not size the scroll from a collapsed 1-row fit.
+ */
+export function typeAheadReservedExtraBelow(input: {
+  keyboardOpen: boolean;
+  active: boolean;
+  listActive: boolean;
+  fittedListHeight: number;
+}): number {
+  const fitted = Math.max(0, input.fittedListHeight);
+  if (!input.keyboardOpen) {
+    return input.listActive ? fitted : 0;
+  }
+  if (!input.active && !input.listActive) return 0;
+  return Math.max(fitted, typeAheadDropdownReserveHeight());
+}

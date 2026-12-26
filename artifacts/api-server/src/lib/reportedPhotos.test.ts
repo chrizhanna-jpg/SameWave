@@ -39,18 +39,30 @@ test("admin reported-photos routes and moderation UI are wired", () => {
   assert.match(admin, /reported-photos\/:id\/thumb/);
   assert.match(admin, /bestEffortPurgePhotoObjects/);
   assert.match(admin, /result\.purgedKeys/);
+  assert.match(admin, /\/admin\/removed-photos/);
+  assert.match(admin, /listRemovedPhotos/);
+  assert.match(admin, /restoreRemovedPhoto/);
+  assert.match(admin, /report-restore/);
 
   const reportedLib = readFileSync(path.join(here, "reportedPhotos.ts"), "utf8");
   assert.match(reportedLib, /purgedKeys/);
   assert.match(reportedLib, /originalKey: photosTable\.originalKey/);
+  assert.match(reportedLib, /recordPhotoReport/);
+  assert.match(reportedLib, /syncPhotoReportCount/);
+  assert.match(reportedLib, /HAVING COUNT\(r\.id\) >= 1/);
+  assert.match(reportedLib, /status IN \('removed', 'owner_removed'\)/);
 
   const page = readFileSync(path.join(here, "../routes/moderationPage.ts"), "utf8");
   assert.match(page, /Reported photos/);
+  assert.match(page, /Removed photos/);
   assert.match(page, /\/api\/admin\/reported-photos/);
+  assert.match(page, /\/api\/admin\/removed-photos/);
   assert.match(page, /data-keep/);
   assert.match(page, /data-remove/);
+  assert.match(page, /data-restore/);
   assert.match(page, /Auto-hidden/);
   assert.match(page, /renderReported/);
+  assert.match(page, /renderRemoved/);
 
   const auth = readFileSync(path.join(here, "moderationAuth.ts"), "utf8");
   assert.match(auth, /report-keep/);
@@ -173,6 +185,12 @@ test("Keep clears reports; Remove sets status removed (Neon test branch)", async
     (await listReportedPhotos(80)).some((row) => row.photoId === photo.id),
     false,
   );
+  const { listRemovedPhotos, restoreRemovedPhoto } = await import("./reportedPhotos");
+  const removedHit = (await listRemovedPhotos(80)).find((row) => row.photoId === photo.id);
+  assert.ok(removedHit, "removed photo should appear in Removed list");
+  assert.equal(removedHit.status, "removed");
+  const restored = await restoreRemovedPhoto(photo.id);
+  assert.equal(restored.ok, true);
 
   // Cleanup test rows (cascade reports via photo delete).
   await db.delete(photosTable).where(eq(photosTable.id, photo.id));

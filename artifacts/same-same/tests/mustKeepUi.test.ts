@@ -34,6 +34,13 @@ test("RULES.md standing policy and shipped-build inventory", () => {
   assert.match(rules, /Build 88/);
   assert.match(rules, /Build 89/);
   assert.match(rules, /Build 90/);
+  assert.match(rules, /Build 91/);
+  assert.match(rules, /Build 92/);
+  assert.match(rules, /Build 93/);
+  assert.match(rules, /Build 94/);
+  assert.match(rules, /Build 95/);
+  assert.match(rules, /23 Dec 2026/);
+  assert.match(rules, /PR #168/);
   assert.match(rules, /Gallery EXIF GPS only/);
   assert.match(rules, /GpsAccessModal/);
   assert.match(rules, /X-SameWave-Direct-Images/);
@@ -60,6 +67,27 @@ test("MUST_KEEP_UI.md documents all five primary surfaces", () => {
     assert.match(doc, new RegExp(heading));
   }
   assert.match(doc, /mustKeepUi\.test\.ts/);
+});
+
+test("Sign-in requires 18+ confirmation before creating an account", () => {
+  const signIn = read("app/sign-in.tsx");
+  assert.match(signIn, /AGE_CONFIRM_LABEL/);
+  assert.match(signIn, /PRIVACY_POLICY_URL/);
+  assert.match(signIn, /canCreateAccount\(ageConfirmed\)/);
+  assert.match(signIn, /Continue with Google/);
+  assert.match(signIn, /Use email instead/);
+  assert.match(signIn, /borderColor:\s*"#1F2937"/);
+  assert.match(signIn, /backgroundColor:\s*"#FFFFFF"/);
+  assert.match(signIn, /backgroundColor:\s*"#28A0F8"/);
+  assert.match(read("core/ageConfirm.ts"), /samewave-18-plus-signup/);
+  assert.match(read("core/ageConfirm.ts"), /I confirm I am 18 or older/);
+  assert.match(read("core/ageConfirm.ts"), /https:\/\/samewave\.onrender\.com\/privacy/);
+  assert.match(read("MUST_KEEP_UI.md"), /I confirm I am 18 or older/);
+  assert.match(read("MUST_KEEP_UI.md"), /#1F2937/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /Adults only \(18\+\)/);
+  assert.match(rules, /23 Dec 2026/);
+  assert.match(rules, /samewave-18-plus-signup/);
 });
 
 test("Home keeps capture actions and welcome chrome", () => {
@@ -175,8 +203,8 @@ test("Build 84 Match blur-clear button gate was superseded by Chris on 21 Dec 20
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /21 Dec 2026/);
   assert.match(rules, /Builds 67–83/);
-  assert.match(read("app.json"), /"version": "1.3.51"/);
-  assert.match(read("app.json"), /"versionCode": 90/);
+  assert.match(read("app.json"), /"version": "1.3.56"/);
+  assert.match(read("app.json"), /"versionCode": 95/);
 });
 
 test("Build 87 Ripple fields scroll above the keyboard on focus before typing", () => {
@@ -223,8 +251,8 @@ test("Build 89 Skip does not flash black or ghost the previous photo", () => {
   assert.match(read("MUST_KEEP_UI.md"), /Build 89/);
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-89-no-skip-flash/);
-  assert.match(read("app.json"), /"version": "1.3.51"/);
-  assert.match(read("app.json"), /"versionCode": 90/);
+  assert.match(read("app.json"), /"version": "1.3.56"/);
+  assert.match(read("app.json"), /"versionCode": 95/);
 });
 
 test("Build 90 a sent Ripple confirms then returns to Matching", () => {
@@ -240,8 +268,88 @@ test("Build 90 a sent Ripple confirms then returns to Matching", () => {
   const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
   assert.match(rules, /samewave-build-90-ripple-auto-return/);
   assert.match(rules, /22 Dec 2026/);
-  assert.match(read("app.json"), /"version": "1.3.51"/);
-  assert.match(read("app.json"), /"versionCode": 90/);
+  assert.match(read("app.json"), /"version": "1.3.56"/);
+  assert.match(read("app.json"), /"versionCode": 95/);
+});
+
+test("Build 91 Match tap-the-photo Report this photo", () => {
+  const match = read("app/match.tsx");
+  const wave = read("app/wave/[id].tsx");
+  assert.match(match, /MATCH_REPORT_PHOTO_MARKER/);
+  assert.match(match, /samewave-match-hidden-report-photo/);
+  assert.match(match, /BUILD_91_MATCH_TAP_REPORT_MARKER/);
+  assert.match(match, /samewave-build-91-match-tap-report/);
+  assert.doesNotMatch(match, /accessibilityLabel="Discover"/);
+  assert.match(match, /onCandidatePhotoPress/);
+  assert.match(match, /MATCH_REPORT_LABEL/);
+  assert.match(match, /backend\.reportPhoto\(/);
+  assert.match(wave, /Report this photo/);
+  assert.match(read("MUST_KEEP_UI.md"), /Build 91 tap-the-photo Report/);
+  assert.match(read("MUST_KEEP_UI.md"), /no Discover button/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-match-hidden-report-photo/);
+  assert.match(rules, /samewave-build-91-match-tap-report/);
+  assert.match(rules, /22 Dec 2026/);
+  assert.match(rules, /no Discover button/);
+  assert.match(read("app.json"), /"version": "1.3.56"/);
+  assert.match(read("app.json"), /"versionCode": 95/);
+});
+
+test("Build 94 18+ tickbox uses high-contrast unchecked and checked styles", () => {
+  const signIn = read("app/sign-in.tsx");
+  assert.match(signIn, /borderColor:\s*"#1F2937"/);
+  assert.match(signIn, /backgroundColor:\s*"#FFFFFF"/);
+  assert.match(signIn, /borderWidth:\s*2/);
+  assert.match(signIn, /backgroundColor:\s*"#28A0F8"/);
+  assert.match(signIn, /ageCheck:\s*\{\s*color:\s*"#FFFFFF"\s*\}/);
+  assert.match(read("MUST_KEEP_UI.md"), /18\+ tickbox contrast \(Chris, 24 Dec 2026, Build 94\)/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /Build 94 \(1\.3\.55\)/);
+  assert.match(rules, /#1F2937/);
+  assert.match(rules, /#28A0F8/);
+  assert.match(read("app.json"), /"version": "1.3.56"/);
+  assert.match(read("app.json"), /"versionCode": 95/);
+});
+
+test("Build 93 Planet All Waves hydrates from cache and prefetches at boot", () => {
+  assert.match(read("core/planetAllWavesCache.ts"), /samewave-build-93-planet-all-waves-cache/);
+  assert.match(read("state/AppState.tsx"), /refreshPlanetWaves/);
+  assert.match(read("state/AppState.tsx"), /PLANET_WAVES_STORAGE_NAME/);
+  assert.match(read("app/(tabs)/map.tsx"), /selectPlanetAllWaves/);
+  assert.match(read("MUST_KEEP_UI.md"), /All Waves cache \(Build 93\)/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-build-93-planet-all-waves-cache/);
+  assert.match(rules, /PR #171/);
+  assert.match(rules, /PR #172/);
+  assert.match(read("app.json"), /"version": "1.3.56"/);
+  assert.match(read("app.json"), /"versionCode": 95/);
+});
+
+test("Build 92 Feeling and Topic dropdowns show multiple suggestions above the keyboard", () => {
+  assert.match(read("core/typeAheadFit.ts"), /samewave-build-92-dropdown-suggestions/);
+  assert.match(read("components/ComposeRipple.tsx"), /BUILD_92_DROPDOWN_SUGGESTIONS_MARKER/);
+  assert.match(read("components/ComposeRipple.tsx"), /typeAheadKeyboardOpenScrollPad/);
+  assert.match(read("hooks/useTypeAheadFit.ts"), /typeAheadReservedExtraBelow/);
+  assert.match(read("MUST_KEEP_UI.md"), /Dropdown clearance \(Build 92\)/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /samewave-build-92-dropdown-suggestions/);
+  assert.match(rules, /dropdownKeyboardClearance\.test\.ts/);
+  assert.match(read("app.json"), /"version": "1.3.56"/);
+  assert.match(read("app.json"), /"versionCode": 95/);
+});
+
+test("Build 95 security patch keeps version 1.3.56 / 95 and auth markers", () => {
+  assert.match(read("app.json"), /"version": "1.3.56"/);
+  assert.match(read("app.json"), /"versionCode": 95/);
+  assert.match(read("backend/http.ts"), /samewave-build-95-clerk-token-refresh/);
+  assert.match(read("backend/http.ts"), /samewave-build-95-auth-headers/);
+  assert.match(read("state/AppState.tsx"), /BUILD_95_CLERK_TOKEN_REFRESH_MARKER/);
+  assert.match(read("state/AppState.tsx"), /getToken\(\{ fresh: true \}\)/);
+  assert.match(read("core/rippleRemovedNotice.ts"), /Authorization/);
+  const rules = readFileSync(path.join(root, "../../RULES.md"), "utf8");
+  assert.match(rules, /Build 95 \(1\.3\.56\)/);
+  assert.match(rules, /express-rate-limit/);
+  assert.match(rules, /magic-byte/);
 });
 
 test("Build 85 Feeling and Topic autocomplete keep prefix matches and recover on backspace", () => {
