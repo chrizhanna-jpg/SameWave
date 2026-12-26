@@ -18,6 +18,7 @@ import {
   resolveServedImageUri,
 } from "../lib/r2PhotoStore";
 import { activePhotoSql } from "../lib/activePhotoSql";
+import { echoWriteRateLimiter } from "../middlewares/rateLimit";
 
 export { startedByMeFromVoteRows } from "../lib/echoViewer";
 
@@ -760,7 +761,7 @@ router.get("/echoes/mine", async (req, res) => {
 // pair's users AND not the pendingFromUserId).
 //   "same"      → flip to mutual
 //   "different" → delete the row entirely (offer declined)
-router.post("/echoes/:id/respond", async (req, res) => {
+router.post("/echoes/:id/respond", echoWriteRateLimiter, async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {
@@ -904,7 +905,7 @@ router.post("/echoes/:id/respond", async (req, res) => {
 // Undo Wave, keep Ripple: demote mutual → pending so the pair leaves Waves
 // caught and returns to the recipient's inbox (Ripples received / Make a wave).
 // Does NOT delete the echo (unlike Pass / respond "different").
-router.post("/echoes/:id/undo", async (req, res) => {
+router.post("/echoes/:id/undo", echoWriteRateLimiter, async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {
@@ -1109,9 +1110,14 @@ router.get("/echoes/theme/:theme", async (req, res) => {
           e.photo_low_id,
           e.photo_high_id
         FROM echoes e
+        INNER JOIN photos pl0 ON pl0.id = e.photo_low_id
+        INNER JOIN photos ph0 ON ph0.id = e.photo_high_id
         WHERE e.state = 'mutual'
           AND e.theme = ${theme}
+          AND ${sql.raw(activePhotoSql("pl0"))}
+          AND ${sql.raw(activePhotoSql("ph0"))}
         ORDER BY e.mutual_at DESC NULLS LAST
+        LIMIT 500
       )
       SELECT
         pr.echo_id AS "echoId",

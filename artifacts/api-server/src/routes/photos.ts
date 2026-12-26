@@ -50,6 +50,7 @@ import { photoContentHashSql } from "../lib/photoContentHash";
 import { fetchMyJourneyRows } from "../lib/myJourney";
 import { fetchPastMomentRows } from "../lib/fetchPastMoments";
 import { bestEffortPurgePhotoObjects } from "../lib/bestEffortPurgePhotoObjects";
+import { photoUploadRateLimiter, voteRateLimiter } from "../middlewares/rateLimit";
 import {
   contentPrefixMd5,
   deletePhotoObjects,
@@ -288,7 +289,7 @@ async function countUserPhotoSends(
 //         captureCountrySource?, emotion?, musicGenre?, capturedAt?,
 //         theme?, tags?, subjects?, shapes? }
 // Header: X-Device-Id (required) — stable client UUID.
-router.post("/photos", async (req, res) => {
+router.post("/photos", photoUploadRateLimiter, async (req, res) => {
   try {
     const body = (req.body ?? {}) as {
       imageBase64?: unknown;
@@ -326,27 +327,25 @@ router.post("/photos", async (req, res) => {
       res.status(400).json({ error: PHOTO_MAGIC_REJECT_ERROR });
       return;
     }
+    const decoded = originalMagic.buf;
     // Real moments only — reject clear AI Software / DigitalSourceType tags
     // still present in the upload. Missing Make/Model alone never rejects.
     {
       const { AI_PHOTO_REJECT_ERROR, shouldRejectAiPhotoBytes } = await import(
         "../lib/aiPhotoReject"
       );
-      let decoded: Buffer | null = null;
-      try {
-        decoded = Buffer.from(b64.replace(/^data:[^;]+;base64,/, ""), "base64");
-      } catch {
-        decoded = null;
-      }
       if (
         shouldRejectAiPhotoBytes(b64) ||
-        (decoded && shouldRejectAiPhotoBytes(decoded))
+        shouldRejectAiPhotoBytes(decoded)
       ) {
         res.status(400).json({ error: AI_PHOTO_REJECT_ERROR });
         return;
       }
     }
-    const mimeType = originalMagic.mimeType;
+    const mimeType =
+      typeof body.mimeType === "string" && body.mimeType.startsWith("image/")
+        ? body.mimeType
+        : originalMagic.mimeType;
     const countryCode =
       typeof body.countryCode === "string" && body.countryCode.length === 2
         ? body.countryCode.toUpperCase()
@@ -2606,7 +2605,7 @@ router.get("/photos/:id/image", async (req, res) => {
 
 // ---- POST /api/photos/:id/vote --------------------------------------------
 // Body: { verdict: "same" | "different" }
-router.post("/photos/:id/vote", async (req, res) => {
+router.post("/photos/:id/vote", voteRateLimiter, async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {

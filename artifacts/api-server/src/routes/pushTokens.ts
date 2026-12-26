@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pushTokensTable } from "@workspace/db";
 import { resolveUserFromRequest } from "../lib/users";
+import { pushTokenRateLimiter } from "../middlewares/rateLimit";
 
 const router: IRouter = Router();
 
@@ -16,7 +17,7 @@ const EXPO_TOKEN_RE = /^Expo(?:nent)?PushToken\[[^\]]+\]$/;
 // user has granted notification permission, so the same token from the
 // same device just refreshes `updatedAt` (and rebinds to the new userId
 // if the device's identity changed).
-router.post("/push-tokens", async (req, res) => {
+router.post("/push-tokens", pushTokenRateLimiter, async (req, res) => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {
@@ -35,6 +36,12 @@ router.post("/push-tokens", async (req, res) => {
         ? platformRaw
         : "unknown";
 
+    const prior = await db
+      .select({ userId: pushTokensTable.userId })
+      .from(pushTokensTable)
+      .where(eq(pushTokensTable.expoToken, token))
+      .limit(1);
+
     await db
       .insert(pushTokensTable)
       .values({
@@ -50,6 +57,14 @@ router.post("/push-tokens", async (req, res) => {
           updatedAt: sql`now()`,
         },
       });
+
+    const previousUserId = prior[0]?.userId;
+    if (previousUserId && previousUserId !== user.id) {
+      req.log.warn(
+        { previousUserId, userId: user.id },
+        "Expo push token rebound to a signed-in account",
+      );
+    }
 
     res.json({ ok: true });
   } catch (err) {

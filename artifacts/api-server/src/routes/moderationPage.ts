@@ -17,6 +17,7 @@ import {
   setModeratorSessionCookie,
   verifyModeratorPassword,
 } from "../lib/moderationAuth";
+import { moderationLoginRateLimiter } from "../middlewares/rateLimit";
 
 const router: IRouter = Router();
 
@@ -1719,7 +1720,7 @@ router.get("/moderation/me", (req, res) => {
   res.json({ username: session.username, configured: moderationAuthConfigured() });
 });
 
-router.post("/moderation/login", (req, res) => {
+router.post("/moderation/login", moderationLoginRateLimiter, (req, res) => {
   if (!moderationAuthConfigured()) {
     res.status(503).json({
       error:

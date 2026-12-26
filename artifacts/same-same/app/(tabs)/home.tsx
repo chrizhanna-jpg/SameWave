@@ -318,6 +318,11 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.mainColumn}>
+          {/*
+            Flex spacer keeps the frost cards pinned above the tab bar while
+            guaranteeing clearance under the top toolbar (S25 / cutouts — the
+            old flex-end stack could grow upward under Help / Account).
+          */}
           <View style={styles.sceneSpacer} />
           <View
             style={[styles.pinned, { paddingBottom: tabClearance }]}
