@@ -51,10 +51,12 @@ import {
 import { fetchModerationUploadSummary } from "../lib/moderationUploadSummary";
 import {
   keepReportedPhoto,
+  listRemovedPhotos,
   listReportedPhotos,
   loadReportedPhotoThumb,
   removeReportedPhoto,
   REPORT_HIDE_THRESHOLD,
+  restoreRemovedPhoto,
 } from "../lib/reportedPhotos";
 
 const router: IRouter = Router();
@@ -777,6 +779,66 @@ router.post("/admin/reported-photos/:id/remove", async (req, res) => {
   } catch (err) {
     req.log.error({ err }, "admin reported-photos remove failed");
     res.status(500).json({ error: "remove failed" });
+  }
+});
+
+// ---- GET /api/admin/removed-photos ----------------------------------------
+// Moderator-removed and owner-removed photos. Moderators only.
+router.get("/admin/removed-photos", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const photos = await listRemovedPhotos(80);
+    res.set("Cache-Control", "private, no-store");
+    res.json({
+      photos,
+      fetchedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    req.log.error({ err }, "admin removed-photos list failed");
+    res.status(500).json({ error: "removed photos failed" });
+  }
+});
+
+// ---- GET /api/admin/removed-photos/:id/thumb ------------------------------
+router.get("/admin/removed-photos/:id/thumb", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const thumb = await loadReportedPhotoThumb(req.params.id ?? "");
+    if (!thumb) {
+      res.status(404).json({ error: "thumb not found" });
+      return;
+    }
+    res.set("Cache-Control", "private, no-store");
+    res.type(thumb.mime);
+    res.send(thumb.buf);
+  } catch (err) {
+    req.log.error({ err }, "admin removed-photos thumb failed");
+    res.status(500).json({ error: "thumb failed" });
+  }
+});
+
+// ---- POST /api/admin/removed-photos/:id/restore ---------------------------
+// Restore a moderator take-down to the candidate pool.
+router.post("/admin/removed-photos/:id/restore", async (req, res) => {
+  if (await rejectIfNotModerator(req, res)) return;
+  try {
+    const result = await restoreRemovedPhoto(req.params.id ?? "");
+    if (!result.ok) {
+      res.status(result.error === "photo not found" ? 404 : 400).json(result);
+      return;
+    }
+    const who = moderatorUsernameFromRequest(req) || "moderator";
+    recordModerationAudit({
+      username: who,
+      action: "report-restore",
+      label: result.photoId,
+      detail: "status=active",
+    });
+    res.set("Cache-Control", "private, no-store");
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err }, "admin removed-photos restore failed");
+    res.status(500).json({ error: "restore failed" });
   }
 });
 

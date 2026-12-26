@@ -2,6 +2,7 @@ import express, { type Express, type Request, type Response } from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
+import { apiRateLimitMiddleware } from "./lib/apiRateLimit";
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
@@ -294,6 +295,9 @@ app.use(
   }),
 );
 app.use(cookieParser());
+// After trust proxy + helmet. Health and public boot config are registered
+// above and never reach this limiter. standardHeaders + JSON 429.
+app.use(apiRateLimitMiddleware);
 // Upload route parses itself first (5 MB original, with base64 headroom) and
 // answers 413 in JSON. Other routes keep the 12 MB JSON limit.
 app.use(photoUploadBodyParser);

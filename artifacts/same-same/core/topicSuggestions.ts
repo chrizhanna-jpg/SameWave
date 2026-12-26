@@ -119,14 +119,23 @@ async function postModeratorCatalog(
   body: Record<string, unknown>,
   options?: ModeratorCallOptions,
 ): Promise<Record<string, unknown>> {
-  const bearer = options?.getToken ? await options.getToken() : null;
+  let bearer = options?.getToken ? await options.getToken() : null;
   const origin = apiOrigin().replace(/\/+$/, "");
-  const headers = await moderatorRequestHeaders(bearer);
-  const response = await fetch(`${origin}/api${path}`, {
+  let headers = await moderatorRequestHeaders(bearer);
+  let response = await fetch(`${origin}/api${path}`, {
     method: "POST",
     headers,
     body: JSON.stringify(body),
   });
+  if (response.status === 401 && options?.getToken) {
+    bearer = await options.getToken({ fresh: true });
+    headers = await moderatorRequestHeaders(bearer);
+    response = await fetch(`${origin}/api${path}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  }
   let payload: Record<string, unknown> = {};
   try {
     const parsed: unknown = await response.json();

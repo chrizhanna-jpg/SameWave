@@ -40,6 +40,7 @@ export type ModerationAuditEntry = {
     | "catalog-emotion-deactivate"
     | "report-keep"
     | "report-remove"
+    | "report-restore"
     | "topic-push-send";
   label?: string;
   detail?: string;

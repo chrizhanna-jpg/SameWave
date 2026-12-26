@@ -17,6 +17,7 @@ import {
   preferredImageKey,
   resolveServedImageUri,
 } from "../lib/r2PhotoStore";
+import { activePhotoSql } from "../lib/activePhotoSql";
 
 export { startedByMeFromVoteRows } from "../lib/echoViewer";
 
@@ -1093,6 +1094,11 @@ router.get("/echoes/by-theme", async (_req, res) => {
 // theme exceeds that volume).
 router.get("/echoes/theme/:theme", async (req, res) => {
   try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
     const theme = String(req.params.theme).toLowerCase().trim();
     const rows = await db.execute(sql`
       WITH pair_rows AS (
@@ -1130,6 +1136,8 @@ router.get("/echoes/theme/:theme", async (req, res) => {
       FROM pair_rows pr
       JOIN photos pl ON pl.id = pr.photo_low_id
       JOIN photos ph ON ph.id = pr.photo_high_id
+      WHERE ${sql.raw(activePhotoSql("pl"))}
+        AND ${sql.raw(activePhotoSql("ph"))}
     `);
 
     const photos: Array<{
@@ -1256,7 +1264,11 @@ router.get("/echoes/recent-waves", async (req, res) => {
       ? Math.min(60, Math.max(1, limitRaw))
       : 30;
     const viewer = await resolveUserFromRequest(req);
-    const viewerId = viewer?.id ?? null;
+    if (!viewer) {
+      res.status(401).json({ error: "authentication required" });
+      return;
+    }
+    const viewerId = viewer.id;
 
     const rows = await db.execute(sql`
       SELECT
@@ -1281,6 +1293,8 @@ router.get("/echoes/recent-waves", async (req, res) => {
       JOIN photos pl ON pl.id = e.photo_low_id
       JOIN photos ph ON ph.id = e.photo_high_id
       WHERE e.state = 'mutual'
+        AND ${sql.raw(activePhotoSql("pl"))}
+        AND ${sql.raw(activePhotoSql("ph"))}
       ORDER BY e.mutual_at DESC NULLS LAST, e.created_at DESC
       LIMIT ${limit * 2}
     `);

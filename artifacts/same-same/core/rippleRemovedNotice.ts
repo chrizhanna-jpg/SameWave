@@ -8,10 +8,14 @@ import {
 
 export { RIPPLE_REMOVED_NOTICE_MESSAGE };
 
+export const BUILD_95_NOTICE_AUTH_MARKER = "samewave-build-95-auth-headers";
+
 export type RippleRemovedNoticeState = {
   pending: boolean;
   message: string;
 };
+
+type GetToken = (options?: { fresh?: boolean }) => Promise<string | null>;
 
 const listeners = new Set<() => void>();
 let lastFetchAt = 0;
@@ -45,21 +49,54 @@ export function peekRippleRemovedNotice(): RippleRemovedNoticeState {
   return cached;
 }
 
+async function authedNoticeFetch(
+  path: string,
+  getToken: GetToken,
+  init: RequestInit,
+  fresh: boolean,
+): Promise<Response> {
+  const token = await getToken({ fresh }).catch(() => null);
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(init.headers as Record<string, string> | undefined),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch(`${apiOrigin()}${path}`, {
+    ...init,
+    cache: "no-store",
+    headers,
+  });
+}
+
 /** Refresh from API (and demo flag). Never throws. */
-export async function refreshRippleRemovedNotice(): Promise<RippleRemovedNoticeState> {
+export async function refreshRippleRemovedNotice(
+  getToken?: GetToken,
+): Promise<RippleRemovedNoticeState> {
   const demoPending = peekDemoRippleRemovedNotice();
   if (demoPending) {
     cached = { pending: true, message: RIPPLE_REMOVED_NOTICE_MESSAGE };
     emit();
     return cached;
   }
+  if (!getToken) return cached;
   const now = Date.now();
   if (now - lastFetchAt < 1500 && cached.pending) return cached;
   lastFetchAt = now;
   try {
-    const response = await fetch(`${apiOrigin()}/api/notices/ripple-removed`, {
-      cache: "no-store",
-    });
+    let response = await authedNoticeFetch(
+      "/api/notices/ripple-removed",
+      getToken,
+      { method: "GET" },
+      false,
+    );
+    if (response.status === 401) {
+      response = await authedNoticeFetch(
+        "/api/notices/ripple-removed",
+        getToken,
+        { method: "GET" },
+        true,
+      );
+    }
     if (!response.ok) return cached;
     const body = (await response.json()) as {
       pending?: boolean;
@@ -79,7 +116,9 @@ export async function refreshRippleRemovedNotice(): Promise<RippleRemovedNoticeS
   }
 }
 
-export async function dismissRippleRemovedNotice(): Promise<void> {
+export async function dismissRippleRemovedNotice(
+  getToken?: GetToken,
+): Promise<void> {
   if (peekDemoRippleRemovedNotice()) {
     clearDemoRippleRemovedNotice();
     cached = { pending: false, message: RIPPLE_REMOVED_NOTICE_MESSAGE };
@@ -87,11 +126,30 @@ export async function dismissRippleRemovedNotice(): Promise<void> {
     return;
   }
   try {
-    await fetch(`${apiOrigin()}/api/notices/ripple-removed/ack`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}",
-    });
+    if (getToken) {
+      let response = await authedNoticeFetch(
+        "/api/notices/ripple-removed/ack",
+        getToken,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        },
+        false,
+      );
+      if (response.status === 401) {
+        await authedNoticeFetch(
+          "/api/notices/ripple-removed/ack",
+          getToken,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+          },
+          true,
+        );
+      }
+    }
   } catch {
     // Dismiss locally anyway.
   }

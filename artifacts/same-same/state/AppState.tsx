@@ -14,7 +14,11 @@ import React, {
 } from "react";
 import { AppState as NativeAppState, Platform } from "react-native";
 
-import { clearGetJsonCache, createHttpBackend } from "@/backend/http";
+import {
+  BUILD_95_CLERK_TOKEN_REFRESH_MARKER,
+  clearGetJsonCache,
+  createHttpBackend,
+} from "@/backend/http";
 import { errorKind, type Backend, type BackendErrorKind } from "@/backend/types";
 import { apiOrigin } from "@/config/env";
 import {
@@ -367,11 +371,11 @@ async function waitForBootToken(
   getToken: (options?: { fresh?: boolean }) => Promise<string | null>,
 ): Promise<boolean> {
   const deadline = Date.now() + BOOT_TOKEN_WAIT_MS;
-  let fresh = false;
+  // Always skip the Clerk cache on boot so a post-update stale JWT cannot
+  // make the first /users/me or Planet prefetch look signed-out.
   while (Date.now() < deadline) {
-    const token = await getToken({ fresh }).catch(() => null);
+    const token = await getToken({ fresh: true }).catch(() => null);
     if (token) return true;
-    fresh = true;
     await new Promise((resolve) => setTimeout(resolve, BOOT_TOKEN_POLL_MS));
   }
   return false;
@@ -534,6 +538,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const lastSyncAt = useRef(0);
   const planetWavesInFlight = useRef<Promise<void> | null>(null);
   void BUILD_93_PLANET_ALL_WAVES_MARKER;
+  void BUILD_95_CLERK_TOKEN_REFRESH_MARKER;
   /** rememberWave / view timestamps — mergeWaves keeps these through stale listWaves. */
   const rememberedWaveAtRef = useRef<Map<string, number>>(new Map());
   /** Photo-pair keys of just-made Waves — survive server id remaps. */
@@ -999,7 +1004,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         diagnostics.mark("ready_committed");
         // Prefetch All Waves as soon as local cache is on screen — do not wait
         // for Planet tab focus or for inbox / My Waves sync to finish.
-        void refreshPlanetWavesRef.current();
+        // Wait for a fresh Clerk token first so a stale post-update JWT cannot
+        // 401 the listing and look like an empty globe.
+        void waitForBootToken(getToken).then((hasToken) => {
+          if (hasToken && stillCurrent()) void refreshPlanetWavesRef.current();
+        });
 
         if (profile.countryCode) {
           if (stillCurrent()) {
@@ -1135,7 +1144,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       void import("@/core/dailyTopicOverrideClient").then(({ refreshDailyTopicOverrideOnForeground }) => {
         refreshDailyTopicOverrideOnForeground();
       });
-      void syncNow();
+      void getToken({ fresh: true }).finally(() => {
+        void syncNow();
+      });
       void (async () => {
         try {
           const { readNotificationsEnabled } = await import(
@@ -1154,7 +1165,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       })();
     });
     return () => subscription.remove();
-  }, [backend, syncNow]);
+  }, [backend, getToken, syncNow]);
 
   useEffect(() => {
     configureForegroundPushes();
